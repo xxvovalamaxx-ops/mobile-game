@@ -27,9 +27,9 @@ const SUN_LAYERS := 3   # render layers 1+2: lit by the sun as well
 const SKY_ENERGY := 5.5
 const MOVING_LAYER := 4 # render layer for whatever can be pushed around
 const PLANT_LAYER := 8  # indoor plants: they sway, so only the torch may shadow them
-const LEAST_LIGHT := 0.006  # what the eye still makes out where no daylight reaches
-const DAY_GAIN := 1.0       # how bright the baked daylight is shown
-const DOOR_GAIN := 1.0      # and what comes in through the front door
+const LEAST_LIGHT := 0.045  # what the eye still makes out where no daylight reaches
+const DAY_GAIN := 6.0       # how bright the baked daylight is shown
+const DOOR_GAIN := 3.5      # and what comes in through the front door
 
 ## Which rooms each zone's contents can be seen from. Anything else is not
 ## drawn: there is no occlusion culling on a phone, and a mesh only takes
@@ -40,7 +40,7 @@ const SEEN_FROM := {
 	&"exam": [&"exam", &"corridor", &"lobby", &"stairs"],
 	&"stairs": [&"stairs", &"corridor", &"lobby", &"exam", &"upper_hall", &"kitchen", &"store"],
 	&"upper": [&"upper_hall", &"ward", &"lobby", &"stairs"],
-	&"ward": [&"ward", &"upper_hall"],
+	&"ward": [&"ward", &"upper_hall", &"lobby"],
 }
 ## What shows through the front door from the yard.
 const SEEN_FROM_YARD: Array[StringName] = [&"lobby", &"corridor"]
@@ -179,6 +179,23 @@ func _aabb(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> 
 
 
 # ---------------------------------------------------------------- helpers
+
+## A wall or roof box, cut where rooms meet. Each piece belongs to one room, so
+## it is drawn whenever that room is, and never hides with the room next door.
+func _shell_box(a: Vector3, b: Vector3, mat: StringName, solid: bool = true, layers: int = 1) -> void:
+	var mid := (a + b) * 0.5
+	for cut: Vector2 in [Vector2(2, 5.5), Vector2(2, 8.0), Vector2(1, 3.1), Vector2(0, 6.0 if mid.z < 5.6 else 9.0), Vector2(0, 10.0 if mid.z < 5.6 else 9.0)]:
+		var axis := int(cut.x)
+		if cut.y > a[axis] + 0.15 and cut.y < b[axis] - 0.15:
+			var near := b
+			var far := a
+			near[axis] = cut.y
+			far[axis] = cut.y
+			_shell_box(a, near, mat, solid, layers)
+			_shell_box(far, b, mat, solid, layers)
+			return
+	_box(a, b, mat, solid, layers)
+
 
 ## A box between two corners. Solid boxes get a collider and carve the navmesh.
 func _box(a: Vector3, b: Vector3, mat: StringName, solid: bool = true, layers: int = 1, nav: bool = true) -> Node3D:
@@ -376,7 +393,7 @@ func _flush_trims() -> void:
 				var dv := v * half.abs().dot(v.abs())
 				var quad := [c - du - dv, c + du - dv, c + du + dv, c - du + dv]
 				var wn := (xf.basis * n).normalized()
-				for i in [0, 1, 2, 0, 2, 3]:
+				for i in [0, 2, 1, 0, 3, 2]:     # clockwise from outside: the side that is drawn
 					st.set_normal(wn)
 					st.add_vertex(xf * (quad[i] as Vector3))
 		var mi := MeshInstance3D.new()
@@ -428,12 +445,12 @@ func _wall_x(z: float, x0: float, x1: float, y0: float, y1: float, mat: StringNa
 	var cursor := x0
 	for o: Vector3 in openings:
 		if o.x > cursor:
-			_box(Vector3(cursor, y0, za), Vector3(o.x, y1, zb), mat, true, layers)
+			_shell_box(Vector3(cursor, y0, za), Vector3(o.x, y1, zb), mat, true, layers)
 		if y0 + o.z < y1:
-			_box(Vector3(o.x, y0 + o.z, za), Vector3(o.y, y1, zb), mat, true, layers)
+			_shell_box(Vector3(o.x, y0 + o.z, za), Vector3(o.y, y1, zb), mat, true, layers)
 		cursor = o.y
 	if cursor < x1:
-		_box(Vector3(cursor, y0, za), Vector3(x1, y1, zb), mat, true, layers)
+		_shell_box(Vector3(cursor, y0, za), Vector3(x1, y1, zb), mat, true, layers)
 
 
 ## Wall running along Z at position x. Openings are Vector3(start_z, end_z, height).
@@ -443,12 +460,12 @@ func _wall_z(x: float, z0: float, z1: float, y0: float, y1: float, mat: StringNa
 	var cursor := z0
 	for o: Vector3 in openings:
 		if o.x > cursor:
-			_box(Vector3(xa, y0, cursor), Vector3(xb, y1, o.x), mat, true, layers)
+			_shell_box(Vector3(xa, y0, cursor), Vector3(xb, y1, o.x), mat, true, layers)
 		if y0 + o.z < y1:
-			_box(Vector3(xa, y0 + o.z, o.x), Vector3(xb, y1, o.y), mat, true, layers)
+			_shell_box(Vector3(xa, y0 + o.z, o.x), Vector3(xb, y1, o.y), mat, true, layers)
 		cursor = o.y
 	if cursor < z1:
-		_box(Vector3(xa, y0, cursor), Vector3(xb, y1, z1), mat, true, layers)
+		_shell_box(Vector3(xa, y0, cursor), Vector3(xb, y1, z1), mat, true, layers)
 
 
 ## One room's floor, with its own material so it can hold its own puddles,
@@ -469,13 +486,33 @@ func _slab(room: StringName, x0: float, z0: float, x1: float, z1: float) -> void
 	_floor_piece(room, x0, z0, x1, z1, &"floor_upper", UP, UP - H - 0.08)
 
 
-## Casing and sill around a doorway in a wall that runs along X.
-func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"door") -> void:
-	var d := T * 0.5 + 0.03
-	_trim(Vector3(x0 - 0.09, y0, z - d), Vector3(x0 + 0.012, y0 + height, z + d), mat)
-	_trim(Vector3(x1 - 0.012, y0, z - d), Vector3(x1 + 0.09, y0 + height, z + d), mat)
-	_trim(Vector3(x0 - 0.09, y0 + height - 0.012, z - d), Vector3(x1 + 0.09, y0 + height + 0.09, z + d), mat)
-	_trim(Vector3(x0, y0 - 0.01, z - T * 0.5 - 0.01), Vector3(x1, y0 + 0.012, z + T * 0.5 + 0.01), &"metal")
+## Moulded casing around a doorway in a wall that runs along X: flat boards with
+## a bead inside and out, a capped head, and blocks for the trolleys to hit.
+func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"casing", layers: int = 1) -> void:
+	var half := T * 0.5
+	var top := y0 + height
+	# The lining of the opening itself.
+	_trim(Vector3(x0 - 0.01, y0, z - half - 0.004), Vector3(x0 + 0.014, top, z + half + 0.004), mat, layers)
+	_trim(Vector3(x1 - 0.014, y0, z - half - 0.004), Vector3(x1 + 0.01, top, z + half + 0.004), mat, layers)
+	_trim(Vector3(x0, top - 0.014, z - half - 0.004), Vector3(x1, top + 0.01, z + half + 0.004), mat, layers)
+	for s: float in [-1.0, 1.0]:
+		var face := z + s * half
+		# [inner edge, outer edge, how far it stands proud], measured from the opening.
+		for part: Array in [[-0.008, 0.125, 0.026], [-0.012, 0.02, 0.038], [0.1, 0.132, 0.044]]:
+			var out := face + s * float(part[2])
+			_trim(Vector3(x0 - part[1], y0, face), Vector3(x0 - part[0], top + part[1], out), mat, layers)
+			_trim(Vector3(x1 + part[0], y0, face), Vector3(x1 + part[1], top + part[1], out), mat, layers)
+			_trim(Vector3(x0 - part[0], top + part[0], face), Vector3(x1 + part[0], top + part[1], out), mat, layers)
+		_trim(Vector3(x0 - 0.17, top + 0.132, face), Vector3(x1 + 0.17, top + 0.158, face + s * 0.062), mat, layers)
+		_trim(Vector3(x0 - 0.14, y0, face), Vector3(x0 + 0.004, y0 + 0.17, face + s * 0.05), mat, layers)
+		_trim(Vector3(x1 - 0.004, y0, face), Vector3(x1 + 0.14, y0 + 0.17, face + s * 0.05), mat, layers)
+	_trim(Vector3(x0, y0 - 0.01, z - half - 0.01), Vector3(x1, y0 + 0.012, z + half + 0.01), &"metal", layers)
+
+
+## Skirting board along a wall, from `a` to `b` at floor level; `out` faces the room.
+func _skirting(a: Vector3, b: Vector3, out: Vector3) -> void:
+	_trim(a, b + out * 0.022 + Vector3.UP * 0.13, &"casing")
+	_trim(a + Vector3.UP * 0.13, b + out * 0.014 + Vector3.UP * 0.155, &"casing")
 
 
 func _surface(x0: float, z0: float, x1: float, z1: float, type: StringName) -> void:
@@ -838,7 +875,7 @@ func _build_shell() -> void:
 	_frame_x(5.5, 6.2, 9.8, 2.6)
 	_frame_x(5.5, 12.5, 13.6, 2.1)
 	_zone = &"lobby"
-	_frame_x(14.0, 3.95, 5.05, 2.1)
+	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
 	# Room dividers.
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall_kitchen", [], 1, 0.1, 0.05)
@@ -872,10 +909,10 @@ func _build_shell() -> void:
 	_slab(&"walkway", 8.0, 1.15, 10.0, 5.4)       # walkway beside the stair hole
 
 	# Roof with the shattered skylight over the lobby.
-	_box(Vector3(-0.1, TOP, -0.1), Vector3(16.1, TOP + 0.2, 10.0), &"ceiling")
-	_box(Vector3(-0.1, TOP, 12.5), Vector3(16.1, TOP + 0.2, 14.1), &"ceiling")
-	_box(Vector3(-0.1, TOP, 10.0), Vector3(3.0, TOP + 0.2, 12.5), &"ceiling")
-	_box(Vector3(6.0, TOP, 10.0), Vector3(16.1, TOP + 0.2, 12.5), &"ceiling")
+	_shell_box(Vector3(-0.1, TOP, -0.1), Vector3(16.1, TOP + 0.2, 10.0), &"ceiling", true, 1)
+	_shell_box(Vector3(-0.1, TOP, 12.5), Vector3(16.1, TOP + 0.2, 14.1), &"ceiling", true, 1)
+	_shell_box(Vector3(-0.1, TOP, 10.0), Vector3(3.0, TOP + 0.2, 12.5), &"ceiling", true, 1)
+	_shell_box(Vector3(6.0, TOP, 10.0), Vector3(16.1, TOP + 0.2, 12.5), &"ceiling", true, 1)
 	for i in 3:
 		_trim(Vector3(3.0 + (i + 1) * 0.75, TOP + 0.05, 10.0), Vector3(3.06 + (i + 1) * 0.75, TOP + 0.12, 12.5), &"metal")
 	_trim(Vector3(3.0, TOP + 0.05, 11.2), Vector3(6.0, TOP + 0.12, 11.26), &"metal")
@@ -1057,10 +1094,33 @@ func _build_corridor() -> void:
 	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
 	_loose("can_rusted", Vector3(6.1, 0, 7.5), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(12.9, 0, 5.9), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
+	# The bones of the building: pillars against the walls carrying beams.
+	for x: float in [1.6, 5.6, 10.4, 14.15]:
+		_box(Vector3(x - 0.14, 0.0, 5.6), Vector3(x + 0.14, H, 5.7), &"wall")
+		_box(Vector3(x - 0.14, 0.0, 7.8), Vector3(x + 0.14, H, 7.9), &"wall")
+		_box(Vector3(x - 0.14, 2.7, 5.7), Vector3(x + 0.14, H, 7.8), &"ceiling", true, 1, false)
+		_drape(Vector3(x - 0.15, 2.72, 5.7), Vector3(x - 0.15, 2.72, 6.5), 9, 1.1)
+		_drape(Vector3(x - 0.15, 2.72, 7.1), Vector3(x - 0.15, 2.72, 7.8), 9, 1.3)
+		_ivy(Vector3(x - 0.14, 0.05, 5.71), Vector3(0.28, 0, 0), Vector3(0, 2.9, 0), Vector3.BACK, 26, false)
+		_ivy(Vector3(x - 0.14, 0.05, 7.79), Vector3(0.28, 0, 0), Vector3(0, 2.9, 0), Vector3.FORWARD, 30, false)
+	for run: Array in [[0.1, 1.46, 5.6], [1.74, 2.27, 5.6], [3.73, 5.46, 5.6], [10.0, 10.26, 5.6], [10.54, 12.36, 5.6], [14.29, 15.9, 5.6]]:
+		_skirting(Vector3(run[0], 0, run[2]), Vector3(run[1], 0, run[2]), Vector3.BACK)
+	for run: Array in [[0.1, 1.46, 7.9], [1.74, 2.36, 7.9], [4.64, 5.46, 7.9], [5.74, 10.26, 7.9], [12.24, 14.01, 7.9], [14.29, 15.9, 7.9]]:
+		_skirting(Vector3(run[0], 0, run[2]), Vector3(run[1], 0, run[2]), Vector3.FORWARD)
+	# Over the doorways the ivy has come through from the lobby.
+	_drape(Vector3(2.4, 2.56, 7.86), Vector3(4.6, 2.56, 7.86), 34, 1.0)
+	_drape(Vector3(6.2, 2.74, 5.66), Vector3(9.8, 2.74, 5.66), 26, 0.9)
+	_drape(Vector3(2.3, 2.24, 5.66), Vector3(3.7, 2.24, 5.66), 14, 0.7)
+	_drift(Rect2(0.15, 7.2, 2.2, 0.68), 240, 0.1, Vector3.BACK)
+	_drift(Rect2(4.6, 7.15, 5.6, 0.73), 420, 0.12, Vector3.BACK)
+	_drift(Rect2(3.7, 5.62, 2.5, 0.6), 240, 0.1, Vector3.FORWARD)
+	_drift(Rect2(9.8, 5.62, 2.6, 0.6), 230, 0.1, Vector3.FORWARD)
+	for d: Array in [[Vector3(5.15, 0.02, 7.45), 0.3], [Vector3(6.9, 0.03, 7.6), 2.0], [Vector3(10.1, 0.02, 5.95), 1.1], [Vector3(1.9, 0.02, 7.5), 2.7]]:
+		_deco(Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][_rng.randi() % 3]), Transform3D(Basis(Vector3.UP, d[1]), d[0]))
 	# What is left of the lighting, and the pipes that fed the radiators.
 	var fittings := ["lights_a", "lights_c", "lights_e", "lights_f"]
 	for i in 4:
-		var fx: float = [2.5, 6.6, 10.4, 13.9][i]
+		var fx: float = [3.5, 7.6, 11.6, 15.0][i]
 		var vis := Props.build("mounted_fluorescent_lights", fittings[i])
 		if i == 2:
 			# One end has let go of the ceiling.
@@ -1083,7 +1143,8 @@ func _build_corridor() -> void:
 	_litter(Rect2(0.2, 5.6, 15.6, 2.3), 170, false)
 	for x in [1.2, 5.0, 9.4, 13.3, 15.2]:
 		_strand(Vector3(x, H, 5.9 + _rng.randf() * 1.8), _rng.randf_range(0.5, 1.5), false)
-	_ivy(Vector3(4.6, 0.1, 7.89), Vector3(5.5, 0, 0), Vector3(0, 2.6, 0), Vector3.FORWARD, 120, false)
+	_ivy(Vector3(5.8, 0.1, 7.89), Vector3(4.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 200, false)
+	_ivy(Vector3(3.8, 0.1, 5.61), Vector3(1.6, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 60, false)
 	_ivy(Vector3(14.0, 0.1, 5.61), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
 	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 5.65, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
 	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 7.45, 15.6, 0.4), 0.0, 9, 0.9, 1.5)
@@ -1567,10 +1628,10 @@ func _rubble(center: Vector3, size: Vector3, yaw: float) -> void:
 
 func _leaf_color(dead: bool) -> Color:
 	if dead:
-		var d := _rng.randf_range(0.1, 0.2)
-		return Color(d * _rng.randf_range(1.2, 1.7), d, d * _rng.randf_range(0.3, 0.5))
-	var g := _rng.randf_range(0.1, 0.22)
-	return Color(g * _rng.randf_range(0.42, 0.7), g, g * _rng.randf_range(0.18, 0.38))
+		var d := _rng.randf_range(0.07, 0.17)
+		return Color(d * _rng.randf_range(1.2, 1.65), d, d * _rng.randf_range(0.35, 0.55))
+	var g := _rng.randf_range(0.075, 0.17)
+	return Color(g * _rng.randf_range(0.5, 0.78), g, g * _rng.randf_range(0.26, 0.46))
 
 
 func _cell(cells: Array) -> float:
@@ -1603,19 +1664,19 @@ func _strand(top: Vector3, length: float, _outside: bool) -> void:
 	var depth := 0.0
 	var stem_color := Color(0.07, 0.075, 0.04)
 	while depth < length:
-		var seg := minf(_rng.randf_range(0.14, 0.26), length - depth + 0.02)
+		var seg := minf(_rng.randf_range(0.06, 0.11), length - depth + 0.02)
 		drift = (drift + Vector3(_rng.randf_range(-0.09, 0.09), 0.0, _rng.randf_range(-0.09, 0.09))) * 0.8
 		var next := p + (Vector3.DOWN + drift).normalized() * seg
 		var along := (next - p).normalized()
 		var side := along.cross(Vector3(cos(phase), 0.0, sin(phase))).normalized()
-		var stem := Basis(side * 0.011, along * seg, side.cross(along))
+		var stem := Basis(side * 0.006, along * seg, side.cross(along))
 		_push_leaf(stem, p, stem_color, -1.0, depth + seg, phase, depth)
 		# A pair of leaves at the joint, smaller towards the tip.
 		var taper := 1.0 - 0.45 * depth / length
 		for k in 2:
 			if _rng.randf() < 0.18:
 				continue
-			var s := _rng.randf_range(0.05, 0.085) * taper
+			var s := _rng.randf_range(0.036, 0.068) * taper
 			var b := Basis(Vector3.UP, phase + k * PI + _rng.randf_range(-0.7, 0.7)) * Basis(Vector3.RIGHT, deg_to_rad(_rng.randf_range(100.0, 150.0)))
 			_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), next, _leaf_color(_rng.randf() < 0.07), _cell(IVY_CELLS), depth + seg, phase)
 		p = next
@@ -1626,27 +1687,65 @@ func _strand(top: Vector3, length: float, _outside: bool) -> void:
 ## It grows in patches fed by stems that climb from the bottom edge.
 func _ivy(origin: Vector3, u: Vector3, v: Vector3, normal: Vector3, count: int, _outside: bool) -> void:
 	var base := Basis.looking_at(-normal, Vector3.UP)
+	var un := u.normalized()
+	var vn := v.normalized()
 	var ul := u.length()
 	var vl := v.length()
-	var total := int(count * 2.0)
-	var patches: Array = []     # [u 0..1, v 0..1, radius in metres]
-	for i in maxi(3, total / 60):
-		var pv := pow(_rng.randf(), 1.5) * 0.92
-		var patch := [_rng.randf(), pv, _rng.randf_range(0.35, 1.0)]
-		patches.append(patch)
-		# The stem that feeds this patch.
-		var foot := origin + u * (float(patch[0]) + _rng.randf_range(-0.03, 0.03)) + normal * 0.012
-		var stem := (base * Basis(Vector3.BACK, _rng.randf_range(-0.12, 0.12))).scaled_local(Vector3(0.016, maxf(0.2, pv * vl + 0.2), 1.0))
-		_push_leaf(stem, foot, Color(0.06, 0.07, 0.04), -1.0)
-	for i in total:
-		var patch: Array = patches[_rng.randi() % patches.size()]
-		var r: float = patch[2]
-		var fu := clampf(float(patch[0]) + _rng.randfn(0.0, r * 0.5) / ul, 0.0, 1.0)
-		var fv := clampf(float(patch[1]) + _rng.randfn(0.0, r * 0.5) / vl, 0.0, 1.0)
-		var p := origin + u * fu + v * fv + normal * _rng.randf_range(0.008, 0.03)
-		var s := _rng.randf_range(0.055, 0.105)
-		var b := base * Basis(Vector3.BACK, PI + _rng.randf_range(-0.9, 0.9)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.95, 0.05)) * Basis(Vector3.UP, _rng.randf_range(-0.5, 0.5))
-		_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p, _leaf_color(_rng.randf() < 0.1), _cell(IVY_CELLS), 0.12, _rng.randf() * TAU)
+	var left := count * 5
+	while left > 0:
+		# One runner: it climbs, wanders, and is thickest half way up.
+		var at := Vector2(_rng.randf() * ul, 0.0)
+		var heading := _rng.randf_range(-0.6, 0.6)
+		var reach := vl * lerpf(0.3, 1.15, _rng.randf())
+		var bush := _rng.randf_range(0.05, 0.13)
+		var phase := _rng.randf() * TAU
+		var gone := 0.0
+		while gone < reach and left > 0:
+			heading = clampf(heading * 0.92 + _rng.randf_range(-0.5, 0.5), -1.25, 1.25)
+			var to := at + Vector2(sin(heading), cos(heading)) * 0.15
+			to = to.clamp(Vector2.ZERO, Vector2(ul, vl))
+			var along := un * (to.x - at.x) + vn * (to.y - at.y)
+			if along.length() < 0.02:
+				break
+			var p := origin + un * at.x + vn * at.y + normal * 0.01
+			_push_leaf(Basis(along.cross(normal).normalized() * 0.011, along, normal), p, Color(0.05, 0.045, 0.03), -1.0)
+			var full := 0.55 + 0.75 * sin(clampf(gone / reach, 0.0, 1.0) * PI)
+			for k in int(_rng.randf_range(4.0, 11.0) * full):
+				var fu := clampf(lerpf(at.x, to.x, _rng.randf()) + _rng.randfn(0.0, bush), 0.0, ul)
+				var fv := clampf(lerpf(at.y, to.y, _rng.randf()) + _rng.randfn(0.0, bush), 0.0, vl)
+				var s := _rng.randf_range(0.038, 0.078)
+				# Leaves lie like shingles: tip down, lifted off the wall.
+				var b := base * Basis(Vector3.BACK, PI + _rng.randf_range(-0.8, 0.8)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.9, -0.1)) * Basis(Vector3.UP, _rng.randf_range(-0.5, 0.5))
+				_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), origin + un * fu + vn * fv + normal * _rng.randf_range(0.012, 0.06),
+					_leaf_color(_rng.randf() < 0.07), _cell(IVY_CELLS), 0.12, phase + _rng.randf())
+				left -= 1
+			at = to
+			gone += 0.15
+
+
+## A curtain of creepers over an edge from `a` to `b`: most short, a few long.
+func _drape(a: Vector3, b: Vector3, count: int, longest: float) -> void:
+	for i in count:
+		var p := a.lerp(b, _rng.randf()) + Vector3(_rng.randf_range(-0.03, 0.03), _rng.randf_range(-0.01, 0.02), _rng.randf_range(-0.03, 0.03))
+		_strand(p, 0.12 + longest * pow(_rng.randf(), 1.9), false)
+
+
+## Leaves blown into a bank against a wall. `wall` points from the bank to the wall.
+func _drift(rect: Rect2, count: int, height: float, wall: Vector3, y: float = 0.0) -> void:
+	for i in count:
+		var fx := _rng.randf()
+		var fz := _rng.randf()
+		var near := (fx if wall.x > 0.0 else 1.0 - fx) if absf(wall.x) > 0.5 else (fz if wall.z > 0.0 else 1.0 - fz)
+		near = pow(near, 0.6)      # crowd towards the wall
+		if absf(wall.x) > 0.5:
+			fx = near if wall.x > 0.0 else 1.0 - near
+		else:
+			fz = near if wall.z > 0.0 else 1.0 - near
+		var p := Vector3(rect.position.x + fx * rect.size.x, y + 0.008 + _rng.randf() * height * near * near, rect.position.y + fz * rect.size.y)
+		var s := _rng.randf_range(0.06, 0.13)
+		var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, -PI * 0.5 + _rng.randf_range(-0.7, 0.7))
+		var dead := _rng.randf() < 0.9
+		_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p, _leaf_color(dead), _cell(DEAD_CELLS if dead else LIVE_CELLS))
 
 
 func _shards(rect: Rect2, count: int) -> void:

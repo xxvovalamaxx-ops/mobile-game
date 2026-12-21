@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Step 2 of the light bake: path-trace the daylight with Blender's Cycles.
 
-    python bake.py SCENE_DIR --layer day  --samples 256
-    python bake.py SCENE_DIR --layer door --samples 256
+    blender -b --factory-startup -P bake.py -- SCENE_DIR --layer day  --samples 1024
+    blender -b --factory-startup -P bake.py -- SCENE_DIR --layer door --samples 1024
 
-Needs the `bpy` package from PyPI. SCENE_DIR is what export_scene.gd wrote.
+(or `python bake.py SCENE_DIR ...` with the `bpy` package from PyPI). Uses the
+graphics card when Cycles can. SCENE_DIR is what export_scene.gd wrote.
 Each run bakes the walls (the lightmap) and the air (the light grid) for one
 layer and leaves shell_<layer>.npy and air_<layer>.npy beside the scene.
 
@@ -15,6 +16,7 @@ import argparse
 import json
 import math
 import os
+import sys
 import time
 
 import bpy
@@ -32,14 +34,17 @@ def main():
     ap.add_argument("--samples", type=int, default=64)
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--only", choices=["shell", "air"])
-    args = ap.parse_args()
+    ap.add_argument("--cpu", action="store_true")
+    # Inside Blender our own arguments come after a lone "--".
+    args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None)
     info = json.load(open(os.path.join(args.scene, "scene.json")))
     day = args.layer == "day"
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    sc.cycles.device = "CPU"
+    sc.cycles.device = "CPU" if args.cpu or not use_gpu() else "GPU"
+    print("tracing on", sc.cycles.device, flush=True)
     if args.threads:
         sc.render.threads_mode = "FIXED"
         sc.render.threads = args.threads
@@ -84,6 +89,23 @@ def main():
         px = px.reshape(img.size[1], img.size[0], 4)[:, :, :3]
         np.save(os.path.join(args.scene, f"{name}_{args.layer}.npy"), px)
         print(f"{name} {args.layer}: {time.time() - t:.0f} s, mean {px.mean():.4f}, max {px.max():.2f}", flush=True)
+
+
+def use_gpu():
+    """Turn on the fastest graphics device Cycles knows about."""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.get_devices()
+        found = [d for d in prefs.devices if d.type == kind]
+        if found:
+            for d in prefs.devices:
+                d.use = d.type == kind
+            return True
+    return False
 
 
 def image(name, w, h):
@@ -260,7 +282,9 @@ def build_air(folder, grid, img):
         uv[:, c, 0] = (px + a) / AIR_W
         uv[:, c, 1] = (py + b) / AIR_H
     ob = mesh_object("air", verts.reshape(-1, 3), 4, np.full((count * 6, 3), 0.5), uv.reshape(-1, 2), surface("air", img))
-    for flag in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_transmission", "visible_volume_scatter", "visible_shadow"):
+    # Left visible to volume rays only (there are none): Cycles 5.1 skips an
+    # object nothing can see, and its bake comes out black.
+    for flag in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_transmission", "visible_shadow"):
         setattr(ob, flag, False)
     return ob
 

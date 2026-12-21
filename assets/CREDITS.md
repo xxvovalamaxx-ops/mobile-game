@@ -10,6 +10,8 @@ image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 | [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | texture | Rob Tuytel |
 | [blue_plaster_weathered](https://polyhaven.com/a/blue_plaster_weathered) | texture | Amal Kumar |
 | [concrete_moss](https://polyhaven.com/a/concrete_moss) | texture | Rob Tuytel |
+| [cracked_concrete_wall](https://polyhaven.com/a/cracked_concrete_wall) | texture | Dimitrios Savva, Rico Cilliers |
+| [damaged_plaster](https://polyhaven.com/a/damaged_plaster) | texture | Amal Kumar |
 | [dirty_tiles](https://polyhaven.com/a/dirty_tiles) | texture | Jenelle van Heerden, Matterfield |
 | [green_metal_rust](https://polyhaven.com/a/green_metal_rust) | texture | Rob Tuytel |
 | [grey_plaster_02](https://polyhaven.com/a/grey_plaster_02) | texture | Rob Tuytel |

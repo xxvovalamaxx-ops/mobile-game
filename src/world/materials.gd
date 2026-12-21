@@ -12,6 +12,7 @@ const ORGANIC := preload("res://src/shaders/organic.gdshader")
 const PLANT := preload("res://src/shaders/plant.gdshader")
 const GENERIC := preload("res://src/shaders/generic.gdshader")
 const LEAF := preload("res://src/shaders/leaf.gdshader")
+const BEAM := preload("res://src/shaders/beam.gdshader")
 const SHAFT := preload("res://src/shaders/shaft.gdshader")
 const DAYLIGHT := preload("res://src/shaders/daylight.gdshader")
 const FLAT := preload("res://src/shaders/flat.gdshader")
@@ -58,7 +59,7 @@ static func _shader_mat(shader: Shader, params: Dictionary) -> ShaderMaterial:
 static func _wall(base: String, params: Dictionary = {}) -> ShaderMaterial:
 	var p := {
 		"base_albedo": tex(base, "diff"), "base_normal": tex(base, "nor_gl"),
-		"paint_albedo": tex("worn_plaster_wall", "diff"), "paint_normal": tex("worn_plaster_wall", "nor_gl"),
+		"paint_albedo": tex("cracked_concrete_wall", "diff"), "paint_normal": tex("cracked_concrete_wall", "nor_gl"),
 		"moss_albedo": tex("concrete_moss", "diff"),
 	}
 	if ResourceLoader.exists(TEX % [base, base, "arm"]):
@@ -105,13 +106,13 @@ static func get_mat(id: StringName) -> Material:
 	var m: Material
 	match id:
 		&"wall":
-			m = _wall("blue_plaster_weathered", {"tint": Color(0.78, 0.8, 0.7), "paint_tint": Color(0.46, 0.58, 0.5), "peel": 0.5, "damp": 0.7})
+			m = _wall("blue_plaster_weathered", {"tint": Color(0.74, 0.77, 0.68), "paint_tint": Color(0.5, 0.58, 0.5), "peel": 0.55, "damp": 0.7})
 		&"wall_ward":
 			m = _wall("blue_plaster_weathered", {"tint": Color(0.84, 0.76, 0.6), "paint_tint": Color(0.62, 0.52, 0.4), "peel": 0.62, "damp": 0.85})
 		&"wall_kitchen":
 			m = _wall("blue_plaster_weathered", {"tint": Color(0.86, 0.82, 0.64), "paint_tint": Color(0.66, 0.62, 0.42), "peel": 0.45, "damp": 0.6, "dado": 1.5})
 		&"ceiling":
-			m = _wall("grey_plaster_02", {"tint": Color(0.62, 0.64, 0.6), "dado": 0.0, "damp": 0.9, "tex_size": 3.0})
+			m = _wall("damaged_plaster", {"tint": Color(0.62, 0.63, 0.58), "dado": 0.0, "damp": 0.9, "tex_size": 3.0})
 		&"facade":
 			m = _wall("worn_mossy_plasterwall", {"tint": Color(0.85, 0.87, 0.8), "dado": 0.0, "damp": 1.0, "storey_height": 100.0, "tex_size": 3.2, "indoors": false})
 		&"floor":
@@ -129,6 +130,8 @@ static func get_mat(id: StringName) -> Material:
 			m = _prop("weathered_brown_planks", {"tint": Color(0.95, 0.9, 0.8), "tex_size": 1.1})
 		&"door":
 			m = _prop("wood_peeling_paint_weathered", {"tint": Color(0.75, 0.95, 0.85), "tex_size": 1.5, "grime": 0.4, "upright_grain": true})
+		&"casing":
+			m = _prop("wood_peeling_paint_weathered", {"tint": Color(1.25, 1.22, 1.08), "tex_size": 0.9, "grime": 0.55, "upright_grain": true, "fade": 0.75})
 		&"door_pale":
 			m = _prop("wood_peeling_paint_weathered", {"tint": Color(1.5, 1.4, 1.1), "tex_size": 1.5, "grime": 0.4, "upright_grain": true})
 		&"metal":
@@ -160,6 +163,8 @@ static func get_mat(id: StringName) -> Material:
 			m = _shader_mat(LEAF, {"atlas": load("res://assets/textures/leaf_atlas/leaf_atlas.png"), "roughness": 0.55})
 		&"shaft":
 			m = _shader_mat(SHAFT, {})
+		&"beam":
+			m = _shader_mat(BEAM, {})
 		&"blades":
 			m = _shader_mat(SHAFT, {"slats": 3.0, "strength": 0.03, "color": Color(0.75, 0.82, 0.74)})
 		&"glass":

@@ -3,7 +3,7 @@ extends Node3D
 ## and owns the two endings of a run: thrown out, or out alive.
 
 const OUTSIDE_AMBIENT := 0.9
-const INSIDE_AMBIENT := 0.085
+const INSIDE_AMBIENT := 0.07
 const WAKE_SPOT := Vector3(4.5, 0.05, 16.3)
 
 var building: Building
@@ -102,7 +102,7 @@ func _ready() -> void:
 
 func _apply_settings() -> void:
 	get_viewport().scaling_3d_scale = clampf(Game.render_scale, 0.5, 1.0)
-	_env.tonemap_exposure = clampf(Game.brightness, 0.6, 2.0)
+	_env.tonemap_exposure = clampf(Game.brightness, 0.6, 2.0) * 1.35
 
 
 func _ambience(clip: StringName, bus: StringName, db: float) -> AudioStreamPlayer:
@@ -137,8 +137,8 @@ func _build_environment() -> void:
 	_env.ambient_light_color = Color(0.62, 0.72, 0.68)
 	_env.ambient_light_energy = OUTSIDE_AMBIENT
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.tonemap_white = 5.0
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_env.tonemap_white = 8.0
 	_env.fog_enabled = true
 	_env.fog_light_color = Color(0.62, 0.68, 0.62)
 	_env.fog_density = 0.012
@@ -153,8 +153,8 @@ func _build_environment() -> void:
 	_env.glow_hdr_threshold = 1.1
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.adjustment_enabled = true
-	_env.adjustment_contrast = 1.06
-	_env.adjustment_saturation = 0.92
+	_env.adjustment_contrast = 1.12
+	_env.adjustment_saturation = 1.0
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)

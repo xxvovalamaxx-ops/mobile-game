@@ -32,6 +32,8 @@ TEXTURES = {
     "blue_plaster_weathered": (1024, ["diff", "nor_gl"]),
     "grey_plaster_02": (1024, ["diff", "nor_gl", "arm"]),
     "worn_tile_floor": (1024, ["diff", "nor_gl", "arm"]),
+    "cracked_concrete_wall": (1024, ["diff", "nor_gl", "arm"]),
+    "damaged_plaster": (1024, ["diff", "nor_gl", "arm"]),
     "dirty_tiles": (1024, ["diff", "nor_gl", "arm"]),
     "old_wood_floor": (1024, ["diff", "nor_gl", "arm"]),
     "worn_mossy_plasterwall": (1024, ["diff", "nor_gl", "arm"]),

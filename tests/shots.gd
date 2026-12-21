@@ -29,7 +29,7 @@ func _ready() -> void:
 		ignore.close()
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	await wait(30)
+	await wait(100)     # past the frames that draw every room for the reflection captures
 	player = Game.player
 	hunter = Game.hunter
 	hunter.set_physics_process(false)

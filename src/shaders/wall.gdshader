@@ -23,6 +23,8 @@ uniform float peel = 0.5;            // how much of the wall has lost its skin
 uniform float damp = 0.6;
 uniform float storey_height = 3.2;
 uniform float normal_strength = 1.0;
+uniform float fade = 0.55;            // how far the paint has bleached towards grey
+uniform float relief = 0.007;         // metres the sound plaster stands proud of the broken
 uniform bool indoors = true;         // false: the street side, lit by the sun
 
 varying vec3 wpos;
@@ -41,7 +43,8 @@ void fragment() {
 	planar_frame(n, wpos, uv, t, b);
 	vec2 tuv = uv / tex_size;
 
-	vec3 sound = texture(base_albedo, tuv).rgb * tint;
+	vec3 sound = texture(base_albedo, tuv).rgb;
+	sound = mix(sound, vec3(dot(sound, vec3(0.3, 0.59, 0.11))), fade) * tint;
 	vec2 nrg = texture(base_normal, tuv).rg;
 	vec3 arm = texture(base_arm, tuv).rgb;
 	float rough = arm.g;
@@ -60,7 +63,12 @@ void fragment() {
 	float hurt_lum = dot(hurt, vec3(0.33));
 	float patch_mask = n_large * 0.62 + n_mid * 0.3 + n_fine * 0.08 + (low * 0.2 + high * 0.14) + (peel - 0.5) * 0.3;
 	float broken = smoothstep(0.56, 0.6, patch_mask + (0.5 - hurt_lum) * 0.22);
-	vec3 col = mix(sound, hurt * tint * 0.92, broken);
+	hurt = mix(hurt, vec3(hurt_lum), 0.35);
+	vec3 col = mix(sound, hurt * tint * 0.8, broken);
+	// Dirt sits in the step where the plaster ends, and its edge is freshly pale.
+	float lip = broken * (1.0 - broken) * 4.0;
+	col *= 1.0 - 0.45 * lip * smoothstep(0.35, 0.65, broken);
+	col *= 1.0 + 0.35 * lip * smoothstep(0.65, 0.35, broken);
 	nrg = mix(nrg, texture(paint_normal, tuv * 0.9 + vec2(0.31, 0.17)).rg, broken);
 
 	float wet = 0.0;
@@ -91,6 +99,16 @@ void fragment() {
 
 	vec3 m = normal_from_rg(nrg, normal_strength);
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
+	// The step itself: tilt the surface by the slope of the broken edge.
+	float height = -broken * relief;
+	vec3 px = dFdx(wpos);
+	vec3 py = dFdy(wpos);
+	vec3 r1 = cross(py, n);
+	vec3 r2 = cross(n, px);
+	float det = dot(px, r1);
+	vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2) / max(abs(det), 1e-7);
+	slope *= min(1.0, 1.6 / max(length(slope), 1e-4));
+	bumped = normalize(bumped - slope);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col * shade;
 	ROUGHNESS = mix(rough, 0.4, wet * 0.6);

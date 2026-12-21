@@ -32,6 +32,8 @@ var _rig: Node3D
 var _rig_basis := Basis.IDENTITY
 var _light: SpotLight3D
 var _spill: SpotLight3D
+var _bounce: OmniLight3D
+var _beam: MeshInstance3D
 var _col: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _pitch := 0.0
@@ -150,10 +152,27 @@ func _ready() -> void:
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
-	_spill.light_energy = 1.2
+	_spill.light_energy = 2.6
 	_spill.light_color = Color(1.0, 0.94, 0.82)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
+	# Light the walls throw back: a soft lamp that sits wherever the beam lands,
+	# so the torch fills a room the way a real one does.
+	_bounce = OmniLight3D.new()
+	_bounce.top_level = true
+	_bounce.omni_range = 6.0
+	_bounce.omni_attenuation = 1.1
+	_bounce.light_specular = 0.0
+	_bounce.light_color = Color(1.0, 0.93, 0.8)
+	_bounce.shadow_enabled = false
+	add_child(_bounce)
+	# The beam itself, hanging in the damp air.
+	_beam = MeshInstance3D.new()
+	_beam.mesh = _beam_mesh(0.02, 0.95, 5.0)
+	_beam.material_override = Mats.get_mat(&"beam")
+	_beam.position.z = -0.12
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig.add_child(_beam)
 	# Eyes used to the dark: just enough to make out what is within arm's reach
 	# when the torch is off.
 	var near := OmniLight3D.new()
@@ -212,9 +231,53 @@ func _set_flashlight(on: bool, silent: bool) -> void:
 	flashlight_on = on
 	_light.visible = on
 	_spill.visible = on
+	_beam.visible = on
+	_bounce.visible = on
 	if not silent:
 		Sfx.play(&"flashlight_click", -6.0, 1.0 if on else 0.9)
 		NoiseBus.emit_noise(head_position(), 6.0, &"click", self, true)
+
+
+## An open cone along -Z: narrow at the lens, `far` wide at `length` metres.
+func _beam_mesh(near: float, far: float, length: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES := 28
+	const RINGS := 6
+	var tilt := (far - near) / length
+	for r in RINGS + 1:
+		var v := float(r) / RINGS
+		for i in SIDES + 1:
+			var a := TAU * float(i) / SIDES
+			var out := Vector3(cos(a), sin(a), 0.0)
+			st.set_uv(Vector2(float(i) / SIDES, v))
+			st.set_normal((out + Vector3(0, 0, tilt)).normalized())
+			st.add_vertex(out * lerpf(near, far, v) + Vector3(0, 0, -length * v))
+	for r in RINGS:
+		for i in SIDES:
+			var k := r * (SIDES + 1) + i
+			for j: int in [k, k + 1, k + SIDES + 1, k + 1, k + SIDES + 2, k + SIDES + 1]:
+				st.add_index(j)
+	return st.commit()
+
+
+## Find where the beam lands and glow back from there. Near walls return more.
+func _update_bounce(delta: float) -> void:
+	if not flashlight_on:
+		return
+	var from := _light.global_position
+	var dir := -_light.global_basis.z
+	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 12.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var at := from + dir * 6.0
+	var energy := 0.5
+	if not hit.is_empty():
+		var far := from.distance_to(hit.position)
+		at = (hit.position as Vector3) + (hit.normal as Vector3) * minf(0.7, far * 0.4)
+		energy = 3.2 / (1.0 + far * far * 0.07)
+	var k := 1.0 - exp(-delta * 14.0)
+	_bounce.global_position = _bounce.global_position.lerp(at, k) if _bounce.global_position.distance_to(at) < 6.0 else at
+	_bounce.light_energy = lerpf(_bounce.light_energy, energy, k)
 
 
 func toggle_crouch() -> void:
@@ -254,6 +317,7 @@ func _keyboard_move() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
+	_update_bounce(delta)
 	var want := move_input
 	if not Game.touch_ui:
 		want = _keyboard_move()
