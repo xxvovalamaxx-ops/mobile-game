@@ -2,7 +2,12 @@ extends Node
 ## Renders a set of reference views to tests/shots/ so the look can be checked
 ## without a phone in hand.
 ##
-##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name]
+##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count]
+##
+## Each shot prints its triangle and draw-call counts. `--count` adds where
+## the triangles are (per room, heaviest first) and which rooms each view draws.
+## The frames after a jump redraw shadow maps, so a count can read high;
+## standing still it settles lower.
 
 const OUT := "res://tests/shots/"
 
@@ -18,6 +23,10 @@ func _ready() -> void:
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=").split(",")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	# Keep the editor from importing the screenshots as game textures.
+	var ignore := FileAccess.open(OUT + ".gdignore", FileAccess.WRITE)
+	if ignore != null:
+		ignore.close()
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait(30)
@@ -26,6 +35,8 @@ func _ready() -> void:
 	hunter.set_physics_process(false)
 	Game.director.set_physics_process(false)
 
+	if OS.get_cmdline_user_args().has("--count"):
+		_stats()
 	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, false, 0.0)
 	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, false, 0.0)
 	Game.building.entry_door.auto_close = 0.0
@@ -43,6 +54,10 @@ func _ready() -> void:
 	await view("09_corridor_it_listens", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
 	place_hunter(Vector3(6.4, 0.02, 6.8), PI * 0.5, Hunter.State.HUNT)
 	await view("10_corridor_it_hunts", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+	place_hunter(Vector3(6.6, 0.02, 6.9), PI * 0.5, Hunter.State.LISTEN)
+	await view("24_it_close", Vector3(4.9, 0.05, 6.8), -PI * 0.5, 0.06, true, 1.0)
+	place_hunter(Vector3(6.3, 0.02, 6.5), -PI * 0.5 + 0.5, Hunter.State.WANDER)
+	await view("25_it_back", Vector3(4.9, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("11_kitchen_fridge", Vector3(13.0, 0.05, 10.6), -1.2, -0.1, true, 1.0)
 	await view("12_kitchen_wide", Vector3(10.0, 0.05, 8.8), -2.3, -0.08, true, 1.0)
@@ -72,7 +87,44 @@ func _ready() -> void:
 			"items": [&"tin_antibiotics", &"jar_peaches", &"jar_peaches", &"bandage"], "notes": 2})
 		await snap("22_summary")
 	get_tree().paused = false
+	print("all shots done")
 	get_tree().quit()
+
+
+## Where the triangles are: per room, the heaviest things in it.
+func _stats() -> void:
+	for z: StringName in Game.building._zones:
+		var rows: Array = []
+		var total := 0
+		for n in (Game.building._zones[z] as Node3D).find_children("*", "GeometryInstance3D", true, false):
+			var tris := 0
+			var label := String(n.name)
+			if n is MultiMeshInstance3D:
+				var mm := (n as MultiMeshInstance3D).multimesh
+				tris = _faces(mm.mesh) * mm.instance_count
+				label = "%d x %s" % [mm.instance_count, mm.mesh.resource_name if mm.mesh.resource_name != "" else mm.mesh.get_class()]
+			elif n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+				tris = _faces((n as MeshInstance3D).mesh)
+				label = String(n.get_parent().name) + "/" + label
+			total += tris
+			rows.append([tris, label])
+		rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		var line := "%s: %d tris;" % [z, total]
+		for i in mini(6, rows.size()):
+			line += "  %s %d" % [rows[i][1], rows[i][0]]
+		print(line)
+
+
+func _faces(mesh: Mesh) -> int:
+	var n := 0
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		var index: Variant = arrays[Mesh.ARRAY_INDEX]
+		if index != null and (index as PackedInt32Array).size() > 0:
+			n += (index as PackedInt32Array).size() / 3
+		else:
+			n += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return n
 
 
 func wants(shot: String) -> bool:
@@ -113,8 +165,16 @@ func view(shot: String, pos: Vector3, yaw: float, pitch: float, torch: bool, ins
 
 
 func snap(shot: String) -> void:
-	await wait(6)
+	await wait(14)     # long enough for the still shadow maps to settle: the counts are steady-state
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(OUT + shot + ".png")
-	print("saved ", shot)
+	if OS.get_cmdline_user_args().has("--count"):
+		var line := " "
+		for z: StringName in Game.building._zones:
+			var holder: Node3D = Game.building._zones[z]
+			line += " %s=%s/%d" % [z, "on" if holder.visible else "off", holder.find_children("*", "GeometryInstance3D", true, false).size()]
+		print(line)
+	print("saved ", shot, "  tris ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		"  draws ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"  objects ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)))

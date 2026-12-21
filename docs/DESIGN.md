@@ -79,6 +79,33 @@ A run ends when you walk away carrying something worth having.
 - **Pillar 5, mystery:** told only through objects (three readable things in this build).
   Nothing explains the fall. The staff of this clinic chose to stay; that is all you learn.
 
+## How the building is made to look and move
+- **Surfaces and props are real.** Photo-scanned materials and scanned or artist-made models, all
+  CC0 from Poly Haven (`assets/CREDITS.md`; `tools/fetch_assets.py` downloads the exact set).
+  No generated meshes or textures. Shaders add what a scan cannot know about this building:
+  where the damp runs, where paint let go, where leaves drift, which tiles are under water.
+- **Light.** Daylight only gets in where there is a hole for it: gaps between window boards
+  (with branches moving behind them), the skylight, the front door as far as it is open. The
+  torch is the one moving shadow. Bloom, film grain and dark corners on top; a brightness
+  setting for bright rooms.
+- **Nothing is nailed down.** Chairs, tins, bottles, the wheelchair and the bucket are physical.
+  Walk into them and they move and are heard; so does the hunter, which knocks through them
+  instead of stepping round. Bottles stood in doorways are alarms. Doors keep swinging after you
+  let go and slam if you let them.
+- **The building is never still.** Leaves and creepers move in a draught that comes in gusts,
+  leaves fall under the skylight, drips land and ring the puddles, feet ring them too, cloud
+  crossing the sun dims every patch of daylight together, and the structure settles out loud.
+- **Phone budget.** Each room is drawn only when it can be seen. Small static pieces are merged
+  per room and material, plants are drawn in beds from the scans' simpler detail levels, the
+  window lights keep still shadow maps. Measured on a PC running the phone renderer: most
+  interior views are 60-350 draw calls and 25-220k triangles; the lobby by torchlight and the
+  yard through the open front door are the heaviest (about 530 draw calls, 430k triangles).
+  `tests/shots.tscn -- --count` prints where they come from. Not yet measured on a phone.
+
 ## Not real yet
-- All art is greybox built in code. All audio is synthesized placeholder.
+- **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt
+  and rig. So do the player's hand and the items you pick up.
+- All audio is synthesized placeholder.
+- Not measured on a phone yet: frame rate, heat, and whether it is dark enough to scare but
+  bright enough to play outdoors.
 - No save, no safehouse, one building, one hunter.

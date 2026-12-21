@@ -70,6 +70,7 @@ var _shin_l: Node3D
 var _shin_r: Node3D
 var _gait := 0.0
 var _squat := 1.0
+var _legs: Area3D
 
 
 func _ready() -> void:
@@ -85,6 +86,19 @@ func _ready() -> void:
 	col.position.y = 0.9
 	add_child(col)
 	_build_body()
+	# It does not step round a chair. Whatever is loose in its way gets
+	# knocked aside, and you hear that from two rooms off.
+	_legs = Area3D.new()
+	_legs.collision_layer = 0
+	_legs.collision_mask = Loose.BIG | Loose.SMALL
+	var legs_shape := CollisionShape3D.new()
+	var legs_cyl := CylinderShape3D.new()
+	legs_cyl.radius = 0.4
+	legs_cyl.height = 1.0
+	legs_shape.shape = legs_cyl
+	legs_shape.position.y = 0.5
+	_legs.add_child(legs_shape)
+	add_child(_legs)
 	var mouth := Node3D.new()
 	mouth.position = Vector3(0, 1.55, -0.3)
 	add_child(mouth)
@@ -400,6 +414,8 @@ func _move(delta: float, speed: float) -> bool:
 	var step := moved.length()
 	_moving = step > 0.002
 	_footsteps(step, speed)
+	if _moving:
+		_shove_loose()
 	# Stuck on furniture: repath, then give up on this waypoint.
 	if step < speed * delta * 0.25:
 		_stuck_time += delta
@@ -413,6 +429,22 @@ func _move(delta: float, speed: float) -> bool:
 	else:
 		_stuck_time = 0.0
 	return false
+
+
+func _shove_loose() -> void:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := flat.length()
+	if speed < 0.25:
+		return
+	for body in _legs.get_overlapping_bodies():
+		var l := body as Loose
+		if l == null:
+			continue
+		# Aside as much as along, so it clears its own path.
+		var away := l.global_position - global_position
+		away.y = 0.0
+		var push := (flat / speed + away.normalized() * 0.8).normalized() * speed * (1.3 if l.small else 1.0)
+		l.shove(push, false)
 
 
 func _blocking_door(dir: Vector3) -> Draggable:
@@ -578,8 +610,8 @@ func _animate(delta: float) -> void:
 			# It straightens to its full height and goes perfectly still.
 			lean = -0.12
 			head = Vector3(0.1, sin(state_time * 0.7) * 0.75, sin(state_time * 1.1) * 0.4)
-			arm_l = Vector3(0.1, 0.0, -0.3)
-			arm_r = Vector3(0.1, 0.0, 0.3)
+			arm_l = Vector3(0.1, 0.0, -0.1)
+			arm_r = Vector3(0.1, 0.0, 0.13)
 			elbow_l = 0.45
 			elbow_r = 0.45
 		State.INVESTIGATE:
@@ -643,36 +675,45 @@ func _animate(delta: float) -> void:
 
 # ------------------------------------------------------------ body
 
-## Placeholder body built from primitives, jointed so it can be posed: tall,
-## hunched, arms long enough to reach its knees. A human face with no eyes left
-## in it and ears that have become the point of it. Growth across the back.
+const BODY_LAYER := 4      # drawn, lit and shadowed, but kept out of the rooms' reflection captures
+
+## Stand-in body built from primitives, jointed so it can be posed: tall,
+## starved, hunched, arms long enough to reach its knees. A human face with no
+## eyes left in it and ears that have become the point of it. The building has
+## grown over it the way it grew over everything else: moss on whatever faces
+## up, brackets of fungus down one side, ivy across the back, roots trailing.
+## Standing still against an overgrown wall it should be hard to find.
 ## The real model and rig come from Blender; the silhouette and poses are the brief.
 func _build_body() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9413
 	var skin := Mats.get_mat(&"skin")
 	var growth := Mats.get_mat(&"growth")
-	var dark := Mats.flat(Color(0.045, 0.04, 0.035), 0.95)
+	var fungus := Mats.get_mat(&"fungus")
+	var dark := Mats.flat(Color(0.028, 0.025, 0.02), 0.9)
 	_hips = Node3D.new()
 	_hips.position = Vector3(0, 0.98, 0.02)
 	_visual.add_child(_hips)
-	var pelvis := _part(_hips, _ball(0.13, 0.2), Vector3(0, 0.0, 0), skin)
-	pelvis.scale = Vector3(1.15, 1.0, 0.85)
+	var pelvis := _part(_hips, _ball(0.11, 0.19), Vector3(0, 0.0, 0), skin)
+	pelvis.scale = Vector3(1.2, 1.0, 0.8)
 
-	# Legs.
+	# Legs: all shin and knee.
 	var legs: Array[Node3D] = []
-	for x: float in [-0.1, 0.1]:
+	for x: float in [-0.09, 0.09]:
 		var thigh := Node3D.new()
 		thigh.position = Vector3(x, 0.0, 0.0)
 		_hips.add_child(thigh)
-		_part(thigh, _capsule(0.062, 0.52), Vector3(0, -0.25, 0), skin)
+		_part(thigh, _taper(0.062, 0.042, 0.5), Vector3(0, -0.25, 0), skin)
 		var shin := Node3D.new()
 		shin.position = Vector3(0, -0.5, 0)
 		thigh.add_child(shin)
-		_part(shin, _capsule(0.045, 0.5), Vector3(0, -0.24, 0), skin)
-		var foot := BoxMesh.new()
-		foot.size = Vector3(0.085, 0.045, 0.25)
-		_part(shin, foot, Vector3(0, -0.47, -0.07), skin)
+		_part(shin, _ball(0.05, 0.1), Vector3(0, 0.0, -0.012), skin)                   # knee
+		_part(shin, _taper(0.044, 0.027, 0.47), Vector3(0, -0.235, 0), skin)
+		var foot := _part(shin, _capsule(0.034, 0.25), Vector3(0, -0.475, -0.08), skin)
+		foot.rotation.x = PI * 0.5
+		foot.scale = Vector3(1.15, 1.0, 0.6)
 		legs.append(thigh)
 		legs.append(shin)
 	_leg_l = legs[0]
@@ -680,81 +721,234 @@ func _build_body() -> void:
 	_leg_r = legs[2]
 	_shin_r = legs[3]
 
-	# Spine, ribs, shoulders.
+	# Spine, a ribcage with nothing under it, shoulders.
 	_torso = Node3D.new()
 	_hips.add_child(_torso)
-	_part(_torso, _capsule(0.105, 0.4), Vector3(0, 0.17, 0), skin)
-	var ribs := _part(_torso, _ball(0.175, 0.42), Vector3(0, 0.43, -0.01), skin)
-	ribs.scale = Vector3(1.12, 1.0, 0.82)
-	var yoke := _part(_torso, _capsule(0.055, 0.5), Vector3(0, 0.6, 0.0), skin)
+	_part(_torso, _capsule(0.07, 0.36), Vector3(0, 0.16, 0.015), skin)
+	var ribs := _part(_torso, _ball(0.14, 0.36), Vector3(0, 0.44, 0.0), skin)
+	ribs.scale = Vector3(1.1, 1.0, 0.6)
+	for side: float in [-1.0, 1.0]:
+		var collar := _part(_torso, _capsule(0.014, 0.24), Vector3(side * 0.11, 0.585, -0.06), skin)
+		collar.rotation = Vector3(0.0, side * 0.35, PI * 0.5 + side * 0.18)
+	var yoke := _part(_torso, _capsule(0.042, 0.5), Vector3(0, 0.6, 0.0), skin)
 	yoke.rotation.z = PI * 0.5
-	for i in 6:
-		_part(_torso, _ball(0.028, 0.05), Vector3(0, 0.1 + i * 0.095, 0.115 + sin(i * 0.6) * 0.03), skin)
+	for i in 7:
+		_part(_torso, _ball(0.024, 0.05), Vector3(0, 0.08 + i * 0.085, 0.085 + sin(i * 0.55) * 0.035), skin)
 
-	# What grows on it: heavier on one shoulder, trailing roots.
-	for g: Array in [[Vector3(0.07, 0.5, 0.14), 0.15], [Vector3(-0.12, 0.6, 0.12), 0.1], [Vector3(0.2, 0.63, 0.06), 0.13],
-			[Vector3(0.05, 0.3, 0.13), 0.1], [Vector3(0.27, 0.56, 0.0), 0.08], [Vector3(0.13, 0.72, 0.07), 0.07]]:
+	# What has grown on it: moss, heavier on one shoulder.
+	for g: Array in [[Vector3(0.08, 0.5, 0.12), 0.13], [Vector3(-0.12, 0.6, 0.1), 0.09], [Vector3(0.2, 0.63, 0.05), 0.12],
+			[Vector3(0.04, 0.3, 0.11), 0.085], [Vector3(0.27, 0.57, 0.0), 0.075], [Vector3(0.13, 0.71, 0.06), 0.07], [Vector3(-0.2, 0.62, 0.03), 0.06]]:
 		var r: float = g[1]
 		var blob := _part(_torso, _ball(r, r * 1.5), g[0], growth)
 		blob.rotation = Vector3(g[0].x * 3.0, g[0].y * 5.0, g[0].z * 7.0)
-		blob.scale = Vector3(1.0, 0.8, 0.9)
-	for sh: Array in [[Vector3(0.12, 0.44, 0.22), 0.5, 0.11], [Vector3(-0.06, 0.36, 0.2), -0.4, 0.08], [Vector3(0.22, 0.6, 0.15), 0.9, 0.09]]:
-		var shelf := CylinderMesh.new()
-		shelf.top_radius = sh[2]
-		shelf.bottom_radius = float(sh[2]) * 0.55
-		shelf.height = 0.03
-		shelf.radial_segments = 10
-		var m := _part(_torso, shelf, sh[0], Mats.flat(Color(0.2, 0.17, 0.12), 0.95))
-		m.rotation = Vector3(0.6, sh[1], 0.0)
-	for rt: Array in [[Vector3(0.14, 0.32, 0.17), 0.42], [Vector3(0.02, 0.22, 0.15), 0.3], [Vector3(0.24, 0.5, 0.08), 0.5], [Vector3(-0.1, 0.5, 0.13), 0.26]]:
-		var root_len: float = rt[1]
-		_part(_torso, _capsule(0.007, root_len), (rt[0] as Vector3) + Vector3(0, -root_len * 0.5, 0.02), dark)
+		blob.scale = Vector3(1.0, 0.75, 0.85)
+	# Brackets, stacked the way they stack on a dead trunk.
+	for sh: Array in [[Vector3(0.15, 0.4, 0.14), 0.5, 0.1], [Vector3(0.19, 0.47, 0.11), 0.75, 0.085], [Vector3(0.22, 0.54, 0.08), 1.0, 0.07],
+			[Vector3(-0.07, 0.34, 0.14), -0.4, 0.075], [Vector3(-0.1, 0.42, 0.12), -0.6, 0.06], [Vector3(0.27, 0.64, 0.04), 1.2, 0.06]]:
+		_bracket(_torso, sh[0], sh[1], sh[2], fungus, dark)
 
-	# Neck and head.
-	var neck := _part(_torso, _capsule(0.042, 0.2), Vector3(0, 0.7, -0.035), skin)
-	neck.rotation.x = -0.45
+	# Neck and head, carried low and forward.
+	var neck := _part(_torso, _capsule(0.034, 0.24), Vector3(0, 0.7, -0.04), skin)
+	neck.rotation.x = -0.5
 	_head = Node3D.new()
-	_head.position = Vector3(0, 0.77, -0.075)
+	_head.position = Vector3(0, 0.78, -0.085)
 	_torso.add_child(_head)
-	var skull := _part(_head, _ball(0.096, 0.235), Vector3(0, 0.1, 0.0), skin)
-	skull.scale = Vector3(0.9, 1.0, 1.05)
-	_part(_head, _ball(0.062, 0.12), Vector3(0, 0.03, -0.045), skin)                    # jaw
+	var skull := _part(_head, _ball(0.098, 0.23), Vector3(0, 0.1, 0.01), skin)
+	skull.scale = Vector3(0.86, 1.0, 1.14)
+	var jaw := _part(_head, _ball(0.05, 0.11), Vector3(0, 0.015, -0.04), skin)          # hangs open
+	jaw.scale = Vector3(0.95, 1.0, 1.1)
 	# No eyes: the skin simply carries on where they were. A lipless mouth,
-	# always slightly open, because it breathes through it.
-	var mouth := BoxMesh.new()
-	mouth.size = Vector3(0.042, 0.009, 0.02)
-	_part(_head, mouth, Vector3(0, 0.014, -0.099), dark)
-	for x: float in [-0.086, 0.086]:
-		var ear := _part(_head, _ball(0.026, 0.052), Vector3(x, 0.09, 0.012), skin)
-		ear.scale = Vector3(0.3, 1.25, 0.8)
+	# always open, because it breathes through it.
+	var mouth := _part(_head, _ball(0.026, 0.05), Vector3(0, 0.028, -0.082), dark)
+	mouth.scale = Vector3(1.0, 0.8, 0.6)
+	for x: float in [-0.036, 0.036]:
+		var socket := _part(_head, _ball(0.02, 0.03), Vector3(x, 0.115, -0.086), skin)   # a healed-over hollow
+		socket.scale = Vector3(1.0, 0.7, 0.3)
+	for x: float in [-1.0, 1.0]:
+		var ear := _part(_head, _ball(0.05, 0.1), Vector3(x * 0.09, 0.1, 0.02), skin)
+		ear.scale = Vector3(0.2, 1.1, 1.0)
+		ear.rotation = Vector3(0.0, x * -0.55, 0.0)
+	var crown := _part(_head, _ball(0.07, 0.09), Vector3(0.02, 0.19, 0.035), growth)
+	crown.scale = Vector3(1.1, 0.7, 1.2)
+	_bracket(_head, Vector3(0.06, 0.14, 0.085), 0.4, 0.045, fungus, dark)
 
-	# Arms.
+	# Arms that end below the knee, fingers that end below that.
 	var arms: Array[Node3D] = []
 	for x: float in [-0.25, 0.25]:
 		var shoulder := Node3D.new()
 		shoulder.position = Vector3(x, 0.6, 0.0)
 		_torso.add_child(shoulder)
-		_part(shoulder, _capsule(0.042, 0.46), Vector3(0, -0.21, 0), skin)
+		_part(shoulder, _ball(0.052, 0.1), Vector3.ZERO, skin)
+		_part(shoulder, _taper(0.044, 0.03, 0.42), Vector3(0, -0.21, 0), skin)
 		var elbow := Node3D.new()
 		elbow.position = Vector3(0, -0.42, 0)
 		shoulder.add_child(elbow)
-		_part(elbow, _capsule(0.034, 0.47), Vector3(0, -0.22, 0), skin)
-		var palm := BoxMesh.new()
-		palm.size = Vector3(0.066, 0.1, 0.026)
-		_part(elbow, palm, Vector3(0, -0.49, 0), skin)
+		_part(elbow, _ball(0.036, 0.07), Vector3.ZERO, skin)
+		_part(elbow, _taper(0.032, 0.02, 0.46), Vector3(0, -0.23, 0), skin)
+		var palm := _part(elbow, _ball(0.036, 0.11), Vector3(0, -0.49, 0), skin)
+		palm.scale = Vector3(1.0, 1.0, 0.4)
 		for f in 4:
-			var finger := BoxMesh.new()
-			finger.size = Vector3(0.012, 0.15, 0.012)
-			var fm := _part(elbow, finger, Vector3(-0.027 + f * 0.018, -0.6, 0.0), skin)
-			fm.rotation.z = (f - 1.5) * 0.09
+			var spread := (f - 1.5) * 0.11
+			var knuckle := Node3D.new()
+			knuckle.position = Vector3(-0.024 + f * 0.016, -0.53, 0.0)
+			knuckle.rotation = Vector3(0.25, 0.0, spread)
+			elbow.add_child(knuckle)
+			_part(knuckle, _capsule(0.007, 0.11), Vector3(0, -0.05, 0), skin)
+			var tip := _part(knuckle, _capsule(0.0055, 0.11), Vector3(0, -0.142, 0.016), dark)   # the nail it drags
+			tip.rotation.x = 0.35
 		arms.append(shoulder)
 		arms.append(elbow)
 	_arm_l = arms[0]
 	_elbow_l = arms[1]
 	_arm_r = arms[2]
 	_elbow_r = arms[3]
-	# A root has grown down the heavier arm.
-	_part(_elbow_r, _capsule(0.006, 0.34), Vector3(0.03, -0.2, 0.03), dark)
+
+	# Roots: trailing from the shoulders and the back of the head, one down the heavier arm.
+	for i in 13:
+		var from := Vector3(rng.randf_range(-0.2, 0.3), rng.randf_range(0.38, 0.68), rng.randf_range(0.06, 0.15))
+		var length := rng.randf_range(0.16, 0.6)
+		var root := _part(_torso, _capsule(rng.randf_range(0.004, 0.008), length), from + Vector3(0, -length * 0.5, 0.01), dark)
+		root.rotation = Vector3(rng.randf_range(-0.15, 0.2), 0.0, rng.randf_range(-0.14, 0.14))
+	for i in 5:
+		var length := rng.randf_range(0.12, 0.34)
+		_part(_head, _capsule(0.004, length), Vector3(rng.randf_range(-0.06, 0.08), 0.12 - length * 0.5, rng.randf_range(0.07, 0.1)), dark)
+	_part(_elbow_r, _capsule(0.006, 0.36), Vector3(0.026, -0.2, 0.024), dark)
+	_part(_arm_r, _capsule(0.007, 0.3), Vector3(0.03, -0.2, 0.03), dark)
+
+	# Ivy, the same that covers the walls it stands against.
+	# It is more shroud than body: only the hands, the shins and the open
+	# mouth come out of it.
+	var shroud: Array = []
+	_mantle(shroud, Vector3(0.02, 0.46, 0.0), Vector3(0.23, 0.31, 0.17), 210, 1.0, rng)
+	_mantle(shroud, Vector3(0.0, 0.08, 0.0), Vector3(0.16, 0.2, 0.13), 70, 1.0, rng)
+	for i in 16:
+		var ang := rng.randf() * TAU
+		_trail(shroud, Vector3(cos(ang) * 0.2 + 0.03, rng.randf_range(0.3, 0.66), sin(ang) * 0.14), rng.randf_range(0.3, 0.8), rng)
+	_cloud(_torso, shroud)
+	var hood: Array = []
+	_mantle(hood, Vector3(0.0, 0.125, 0.02), Vector3(0.1, 0.115, 0.125), 80, 0.6, rng)
+	for i in 5:
+		_trail(hood, Vector3(rng.randf_range(-0.09, 0.09), 0.12, rng.randf_range(0.02, 0.12)), rng.randf_range(0.2, 0.45), rng)
+	_cloud(_head, hood)
+	for arm: Node3D in [_arm_l, _arm_r]:
+		var sleeve: Array = []
+		_mantle(sleeve, Vector3(0.0, -0.15, 0.0), Vector3(0.06, 0.22, 0.06), 26 if arm == _arm_r else 14, 1.0, rng)
+		_trail(sleeve, Vector3(0.02, -0.2, 0.03), 0.4, rng)
+		_cloud(arm, sleeve)
+	var cuff: Array = []
+	_mantle(cuff, Vector3(0.0, -0.12, 0.0), Vector3(0.045, 0.16, 0.045), 12, 1.0, rng)
+	_cloud(_elbow_r, cuff)
+
+	# Everything that hangs off one joint is drawn as one mesh per material.
+	var joints: Array[Node3D] = [_hips, _torso, _head, _arm_l, _arm_r, _elbow_l, _elbow_r, _leg_l, _leg_r, _shin_l, _shin_r]
+	for joint in joints:
+		var by_mat := {}
+		_gather(joint, Transform3D.IDENTITY, joints, by_mat)
+		for mat: Material in by_mat:
+			var mi := MeshInstance3D.new()
+			mi.mesh = (by_mat[mat] as SurfaceTool).commit()
+			mi.material_override = mat
+			joint.add_child(mi)
+	for mi in _visual.find_children("*", "GeometryInstance3D", true, false):
+		(mi as GeometryInstance3D).layers = BODY_LAYER
+
+
+func _gather(node: Node3D, xf: Transform3D, joints: Array[Node3D], by_mat: Dictionary) -> void:
+	for child in node.get_children():
+		if not child is Node3D or joints.has(child) or child is MultiMeshInstance3D:
+			continue
+		var c := child as Node3D
+		var cx := xf * c.transform
+		_gather(c, cx, joints, by_mat)
+		if c is MeshInstance3D:
+			var mat := (c as MeshInstance3D).material_override
+			if not by_mat.has(mat):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				by_mat[mat] = st
+			(by_mat[mat] as SurfaceTool).append_from((c as MeshInstance3D).mesh, 0, cx)
+		node.remove_child(c)
+		c.free()
+
+
+## A shelf fungus: pale and ridged above the dark gills.
+func _bracket(parent: Node3D, pos: Vector3, yaw: float, radius: float, top: Material, under: Material) -> void:
+	var cap := CylinderMesh.new()
+	cap.top_radius = radius * 0.86
+	cap.bottom_radius = radius
+	cap.height = radius * 0.22
+	cap.radial_segments = 9
+	cap.rings = 1
+	var m := _part(parent, cap, pos, top)
+	m.rotation = Vector3(0.35, yaw, 0.12)
+	m.scale = Vector3(1.0, 1.0, 0.72)
+	var gills := CylinderMesh.new()
+	gills.top_radius = radius * 0.97
+	gills.bottom_radius = radius * 0.5
+	gills.height = radius * 0.2
+	gills.radial_segments = 9
+	gills.rings = 1
+	var g := MeshInstance3D.new()
+	g.mesh = gills
+	g.material_override = under
+	g.position.y = -radius * 0.2
+	m.add_child(g)
+
+
+## Leaves lying over a part of the body like tiles, tips down. `front` is how
+## much of the face side is covered: 1 all round, 0 the back half only.
+func _mantle(into: Array, center: Vector3, radii: Vector3, count: int, front: float, rng: RandomNumberGenerator) -> void:
+	for i in count:
+		var n := Vector3(rng.randfn(0.1, 0.8), rng.randfn(0.15, 0.6), rng.randfn(0.25, 0.8)).normalized()
+		if n.z < -0.2 and rng.randf() > front:
+			n.z = -n.z
+		var out := (n / radii).normalized()
+		var down := (Vector3.DOWN + Vector3(rng.randf_range(-0.6, 0.6), 0.0, rng.randf_range(-0.3, 0.3))).normalized()
+		var y := (down - out * down.dot(out)).normalized()
+		var s := rng.randf_range(0.055, 0.1)
+		var b := Basis(y.cross(out).normalized(), y, out) * Basis(Vector3.RIGHT, rng.randf_range(-0.7, 0.05))
+		into.append([Transform3D(b.scaled_local(Vector3(s, s, 1.0)), center + n * radii * rng.randf_range(0.96, 1.15)), _leaf_tint(rng), 0.3, rng.randf() * TAU])
+
+
+## A creeper hanging off it: leaves down a line that swings when it moves.
+func _trail(into: Array, top: Vector3, length: float, rng: RandomNumberGenerator) -> void:
+	var phase := rng.randf() * TAU
+	var drift := Vector3(rng.randf_range(-0.12, 0.12), 0.0, rng.randf_range(-0.05, 0.12))
+	var steps := int(length / 0.055)
+	for i in steps:
+		var t := float(i) / float(steps)
+		var p := top + Vector3.DOWN * length * t + drift * t * t
+		var s := rng.randf_range(0.045, 0.08) * (1.0 - t * 0.35)
+		var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, PI + rng.randf_range(-0.9, 0.9))
+		into.append([Transform3D(b.scaled_local(Vector3(s, s, 1.0)), p), _leaf_tint(rng), 0.3 + t * 0.9, phase])
+
+
+func _leaf_tint(rng: RandomNumberGenerator) -> Color:
+	var g := rng.randf_range(0.035, 0.095)
+	if rng.randf() < 0.2:
+		return Color(g * 1.5, g, g * 0.4)
+	return Color(g * rng.randf_range(0.45, 0.7), g, g * rng.randf_range(0.2, 0.4))
+
+
+func _cloud(parent: Node3D, leaves: Array) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1, 1)
+	quad.center_offset = Vector3(0, 0.5, 0)
+	mm.mesh = quad
+	mm.instance_count = leaves.size()
+	for i in leaves.size():
+		mm.set_instance_transform(i, leaves[i][0])
+		mm.set_instance_color(i, leaves[i][1])
+		mm.set_instance_custom_data(i, Color([2.0, 3.0, 6.0, 2.0, 5.0][i % 5], leaves[i][2], leaves[i][3], 0.0))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = Mats.get_mat(&"leaf")
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
 
 
 func _ball(radius: float, height: float) -> SphereMesh:
@@ -764,6 +958,17 @@ func _ball(radius: float, height: float) -> SphereMesh:
 	m.radial_segments = 14
 	m.rings = 7
 	return m
+
+
+## A limb segment that thins toward the far joint.
+func _taper(top: float, bottom: float, length: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = top
+	c.bottom_radius = bottom
+	c.height = length
+	c.radial_segments = 9
+	c.rings = 2
+	return c
 
 
 func _capsule(radius: float, height: float) -> CapsuleMesh:

@@ -517,6 +517,88 @@ def outside_loop():
     return out
 
 
+# ---------------------------------------------------------------- loose things
+
+def tin():
+    """An empty can knocked over on tile: thin, bright, with a short rattle."""
+    n = N(0.55)
+    out = np.zeros(n)
+    for at, g in ((0.0, 1.0), (0.11, 0.55), (0.19, 0.35), (0.25, 0.2)):
+        f = rng.uniform(1700, 2300)
+        ping = click(f, 0.09, bright=0.9)
+        ping2 = click(f * 2.76, 0.05, bright=0.3)
+        place(out, ping, at, gain=g)
+        place(out, ping2, at, gain=g * 0.5)
+    place(out, shaped_noise(0.3, 2500, 9000) * decay(N(0.3), 0.04), 0.0, gain=0.5)
+    return attack(out, 0.0008)
+
+
+def clink():
+    """Glass against tile, not breaking."""
+    n = N(0.5)
+    out = np.zeros(n)
+    for at, g in ((0.0, 1.0), (0.14, 0.4), (0.22, 0.22)):
+        f = rng.uniform(3100, 3900)
+        place(out, click(f, 0.16, bright=0.5), at, gain=g)
+        place(out, click(f * 1.52, 0.1, bright=0.2), at, gain=g * 0.4)
+    return attack(out, 0.0008)
+
+
+def knock():
+    """Furniture bumped: a hollow wooden knock."""
+    n = N(0.3)
+    t = secs(n)
+    body = (np.sin(2 * np.pi * 140 * t) + 0.7 * np.sin(2 * np.pi * 265 * t) + 0.3 * np.sin(2 * np.pi * 610 * t)) * decay(n, 0.07)
+    tap = shaped_noise(0.3, 300, 3200) * decay(n, 0.02)
+    return attack(body + tap * 0.8, 0.001)
+
+
+def scrape():
+    """Chair legs dragged a hand's width across tile."""
+    n = N(0.5)
+    grit = shaped_noise(0.5, 500, 5200, slope=4.0)
+    chatter = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 46.0 * secs(n) + smooth_random(n, 7.0) * 2.0))
+    tone = norm(resonator(grit * chatter, 780, 5.0), 1.0)
+    env = release(attack(np.ones(n), 0.03), 0.2)
+    return (grit * chatter * 0.4 + tone * 0.8) * env
+
+
+# ---------------------------------------------------------------- the building
+
+def settle():
+    """The building shifting: a slow timber groan, then a tick or two."""
+    seconds = 2.8
+    n = N(seconds)
+    src, _ = stick_slip(seconds, 7, 26, 0.5)
+    wob = smooth_random(n, 0.5)
+    groan = resonator(src, 190 * (1.0 + 0.1 * wob), 9.0) + resonator(src, 420 * (1.0 + 0.14 * wob), 12.0) * 0.5
+    env = np.sin(np.pi * np.clip(secs(n) / 2.0, 0.0, 1.0)) ** 2
+    out = norm(groan, 1.0) * env
+    for at in (2.05, 2.3):
+        place(out, click(rng.uniform(900, 1400), 0.03, bright=1.2), at + rng.uniform(0.0, 0.2), gain=0.35)
+    return out
+
+
+def gust():
+    """Wind finding its way through the building."""
+    sr = 22050
+    seconds = 5.0
+    n = N(seconds, sr)
+    swell = np.sin(np.pi * secs(n, sr) / seconds) ** 2 * (0.7 + 0.3 * smooth_random(n, 0.8, sr))
+    low = shaped_noise(seconds, 90, 520, sr, slope=2.0)
+    whistle = norm(resonator(shaped_noise(seconds, 400, 2400, sr), 760 * (1.0 + 0.2 * smooth_random(n, 0.4, sr)), 9.0, sr), 1.0)
+    return (low + whistle * 0.35) * swell
+
+
+def rustle():
+    """Something small moving through dry leaves."""
+    n = N(0.9)
+    crinkle = shaped_noise(0.9, 1800, 11000, slope=3.0)
+    grains = np.abs(smooth_random(n, 38.0)) ** 2.2
+    env = np.sin(np.pi * secs(n) / 0.9) ** 1.5
+    return crinkle * grains * env
+
+
 CLIPS = [
     ("step_tile", step_tile, SR), ("step_leaves", step_leaves, SR), ("step_glass", step_glass, SR),
     ("step_water", step_water, SR), ("hunter_step", hunter_step, SR),
@@ -528,6 +610,8 @@ CLIPS = [
     ("whoosh", whoosh, SR), ("caught", caught, SR), ("drip", drip, SR),
     ("room_tone_loop", room_tone_loop, 22050), ("outside_loop", outside_loop, 32000),
     ("glass_smash", glass_smash, SR), ("clunk", clunk, SR), ("paper", paper, SR),
+    ("tin", tin, SR), ("clink", clink, SR), ("knock", knock, SR), ("scrape", scrape, SR),
+    ("settle", settle, SR), ("gust", gust, 22050), ("rustle", rustle, SR),
 ]
 
 

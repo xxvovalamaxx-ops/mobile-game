@@ -12,6 +12,7 @@ const CLIPS: Array[StringName] = [
 	&"hum_loop", &"nails_loop", &"breath_loop", &"shriek", &"stun",
 	&"heartbeat", &"flashlight_click", &"pickup", &"whoosh", &"caught",
 	&"drip", &"room_tone_loop", &"outside_loop", &"glass_smash", &"clunk", &"paper",
+	&"tin", &"clink", &"knock", &"scrape", &"settle", &"gust", &"rustle",
 ]
 
 var _streams: Dictionary = {}

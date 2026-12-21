@@ -61,7 +61,7 @@ const DB := {
 	&"note_kitchen": {
 		"name": "Card pinned by the door", "material": &"paper", "tags": [&"readable", &"flammable"],
 		"shape": &"paper", "color": Color(0.6, 0.58, 0.48), "value": 0,
-		"text": "HOUSE RULES\n\nQuiet hours are all hours now.\nShoes off inside.\nHum so we know it is you.",
+		"text": "HOUSE RULES\n\nQuiet hours are all hours now.\nShoes off inside.\nHum so we know it is you.\nLeave the bottles where they stand.",
 	},
 	&"polaroid": {
 		"name": "Photograph", "material": &"paper", "tags": [&"readable", &"flammable", &"rare"],

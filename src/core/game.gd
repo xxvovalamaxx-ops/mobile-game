@@ -25,6 +25,7 @@ var look_sensitivity := 1.0
 var hold_still_enabled := true
 var haptics_enabled := true
 var render_scale := 1.0
+var brightness := 1.0
 
 ## True when the touch HUD drives the game (phones, or desktop with `-- --touch`).
 var touch_ui := false
@@ -109,6 +110,7 @@ func load_settings() -> void:
 	hold_still_enabled = cfg.get_value("controls", "hold_still", hold_still_enabled)
 	haptics_enabled = cfg.get_value("controls", "haptics", haptics_enabled)
 	render_scale = cfg.get_value("video", "render_scale", render_scale)
+	brightness = cfg.get_value("video", "brightness", brightness)
 
 
 func save_settings() -> void:
@@ -117,5 +119,6 @@ func save_settings() -> void:
 	cfg.set_value("controls", "hold_still", hold_still_enabled)
 	cfg.set_value("controls", "haptics", haptics_enabled)
 	cfg.set_value("video", "render_scale", render_scale)
+	cfg.set_value("video", "brightness", brightness)
 	cfg.save(SETTINGS_PATH)
 	settings_changed.emit()

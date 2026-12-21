@@ -228,6 +228,9 @@ func _build_pause() -> void:
 	_slider(box, "Look sensitivity", 0.4, 2.4, Game.look_sensitivity, func(v: float) -> void:
 		Game.look_sensitivity = v
 		Game.save_settings())
+	_slider(box, "Brightness (for a bright room or a dim screen)", 0.7, 1.8, Game.brightness, func(v: float) -> void:
+		Game.brightness = v
+		Game.save_settings())
 	_slider(box, "Picture sharpness (lower runs faster)", 0.5, 1.0, Game.render_scale, func(v: float) -> void:
 		Game.render_scale = v
 		Game.save_settings())

@@ -3,7 +3,7 @@ extends Node3D
 ## and owns the two endings of a run: thrown out, or out alive.
 
 const OUTSIDE_AMBIENT := 0.9
-const INSIDE_AMBIENT := 0.05
+const INSIDE_AMBIENT := 0.085
 const WAKE_SPOT := Vector3(4.5, 0.05, 16.3)
 
 var building: Building
@@ -56,6 +56,19 @@ func _ready() -> void:
 	add_child(director)
 	Game.director = director
 
+	# The camera itself: dark corners and grain, under the interface.
+	var lens := CanvasLayer.new()
+	lens.name = "Lens"
+	lens.layer = 0
+	add_child(lens)
+	var film := ColorRect.new()
+	film.set_anchors_preset(Control.PRESET_FULL_RECT)
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var film_mat := ShaderMaterial.new()
+	film_mat.shader = preload("res://src/shaders/lens.gdshader")
+	film.material = film_mat
+	lens.add_child(film)
+
 	var ui := CanvasLayer.new()
 	ui.name = "UI"
 	add_child(ui)
@@ -89,6 +102,7 @@ func _ready() -> void:
 
 func _apply_settings() -> void:
 	get_viewport().scaling_3d_scale = clampf(Game.render_scale, 0.5, 1.0)
+	_env.tonemap_exposure = clampf(Game.brightness, 0.6, 2.0)
 
 
 func _ambience(clip: StringName, bus: StringName, db: float) -> AudioStreamPlayer:
@@ -130,6 +144,14 @@ func _build_environment() -> void:
 	_env.fog_density = 0.012
 	_env.fog_sky_affect = 0.25
 	_env.fog_sun_scatter = 0.0
+	# Bloom around anything brighter than the room: the gaps in the boards,
+	# the torch on wet tile.
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.55
+	_env.glow_strength = 0.95
+	_env.glow_bloom = 0.02
+	_env.glow_hdr_threshold = 1.1
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.adjustment_enabled = true
 	_env.adjustment_contrast = 1.06
 	_env.adjustment_saturation = 0.92

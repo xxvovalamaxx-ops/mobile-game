@@ -6,7 +6,7 @@ extends CharacterBody3D
 ## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
-const MASK := 1 | (1 << 6)                              # world + body-only blockers
+const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
 const REACH := 2.4
 const EYE_STAND := 1.62
@@ -14,6 +14,7 @@ const EYE_CROUCH := 0.95
 const HEIGHT_STAND := 1.75
 const HEIGHT_CROUCH := 1.1
 const FLINCH_THRESHOLD := 0.55                          # rad/s of phone rotation
+const TORCH_YAW := 0.0                                  # turns the torch model lens-forward
 
 var move_input := Vector2.ZERO      # x strafe, y forward, length 0..1
 var crouching := false
@@ -44,6 +45,8 @@ var _mouse_travel := 0.0
 var _mouse_grab := false
 var _mouse_tap := false
 var _shake := 0.0
+var _feet: Area3D
+var _want_velocity := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -59,6 +62,19 @@ func _ready() -> void:
 	_col.position.y = HEIGHT_STAND * 0.5
 	add_child(_col)
 
+	# Feet: small loose things are kicked, not walked into.
+	_feet = Area3D.new()
+	_feet.collision_layer = 0
+	_feet.collision_mask = Loose.SMALL
+	var feet_shape := CollisionShape3D.new()
+	var feet_cyl := CylinderShape3D.new()
+	feet_cyl.radius = 0.33
+	feet_cyl.height = 0.5
+	feet_shape.shape = feet_cyl
+	feet_shape.position.y = 0.25
+	_feet.add_child(feet_shape)
+	add_child(_feet)
+
 	_head = Node3D.new()
 	_head.position.y = EYE_STAND
 	add_child(_head)
@@ -73,31 +89,11 @@ func _ready() -> void:
 	_rig = Node3D.new()
 	_rig.position = Vector3(0.27, -0.25, -0.42)
 	cam.add_child(_rig)
-	var torch_mat := Mats.flat(Color(0.05, 0.05, 0.055), 0.42, 0.65)
-	var body := MeshInstance3D.new()
-	var body_mesh := CylinderMesh.new()
-	body_mesh.top_radius = 0.019
-	body_mesh.bottom_radius = 0.019
-	body_mesh.height = 0.2
-	body_mesh.radial_segments = 12
-	body.mesh = body_mesh
-	body.rotation.x = PI * 0.5
-	body.position.z = 0.04
-	body.material_override = torch_mat
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rig.add_child(body)
-	var head_mesh := CylinderMesh.new()
-	head_mesh.top_radius = 0.031
-	head_mesh.bottom_radius = 0.021
-	head_mesh.height = 0.055
-	head_mesh.radial_segments = 14
-	var lamp := MeshInstance3D.new()
-	lamp.mesh = head_mesh
-	lamp.rotation.x = -PI * 0.5
-	lamp.position.z = -0.085
-	lamp.material_override = torch_mat
-	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rig.add_child(lamp)
+	var torch := Props.build("small_plastic_torch", "", 0.0, false)
+	var torch_size := Props.size_of(torch)
+	torch.position = Vector3(0.0, -torch_size.y * 0.5, -0.015)
+	torch.rotation.y = TORCH_YAW
+	_rig.add_child(torch)
 	# The gloved hand holding it, and a sleeve running off-screen.
 	var glove := Mats.flat(Color(0.075, 0.07, 0.065), 0.9)
 	var fist := MeshInstance3D.new()
@@ -139,13 +135,14 @@ func _ready() -> void:
 	_light.position.z = -0.13
 	_light.spot_range = 19.0
 	_light.spot_angle = 40.0
-	_light.spot_angle_attenuation = 2.2
+	_light.spot_angle_attenuation = 0.9
 	_light.spot_attenuation = 0.85
-	_light.light_energy = 11.0
+	_light.light_energy = 13.0
 	_light.light_color = Color(1.0, 0.94, 0.82)
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.06
 	_light.shadow_blur = 1.2
+	_light.light_projector = load("res://assets/textures/cookie/torch_cookie.png")
 	_rig.add_child(_light)
 	_spill = SpotLight3D.new()
 	_spill.position.z = -0.13
@@ -275,7 +272,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= 14.0 * delta
 	var before := global_position
+	_want_velocity = Vector3(velocity.x, 0.0, velocity.z)
 	move_and_slide()
+	_touch_loose()
 	var moved := global_position - before
 	moved.y = 0.0
 	_footsteps(moved.length())
@@ -289,6 +288,20 @@ func _physics_process(delta: float) -> void:
 	if grabbed != null:
 		if not is_instance_valid(grabbed) or grabbed.grab_point_world().distance_to(head_position()) > REACH + 0.9:
 			release_grab()
+
+
+## Chairs get shoved along, tins and bottles get kicked. Both are heard.
+func _touch_loose() -> void:
+	if _want_velocity.length() < 0.2:
+		return
+	for i in get_slide_collision_count():
+		var l := get_slide_collision(i).get_collider() as Loose
+		if l != null:
+			l.shove(_want_velocity, true)
+	for body in _feet.get_overlapping_bodies():
+		var l := body as Loose
+		if l != null:
+			l.shove(_want_velocity * 1.15, true)
 
 
 func _footsteps(distance: float) -> void:
@@ -324,6 +337,7 @@ func _footsteps(distance: float) -> void:
 		&"water":
 			loud += 5.0
 			clip = &"step_water"
+			Game.building.ripple_at(global_position, clampf(hspeed / 2.0, 0.5, 1.4))
 	loud = maxf(loud, 1.0)
 	Sfx.play(clip, lerpf(-27.0, -3.0, clampf(loud / 45.0, 0.0, 1.0)), Sfx.rpitch(1.0, 0.1))
 	NoiseBus.emit_noise(global_position + Vector3.UP * 0.1, loud, &"step", self, true)
@@ -392,7 +406,7 @@ func pick(screen_pos: Vector2, fuzz: float = 0.0) -> Dictionary:
 		if hit.is_empty():
 			continue
 		var node := hit.collider as Node3D
-		if node is Draggable or node is Pickup:
+		if node is Draggable or node is Pickup or (node is Loose and (node as Loose).item_id != &""):
 			return {"node": node, "point": hit.position}
 	return {}
 
@@ -472,6 +486,8 @@ func tap(screen_pos: Vector2) -> void:
 		node = focus
 	if node is Pickup:
 		_collect(node as Pickup)
+	elif node is Loose:
+		_collect_loose(node as Loose)
 	elif node is Draggable:
 		var d := node as Draggable
 		if d.locked and d.begin_grab(d.handle_world(), d.key_item != &"" and has_item(d.key_item)):
@@ -509,6 +525,20 @@ func _collect(p: Pickup) -> void:
 	Game.say(Items.display_name(p.item_id))
 	Game.vibrate(10, 0.25)
 	p.queue_free()
+	focus = null
+
+
+## A loose thing that is also loot (the bottles stood in doorways).
+func _collect_loose(l: Loose) -> void:
+	if inventory.size() >= capacity():
+		Game.say("No room" if has_pack else "No pack - hands full")
+		return
+	inventory.append(l.item_id)
+	Sfx.play(&"pickup", -6.0, Sfx.rpitch())
+	NoiseBus.emit_noise(l.global_position, 3.0, &"pickup", self, true)
+	Game.say(Items.display_name(l.item_id))
+	Game.vibrate(10, 0.25)
+	l.queue_free()
 	focus = null
 
 

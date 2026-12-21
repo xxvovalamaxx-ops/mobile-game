@@ -31,6 +31,8 @@ var max_loudness := 55.0
 var stiction := 0.0         # finger travel needed before a stuck door breaks free
 var pop_loudness := 0.0     # one-off noise at breakaway, scaled by how hard you pulled
 var auto_close := 0.0       # rad/s: swings shut by itself when released
+var coast := 0.85           # how much of a push it keeps once let go (0: stops dead)
+var friction := 2.6         # units/s^2 it loses while swinging free
 var locked := false
 var key_item: StringName = &""
 var loop_clip: StringName = &"creak_loop"
@@ -53,6 +55,9 @@ var _stick_time := 0.0
 var _free := false
 var _noise_timer := 0.0
 var _close_speed := 0.0
+var _vel := 0.0             # signed speed of the last push, units/s
+var _coasting := false
+var _player_until := -1.0   # the player counts as the cause until this time
 var _ai_target := 0.0
 var _ai_rate := 0.0
 var _loop: AudioStreamPlayer3D
@@ -107,12 +112,27 @@ func begin_grab(world_point: Vector3, has_key: bool) -> bool:
 	_grab_local = to_local(world_point)
 	_pending = 0.0
 	_close_speed = 0.0
+	_vel = 0.0
+	_coasting = false
 	return true
 
 
+## Letting go does not stop it: a door shoved hard keeps swinging until it
+## runs out of push or hits something.
 func end_grab() -> void:
 	held = false
 	_pending = 0.0
+	_player_until = Game.now() + 3.0
+	if coast > 0.0 and _free and absf(_vel) > quiet_speed * 0.4:
+		_vel = clampf(_vel * coast, -loud_speed * 1.3, loud_speed * 1.3)
+		_coasting = true
+	else:
+		_vel = 0.0
+
+
+## True while it is moving because of something the player did.
+func player_driven() -> bool:
+	return held or Game.now() < _player_until
 
 
 func grab_point_world() -> Vector3:
@@ -159,6 +179,8 @@ func ai_open(seconds: float = 1.6) -> void:
 	if mode != Mode.HINGE or locked:
 		return
 	ai_busy = true
+	_coasting = false
+	_vel = 0.0
 	_ai_target = max_value * 0.8 if absf(max_value) > absf(min_value) else min_value * 0.8
 	_ai_rate = absf(_ai_target - value) / maxf(seconds, 0.1)
 
@@ -168,6 +190,8 @@ func force_closed() -> void:
 	_speed = 0.0
 	_pending = 0.0
 	_close_speed = 0.0
+	_vel = 0.0
+	_coasting = false
 	ai_busy = false
 	_apply()
 
@@ -176,6 +200,7 @@ func _physics_process(delta: float) -> void:
 	var old := value
 	var target := value
 	var driven := false
+	var stop_speed := 0.0
 
 	if ai_busy:
 		target = move_toward(value, _ai_target, _ai_rate * delta)
@@ -201,6 +226,17 @@ func _physics_process(delta: float) -> void:
 		elif absf(step) < 0.0001:
 			_stick_time = 0.0
 		target = clampf(value + step, min_value, max_value)
+		_vel = lerpf(_vel, (target - value) / delta, 0.4)
+		driven = true
+	elif _coasting:
+		_vel = move_toward(_vel, 0.0, friction * delta)
+		target = value + _vel * delta
+		if target >= max_value or target <= min_value:
+			target = clampf(target, min_value, max_value)
+			stop_speed = absf(_vel)
+			_vel = 0.0
+		if absf(_vel) < 0.03:
+			_coasting = false
 		driven = true
 	elif auto_close > 0.0 and absf(value) > 0.001:
 		_close_speed = minf(_close_speed + auto_close * delta * 1.5, auto_close)
@@ -214,6 +250,8 @@ func _physics_process(delta: float) -> void:
 		if mode == Mode.HINGE and _blocked(target):
 			target = value
 			_close_speed = 0.0
+			_vel = 0.0
+			_coasting = false
 		else:
 			# Hitting the stop hard is its own noise.
 			if held and (target == max_value or target == min_value) and target != 0.0:
@@ -225,10 +263,24 @@ func _physics_process(delta: float) -> void:
 				_on_shut(absf(target - value) / delta)
 			value = target
 			_apply()
+			if stop_speed > 0.0:
+				_hit_stop(stop_speed)
 
 	var inst := absf(value - old) / delta
 	_speed = lerpf(_speed, inst, clampf(delta * 14.0, 0.0, 1.0))
 	_update_sound(delta)
+
+
+## It swung free into the frame or the wall behind it.
+func _hit_stop(speed: float) -> void:
+	if is_zero_approx(value):
+		_on_shut(speed)
+		return
+	var t := clampf(inverse_lerp(quiet_speed, loud_speed, speed), 0.0, 1.0)
+	if t <= 0.0:
+		return
+	Sfx.play_at(&"thud", handle_world(), lerpf(-18.0, -2.0, t), Sfx.rpitch(1.1))
+	NoiseBus.emit_noise(handle_world(), lerpf(min_loudness, max_loudness * 0.9, t), &"slam", self, player_driven())
 
 
 func _on_shut(speed: float) -> void:
@@ -237,7 +289,7 @@ func _on_shut(speed: float) -> void:
 		Sfx.play_at(&"thud", handle_world(), lerpf(-20.0, 0.0, t), Sfx.rpitch(0.95))
 	else:
 		Sfx.play_at(&"latch", handle_world(), lerpf(-22.0, -4.0, t), Sfx.rpitch(0.9))
-	NoiseBus.emit_noise(handle_world(), lerpf(4.0, max_loudness * 0.8, t), &"shut", self, held)
+	NoiseBus.emit_noise(handle_world(), lerpf(4.0, max_loudness * 0.8, t), &"shut", self, held or _coasting)
 
 
 func _update_sound(delta: float) -> void:
@@ -258,7 +310,7 @@ func _update_sound(delta: float) -> void:
 	if _speed > quiet_speed and _noise_timer <= 0.0 and not ai_busy:
 		_noise_timer = 0.2
 		var k := clampf(inverse_lerp(quiet_speed, loud_speed, _speed), 0.0, 1.0)
-		NoiseBus.emit_noise(handle_world(), lerpf(min_loudness, max_loudness, k), &"creak", self, held)
+		NoiseBus.emit_noise(handle_world(), lerpf(min_loudness, max_loudness, k), &"creak", self, held or _coasting)
 
 
 func _apply() -> void:

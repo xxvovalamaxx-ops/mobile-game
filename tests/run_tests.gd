@@ -412,6 +412,119 @@ func _run() -> void:
 	check(smash_pos.x > 6.0, "well away from the thrower", str(smash_pos))
 	check(b.surface_at(smash_pos) == &"glass", "leaving broken glass to step on")
 
+	print("\n== a building that answers back")
+	# A door let go mid-swing keeps going, and takes the bottles behind it along.
+	var bottles: Array[Loose] = []
+	for l in b.loose:
+		# Wherever the earlier checks left them: the hunter has been through this door.
+		if is_instance_valid(l) and l.material == &"glass" and g.room_at(l.global_position) == &"kitchen":
+			bottles.append(l)
+	check(bottles.size() == 2, "two bottles stand behind the kitchen door", str(bottles.size()))
+	var stand := [Vector3(11.9, 0.149, 8.56), Vector3(11.78, 0.149, 8.9)]
+	kd.force_closed()
+	for i in bottles.size():
+		bottles[i].linear_velocity = Vector3.ZERO
+		bottles[i].angular_velocity = Vector3.ZERO
+		bottles[i].global_transform = Transform3D(Basis.IDENTITY, stand[i])
+		bottles[i].hits = 0
+	player.place(Vector3(11.5, 0.05, 6.9), PI)
+	await sim(1.0)
+	heard.clear()
+	var swing := -1.0 if absf(kd.min_value) > absf(kd.max_value) else 1.0
+	kd.begin_grab(kd.handle_world(), false)
+	for i in 9:
+		kd.request(swing * 0.05)
+		await frames(1)
+	kd.end_grab()
+	var let_go := absf(kd.value)
+	await sim(1.2)
+	check(absf(kd.value) > let_go + 0.15, "a door let go mid-swing keeps swinging", "%.2f -> %.2f rad" % [let_go, absf(kd.value)])
+	var knocked := 0
+	for i in bottles.size():
+		if bottles[i].hits > 0 or bottles[i].global_position.distance_to(stand[i]) > 0.08:
+			knocked += 1
+	check(knocked > 0, "and knocks over what was stood behind it", "%d of %d" % [knocked, bottles.size()])
+	var blamed := false
+	for ev in heard:
+		if ev.source is Loose and ev.by_player:
+			blamed = true
+	check(blamed, "which counts as the player's noise")
+
+	# Walking into a row of bottles.
+	var row: Loose = null
+	for l in b.loose:
+		if is_instance_valid(l) and l.material == &"glass" and l.global_position.distance_to(Vector3(13.1, 0.15, 4.26)) < 0.2:
+			row = l
+	check(row != null, "a row of bottles stands in the storeroom")
+	if row != null:
+		var was := row.global_position
+		player.place(Vector3(13.1, 0.05, 3.5), PI)
+		await frames(10)
+		heard.clear()
+		Game.touch_ui = true
+		for i in 70:
+			main.hud._stick_vec = Vector2(0, -0.9)
+			await frames(1)
+		main.hud._stick_vec = Vector2.ZERO
+		Game.touch_ui = false
+		await sim(1.0)
+		check(row.global_position.distance_to(was) > 0.1, "walking through them kicks them over", "%.2f m" % row.global_position.distance_to(was))
+		check(loudest_heard(&"impact") > 10.0, "and that is heard", "%.0f" % loudest_heard(&"impact"))
+
+	# The hunter does not step round furniture, and its own clatter is not news to it.
+	var chair: Loose = null
+	for l in b.loose:
+		if is_instance_valid(l) and not l.small and g.room_at(l.global_position) == &"lobby" and absf(l.global_transform.basis.y.y) > 0.9:
+			chair = l
+			break
+	check(chair != null, "there is a chair in the lobby")
+	if chair != null:
+		var chair_was := chair.global_position
+		hunter.global_position = chair_was + Vector3(-0.3, 0.0, 0.0)
+		hunter.global_position.y = 0.02
+		await frames(4)
+		heard.clear()
+		for i in 20:
+			hunter.velocity = Vector3(1.6, 0.0, 0.0)
+			hunter._shove_loose()
+			await frames(1)
+		await sim(1.0)
+		check(chair.global_position.distance_to(chair_was) > 0.15, "the hunter knocks a chair out of its way", "%.2f m" % chair.global_position.distance_to(chair_was))
+		var own := 0
+		for ev in heard:
+			if ev.source == chair:
+				own += 1
+		check(own == 0, "without that counting as a noise to hunt", str(own))
+		hunter.velocity = Vector3.ZERO
+
+	# Only what can be seen is drawn.
+	kd.force_closed()
+	player.place(Vector3(4.5, 0.05, 11.0), 0.0)
+	await frames(6)
+	check(not (b._zones[&"kitchen"] as Node3D).visible, "the kitchen is not drawn behind its shut door")
+	check(not (b._zones[&"outside"] as Node3D).visible, "the street is not drawn from inside")
+	check((b._zones[&"corridor"] as Node3D).visible, "the corridor is, from the lobby")
+	player.place(Vector3(12.5, 0.05, 11.0), 0.0)
+	await frames(6)
+	check((b._zones[&"kitchen"] as Node3D).visible, "the kitchen is drawn when you stand in it")
+
+	# The phone renderer lights a surface with at most eight spots.
+	var worst := 0
+	var worst_room := ""
+	for id: StringName in g.rooms:
+		var n := 2      # the torch and its spill
+		for light in b.find_children("*", "SpotLight3D", true, false):
+			var sl := light as SpotLight3D
+			for box: AABB in (g.rooms[id] as RoomGraph.Room).boxes:
+				var nearest := sl.global_position.clamp(box.position, box.end)
+				if nearest.distance_to(sl.global_position) <= sl.spot_range:
+					n += 1
+					break
+		if n > worst:
+			worst = n
+			worst_room = String(id)
+	check(worst <= 8, "no room is reached by more than eight spotlights", "%d in %s" % [worst, worst_room])
+
 	main.overlays.open_pause()
 	await frames(3)
 	check(get_tree().paused, "pause menu pauses")
