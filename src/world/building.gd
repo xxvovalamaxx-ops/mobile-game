@@ -27,6 +27,9 @@ const SUN_LAYERS := 3   # render layers 1+2: lit by the sun as well
 const SKY_ENERGY := 5.5
 const MOVING_LAYER := 4 # render layer for whatever can be pushed around
 const PLANT_LAYER := 8  # indoor plants: they sway, so only the torch may shadow them
+const LEAST_LIGHT := 0.006  # what the eye still makes out where no daylight reaches
+const DAY_GAIN := 1.0       # how bright the baked daylight is shown
+const DOOR_GAIN := 1.0      # and what comes in through the front door
 
 ## Which rooms each zone's contents can be seen from. Anything else is not
 ## drawn: there is no occlusion culling on a phone, and a mesh only takes
@@ -84,6 +87,14 @@ var _ambient_cd := 14.0
 var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
 
+# Baked daylight (src/world/baked_light.gd). Every box of the shell is noted as
+# it is built, so its faces can be matched to their patch of the lightmap.
+var for_baking := false               # the exporter wants the bare building, no light at all
+var baked: BakedLight                 # null: no bake for this layout, live lamps instead
+var shell: Array[Dictionary] = []     # { mesh: MeshInstance3D, a: Vector3, b: Vector3, room_mat: bool }
+var window_spots: Array[Dictionary] = []   # what the path tracer needs to know about each window
+var _open_frames := 90                # draw every room at first, while the reflection captures are taken
+
 
 func assemble() -> void:
 	_rng.seed = 20261221
@@ -98,6 +109,12 @@ func assemble() -> void:
 	_build_store()
 	_build_upstairs()
 	_build_outside()
+	if not for_baking:
+		baked = BakedLight.load_for(shell_layout())
+	if baked != null:
+		baked.publish()
+		_dress_shell()
+	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
 	_build_lights()
 	_flush_trims()
 	_flush_plants()
@@ -108,11 +125,14 @@ func assemble() -> void:
 func _physics_process(delta: float) -> void:
 	_dust_cooldown -= delta
 	_clock += delta
-	if _door_light != null and entry_door != null:
-		_door_light.light_energy = 2.6 * entry_door.open_fraction()
+	var ajar := entry_door.open_fraction() if entry_door != null else 0.0
+	if _door_light != null:
+		_door_light.light_energy = 2.6 * ajar
 		_door_light.visible = _door_light.light_energy > 0.02
 	# Clouds crossing the sun: every patch of daylight breathes together.
-	var cloud := 0.8 + 0.2 * sin(_clock * 0.13) * sin(_clock * 0.041 + 1.3) + 0.06 * sin(_clock * 0.9)
+	var cloud := 0.8 + 0.2 * sin(_clock * 0.13) * sin(_clock * 0.041 + 1.3) + 0.03 * sin(_clock * 0.9)
+	if baked != null:
+		BakedLight.set_levels(DAY_GAIN * cloud, DOOR_GAIN * ajar, LEAST_LIGHT, true)
 	for entry: Array in _day_lights:
 		(entry[0] as Light3D).light_energy = float(entry[1]) * cloud
 	_update_drips(delta)
@@ -171,6 +191,9 @@ func _box(a: Vector3, b: Vector3, mat: StringName, solid: bool = true, layers: i
 	mi.material_override = Mats.get_mat(mat)
 	mi.layers = layers
 	_seed(mi)
+	var sm := mi.material_override as ShaderMaterial
+	if solid and (sm.shader == Mats.WALL or sm.shader == Mats.FLOOR) and mat != &"ground":
+		shell.append({"mesh": mi, "a": a.min(b), "b": a.max(b), "facade": layers != 1})
 	if not solid:
 		mi.position = center
 		add_child(mi)
@@ -189,6 +212,89 @@ func _box(a: Vector3, b: Vector3, mat: StringName, solid: bool = true, layers: i
 		body.add_to_group(&"nav")
 	add_child(body)
 	return body
+
+
+# ---------------------------------------------------------------- baked light
+
+const SIDES := [[Vector3.RIGHT, Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.BACK, Vector3.UP], [Vector3.UP, Vector3.RIGHT, Vector3.BACK],
+	[Vector3.DOWN, Vector3.RIGHT, Vector3.BACK], [Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP]]
+
+
+## A number that changes whenever a wall, floor or window moves.
+func shell_layout() -> int:
+	var h := 17
+	for s: Dictionary in shell:
+		h = hash([h, ((s.a as Vector3) * 1000.0).round(), ((s.b as Vector3) * 1000.0).round(), s.facade])
+	for w: Dictionary in window_spots:
+		h = hash([h, ((w.center as Vector3) * 1000.0).round(), ((w.size as Vector2) * 1000.0).round(), w.power])
+	return h
+
+
+## The six faces of every shell box, always in the same order.
+func shell_faces() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s: Dictionary in shell:
+		var lo: Vector3 = s.a
+		var size: Vector3 = s.b - s.a
+		for side: Array in SIDES:
+			var n: Vector3 = side[0]
+			var corner := lo + size * n.max(Vector3.ZERO)
+			out.append({"corner": corner, "u": size * (side[1] as Vector3), "v": size * (side[2] as Vector3), "normal": n,
+				"material": (s.mesh as MeshInstance3D).material_override, "facade": s.facade})
+	return out
+
+
+## The draw zone that owns what can be seen of a room.
+func zone_of(room: StringName) -> StringName:
+	return &"upper" if room == &"upper_hall" else room
+
+
+## Swap the shell's boxes for only the faces somebody can see, joined per room
+## and material, each knowing its patch of the lightmap.
+func _dress_shell() -> void:
+	var tools: Dictionary = {}
+	var faces := shell_faces()
+	var texel := 1.0 / float(baked.atlas.get_width())
+	for i in faces.size():
+		var f: Dictionary = faces[i]
+		var chart := baked.charts[i]
+		if f.facade or chart.z <= 0.0:
+			continue
+		var key := [StringName(baked.zones[i]), f.material]
+		if not tools.has(key):
+			var fresh := SurfaceTool.new()
+			fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tools[key] = fresh
+		var st: SurfaceTool = tools[key]
+		var n: Vector3 = f.normal
+		# Corners sit on texel centres, so neighbouring faces agree at the seam.
+		var from := (Vector2(chart.x, chart.y) + Vector2(0.5, 0.5)) * texel
+		var span := Vector2(chart.z - 1.0, chart.w - 1.0) * texel
+		var flip := (f.u as Vector3).cross(f.v).dot(n) > 0.0
+		for c: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
+				else [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]):
+			st.set_normal(n)
+			st.set_uv2(from + span * c)
+			st.add_vertex(f.corner + f.u * c.x + f.v * c.y)
+	for key: Array in tools:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.material_override = key[1]
+		_zone = key[0]
+		_put(mi)
+	for s: Dictionary in shell:
+		if not s.facade:
+			(s.mesh as MeshInstance3D).queue_free()
+	# The building's bulk, for the shadow it throws on the yard.
+	var bulk := MeshInstance3D.new()
+	var block := BoxMesh.new()
+	block.size = Vector3(16.0, 6.4, 13.9)
+	bulk.mesh = block
+	bulk.position = Vector3(8.0, 3.2, 7.0)
+	bulk.layers = 2
+	bulk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_zone = &"outside"
+	_put(bulk)
 
 
 ## A box that is only ever looked at: a board, a bar, a batten. All the trim
@@ -673,7 +779,8 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 		var face := side.cross(up).normalized()
 		shaft.transform = Transform3D(Basis(side, up, face), center + normal * 0.06 + dir * length * 0.5)
 		_put(shaft)
-	if light_energy > 0.0:
+	window_spots.append({"center": center, "normal": normal, "size": Vector2(width, height), "dir": dir, "power": light_energy, "color": Color(0.86, 0.94, 0.86)})
+	if light_energy > 0.0 and baked == null and not for_baking:
 		var lamp := SpotLight3D.new()
 		lamp.position = center + normal * 0.1
 		lamp.basis = Basis.looking_at(dir, Vector3.UP)
@@ -1328,6 +1435,23 @@ func _build_outside() -> void:
 
 
 func _build_lights() -> void:
+	if for_baking:
+		return
+	if baked == null:
+		_build_lamps()
+	# One reflection capture per room, so wet floors mirror their own windows.
+	_probe(Vector3(4.5, 3.1, 11.0), Vector3(9.0, 6.4, 6.0))       # lobby
+	_probe(Vector3(8.0, 1.5, 6.75), Vector3(16.0, 3.1, 2.6))      # corridor
+	_probe(Vector3(3.0, 1.5, 2.75), Vector3(6.0, 3.1, 5.5))       # exam
+	_probe(Vector3(12.5, 1.5, 11.0), Vector3(7.0, 3.1, 6.0))      # kitchen
+	_probe(Vector3(13.0, 1.5, 2.75), Vector3(6.0, 3.1, 5.5))      # store
+	_probe(Vector3(8.0, 3.1, 2.75), Vector3(4.0, 6.3, 5.5))       # stairs
+	_probe(Vector3(8.0, 4.7, 6.75), Vector3(16.0, 3.0, 2.6))      # upper hall
+	_probe(Vector3(3.0, 4.7, 2.75), Vector3(6.0, 3.0, 5.5))       # ward
+
+
+## Live stand-ins for daylight, for a layout that has not been baked yet.
+func _build_lamps() -> void:
 	# Daylight falling through the skylight.
 	var sky := SpotLight3D.new()
 	sky.position = Vector3(4.5, TOP + 0.6, 11.25)
@@ -1362,15 +1486,6 @@ func _build_lights() -> void:
 		crack.shadow_enabled = false
 		add_child(crack)
 		_day_lights.append([crack, crack.light_energy])
-	# One reflection capture per room, so wet floors mirror their own windows.
-	_probe(Vector3(4.5, 3.1, 11.0), Vector3(9.0, 6.4, 6.0))       # lobby
-	_probe(Vector3(8.0, 1.5, 6.75), Vector3(16.0, 3.1, 2.6))      # corridor
-	_probe(Vector3(3.0, 1.5, 2.75), Vector3(6.0, 3.1, 5.5))       # exam
-	_probe(Vector3(12.5, 1.5, 11.0), Vector3(7.0, 3.1, 6.0))      # kitchen
-	_probe(Vector3(13.0, 1.5, 2.75), Vector3(6.0, 3.1, 5.5))      # store
-	_probe(Vector3(8.0, 3.1, 2.75), Vector3(4.0, 6.3, 5.5))       # stairs
-	_probe(Vector3(8.0, 4.7, 6.75), Vector3(16.0, 3.0, 2.6))      # upper hall
-	_probe(Vector3(3.0, 4.7, 2.75), Vector3(6.0, 3.0, 5.5))       # ward
 
 
 func _probe(center: Vector3, size: Vector3) -> void:
@@ -1403,6 +1518,9 @@ func _put(node: Node) -> void:
 ## and the rooms behind shut doors are hidden from the corridor.
 func _update_zones() -> void:
 	if Game.player == null or not is_instance_valid(Game.player):
+		return
+	if _open_frames > 0:
+		_open_frames -= 1
 		return
 	var room := graph.room_at(Game.player.global_position)
 	var inside := room != &"outside"

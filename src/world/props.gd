@@ -27,7 +27,6 @@ const LOD_BIAS := {"old_bed_frame": 0.22, "wheelchair_01": 0.35, "covered_car": 
 const LOD_BIAS_DEFAULT := 0.7
 
 static var _parts: Dictionary = {}    # model -> Array of { name, mesh, xform, aabb }
-static var _aged: Dictionary = {}     # material -> its dusty copy
 static var _light: Dictionary = {}    # [mesh, keep] -> the same mesh with fewer triangles
 
 
@@ -108,15 +107,7 @@ static func size_of(node: Node3D) -> Vector3:
 
 static func _age(mat: Material, tint: Color) -> Material:
 	var base := mat as BaseMaterial3D
-	if base == null or tint == Color(1, 1, 1):
-		return mat
-	var key := [mat, tint]
-	if not _aged.has(key):
-		var copy := base.duplicate() as BaseMaterial3D
-		copy.albedo_color = base.albedo_color * tint
-		copy.emission_enabled = false
-		_aged[key] = copy
-	return _aged[key]
+	return mat if base == null else Mats.model(base, tint)
 
 
 ## One plant variant as a mesh plus the transform that puts the middle of its

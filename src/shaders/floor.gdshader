@@ -4,6 +4,7 @@ shader_type spatial;
 // and rings spreading where the roof drips.
 
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/shell_light.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -19,6 +20,7 @@ uniform float moss_amount = 0.5;
 uniform float wet_amount = 0.6;
 uniform float litter_amount = 0.5;
 uniform float base_roughness = 1.0;
+uniform bool indoors = true;         // false: the yard, lit by the sun
 // x0, z0, x1, z1 of the room: dirt gathers along its edges.
 uniform vec4 room_rect = vec4(-1000.0, -1000.0, 1000.0, 1000.0);
 uniform vec4 puddles[4];   // x, z, radius x, radius z (radius 0 = unused)
@@ -89,7 +91,8 @@ void fragment() {
 	vec3 m = normal_from_rg(nrg, mix(1.0, 0.1, pool));
 	m.xy += ring * 0.6 * max(pool, 0.25);
 	m = normalize(m);
-	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(t * m.x + b * m.y + n * m.z));
+	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 
 	float contact = mix(0.5, 1.0, smoothstep(0.0, 0.55, edge));
 	ALBEDO = col * mix(1.0, 0.42, wet) * contact;
@@ -97,4 +100,5 @@ void fragment() {
 	AO = arm.r * contact;
 	AO_LIGHT_AFFECT = 0.5;
 	SPECULAR = mix(0.45, 0.75, pool);
+	IRRADIANCE = indoors ? shell_light_at(UV2, n, bumped) : vec4(0.0);
 }

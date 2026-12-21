@@ -2,6 +2,8 @@ shader_type spatial;
 // Wood, rusted metal, cloth, bark: two colours mixed by noise, optional grain
 // and rust. Object-space projection so moving props do not swim.
 
+#include "res://src/shaders/baked.gdshaderinc"
+
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color_a : source_color = vec3(0.3, 0.22, 0.14);
 uniform vec3 color_b : source_color = vec3(0.18, 0.13, 0.09);
@@ -15,10 +17,12 @@ instance uniform float seed = 0.0;
 
 varying vec3 opos;
 varying vec3 onrm;
+varying vec3 wpos;
 
 void vertex() {
 	opos = VERTEX;
 	onrm = NORMAL;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -35,4 +39,5 @@ void fragment() {
 	ROUGHNESS = mix(roughness, 0.95, r);
 	METALLIC = metallic * (1.0 - r);
 	SPECULAR = 0.4;
+	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

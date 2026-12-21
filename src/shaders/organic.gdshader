@@ -4,6 +4,7 @@ shader_type spatial;
 // moss settling on whatever faces up.
 
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/baked.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap;
@@ -20,10 +21,12 @@ instance uniform float seed = 0.0;
 varying vec3 opos;
 varying vec3 onrm;
 varying float up;
+varying vec3 wpos;
 
 void vertex() {
 	opos = VERTEX + vec3(seed * 0.31, seed * 0.17, seed * 0.53);
 	onrm = NORMAL;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 }
 
@@ -50,4 +53,5 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = roughness;
 	SPECULAR = 0.3;
+	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

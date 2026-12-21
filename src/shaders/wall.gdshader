@@ -6,6 +6,7 @@ shader_type spatial;
 // that gathers where wall meets floor.
 
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/shell_light.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D base_albedo : source_color, repeat_enable, filter_linear_mipmap;
@@ -22,6 +23,7 @@ uniform float peel = 0.5;            // how much of the wall has lost its skin
 uniform float damp = 0.6;
 uniform float storey_height = 3.2;
 uniform float normal_strength = 1.0;
+uniform bool indoors = true;         // false: the street side, lit by the sun
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -88,10 +90,12 @@ void fragment() {
 	col = mix(col, texture(moss_albedo, tuv * 2.1).rgb * 0.45, algae * 0.8);
 
 	vec3 m = normal_from_rg(nrg, normal_strength);
-	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(t * m.x + b * m.y + n * m.z));
+	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col * shade;
 	ROUGHNESS = mix(rough, 0.4, wet * 0.6);
 	AO = arm.r * shade;
 	AO_LIGHT_AFFECT = 0.55;
 	SPECULAR = 0.4;
+	IRRADIANCE = indoors ? shell_light_at(UV2, n, bumped) : vec4(0.0);
 }

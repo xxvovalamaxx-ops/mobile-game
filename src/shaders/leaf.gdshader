@@ -6,6 +6,8 @@ render_mode cull_disabled, world_vertex_coords;
 // w = for a stem, how far its upper end swings.
 // No BACKLIGHT here: in the mobile renderer it turns leaves black under spotlights.
 
+#include "res://src/shaders/baked.gdshaderinc"
+
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform float roughness = 0.6;
 uniform float wind = 0.05;
@@ -13,6 +15,7 @@ uniform float wind = 0.05;
 varying vec3 tint;
 varying float cell;
 varying vec2 leaf_uv;
+varying vec4 daylight;
 
 void vertex() {
 	tint = COLOR.rgb;
@@ -29,6 +32,9 @@ void vertex() {
 		flutter = vec2(0.0);
 	}
 	VERTEX.xz += (swing + flutter) * wind;
+	// A leaf is thin: take the light on both its faces.
+	vec3 wn = normalize(NORMAL);
+	daylight = mix(air_light_at(VERTEX, wn), air_light_at(VERTEX, -wn), 0.4);
 	if (cell >= 0.0) {
 		UV = (vec2(mod(cell, 4.0), floor(cell / 4.0)) + UV) * vec2(0.25, 0.5);
 	}
@@ -54,6 +60,7 @@ void fragment() {
 	}
 	ROUGHNESS = roughness;
 	SPECULAR = 0.3;
+	IRRADIANCE = daylight;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}

@@ -14,12 +14,15 @@ const GENERIC := preload("res://src/shaders/generic.gdshader")
 const LEAF := preload("res://src/shaders/leaf.gdshader")
 const SHAFT := preload("res://src/shaders/shaft.gdshader")
 const DAYLIGHT := preload("res://src/shaders/daylight.gdshader")
+const FLAT := preload("res://src/shaders/flat.gdshader")
+const MODEL := preload("res://src/shaders/model.gdshader")
 
 const TEX := "res://assets/textures/%s/%s_%s.jpg"
 
 static var _noise: NoiseTexture2D
 static var _cache: Dictionary = {}
 static var _plants: Array = []      # [ShaderMaterial, base sway]
+static var _two_sided: Shader
 
 
 static func noise() -> NoiseTexture2D:
@@ -110,7 +113,7 @@ static func get_mat(id: StringName) -> Material:
 		&"ceiling":
 			m = _wall("grey_plaster_02", {"tint": Color(0.62, 0.64, 0.6), "dado": 0.0, "damp": 0.9, "tex_size": 3.0})
 		&"facade":
-			m = _wall("worn_mossy_plasterwall", {"tint": Color(0.85, 0.87, 0.8), "dado": 0.0, "damp": 1.0, "storey_height": 100.0, "tex_size": 3.2})
+			m = _wall("worn_mossy_plasterwall", {"tint": Color(0.85, 0.87, 0.8), "dado": 0.0, "damp": 1.0, "storey_height": 100.0, "tex_size": 3.2, "indoors": false})
 		&"floor":
 			m = _floor("worn_tile_floor", {"tint": Color(0.9, 0.92, 0.88), "tex_size": 2.4, "wet_amount": 0.6, "moss_amount": 0.45, "litter_amount": 0.42})
 		&"floor_kitchen":
@@ -119,7 +122,7 @@ static func get_mat(id: StringName) -> Material:
 			m = _floor("old_wood_floor", {"tint": Color(0.85, 0.82, 0.76), "tex_size": 2.2, "wet_amount": 0.2, "moss_amount": 0.55, "litter_amount": 0.4})
 		&"ground":
 			m = _floor("mud_forest", {"tint": Color(0.8, 0.82, 0.74), "tex_size": 3.0, "wet_amount": 0.2, "moss_amount": 0.75, "litter_amount": 0.75,
-				"litter_tint": Color(0.75, 0.72, 0.6)})
+				"litter_tint": Color(0.75, 0.72, 0.6), "indoors": false})
 		&"wood":
 			m = _prop("weathered_brown_planks", {"tint": Color(0.62, 0.56, 0.5), "tex_size": 1.3})
 		&"wood_pale":
@@ -199,15 +202,9 @@ static func get_mat(id: StringName) -> Material:
 			wd.metallic = 0.3
 			m = wd
 		&"black":
-			var b := StandardMaterial3D.new()
-			b.albedo_color = Color(0.03, 0.03, 0.03)
-			b.roughness = 0.6
-			m = b
+			m = flat(Color(0.03, 0.03, 0.03), 0.6)
 		&"paper":
-			var p := StandardMaterial3D.new()
-			p.albedo_color = Color(0.66, 0.62, 0.5)
-			p.roughness = 0.95
-			m = p
+			m = flat(Color(0.66, 0.62, 0.5), 0.95)
 		_:
 			m = flat(Color(1, 0, 1))
 	_cache[id] = m
@@ -236,13 +233,47 @@ static func set_wind(amount: float) -> void:
 		(entry[0] as ShaderMaterial).set_shader_parameter("sway", float(entry[1]) * (1.0 + amount * 2.2))
 
 
-static func flat(color: Color, roughness: float = 0.7, metallic: float = 0.0) -> StandardMaterial3D:
+static func flat(color: Color, roughness: float = 0.7, metallic: float = 0.0) -> ShaderMaterial:
 	var key := "flat_%s_%.2f_%.2f" % [color.to_html(), roughness, metallic]
 	if _cache.has(key):
 		return _cache[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = roughness
-	m.metallic = metallic
+	var m := ShaderMaterial.new()
+	m.shader = FLAT
+	m.set_shader_parameter(&"color", color)
+	m.set_shader_parameter(&"roughness", roughness)
+	m.set_shader_parameter(&"metallic", metallic)
+	_cache[key] = m
+	return m
+
+
+## A scanned model's own material, dusted with `tint` and able to take baked
+## light. Real transparency (a television's glass) keeps the engine's material.
+static func model(from: BaseMaterial3D, tint: Color) -> Material:
+	var key := "model_%d_%s" % [from.get_instance_id(), tint.to_html()]
+	if _cache.has(key):
+		return _cache[key]
+	if from.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+		var clear := from.duplicate() as BaseMaterial3D
+		clear.albedo_color = from.albedo_color * tint
+		clear.emission_enabled = false
+		_cache[key] = clear
+		return clear
+	var m := ShaderMaterial.new()
+	m.shader = MODEL
+	if from.cull_mode == BaseMaterial3D.CULL_DISABLED:
+		if _two_sided == null:
+			_two_sided = Shader.new()
+			_two_sided.code = MODEL.code.replace("render_mode cull_back;", "render_mode cull_disabled;")
+		m.shader = _two_sided
+	m.set_shader_parameter(&"albedo_tex", from.albedo_texture)
+	m.set_shader_parameter(&"tint", from.albedo_color * tint)
+	if from.normal_enabled and from.normal_texture != null:
+		m.set_shader_parameter(&"normal_tex", from.normal_texture)
+	if from.roughness_texture != null:
+		m.set_shader_parameter(&"arm_tex", from.roughness_texture)
+	m.set_shader_parameter(&"roughness", from.roughness)
+	m.set_shader_parameter(&"metallic", from.metallic)
+	if from.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		m.set_shader_parameter(&"cutout", 0.5)
 	_cache[key] = m
 	return m

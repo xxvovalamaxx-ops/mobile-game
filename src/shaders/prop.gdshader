@@ -3,6 +3,7 @@ shader_type spatial;
 // boards, the fridge. Projected in object space so moving parts do not swim.
 
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/baked.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap;
@@ -19,9 +20,11 @@ instance uniform float seed = 0.0;
 
 varying vec3 opos;
 varying vec3 onrm;
+varying vec3 wpos;
 
 void vertex() {
 	opos = VERTEX;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	onrm = NORMAL;
 }
 
@@ -49,4 +52,5 @@ void fragment() {
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.5;
 	SPECULAR = 0.4;
+	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

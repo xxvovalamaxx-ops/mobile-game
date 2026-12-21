@@ -58,3 +58,34 @@ textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
 mesh_lod/lod_change/threshold_pixels=3.0
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[shader_globals]
+
+air_light={
+"type": "sampler3D",
+"value": ""
+}
+air_origin={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+air_size={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+air_cells={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+shell_light={
+"type": "sampler2D",
+"value": ""
+}
+shell_lean={
+"type": "sampler2D",
+"value": ""
+}
+light_levels={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}

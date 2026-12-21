@@ -34,6 +34,7 @@ Slow is quiet. Fast is loud.
 - `assets` - CC0 textures and models from Poly Haven ([credits](assets/CREDITS.md)); nothing generated
 - `tools/fetch_assets.py` - downloads that exact asset set again; `tools/gen_audio.py` and
   `tools/gen_cookie.py` regenerate the placeholder sounds and the torch beam (Python + numpy)
+- `tools/bake` - path-traces the daylight into a lightmap (unfinished, see its README)
 - `tests` - an automated playthrough, a screenshot tool and a model viewer
 
 ## Checks
