@@ -1,0 +1,121 @@
+extends Node
+## Global run state, settings and cross-system signals (autoload "Game").
+
+signal toast(text: String)
+signal note_opened(title: String, body: String)
+signal caught(count: int)
+signal escaped(summary: Dictionary)
+signal settings_changed
+
+enum State { INTRO, PLAYING, CAUGHT, ESCAPED }
+
+const SETTINGS_PATH := "user://settings.cfg"
+
+var state: int = State.INTRO
+var player: Player
+var hunter: Hunter
+var building: Building
+var graph: RoomGraph
+var director: Director
+
+var rng := RandomNumberGenerator.new()
+
+# Settings (saved to user://settings.cfg).
+var look_sensitivity := 1.0
+var hold_still_enabled := true
+var haptics_enabled := true
+var render_scale := 1.0
+
+## True when the touch HUD drives the game (phones, or desktop with `-- --touch`).
+var touch_ui := false
+var show_debug := false
+
+# Run state.
+var tension := 0.0          # 0..1, written by the hunter, read by heartbeat and HUD
+var catches := 0
+var time_inside := 0.0
+var loudest := 0.0
+var notes_read: Array[String] = []
+
+var _clock := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	rng.randomize()
+	render_scale = 0.8 if is_mobile() else 1.0
+	var args := OS.get_cmdline_user_args()
+	touch_ui = is_mobile() or args.has("--touch")
+	show_debug = args.has("--debug-hud")
+	if touch_ui and not is_mobile():
+		Input.emulate_touch_from_mouse = true
+	load_settings()
+
+
+func is_mobile() -> bool:
+	return OS.has_feature("mobile")
+
+
+## Game time in seconds. Stops while paused, so nothing in the world ages
+## while a menu is open.
+func now() -> float:
+	return _clock
+
+
+## Wall-clock time for UI gestures, which must keep working while paused.
+func ui_now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func _physics_process(delta: float) -> void:
+	if not get_tree().paused:
+		_clock += delta
+
+
+func reset_run() -> void:
+	state = State.INTRO
+	tension = 0.0
+	catches = 0
+	time_inside = 0.0
+	loudest = 0.0
+	notes_read.clear()
+	NoiseBus.player_level = 0.0
+	NoiseBus.last_player_noise_time = -100.0
+	player = null
+	hunter = null
+	building = null
+	graph = null
+	director = null
+
+
+func playing() -> bool:
+	return state == State.PLAYING
+
+
+func say(text: String) -> void:
+	toast.emit(text)
+
+
+func vibrate(ms: int, amplitude: float = -1.0) -> void:
+	if haptics_enabled and is_mobile():
+		Input.vibrate_handheld(ms, amplitude)
+
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	look_sensitivity = cfg.get_value("controls", "look_sensitivity", look_sensitivity)
+	hold_still_enabled = cfg.get_value("controls", "hold_still", hold_still_enabled)
+	haptics_enabled = cfg.get_value("controls", "haptics", haptics_enabled)
+	render_scale = cfg.get_value("video", "render_scale", render_scale)
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("controls", "look_sensitivity", look_sensitivity)
+	cfg.set_value("controls", "hold_still", hold_still_enabled)
+	cfg.set_value("controls", "haptics", haptics_enabled)
+	cfg.set_value("video", "render_scale", render_scale)
+	cfg.save(SETTINGS_PATH)
+	settings_changed.emit()

@@ -1,0 +1,84 @@
+# AFTERWARD - design record
+
+Working title. This file is the source of truth for decisions. Short on purpose.
+
+## The hook
+1,000 years after everything stopped, you walk into ONE overgrown building and get shivers.
+No scripted scares: a living thing that hears, objects that make noise, and your own thumbs.
+
+## Locked (do not re-litigate)
+- Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
+- Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
+- No raw AI-generated meshes or textures in the shipped game.
+- HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
+- Solo first, then async friend layer, then optional live co-op.
+- No forced ads, timers, energy or pay-to-win.
+
+## First playable: Building #1 ("District Clinic 4")
+Pass/fail: chills with headphones inside 5 minutes, or nothing else gets built.
+
+| Floor | Rooms |
+|---|---|
+| Ground | Lobby (double height, broken skylight), corridor, exam room, kitchen (the fridge), locked storeroom, stairwell |
+| Upper | Hall with a balcony over the lobby, ward (its nest) |
+
+### The first 60 seconds
+- You start on the street. The first gesture is pushing the front door. No tutorial text.
+- The door shuts behind you: daylight and birdsong are cut off.
+- It starts dormant upstairs. Staged beat: it wakes after ~26 s and is heard pacing overhead
+  (hum, footsteps, dust falling from the ceiling) before it ever comes down.
+- Forcing the front door wakes it straight away. The game never says so.
+
+## Rules of the world
+**Noise** is a number 0-100 that travels through doorways and (weakly) through walls and floors.
+
+| Sound | Loudness |
+|---|---|
+| Crouched step / slow step / walk / run | 6 / 12 / 20 / 38 |
+| Door eased / door forced | 0 / up to 55 |
+| Fridge seal eased / yanked | ~16 / 72 |
+| Bottle smashing | 85 |
+| Flinching (phone moved) | 9-30 |
+
+Glass underfoot is louder, dead leaves quieter, water slightly louder. Shut doors muffle.
+
+**Thumbs.** Doors, drawers and the fridge follow your finger. Speed is volume: slow is silent,
+fast screams. The fridge is rusted shut and has to break loose first.
+
+**Hold still.** The gyroscope reads flinches as breath noise. It only matters when it is close.
+Switch in the pause menu. No microphone.
+
+**Silent twins.** Everything important is also felt or seen: heartbeat haptics, ceiling dust.
+
+## Hunter #1: one of "the ones who stayed"
+Blind descendants of the people who never left. Not a zombie; the word is not used.
+- **Senses:** hearing only. The torch is safe. It walks to where a sound WAS, and guesses wrong
+  when the sound was faint.
+- **Tell:** it hums while it wanders. The hum stopping is the warning.
+- **States:** dormant, wander, listen, investigate, hunt, search, stunned.
+- **Genes:** hearing, persistence, territorial, speed, door patience (later hunters recombine these).
+- **Cannot be killed.** Counterplay: throw something elsewhere, shut doors, stay still, or smash
+  glass right next to it (stunned 4 s, then it hunts harder for 22 s).
+- **Caught = thrown out, not dead.** It keeps your pack: left where you fell the first time, in the
+  stairwell the second, in its nest after that. Keys stay in your pocket.
+- It opens doors itself, slowly.
+
+**Director (light touch).** Chooses which ROOM it drifts to when idle. Never your exact spot,
+never your own room, and it backs off after a scare so tension comes in waves.
+
+## Things
+Every prop has a material, tags and a state; rules read those, not item names
+(anything `fragile` + `glass` shatters loudly, bottle or jar).
+A run ends when you walk away carrying something worth having.
+
+## Decided by Claude while building (open to change)
+- **Pillar 2, looting:** no inventory screen. A pack holds 12 things, bare hands hold 3.
+  Value comes from what is rare and sealed, not from stats.
+- **Pillar 4, safehouse:** what you carry out is the progression. The safehouse is built from it;
+  friends see what you brought back, not a leaderboard. Not in this build.
+- **Pillar 5, mystery:** told only through objects (three readable things in this build).
+  Nothing explains the fall. The staff of this clinic chose to stay; that is all you learn.
+
+## Not real yet
+- All art is greybox built in code. All audio is synthesized placeholder.
+- No save, no safehouse, one building, one hunter.

@@ -1,0 +1,308 @@
+extends Node3D
+## Building #1: the first playable. Builds the world, wires the pieces together
+## and owns the two endings of a run: thrown out, or out alive.
+
+const OUTSIDE_AMBIENT := 0.9
+const INSIDE_AMBIENT := 0.05
+const WAKE_SPOT := Vector3(4.5, 0.05, 16.3)
+
+var building: Building
+var player: Player
+var hunter: Hunter
+var director: Director
+var hud: Hud
+var overlays: Overlays
+
+var _env: Environment
+var _sun: DirectionalLight3D
+var _fill: DirectionalLight3D
+var _room_tone: AudioStreamPlayer
+var _outside_amb: AudioStreamPlayer
+var _inside_mix := 0.0          # 0 on the street, 1 once the building has closed around you
+var _been_inside := false
+var _loudest_kind: StringName = &""
+var _loudest := 0.0
+var _hint_time := 0.0
+var _hint_shown := false
+
+
+func _ready() -> void:
+	get_tree().paused = false
+	Game.reset_run()
+	_build_environment()
+
+	building = Building.new()
+	building.name = "Building"
+	add_child(building)
+	building.assemble()
+	Game.building = building
+	Game.graph = building.graph
+
+	player = Player.new()
+	player.name = "Player"
+	add_child(player)
+	player.place(building.spawn_pos, building.spawn_yaw)
+	Game.player = player
+
+	hunter = Hunter.new()
+	hunter.name = "Hunter"
+	add_child(hunter)
+	hunter.global_position = building.nest_pos
+	hunter.rotation.y = 2.2
+	Game.hunter = hunter
+
+	director = Director.new()
+	director.name = "Director"
+	add_child(director)
+	Game.director = director
+
+	var ui := CanvasLayer.new()
+	ui.name = "UI"
+	add_child(ui)
+	hud = Hud.new()
+	hud.name = "Hud"
+	hud.player = player
+	ui.add_child(hud)
+	overlays = Overlays.new()
+	overlays.name = "Overlays"
+	overlays.hud = hud
+	ui.add_child(overlays)
+
+	_outside_amb = _ambience(&"outside_loop", &"Outside", -4.0)
+	_room_tone = _ambience(&"room_tone_loop", &"Body", -60.0)
+
+	Game.caught.connect(_on_caught)
+	Game.settings_changed.connect(_apply_settings)
+	NoiseBus.noise_emitted.connect(_on_noise)
+	overlays.intro_finished.connect(_on_intro_finished)
+	overlays.restart_requested.connect(_restart)
+	overlays.continue_requested.connect(_on_continue)
+	_apply_settings()
+	_update_mix(1.0)
+
+	if OS.get_cmdline_user_args().has("--skip-intro"):
+		overlays.fade_to(0.0, 0.1)
+		_on_intro_finished()
+	else:
+		overlays.play_intro()
+
+
+func _apply_settings() -> void:
+	get_viewport().scaling_3d_scale = clampf(Game.render_scale, 0.5, 1.0)
+
+
+func _ambience(clip: StringName, bus: StringName, db: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = Sfx.stream(clip)
+	p.bus = bus
+	p.volume_db = db
+	add_child(p)
+	if p.stream != null:
+		p.play()
+	return p
+
+
+# ------------------------------------------------------------ look of the world
+
+func _build_environment() -> void:
+	_env = Environment.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.4, 0.48, 0.48)
+	sky_mat.sky_horizon_color = Color(0.6, 0.66, 0.6)
+	sky_mat.ground_horizon_color = Color(0.3, 0.36, 0.28)
+	sky_mat.ground_bottom_color = Color(0.1, 0.13, 0.09)
+	sky_mat.sun_angle_max = 0.0
+	sky_mat.sky_curve = 0.2
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	_env.sky = sky
+	_env.background_mode = Environment.BG_SKY
+	# Flat colour ambient that we dim by hand at the threshold. No sky light
+	# leaking into sealed rooms, no reflection probes to pay for.
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.62, 0.72, 0.68)
+	_env.ambient_light_energy = OUTSIDE_AMBIENT
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_white = 5.0
+	_env.fog_enabled = true
+	_env.fog_light_color = Color(0.62, 0.68, 0.62)
+	_env.fog_density = 0.012
+	_env.fog_sky_affect = 0.25
+	_env.fog_sun_scatter = 0.0
+	_env.adjustment_enabled = true
+	_env.adjustment_contrast = 1.06
+	_env.adjustment_saturation = 0.92
+	var we := WorldEnvironment.new()
+	we.environment = _env
+	add_child(we)
+
+	# The sun and its fill only touch the street side (render layer 2), so no
+	# daylight ever leaks through a wall. Inside, the only shadow is your torch.
+	_sun = DirectionalLight3D.new()
+	_sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(148.0), 0.0)
+	_sun.light_color = Color(1.0, 0.95, 0.84)
+	_sun.light_energy = 1.25
+	_sun.light_cull_mask = 2
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 42.0
+	_sun.shadow_bias = 0.06
+	add_child(_sun)
+	_fill = DirectionalLight3D.new()
+	_fill.rotation = Vector3(deg_to_rad(-30.0), deg_to_rad(-40.0), 0.0)
+	_fill.light_color = Color(0.6, 0.72, 0.78)
+	_fill.light_energy = 0.3
+	_fill.light_cull_mask = 2
+	_fill.shadow_enabled = false
+	add_child(_fill)
+
+
+## The building closes around you: light, fog and the sound of the street all
+## fall away over the first few steps past the door.
+func _update_mix(delta: float) -> void:
+	var p := player.global_position
+	var target := 0.0
+	if building.graph.is_inside(p):
+		target = clampf((14.3 - p.z) / 1.6, 0.0, 1.0)
+	_inside_mix = move_toward(_inside_mix, target, delta * 0.8)
+	var m := smoothstep(0.0, 1.0, _inside_mix)
+	var door := building.entry_door.open_fraction() if building.entry_door != null else 0.0
+	_env.ambient_light_energy = lerpf(OUTSIDE_AMBIENT, INSIDE_AMBIENT, m)
+	_env.fog_light_color = Color(0.62, 0.68, 0.62).lerp(Color(0.012, 0.018, 0.016), m)
+	_env.fog_density = lerpf(0.012, 0.05, m)
+	_env.fog_sky_affect = lerpf(0.25, 0.0, m)
+	# The street is only drawn (and shadowed) while it can be seen.
+	var street_visible := m < 0.98 or door > 0.01
+	_sun.visible = street_visible
+	_fill.visible = street_visible
+	Sfx.set_outside_mix(m, door)
+	_room_tone.volume_db = lerpf(-60.0, -15.0, m)
+
+
+# ------------------------------------------------------------ run flow
+
+func _on_intro_finished() -> void:
+	Game.state = Game.State.PLAYING
+	player.input_locked = false
+
+
+func _process(delta: float) -> void:
+	_update_mix(delta)
+	if not Game.playing():
+		return
+	var p := player.global_position
+	var inside := building.graph.is_inside(p)
+	if inside:
+		_been_inside = true
+	elif _been_inside and p.z > building.exit_line_z:
+		_been_inside = false
+		if _loot().size() > 0:
+			_escape()
+	# One nudge, once, if they stand at the door for a long while without trying it.
+	if not _hint_shown and not _been_inside:
+		_hint_time += delta
+		if building.entry_door.open_fraction() > 0.05:
+			_hint_shown = true
+		elif _hint_time > 22.0:
+			_hint_shown = true
+			Game.say("Touch the door. Push." if Game.touch_ui else "Hold the mouse on the door. Push.")
+
+
+func _on_noise(ev: Dictionary) -> void:
+	if ev.by_player and Game.playing() and ev.loudness > _loudest:
+		_loudest = ev.loudness
+		_loudest_kind = ev.kind
+
+
+func _loot() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id in player.inventory:
+		if int(Items.def(id).get("value", 0)) > 0 and not Items.has_tag(id, &"pocket"):
+			out.append(id)
+	return out
+
+
+func _loudest_label() -> String:
+	match _loudest_kind:
+		&"smash":
+			return "breaking glass"
+		&"pop":
+			return "the fridge door"
+		&"slam", &"shut":
+			return "a door, shut hard"
+		&"creak":
+			return "a hinge, pulled too fast"
+		&"impact":
+			return "something thrown"
+		&"rattle":
+			return "a locked handle"
+		&"step":
+			return "running" if _loudest > 30.0 else "your own footsteps"
+		&"breath":
+			return "your own breathing"
+	return "almost nothing" if _loudest < 8.0 else "a small sound"
+
+
+func _escape() -> void:
+	Game.state = Game.State.ESCAPED
+	player.input_locked = true
+	player.release_grab()
+	var summary := {
+		"time": Game.time_inside,
+		"loudest_label": _loudest_label(),
+		"catches": Game.catches,
+		"items": _loot(),
+		"notes": Game.notes_read.size(),
+	}
+	Game.escaped.emit(summary)
+	overlays.show_summary(summary)
+
+
+func _on_continue() -> void:
+	Game.state = Game.State.PLAYING
+	player.input_locked = false
+
+
+func _restart() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+## It does not kill. It puts you out, shuts the door, and keeps what you carried.
+func _on_caught(count: int) -> void:
+	if Game.state != Game.State.PLAYING:
+		return
+	Game.state = Game.State.CAUGHT
+	Game.catches = count
+	player.input_locked = true
+	player.release_grab()
+	player.shake(1.0)
+	Sfx.play(&"caught", 0.0)
+	Game.vibrate(450, 1.0)
+	overlays.fade_to(1.0, 0.22)
+	var caught_at := player.global_position
+	await get_tree().create_timer(1.9, false).timeout
+	var had_pack := player.has_pack
+	var lost := player.take_pack()
+	if had_pack:
+		var pack := Pickup.create_pack(lost)
+		building.add_child(pack)
+		pack.global_position = building.pack_spot(count, Vector3(caught_at.x, caught_at.y + 0.02, caught_at.z))
+	building.entry_door.force_closed()
+	player.place(WAKE_SPOT, 0.0)
+	if player.flashlight_on:
+		player._set_flashlight(false, true)
+	hunter.after_catch()
+	director.on_caught()
+	_been_inside = false
+	_inside_mix = 0.0
+	Sfx.play(&"thud", -4.0, 0.7)
+	await get_tree().create_timer(1.3, false).timeout
+	overlays.fade_to(0.0, 2.6)
+	Game.state = Game.State.PLAYING
+	player.input_locked = false
+	if had_pack:
+		Game.say("It kept your pack.")
+	elif count >= 3:
+		Game.say("It knows you now.")

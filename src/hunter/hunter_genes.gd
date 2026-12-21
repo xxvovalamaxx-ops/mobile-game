@@ -1,0 +1,22 @@
+class_name HunterGenes
+extends Resource
+## Behaviour genes. A creature is one of a few base bodies plus these numbers,
+## so new variants are data, not new code.
+
+@export var hearing := 1.0          ## >1 hears quieter things
+@export var persistence := 1.0      ## how long it keeps searching
+@export var territorial := 0.6      ## 0 roams anywhere .. 1 keeps close to its nest
+@export var speed := 1.0
+@export var light_reaction := 0.0   ## -1 flees light, 0 blind, +1 drawn to light
+@export var ambusher := 0.0         ## chance to go still and wait instead of searching
+@export var door_patience := 2.0    ## seconds it takes to work a closed door open
+
+
+## Hunter #1: blind, hunts by sound alone, keeps to its building.
+static func sound_hunter() -> HunterGenes:
+	var g := HunterGenes.new()
+	g.hearing = 1.0
+	g.persistence = 1.0
+	g.territorial = 0.6
+	g.light_reaction = 0.0
+	return g

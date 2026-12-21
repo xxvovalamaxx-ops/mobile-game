@@ -1,0 +1,596 @@
+class_name Player
+extends CharacterBody3D
+## First-person body: walking, crouching, flashlight, the thumb-drag hand,
+## looting, throwing, and the "hold still" breath sensing.
+##
+## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
+## On desktop the same actions are driven by keyboard and mouse for testing.
+
+const MASK := 1 | (1 << 6)                              # world + body-only blockers
+const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
+const REACH := 2.4
+const EYE_STAND := 1.62
+const EYE_CROUCH := 0.95
+const HEIGHT_STAND := 1.75
+const HEIGHT_CROUCH := 1.1
+const FLINCH_THRESHOLD := 0.55                          # rad/s of phone rotation
+
+var move_input := Vector2.ZERO      # x strafe, y forward, length 0..1
+var crouching := false
+var flashlight_on := false
+var input_locked := true
+var inventory: Array[StringName] = []
+var has_pack := true
+var grabbed: Draggable
+var focus: Node3D                   # the Draggable or Pickup under the reticle
+var focus_point := Vector3.ZERO
+var cam: Camera3D
+
+var _head: Node3D
+var _rig: Node3D
+var _rig_basis := Basis.IDENTITY
+var _light: SpotLight3D
+var _spill: SpotLight3D
+var _col: CollisionShape3D
+var _capsule: CapsuleShape3D
+var _pitch := 0.0
+var _eye := EYE_STAND
+var _step_dist := 0.0
+var _bob := 0.0
+var _focus_timer := 0.0
+var _breath_cd := 0.0
+var _motion := 0.0
+var _mouse_travel := 0.0
+var _mouse_grab := false
+var _mouse_tap := false
+var _shake := 0.0
+
+
+func _ready() -> void:
+	collision_layer = 1 << 1
+	collision_mask = MASK
+	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 0.4
+	_capsule = CapsuleShape3D.new()
+	_capsule.radius = 0.3
+	_capsule.height = HEIGHT_STAND
+	_col = CollisionShape3D.new()
+	_col.shape = _capsule
+	_col.position.y = HEIGHT_STAND * 0.5
+	add_child(_col)
+
+	_head = Node3D.new()
+	_head.position.y = EYE_STAND
+	add_child(_head)
+	cam = Camera3D.new()
+	cam.fov = 72.0
+	cam.near = 0.05
+	cam.far = 90.0
+	_head.add_child(cam)
+	cam.make_current()
+
+	# Flashlight rig trails the camera slightly so the beam has weight.
+	_rig = Node3D.new()
+	_rig.position = Vector3(0.27, -0.25, -0.42)
+	cam.add_child(_rig)
+	var torch_mat := Mats.flat(Color(0.05, 0.05, 0.055), 0.42, 0.65)
+	var body := MeshInstance3D.new()
+	var body_mesh := CylinderMesh.new()
+	body_mesh.top_radius = 0.019
+	body_mesh.bottom_radius = 0.019
+	body_mesh.height = 0.2
+	body_mesh.radial_segments = 12
+	body.mesh = body_mesh
+	body.rotation.x = PI * 0.5
+	body.position.z = 0.04
+	body.material_override = torch_mat
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig.add_child(body)
+	var head_mesh := CylinderMesh.new()
+	head_mesh.top_radius = 0.031
+	head_mesh.bottom_radius = 0.021
+	head_mesh.height = 0.055
+	head_mesh.radial_segments = 14
+	var lamp := MeshInstance3D.new()
+	lamp.mesh = head_mesh
+	lamp.rotation.x = -PI * 0.5
+	lamp.position.z = -0.085
+	lamp.material_override = torch_mat
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig.add_child(lamp)
+	# The gloved hand holding it, and a sleeve running off-screen.
+	var glove := Mats.flat(Color(0.075, 0.07, 0.065), 0.9)
+	var fist := MeshInstance3D.new()
+	var fist_mesh := SphereMesh.new()
+	fist_mesh.radius = 0.043
+	fist_mesh.height = 0.08
+	fist_mesh.radial_segments = 12
+	fist_mesh.rings = 6
+	fist.mesh = fist_mesh
+	fist.scale = Vector3(0.95, 1.0, 1.35)
+	fist.position = Vector3(0.004, -0.016, 0.055)
+	fist.material_override = glove
+	fist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig.add_child(fist)
+	var thumb := MeshInstance3D.new()
+	var thumb_mesh := CapsuleMesh.new()
+	thumb_mesh.radius = 0.012
+	thumb_mesh.height = 0.07
+	thumb.mesh = thumb_mesh
+	thumb.rotation.x = PI * 0.5
+	thumb.position = Vector3(-0.012, 0.022, 0.03)
+	thumb.material_override = glove
+	thumb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig.add_child(thumb)
+	var sleeve := MeshInstance3D.new()
+	var sleeve_mesh := CapsuleMesh.new()
+	sleeve_mesh.radius = 0.04
+	sleeve_mesh.height = 0.5
+	sleeve.mesh = sleeve_mesh
+	var along := Vector3(0.16, -0.3, 0.55).normalized()
+	sleeve.transform = Transform3D(Basis(Quaternion(Vector3.UP, along)), Vector3(0.004, -0.03, 0.07) + along * 0.27)
+	sleeve.material_override = Mats.flat(Color(0.1, 0.095, 0.08), 1.0)
+	sleeve.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig.add_child(sleeve)
+
+	# A hot centre with a wide, soft falloff, so the edges of the frame are dim
+	# rather than black.
+	_light = SpotLight3D.new()
+	_light.position.z = -0.13
+	_light.spot_range = 19.0
+	_light.spot_angle = 40.0
+	_light.spot_angle_attenuation = 2.2
+	_light.spot_attenuation = 0.85
+	_light.light_energy = 11.0
+	_light.light_color = Color(1.0, 0.94, 0.82)
+	_light.shadow_enabled = true
+	_light.shadow_bias = 0.06
+	_light.shadow_blur = 1.2
+	_rig.add_child(_light)
+	_spill = SpotLight3D.new()
+	_spill.position.z = -0.13
+	_spill.spot_range = 9.0
+	_spill.spot_angle = 78.0
+	_spill.spot_angle_attenuation = 1.3
+	_spill.spot_attenuation = 1.3
+	_spill.light_energy = 1.2
+	_spill.light_color = Color(1.0, 0.94, 0.82)
+	_spill.shadow_enabled = false
+	_rig.add_child(_spill)
+	# Eyes used to the dark: just enough to make out what is within arm's reach
+	# when the torch is off.
+	var near := OmniLight3D.new()
+	near.omni_range = 4.5
+	near.omni_attenuation = 1.7
+	near.light_energy = 0.2
+	near.light_color = Color(0.5, 0.66, 0.72)
+	near.light_specular = 0.0
+	near.shadow_enabled = false
+	cam.add_child(near)
+	_set_flashlight(false, true)
+
+	# Dust in the beam: only visible where the light hits it.
+	if Game.building != null:
+		var motes := Game.building.dust_emitter(70, Vector3(3.0, 1.4, 3.0), 8.0)
+		motes.one_shot = false
+		motes.gravity = Vector3(0, -0.015, 0)
+		motes.preprocess = 6.0
+		motes.position = Vector3(0, 1.3, -2.2)
+		add_child(motes)
+		motes.emitting = true
+
+
+func head_position() -> Vector3:
+	return cam.global_position if cam != null else global_position + Vector3.UP * EYE_STAND
+
+
+func place(pos: Vector3, yaw: float) -> void:
+	global_position = pos
+	rotation = Vector3(0, yaw, 0)
+	velocity = Vector3.ZERO
+	_pitch = 0.0
+	_head.rotation.x = 0.0
+	_rig_basis = cam.global_basis
+	release_grab()
+
+
+# ------------------------------------------------------------ look / move
+
+func look(delta_px: Vector2, gain: float = 1.0) -> void:
+	if input_locked:
+		return
+	var k := 0.0042 * Game.look_sensitivity * gain
+	rotation.y -= delta_px.x * k
+	_pitch = clampf(_pitch - delta_px.y * k, -1.45, 1.45)
+	_head.rotation.x = _pitch
+
+
+func toggle_flashlight() -> void:
+	if input_locked:
+		return
+	_set_flashlight(not flashlight_on, false)
+
+
+func _set_flashlight(on: bool, silent: bool) -> void:
+	flashlight_on = on
+	_light.visible = on
+	_spill.visible = on
+	if not silent:
+		Sfx.play(&"flashlight_click", -6.0, 1.0 if on else 0.9)
+		NoiseBus.emit_noise(head_position(), 6.0, &"click", self, true)
+
+
+func toggle_crouch() -> void:
+	if input_locked:
+		return
+	crouching = not crouching
+
+
+func speed_for(mag: float) -> float:
+	if crouching:
+		return lerpf(0.0, 1.15, mag)
+	if mag < 0.55:
+		return lerpf(0.0, 1.35, mag / 0.55)
+	if mag < 0.92:
+		return lerpf(1.35, 2.5, (mag - 0.55) / 0.37)
+	return 3.9
+
+
+func _keyboard_move() -> Vector2:
+	var v := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		v.y += 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		v.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		v.x += 1.0
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		v.x -= 1.0
+	if v == Vector2.ZERO:
+		return v
+	var mag := 0.85
+	if Input.is_physical_key_pressed(KEY_SHIFT):
+		mag = 1.0
+	elif Input.is_physical_key_pressed(KEY_ALT):
+		mag = 0.5
+	return v.normalized() * mag
+
+
+func _physics_process(delta: float) -> void:
+	var want := move_input
+	if not Game.touch_ui:
+		want = _keyboard_move()
+	if input_locked:
+		want = Vector2.ZERO
+	var mag := minf(want.length(), 1.0)
+	var target := Vector3.ZERO
+	if mag > 0.06:
+		var n := want / want.length()
+		target = (global_basis * Vector3(n.x, 0.0, -n.y)).normalized() * speed_for(mag)
+	var accel := 14.0 if is_on_floor() else 3.0
+	velocity.x = move_toward(velocity.x, target.x, accel * delta)
+	velocity.z = move_toward(velocity.z, target.z, accel * delta)
+	if is_on_floor():
+		velocity.y = 0.0
+	else:
+		velocity.y -= 14.0 * delta
+	var before := global_position
+	move_and_slide()
+	var moved := global_position - before
+	moved.y = 0.0
+	_footsteps(moved.length())
+
+	# Crouch: body and eyes follow.
+	var want_h := HEIGHT_CROUCH if crouching else HEIGHT_STAND
+	_capsule.height = move_toward(_capsule.height, want_h, delta * 3.0)
+	_col.position.y = _capsule.height * 0.5
+	_eye = move_toward(_eye, EYE_CROUCH if crouching else EYE_STAND, delta * 3.2)
+
+	if grabbed != null:
+		if not is_instance_valid(grabbed) or grabbed.grab_point_world().distance_to(head_position()) > REACH + 0.9:
+			release_grab()
+
+
+func _footsteps(distance: float) -> void:
+	if distance <= 0.0001 or not is_on_floor():
+		return
+	var hspeed := Vector2(velocity.x, velocity.z).length()
+	_step_dist += distance
+	_bob += distance
+	var stride := lerpf(0.5, 0.95, clampf(hspeed / 3.9, 0.0, 1.0))
+	if _step_dist < stride:
+		return
+	_step_dist = 0.0
+	var loud := 0.0
+	if hspeed < 1.4:
+		loud = remap(hspeed, 0.0, 1.4, 5.0, 12.0)
+	elif hspeed < 2.6:
+		loud = remap(hspeed, 1.4, 2.6, 12.0, 21.0)
+	else:
+		loud = remap(hspeed, 2.6, 3.9, 21.0, 38.0)
+	if crouching:
+		loud *= 0.55
+	var surface: StringName = &"tile"
+	if Game.building != null:
+		surface = Game.building.surface_at(global_position)
+	var clip: StringName = &"step_tile"
+	match surface:
+		&"glass":
+			loud += 16.0
+			clip = &"step_glass"
+		&"leaves":
+			loud -= 5.0
+			clip = &"step_leaves"
+		&"water":
+			loud += 5.0
+			clip = &"step_water"
+	loud = maxf(loud, 1.0)
+	Sfx.play(clip, lerpf(-27.0, -3.0, clampf(loud / 45.0, 0.0, 1.0)), Sfx.rpitch(1.0, 0.1))
+	NoiseBus.emit_noise(global_position + Vector3.UP * 0.1, loud, &"step", self, true)
+
+
+func _process(delta: float) -> void:
+	# Head height, bob and catch shake.
+	var bob := sin(_bob * 6.5) * 0.018 * clampf(Vector2(velocity.x, velocity.z).length() / 2.5, 0.0, 1.0)
+	_head.position.y = _eye + bob
+	_shake = maxf(0.0, _shake - delta * 1.4)
+	cam.rotation = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.05 * _shake
+	# Flashlight lag.
+	_rig_basis = _rig_basis.orthonormalized().slerp(cam.global_basis.orthonormalized(), clampf(delta * 13.0, 0.0, 1.0))
+	_rig.global_basis = _rig_basis
+
+	_focus_timer -= delta
+	if _focus_timer <= 0.0:
+		_focus_timer = 0.08
+		_update_focus()
+	_sense_stillness(delta)
+
+
+func shake(amount: float) -> void:
+	_shake = amount
+
+
+# ------------------------------------------------------------ hold still
+
+## Moving the phone is moving your body: a flinch is a breath it can hear.
+## The events are quiet, so they only matter when something is close.
+func _sense_stillness(delta: float) -> void:
+	_breath_cd -= delta
+	var raw := 0.0
+	if Game.touch_ui:
+		raw = Input.get_gyroscope().length()
+	else:
+		raw = (_mouse_travel / maxf(delta, 0.001)) * 0.0004
+	_mouse_travel = 0.0
+	_motion = lerpf(_motion, raw, clampf(delta * 12.0, 0.0, 1.0))
+	if not Game.hold_still_enabled or input_locked:
+		return
+	var flinch := _motion - FLINCH_THRESHOLD
+	if flinch > 0.0 and _breath_cd <= 0.0:
+		_breath_cd = 0.3
+		NoiseBus.emit_noise(head_position(), clampf(9.0 + flinch * 16.0, 9.0, 30.0), &"breath", self, true)
+
+
+# ------------------------------------------------------------ interaction
+
+func _ray(screen_pos: Vector2) -> Dictionary:
+	var from := cam.project_ray_origin(screen_pos)
+	var to := from + cam.project_ray_normal(screen_pos) * REACH
+	var q := PhysicsRayQueryParameters3D.create(from, to, INTERACT_MASK)
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## Nearest interactable under a screen point; `fuzz` widens the search for thumbs.
+func pick(screen_pos: Vector2, fuzz: float = 0.0) -> Dictionary:
+	var offsets: Array[Vector2] = [Vector2.ZERO]
+	if fuzz > 0.0:
+		for i in 6:
+			offsets.append(Vector2.from_angle(i * TAU / 6.0) * fuzz)
+	for off in offsets:
+		var hit := _ray(screen_pos + off)
+		if hit.is_empty():
+			continue
+		var node := hit.collider as Node3D
+		if node is Draggable or node is Pickup:
+			return {"node": node, "point": hit.position}
+	return {}
+
+
+func _screen_center() -> Vector2:
+	return get_viewport().get_visible_rect().size * 0.5
+
+
+func _update_focus() -> void:
+	if input_locked:
+		focus = null
+		return
+	var hit := pick(_screen_center(), 26.0)
+	if hit.is_empty():
+		focus = null
+	else:
+		focus = hit.node
+		focus_point = hit.point
+
+
+func has_item(id: StringName) -> bool:
+	return inventory.has(id)
+
+
+## A finger went down at `screen_pos`. True when it grabbed something draggable.
+func touch_begin(screen_pos: Vector2) -> bool:
+	if input_locked or grabbed != null:
+		return false
+	var hit := pick(screen_pos, 30.0)
+	if hit.is_empty() or not (hit.node is Draggable):
+		return false
+	var d := hit.node as Draggable
+	if not d.begin_grab(hit.point, d.key_item != &"" and has_item(d.key_item)):
+		return false
+	grabbed = d
+	Game.vibrate(12, 0.3)
+	return true
+
+
+func grab_drag(rel: Vector2) -> void:
+	if grabbed == null or input_locked:
+		return
+	var vp_h := get_viewport().get_visible_rect().size.y
+	var tangent := grabbed.screen_tangent(cam)
+	var t_len := tangent.length()
+	var dv := 0.0
+	# Screen travel for one unit of movement when the object moves in depth.
+	var span := vp_h * (0.35 if grabbed.mode == Draggable.Mode.HINGE else 0.9)
+	if t_len > vp_h * 0.06:
+		# The object follows the finger along its arc on screen (never faster
+		# than the depth mapping, so there is no jump between the two).
+		dv = rel.dot(tangent / t_len) / maxf(t_len, span * 0.6)
+	else:
+		# Moving mostly in depth: up pushes away, down pulls towards you.
+		dv = (-rel.y / span) * grabbed.away_sign(cam)
+	grabbed.request(clampf(dv, -0.6, 0.6))
+
+
+func touch_end() -> void:
+	release_grab()
+
+
+func release_grab() -> void:
+	if grabbed != null and is_instance_valid(grabbed):
+		grabbed.end_grab()
+	grabbed = null
+	_mouse_grab = false
+
+
+## A short tap: take the thing, read the note, try the lock.
+func tap(screen_pos: Vector2) -> void:
+	if input_locked:
+		return
+	var hit := pick(screen_pos, 30.0)
+	var node: Node3D = hit.get("node")
+	if node == null and focus != null and is_instance_valid(focus):
+		node = focus
+	if node is Pickup:
+		_collect(node as Pickup)
+	elif node is Draggable:
+		var d := node as Draggable
+		if d.locked and d.begin_grab(d.handle_world(), d.key_item != &"" and has_item(d.key_item)):
+			d.end_grab()
+
+
+func capacity() -> int:
+	return 12 if has_pack else 3
+
+
+func _collect(p: Pickup) -> void:
+	if p.is_pack:
+		for id in p.pack_items:
+			inventory.append(id)
+		has_pack = true
+		Sfx.play(&"pickup", -3.0, 0.8)
+		Game.say("Pack recovered")
+		p.queue_free()
+		focus = null
+		return
+	var d := Items.def(p.item_id)
+	if Items.has_tag(p.item_id, &"readable"):
+		Sfx.play(&"paper", -6.0, Sfx.rpitch())
+		var title: String = d.get("name", "")
+		if not Game.notes_read.has(title):
+			Game.notes_read.append(title)
+		Game.note_opened.emit(title, d.get("text", ""))
+		return
+	if inventory.size() >= capacity():
+		Game.say("No room" if has_pack else "No pack - hands full")
+		return
+	inventory.append(p.item_id)
+	Sfx.play(&"pickup", -6.0, Sfx.rpitch())
+	NoiseBus.emit_noise(p.global_position, 3.0, &"pickup", self, true)
+	Game.say(Items.display_name(p.item_id))
+	Game.vibrate(10, 0.25)
+	p.queue_free()
+	focus = null
+
+
+func can_throw() -> bool:
+	for id in inventory:
+		if Items.has_tag(id, &"throwable"):
+			return true
+	return false
+
+
+func throw_item() -> void:
+	if input_locked:
+		return
+	var idx := inventory.find(&"bottle")
+	if idx == -1:
+		for i in inventory.size():
+			if Items.has_tag(inventory[i], &"throwable"):
+				idx = i
+				break
+	if idx == -1:
+		return
+	var id: StringName = inventory[idx]
+	inventory.remove_at(idx)
+	var t := Thrown.create(id)
+	get_parent().add_child(t)
+	t.global_position = cam.global_position + cam.global_basis * Vector3(0.12, -0.12, -0.45)
+	t.linear_velocity = -cam.global_basis.z * 9.5 + Vector3.UP * 2.2 + velocity * 0.5
+	Sfx.play(&"whoosh", -10.0, Sfx.rpitch())
+
+
+## The hunter keeps the pack. Pocket items (keys) stay with you.
+func take_pack() -> Array[StringName]:
+	var lost: Array[StringName] = []
+	if not has_pack:
+		return lost
+	var kept: Array[StringName] = []
+	for id in inventory:
+		if Items.has_tag(id, &"pocket"):
+			kept.append(id)
+		else:
+			lost.append(id)
+	inventory = kept
+	has_pack = false
+	return lost
+
+
+# ------------------------------------------------------------ desktop input
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Game.touch_ui or not Game.playing():
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var rel: Vector2 = (event as InputEventMouseMotion).relative
+		_mouse_travel += rel.length()
+		if _mouse_grab:
+			grab_drag(rel)
+		else:
+			look(rel, 0.55)
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+					return
+				_mouse_grab = touch_begin(_screen_center())
+				_mouse_tap = not _mouse_grab
+			else:
+				if _mouse_grab:
+					touch_end()
+				elif _mouse_tap:
+					tap(_screen_center())
+				_mouse_tap = false
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			throw_item()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match (event as InputEventKey).physical_keycode:
+			KEY_F:
+				toggle_flashlight()
+			KEY_C, KEY_CTRL:
+				toggle_crouch()
+			KEY_G:
+				throw_item()
+			KEY_E:
+				tap(_screen_center())
