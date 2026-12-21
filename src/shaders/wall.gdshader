@@ -84,7 +84,7 @@ void fragment() {
 			col *= 1.0 - 0.2 * smoothstep(0.1, 0.0, abs(h - dado + 0.08)) * band;
 		}
 		float streak = texture(noise_tex, vec2(uv.x * 0.6, uv.y * 0.03) + vec2(0.2)).r;
-		float streaks = smoothstep(0.55, 0.78, streak) * smoothstep(0.2, 1.4, storey_height - h + n_mid);
+		float streaks = 0.6 * smoothstep(0.58, 0.8, streak + (n_fine - 0.5) * 0.12) * smoothstep(0.2, 1.4, storey_height - h + n_mid);
 		wet = clamp((low * (0.5 + 0.8 * n_mid) + high * 0.45) * damp + streaks * damp * 0.5, 0.0, 1.0);
 		col *= mix(1.0, 0.62, streaks * damp);
 		// Rooms are darkest where wall meets floor and ceiling.
@@ -94,8 +94,10 @@ void fragment() {
 	}
 
 	col *= mix(1.0, 0.6, wet * 0.8);
-	float algae = smoothstep(0.55, 0.9, wet * (0.5 + 0.9 * n_mid) + (n_fine - 0.5) * 0.25);
-	col = mix(col, texture(moss_albedo, tuv * 2.1).rgb * 0.45, algae * 0.8);
+	// Algae follows the wet; moss takes hold in the broken plaster and the corners.
+	float algae = smoothstep(0.5, 0.85, wet * (0.5 + 0.9 * n_mid) + (n_fine - 0.5) * 0.3 + broken * 0.12);
+	vec3 moss = texture(moss_albedo, tuv * 2.1).rgb;
+	col = mix(col, moss * vec3(0.42, 0.46, 0.3), algae * 0.85);
 
 	vec3 m = normal_from_rg(nrg, normal_strength);
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
@@ -108,6 +110,7 @@ void fragment() {
 	float det = dot(px, r1);
 	vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2) / max(abs(det), 1e-7);
 	slope *= min(1.0, 1.6 / max(length(slope), 1e-4));
+	slope *= 1.0 - smoothstep(0.003, 0.012, length(fwidth(wpos)));     // far off it would only sparkle
 	bumped = normalize(bumped - slope);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col * shade;

@@ -1143,8 +1143,8 @@ func _build_corridor() -> void:
 	_litter(Rect2(0.2, 5.6, 15.6, 2.3), 170, false)
 	for x in [1.2, 5.0, 9.4, 13.3, 15.2]:
 		_strand(Vector3(x, H, 5.9 + _rng.randf() * 1.8), _rng.randf_range(0.5, 1.5), false)
-	_ivy(Vector3(5.8, 0.1, 7.89), Vector3(4.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 200, false)
-	_ivy(Vector3(3.8, 0.1, 5.61), Vector3(1.6, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 60, false)
+	_ivy(Vector3(5.8, 0.1, 7.89), Vector3(4.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 300, false)
+	_ivy(Vector3(3.8, 0.1, 5.61), Vector3(1.6, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 110, false)
 	_ivy(Vector3(14.0, 0.1, 5.61), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
 	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 5.65, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
 	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 7.45, 15.6, 0.4), 0.0, 9, 0.9, 1.5)
@@ -1673,12 +1673,12 @@ func _strand(top: Vector3, length: float, _outside: bool) -> void:
 		_push_leaf(stem, p, stem_color, -1.0, depth + seg, phase, depth)
 		# A pair of leaves at the joint, smaller towards the tip.
 		var taper := 1.0 - 0.45 * depth / length
-		for k in 2:
-			if _rng.randf() < 0.18:
+		for k in 3:
+			if _rng.randf() < 0.15:
 				continue
 			var s := _rng.randf_range(0.036, 0.068) * taper
-			var b := Basis(Vector3.UP, phase + k * PI + _rng.randf_range(-0.7, 0.7)) * Basis(Vector3.RIGHT, deg_to_rad(_rng.randf_range(100.0, 150.0)))
-			_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), next, _leaf_color(_rng.randf() < 0.07), _cell(IVY_CELLS), depth + seg, phase)
+			var b := Basis(Vector3.UP, phase + k * TAU / 3.0 + _rng.randf_range(-0.7, 0.7)) * Basis(Vector3.RIGHT, deg_to_rad(_rng.randf_range(128.0, 172.0)))
+			_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p.lerp(next, _rng.randf()), _leaf_color(_rng.randf() < 0.07), _cell(IVY_CELLS), depth + seg, phase)
 		p = next
 		depth += seg
 
@@ -1691,7 +1691,7 @@ func _ivy(origin: Vector3, u: Vector3, v: Vector3, normal: Vector3, count: int, 
 	var vn := v.normalized()
 	var ul := u.length()
 	var vl := v.length()
-	var left := count * 5
+	var left := count * 8
 	while left > 0:
 		# One runner: it climbs, wanders, and is thickest half way up.
 		var at := Vector2(_rng.randf() * ul, 0.0)
@@ -1710,10 +1710,10 @@ func _ivy(origin: Vector3, u: Vector3, v: Vector3, normal: Vector3, count: int, 
 			var p := origin + un * at.x + vn * at.y + normal * 0.01
 			_push_leaf(Basis(along.cross(normal).normalized() * 0.011, along, normal), p, Color(0.05, 0.045, 0.03), -1.0)
 			var full := 0.55 + 0.75 * sin(clampf(gone / reach, 0.0, 1.0) * PI)
-			for k in int(_rng.randf_range(4.0, 11.0) * full):
+			for k in int(_rng.randf_range(6.0, 17.0) * full):
 				var fu := clampf(lerpf(at.x, to.x, _rng.randf()) + _rng.randfn(0.0, bush), 0.0, ul)
 				var fv := clampf(lerpf(at.y, to.y, _rng.randf()) + _rng.randfn(0.0, bush), 0.0, vl)
-				var s := _rng.randf_range(0.038, 0.078)
+				var s := _rng.randf_range(0.032, 0.068)
 				# Leaves lie like shingles: tip down, lifted off the wall.
 				var b := base * Basis(Vector3.BACK, PI + _rng.randf_range(-0.8, 0.8)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.9, -0.1)) * Basis(Vector3.UP, _rng.randf_range(-0.5, 0.5))
 				_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), origin + un * fu + vn * fv + normal * _rng.randf_range(0.012, 0.06),

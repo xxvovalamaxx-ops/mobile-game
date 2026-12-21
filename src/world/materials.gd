@@ -106,7 +106,7 @@ static func get_mat(id: StringName) -> Material:
 	var m: Material
 	match id:
 		&"wall":
-			m = _wall("blue_plaster_weathered", {"tint": Color(0.74, 0.77, 0.68), "paint_tint": Color(0.5, 0.58, 0.5), "peel": 0.55, "damp": 0.7})
+			m = _wall("blue_plaster_weathered", {"tint": Color(0.74, 0.77, 0.68), "paint_tint": Color(0.5, 0.56, 0.48), "peel": 0.72, "damp": 0.7})
 		&"wall_ward":
 			m = _wall("blue_plaster_weathered", {"tint": Color(0.84, 0.76, 0.6), "paint_tint": Color(0.62, 0.52, 0.4), "peel": 0.62, "damp": 0.85})
 		&"wall_kitchen":
@@ -131,7 +131,7 @@ static func get_mat(id: StringName) -> Material:
 		&"door":
 			m = _prop("wood_peeling_paint_weathered", {"tint": Color(0.75, 0.95, 0.85), "tex_size": 1.5, "grime": 0.4, "upright_grain": true})
 		&"casing":
-			m = _prop("wood_peeling_paint_weathered", {"tint": Color(1.25, 1.22, 1.08), "tex_size": 0.9, "grime": 0.55, "upright_grain": true, "fade": 0.75})
+			m = _prop("wood_peeling_paint_weathered", {"tint": Color(1.18, 1.16, 1.04), "tex_size": 1.3, "grime": 0.95, "upright_grain": true, "fade": 0.7, "even": 0.42, "roughness_scale": 0.85})
 		&"door_pale":
 			m = _prop("wood_peeling_paint_weathered", {"tint": Color(1.5, 1.4, 1.1), "tex_size": 1.5, "grime": 0.4, "upright_grain": true})
 		&"metal":
