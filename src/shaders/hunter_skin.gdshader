@@ -9,7 +9,7 @@ render_mode cull_back;
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.62);
+uniform vec3 tint = vec3(0.45, 0.415, 0.36);
 uniform float relief = 1.15;
 
 varying vec3 wpos;
@@ -52,5 +52,5 @@ void light() {
 	float q = nh * nh * (a * a - 1.0) + 1.0;
 	float vh = max(dot(VIEW, h), 0.1);
 	float shine = 0.045 * a * a / (PI * q * q * 4.0 * vh * vh * (ROUGHNESS + 0.5));
-	SPECULAR_LIGHT += lamp * max(d, 0.0) * min(shine, 1.5) * (0.35 + 0.65 * damp);
+	SPECULAR_LIGHT += lamp * max(d, 0.0) * min(shine, 1.1) * (0.30 + 0.70 * damp);
 }

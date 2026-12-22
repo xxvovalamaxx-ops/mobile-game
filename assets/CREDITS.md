@@ -75,7 +75,7 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 
 | Asset | Kind | Made from |
 | --- | --- | --- |
-| `models/own/hunter` | model, skeleton, maps | Sculpted, rigged and baked by `tools/models/build_hunter.py` in Blender. The starting body is `GEO-body_male_realistic` from the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by the Blender Studio (blender.org demo files, CC0). Its ivy uses the leaf atlas cut from the Poly Haven plants above. |
+| `models/own/hunter` | models, skeletons, maps | Sculpted, rigged and baked by `tools/models/build_hunter.py` and `hunter_head.py` in Blender. The starting body is `GEO-body_male_realistic` from the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by the Blender Studio (blender.org demo files, CC0); growth, jeans, wounds and all maps are our own. |
 Modelled, posed and baked in Blender by the scripts in `tools/models`.
 
 | Asset | Script | Starts from |

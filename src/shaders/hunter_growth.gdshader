@@ -9,7 +9,7 @@ render_mode cull_disabled;
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.62);
+uniform vec3 tint = vec3(0.70, 0.68, 0.64);
 uniform float relief = 1.2;
 uniform float quiver = 1.0;
 
@@ -27,12 +27,11 @@ void fragment() {
 	vec2 rg = (texture(normal_tex, UV).rg * 2.0 - 1.0) * relief;
 	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + face * sqrt(max(1.0 - dot(rg, rg), 0.04)));
-	float deep = surf.r * surf.r;
-	ALBEDO = texture(color_tex, UV).rgb * tint * mix(0.45, 1.0, deep);
+	ALBEDO = texture(color_tex, UV).rgb * tint * mix(0.80, 1.0, surf.r);
 	ROUGHNESS = clamp(surf.g, 0.07, 1.0);
-	thin = surf.b * mix(0.4, 1.0, deep);
+	thin = surf.b * mix(0.5, 1.0, surf.r);
 	vec4 air = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	IRRADIANCE = vec4(air.rgb * mix(0.25, 1.0, surf.r), air.a);
+	IRRADIANCE = vec4(air.rgb * mix(0.45, 1.0, surf.r), air.a);
 }
 
 void light() {

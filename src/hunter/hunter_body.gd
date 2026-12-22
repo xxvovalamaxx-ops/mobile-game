@@ -125,7 +125,7 @@ func build() -> void:
 	var both := Shader.new()
 	both.code = SKIN.code.replace("cull_back", "cull_disabled")
 	var jeans := _material(both, _maps("hunter"))
-	jeans.set_shader_parameter("tint", Vector3(0.80, 0.80, 0.80))
+	jeans.set_shader_parameter("tint", Vector3(0.72, 0.70, 0.64))
 	var growth := _material(GROWTH, _maps("growth"))
 	_growths = [growth]
 	var dress := {"body": skin, "jeans": jeans, "growth": growth, "spit": _material(SPIT, {})}
@@ -284,7 +284,7 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 			p.hips = Vector3(0.035 * sway * (1.0 - _walk), 0.915, 0.05)
 			p.pelvis = Vector3(-0.14, 0.0, 0.045 * sway)
 			p.spine = Vector3(-0.34, sin(_clock * 0.31) * 0.08, -0.075 * sway)
-			p.head = Vector3(-0.04, sin(_clock * 0.45) * 0.26, -0.16 * sway + 0.05)
+			p.head = Vector3(0.10, sin(_clock * 0.45) * 0.26, -0.16 * sway + 0.05)
 			p.jaw = 0.24
 			_feel_wall(h, p, delta)
 			_feel_doorway(h, p)
@@ -293,9 +293,9 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 			p.hips = Vector3(0.0, 0.975, 0.02)
 			p.pelvis = Vector3(-0.05, 0.0, 0.0)
 			p.spine = Vector3(-0.12, 0.0, 0.0)
-			p.head = Vector3(-0.02, 0.0, 0.20 * smoothstep(1.0, 1.7, t))
+			p.head = Vector3(0.20, 0.0, 0.16 * smoothstep(1.0, 1.7, t))
 			p.aim = smoothstep(0.6, 1.4, t)
-			p.jaw = 0.44
+			p.jaw = 0.55
 			p.knee_out = 0.30
 			for s in 2:
 				var x := SIDE[s]
@@ -307,7 +307,7 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 			p.hips = Vector3(0.0, 0.90, 0.08)
 			p.pelvis = Vector3(-0.18, 0.0, 0.0)
 			p.spine = Vector3(-0.46, 0.0, 0.0)
-			p.head = Vector3(-0.02, 0.0, 0.14)
+			p.head = Vector3(0.14, 0.0, 0.14)
 			p.aim = 0.85
 			p.jaw = 0.36
 			for s in 2:
@@ -323,7 +323,7 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 			p.hips = Vector3(0.0, 0.79, 0.18)
 			p.pelvis = Vector3(-0.42, 0.0, 0.0)
 			p.spine = Vector3(-0.62, 0.0, 0.0)
-			p.head = Vector3(0.06, 0.0, 0.10)
+			p.head = Vector3(0.26, 0.0, 0.10)
 			p.neck = 0.45
 			p.aim = 0.8
 			p.jaw = 0.66
@@ -341,7 +341,7 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 			p.hips = Vector3(0.05 * sin(_clock * 0.8), 0.83, 0.13)
 			p.pelvis = Vector3(-0.30, 0.0, 0.0)
 			p.spine = Vector3(-0.56, sin(_clock * 0.9) * 0.28, 0.0)
-			p.head = Vector3(-0.12, sin(_clock * 0.9 + 0.6) * 0.40, sin(_clock * 0.7) * 0.25)
+			p.head = Vector3(0.06, sin(_clock * 0.9 + 0.6) * 0.40, sin(_clock * 0.7) * 0.25)
 			p.aim = 0.35
 			p.jaw = 0.34
 			p.knee_out = 0.34
@@ -369,7 +369,7 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 			p.hips = Vector3(0.0, 0.93, -0.04)
 			p.pelvis = Vector3(-0.22, 0.0, 0.0)
 			p.spine = Vector3(-0.40, 0.0, 0.0)
-			p.head = Vector3(0.10, 0.0, 0.22)
+			p.head = Vector3(0.24, 0.0, 0.22)
 			p.jaw = 0.78
 			for s in 2:
 				var x := SIDE[s]

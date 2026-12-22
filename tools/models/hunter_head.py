@@ -104,7 +104,7 @@ def shelf(s, nu, vs, frame=None):
     lift = s["cup"] * rho ** 2 / R0 * 2.0
     # broad swells across the sheet, a quicker wave only at the rim, and a rim
     # that lips up on the front ones, curls over on the ones that stand behind
-    ruffle = s["ruffle"] * R0 * (0.075 * V ** 1.6 * wave(U * 2.4, seed + 4) + 0.042 * V ** 4 * np.sin(np.pi * k * (U + warp) + seed))
+    ruffle = s["ruffle"] * R0 * (0.085 * V ** 1.6 * wave(U * 1.9, seed + 4) + 0.030 * V ** 3 * np.sin(np.pi * k * (U + warp) + seed))
     roll = (0.055 if not s["over"] else -s["roll"]) * R0 * smooth(0.60, 1.0, V) ** 1.6 * (0.6 + 0.5 * wave(U * 3.1, seed + 6))
     P = P + N * (lift + ruffle + roll)[..., None]
     P[..., 1] += 2.7 * (P[..., 0] ** 2) * smooth(0.02, 0.10, np.abs(P[..., 0])) * (0.55 if side > 0 else 0.35)       # wraps round the skull
@@ -133,16 +133,16 @@ def rim_shape(s, U):
     k, seed, R0 = s["lobes"], s["seed"], s["length"]
     warp = 0.16 * wave(U * 1.7, seed)
     turn = k * (U + warp) / 2 + 0.3 + seed * 0.37
-    scallop = (np.sin(np.pi * turn) ** 2 + 0.03) ** 0.40
-    deep = 0.150 + 0.06 * wave(U * 2.1, seed + 1)
+    scallop = (np.sin(np.pi * turn) ** 2 + 0.02) ** 0.21       # broad lobes, narrow notches
+    deep = 0.185 + 0.06 * wave(U * 2.1, seed + 1)
     outline = np.maximum(1 - np.abs(U) ** 2.8, 0) ** 0.45
-    R = R0 * np.maximum(outline, 0.16) * (1 + deep * (scallop - 0.72) + 0.09 * wave(U * 2.6, seed + 2))
+    R = R0 * np.maximum(outline, 0.16) * (1 + deep * (scallop - 0.86) + 0.09 * wave(U * 2.6, seed + 2))
     return R, warp
 
 
 def lobe_samples(s, n=None):
     """Places across the fan, even along the rim and closer where it bends."""
-    n = n or int(round(30 * (0.45 + 0.55 * s["length"] / 0.146)))
+    n = n or int(round(32 * (0.45 + 0.55 * s["length"] / 0.146)))
     U = np.linspace(-1, 1, 4001)
     R, _ = rim_shape(s, U)
     fan = np.radians(s["fan"]) * 1.32 * U
@@ -151,7 +151,7 @@ def lobe_samples(s, n=None):
     step = np.linalg.norm(d, axis=1)
     a = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
     bend = np.abs(np.convolve(np.gradient(a), np.ones(41) / 41, "same"))
-    w = np.concatenate([[0], np.cumsum(step + 0.0085 * bend)])
+    w = np.concatenate([[0], np.cumsum(step + 0.0100 * bend)])
     return np.interp(np.linspace(0, w[-1], n), w, U).tolist()
 
 

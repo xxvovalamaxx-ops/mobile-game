@@ -680,7 +680,7 @@ def sculpt():
         crust = smooth(0.12, 0.45, nz(net.P, 0.030, 95, 3)) * (1 - m["m_mouth"]) * (1 - wound)
         skin = 0.0010 * nz(net.P, 0.020, 96, 3) + 0.0006 * nz(net.P * v3(1, 1, 2.2), 0.007, 97, 2) + crust * 0.0009 * (0.6 + nz(net.P, 0.006, 98, 2))
         lips = m["m_lip"] * (1 - m["m_mouth"])
-        skin -= lips * 0.0016 * smooth(0.35, 0.8, np.abs(np.sin(net.P[:, 0] * 520 + 3 * rag)))
+        skin -= lips * 0.0009 * smooth(0.35, 0.8, np.abs(np.sin(net.P[:, 0] * 520 + 3 * rag)))
         net.P += net.N * (skin * (1 - m["m_mouth"]) * (1 - 0.55 * m["m_hand"]))[:, None]
         net.normals()
         m.update(m_wound=wound, m_cord=cord, m_crust=crust)
@@ -869,7 +869,7 @@ def low_body(data, order, table, W):
     spare = np.full(len(used), 0.45)
     spare = np.maximum(spare, m["m_head"] * smooth(H[1] - 0.05, H[1] + 0.02, q[:, 1]) * 0.9)
     spare = np.maximum(spare, m["m_mouth"])
-    spare = np.where((q[:, 2] < 1.02) & (q[:, 2] > 0.60) & (m["m_arm"] < 0.3), 0.95, spare)          # thighs, seen only through holes
+    spare = np.where((q[:, 2] < 1.00) & (q[:, 2] > 0.60) & (m["m_arm"] < 0.3), 0.95, spare)          # thighs, seen only through holes
     spare *= 1 - 0.62 * np.clip(m["m_hand"] + m["m_lip"], 0, 1)
     spare *= 1 - 0.35 * np.clip(m["m_cord"] + m["m_wound"], 0, 1)
     spare = np.where(m["m_ear"] > 0.3, 0.30, spare)
@@ -1113,9 +1113,9 @@ def high_jeans(data, tree):
     bump = ((P - broad) * net.N).sum(1) / 0.0022
     net.P = P + net.N * (h + 0.0009 * st + 0.0006 * n2 + 0.0005 * n3 + fray * 0.0022 * n3)[:, None]
     put(ob, net.P)
-    denim = mix(np.tile(v3(0.046, 0.054, 0.056), (len(P), 1)), (0.026, 0.030, 0.031), smooth(-0.3, 0.4, n1))
-    denim = mix(denim, (0.125, 0.128, 0.110), np.clip(smooth(0.1, 1.0, bump) * 0.60 + smooth(0.15, 0.6, n2) * 0.20 + smooth(0.0010, 0.0030, h) * 0.22, 0, 0.85))
-    denim = mix(denim, (0.075, 0.054, 0.030), np.clip(smooth(-0.05, 0.55, n1 * 0.7 + n2 * 0.6) * 0.75, 0, 1))
+    denim = mix(np.tile(v3(0.046, 0.050, 0.043), (len(P), 1)), (0.026, 0.028, 0.024), smooth(-0.3, 0.4, n1))
+    denim = mix(denim, (0.120, 0.115, 0.086), np.clip(smooth(0.1, 1.0, bump) * 0.60 + smooth(0.15, 0.6, n2) * 0.20 + smooth(0.0010, 0.0030, h) * 0.22, 0, 0.85))
+    denim = mix(denim, (0.080, 0.055, 0.028), np.clip(smooth(-0.35, 0.65, n1 * 0.7 + n2 * 0.6) * 0.62, 0, 1))
     denim = mix(denim, (0.052, 0.056, 0.026), smooth(0.25, 0.6, nz(P, 0.08, 84, 2)) * 0.5)
     denim = mix(denim, (0.018, 0.015, 0.012), np.clip(smooth(0.0, -1.0, bump) * 0.8 + smooth(-0.0005, -0.0025, h) * 0.8, 0, 0.9))
     denim = mix(denim, (0.070, 0.016, 0.010), smooth(0.050, 0.008, d + 0.02 * n2) * smooth(1.0, 0.9, P[:, 2]) * 0.55)
@@ -1208,37 +1208,46 @@ def paint_body(d, data):
     col = mix(col, (0.400, 0.315, 0.195), smooth(0.05, 0.5, n2) * 0.65)
     col = mix(col, (0.235, 0.195, 0.095), smooth(0.2, 0.6, nz(P, 0.09, 5, 2)) * 0.45)
     # blood under the skin: hands, shins, knees, neck, round every wound
-    far = np.clip(m["m_hand"] * 0.95 + smooth(0.72, 0.42, P[:, 2]) * (1 - smooth(0.34, 0.12, P[:, 2]) * 0.35) * 0.72 + smooth(1.52, 1.62, P[:, 2]) * (np.abs(P[:, 0]) < 0.09) * 0.55, 0, 1)
+    far = np.clip(m["m_hand"] * 0.95 + smooth(1.00, 0.88, P[:, 2]) * (m["m_arm"] < 0.4) * (0.80 - 0.18 * smooth(0.34, 0.10, P[:, 2])) + smooth(1.52, 1.62, P[:, 2]) * (np.abs(P[:, 0]) < 0.09) * 0.55, 0, 1)
     ring = wound.copy()
     for _ in range(40):
         ring = (np.bincount(E[:, 0], ring[E[:, 1]], len(P)) + np.bincount(E[:, 1], ring[E[:, 0]], len(P))) / deg * 0.5 + ring * 0.5
     ring = np.clip(ring * 2.6, 0, 1)
-    raw = np.clip(far * (0.62 + 0.55 * n2 + 0.3 * n1) + ring * 0.85 + smooth(0.25, 0.6, nz(P, 0.060, 6, 3)) * 0.42, 0, 1)
-    col = mix(col, (0.215, 0.050, 0.034), raw * 0.80)
-    col = mix(col, (0.105, 0.040, 0.050), smooth(0.24, 0.62, nz(P, 0.075, 7, 2)) * 0.50)
+    halo = np.clip(cord, 0, 1)
+    for _ in range(14):
+        halo = (np.bincount(E[:, 0], halo[E[:, 1]], len(P)) + np.bincount(E[:, 1], halo[E[:, 0]], len(P))) / deg * 0.5 + halo * 0.5
+    halo = np.clip(halo * 2.4, 0, 1) * (1 - smooth(0.1, 0.5, cord))
+    blots = smooth(0.02, 0.42, nz(P, 0.070, 6, 4) + 0.35 * n3)
+    raw = np.clip(far * (0.72 + 0.60 * n2 + 0.3 * n1) + ring * 1.0 + blots * 0.62 + halo * 0.62 + smooth(0.3, 1.0, m["m_arm"]) * 0.22, 0, 1)
+    col = mix(col, (0.200, 0.040, 0.027), raw * 0.84)
+    col = mix(col, (0.105, 0.040, 0.050), smooth(0.12, 0.55, nz(P, 0.085, 7, 3)) * 0.62)
     mott = smooth(0.26, 0.02, lace(P + np.stack([n2, n3, n1], 1) * 0.005, 0.021, 8))
     col = mix(col, (0.190, 0.050, 0.045), mott * smooth(-0.3, 0.3, n1 + n2) * 0.42)
     col = mix(col, (0.440, 0.320, 0.195), high * 0.42 * (1 - raw * 0.5))
     # crusts, dark at the edge, yellow where they flake
     col = mix(col, (0.110, 0.038, 0.022), crust * smooth(-0.35, 0.25, n3) * 0.70)
     col = mix(col, (0.420, 0.300, 0.150), crust * smooth(0.22, 0.5, n3) * 0.6)
-    col = mix(col, (0.075, 0.020, 0.014), np.clip(low * 1.1, 0, 1) * 0.78)
+    col = mix(col, (0.075, 0.020, 0.014), np.clip(low * 1.25, 0, 1) * 0.86)
     # the cords
-    rope = mix(np.tile(v3(0.420, 0.265, 0.155), (len(P), 1)), (0.300, 0.115, 0.070), smooth(-0.15, 0.5, n2 + 0.4 * n3))
-    col = col + (rope - col) * (smooth(0.15, 0.8, cord) * 0.80)[:, None]
+    rope = mix(np.tile(v3(0.470, 0.305, 0.170), (len(P), 1)), (0.340, 0.135, 0.070), smooth(-0.05, 0.55, n2 + 0.4 * n3))
+    col = col + (rope - col) * (smooth(0.25, 0.9, cord) * 0.86)[:, None]
     # open flesh
     meat = mix(np.tile(v3(0.150, 0.012, 0.011), (len(P), 1)), (0.310, 0.045, 0.034), smooth(0.0, 0.5, nz(P * v3(1, 1, 0.35), 0.0045, 92, 2)))
     meat = mix(meat, (0.028, 0.002, 0.003), np.clip(broad * 0.55 - 0.15, 0, 1))
     meat = mix(meat, (0.460, 0.300, 0.170), smooth(0.42, 0.62, nz(P * v3(1, 1, 0.3), 0.0040, 93, 2)) * 0.45)
     col = col + (meat - col) * np.clip(wound * 1.15, 0, 1)[:, None]
     # raw all round the mouth and up into the cleft
-    split = np.exp(-(((P - (data["T"]["head"] + (v3(0, -0.150, 1.528) - data["S"]["head"]) * SCALE)) / v3(0.040, 0.040, 0.026)) ** 2).sum(1))
+    split = np.exp(-(((P - (data["T"]["head"] + (v3(0, -0.150, 1.528) - data["S"]["head"]) * SCALE)) / v3(0.022, 0.040, 0.020)) ** 2).sum(1))
     col = col + (meat * 0.8 - col) * np.clip(split * 1.25, 0, 1)[:, None]
     lips = np.maximum(m["m_lip"] * (1 - m["m_mouth"]), split * 0.6)
     col = mix(col, (0.150, 0.020, 0.020), lips * 0.75)
     col = mix(col, (0.060, 0.006, 0.007), smooth(0.05, 0.6, m["m_mouth"]))
     col = mix(col, (0.110, 0.055, 0.022), smooth(0.4, 0.9, m["m_nail"]) * 0.85)
-    mud = np.clip(smooth(0.30, 0.0, P[:, 2]) * (0.45 + 0.6 * n2) + smooth(0.2, 0.7, n1 * 0.6 + n2 * 0.5) * 0.25, 0, 1)
+    # the bare scalp: grey, thin, veins showing
+    scalp = m["m_head"] * smooth(1.70, 1.76, P[:, 2]) * (1 - m["m_ear"])
+    col = mix(col, (0.225, 0.190, 0.130), scalp * 0.60)
+    col = mix(col, (0.085, 0.045, 0.040), scalp * smooth(0.055, 0.0, np.abs(nz(P, 0.048, 41, 3))) * 0.75)
+    mud = np.clip(smooth(0.30, 0.0, P[:, 2]) * (0.45 + 0.6 * n2) + smooth(0.05, 0.6, n1 * 0.6 + n2 * 0.5) * 0.42, 0, 1)
     col = mix(col, (0.050, 0.034, 0.020), mud * 0.62)
     col = np.clip(col * (1 + 0.20 * n4 + 0.10 * n3)[:, None], 0.004, 1)
     # the child's watch: a strip of old plastic the flesh has closed over
@@ -1297,17 +1306,18 @@ def tube(pts, radii, ns, uv_cord, back=0.0):
 
 
 def curl(p, d, up, length, turns, n, r):
-    """A tendril: leaves the skin along d and curls."""
+    """A tendril: leaves the skin along d, winds one way, then the other."""
     out = [np.array(p)]
     d = unit(d)
     axis = unit(np.cross(d, up) + r.normal(0, 0.35, 3))
     step = length / (n - 1)
+    swap = r.uniform(0.35, 0.60)
     for i in range(1, n):
         t = i / (n - 1)
-        a = turns * (0.35 + 1.5 * t) * 2 * math.pi / (n - 1) * (1 if t < 0.5 else 1.15)
+        a = turns * 2 * math.pi / (n - 1) * (1.5 if t < swap else -2.1)
         c, s = math.cos(a), math.sin(a)
-        d = unit(d * c + np.cross(axis, d) * s + axis * (axis @ d) * (1 - c) + r.normal(0, 0.05, 3))
-        axis = unit(axis + r.normal(0, 0.16, 3))
+        d = unit(d * c + np.cross(axis, d) * s + axis * (axis @ d) * (1 - c) + r.normal(0, 0.09, 3))
+        axis = unit(axis + r.normal(0, 0.30, 3))
         out.append(out[-1] + d * step)
     return np.array(out)
 
@@ -1351,7 +1361,7 @@ def body_growth(data, order, W, tree, P):
         N = unit(v3(0, 0, 1) + nrm * 0.25 + r.normal(0, 0.18, 3) + frame_a * tilt)
         N = unit(N - frame_a * (N @ frame_a))
         name = base["name"]
-        base.update(length=length, fan=r.uniform(30, 48), cup=r.uniform(0.04, 0.16), roll=r.uniform(0.10, 0.24), ruffle=r.uniform(0.6, 1.1), over=0)
+        base.update(length=length, lobes=2, fan=r.uniform(30, 48), cup=r.uniform(0.04, 0.16), roll=r.uniform(0.10, 0.24), ruffle=r.uniform(0.35, 0.7), over=0)
         nu, rows = book["nu"][name], hh.ROWS
         cols = sorted(set(range(0, len(nu), 2)) | {len(nu) - 1})
         keep = [0, 2, 3, 5]
@@ -1387,7 +1397,7 @@ def body_growth(data, order, W, tree, P):
     def tendril(p, d, length, rad, turns, chain=None, n=11, ns=6):
         q, nrm = surface(tree, p)
         path = curl(q - nrm * 0.005, nrm * 0.8 + np.array(d), v3(0, 0, 1), length, turns, n, r)
-        rr = [rad * (1.0 - 0.80 * (i / (n - 1)) ** 1.3) * (1.35 if i == 0 else 1.0) for i in range(n)]
+        rr = [rad * (1.0 - 0.55 * i / (n - 1)) * (1.30 if i == 0 else 0.35 if i == n - 1 else r.uniform(0.88, 1.10)) for i in range(n)]
         c, f, u = tube(path, rr, ns, uv["cord"])
         w = rooted(q, len(c))
         if chain is not None:
@@ -1427,10 +1437,10 @@ def body_growth(data, order, W, tree, P):
         for k in range(5 if s > 0 else 2):
             stub(K + (An - K) * (0.18 + 0.10 * k) + out * 0.06 + v3(0, r.normal(0, 0.015), 0), r.uniform(0.018, 0.036), r.uniform(0.0055, 0.0080), v3(0, 0, 0.5))
         c0 = 0 if s > 0 else 4
-        tendril(at(0.125 * s, -0.02, 1.62), v3(0.5 * s, -0.1, 1.2), 0.225, 0.0100, 0.50 * s, c0, 13)
-        tendril(at(0.185 * s, 0.03, 1.60), v3(1.0 * s, 0.1, 0.8), 0.185, 0.0088, -0.62 * s, c0 + 1, 13)
-        tendril(at(0.215 * s, 0.02, 1.53), v3(1.1 * s, 0.3, -0.1), 0.180, 0.0058, 0.55 * s, c0 + 2, 13, 5)
-        tendril(A + (F - A) * 0.62 + out * 0.05, v3(1.0 * s, 0.1, 0.1), 0.130, 0.0048, -0.35 * s, c0 + 3, 10, 5)
+        tendril(at(0.125 * s, -0.02, 1.62), v3(0.5 * s, -0.1, 1.2), 0.240, 0.0078, 0.62 * s, c0, 13)
+        tendril(at(0.185 * s, 0.03, 1.60), v3(1.0 * s, 0.1, 0.8), 0.210, 0.0070, -0.70 * s, c0 + 1, 13)
+        tendril(at(0.215 * s, 0.02, 1.53), v3(1.1 * s, 0.3, -0.1), 0.190, 0.0050, 0.75 * s, c0 + 2, 13, 5)
+        tendril(A + (F - A) * 0.62 + out * 0.05, v3(1.0 * s, 0.1, 0.1), 0.140, 0.0042, -0.55 * s, c0 + 3, 10, 5)
         for x, y, z, dx, dy, dz, ln in ((0.085, 0.05, 1.61, 0.2, 0.6, 0.9, 0.09), (0.150, -0.03, 1.60, 0.6, -0.5, 0.7, 0.08), (0.075, 0.09, 1.50, 0.5, 0.9, 0.0, 0.07), (0.110, 0.09, 1.45, 0.8, 0.7, -0.3, 0.06), (0.06, 0.09, 1.37, 0.6, 0.9, -0.2, 0.05)):
             tendril(at(x * s, y, z), v3(dx * s, dy, dz), ln * r.uniform(0.85, 1.2), 0.0046, r.uniform(-0.5, 0.5), None, 6, 4)
     me = bpy.data.meshes.new("growth")
@@ -1468,7 +1478,7 @@ def bake_mat(what):
         nt.links.new(noise(170.0, 3.0), add.inputs[0])
         nt.links.new(noise(480.0, 1.0), add.inputs[1])
         b = nt.nodes.new("ShaderNodeBump")
-        b.inputs["Distance"].default_value = 0.0012
+        b.inputs["Distance"].default_value = 0.00075
         nt.links.new(add.outputs[0], b.inputs["Height"])
         d = nt.nodes.new("ShaderNodeBsdfDiffuse")
         nt.links.new(b.outputs[0], d.inputs["Normal"])
