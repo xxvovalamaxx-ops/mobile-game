@@ -60,13 +60,14 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec4 leaf = texture(albedo_tex, UV);
 	if (leaf.a < 0.42) {
 		discard;
 	}
 	vec3 col = leaf.rgb;
 	// The underside is paler and duller, with the ribs standing out.
-	bool under = FRONT_FACING == (COLOR.r > 0.5);
+	bool under = FRONT_FACING == (vcol.r > 0.5);
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
 	col = under ? mix(col, vec3(lum) * vec3(1.25, 1.0, 0.70), 0.22) * 1.0 : col;
 	// Wet through, it is darker but its colour comes up: ochre and copper, not grey.

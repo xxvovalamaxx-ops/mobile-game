@@ -37,30 +37,35 @@ def jawed(p, a=JAW_OPEN):
 
 # x, z of the root (z above the lip end of the cleft), how far in front (+) or
 # behind the stack it sits, direction in degrees (0 = his left, 90 = up), length,
-# half fan in degrees, lobes, how much it cups, rolls and ruffles; `over` ones
-# stand up and curl forward, so what you see of them is gills. Last: its bone.
+# half fan in degrees, lobes, how far its upper face looks up (degrees), how much
+# it arches, how far the rim hangs, how much it ruffles, `over`: it stands up
+# and shows its gills; how much orange the rim has. Last: its bone.
+# They leave the split between brow and lip and lie over each other like tiles.
+KEYS = "name x z fore dir length fan lobes face arch hang ruffle over orange bone".split()
 SHELVES = [
     # his right (left of the picture), front to back
-    ("r1", -0.019, 0.022, 0.004, 184, 0.118, 40, 4, 0.10, 0.20, 1.0, 0, 0),
-    ("r2", -0.018, 0.046, 0.026, 164, 0.092, 38, 3, 0.10, 0.18, 0.9, 0, 1),
-    ("r3", -0.020, 0.074, 0.018, 146, 0.122, 40, 4, 0.18, 0.22, 1.2, 0, 2),
-    ("r4", -0.022, 0.104, 0.012, 124, 0.104, 34, 4, 0.16, 0.26, 1.1, 0, 3),
-    ("r5", -0.062, 0.044, -0.020, 180, 0.124, 40, 5, 0.12, 0.22, 1.1, 0, 4),
-    ("r6", -0.066, 0.086, -0.028, 162, 0.118, 38, 4, 0.12, 0.24, 1.1, 0, 4),
-    ("r7", -0.062, 0.122, -0.036, 140, 0.112, 40, 5, 0.06, 0.42, 1.0, 1, 5),
-    ("r8", -0.036, 0.150, -0.064, 102, 0.108, 56, 6, 0.04, 0.46, 1.1, 1, 6),
-    ("r9", -0.056, 0.142, -0.046, 122, 0.078, 40, 4, 0.06, 0.34, 0.9, 1, 6),
+    ("r1", -0.014, 0.014, 0.004, 188, 0.124, 52, 4, 60, 0.16, 0.20, 0.9, 0, 0.45, 0),
+    ("r2", -0.014, 0.036, 0.020, 176, 0.106, 56, 3, 60, 0.16, 0.30, 1.0, 0, 0.12, 1),
+    ("r3", -0.018, 0.066, 0.020, 154, 0.134, 50, 4, 44, 0.18, 0.24, 1.2, 0, 0.35, 2),
+    ("r4", -0.030, 0.096, 0.008, 126, 0.122, 36, 3, 28, 0.16, 0.24, 1.2, 0, 0.75, 3),
+    ("r5", -0.052, 0.046, -0.014, 178, 0.128, 44, 5, 54, 0.12, 0.26, 1.1, 0, 1.00, 4),
+    ("r6", -0.054, 0.100, -0.034, 156, 0.128, 48, 4, 26, 0.10, 0.28, 1.1, 0, 0.90, 5),
+    ("r7", -0.034, 0.140, -0.066, 110, 0.106, 60, 5, 26, 0.05, 0.30, 1.0, 1, 1.00, 6),
     # his left
-    ("l1", 0.019, 0.022, 0.002, -4, 0.098, 40, 4, 0.10, 0.20, 1.0, 0, 7),
-    ("l2", 0.020, 0.048, 0.022, 20, 0.126, 38, 5, 0.14, 0.20, 1.3, 0, 8),
-    ("l3", 0.018, 0.084, 0.030, 40, 0.088, 22, 3, 0.10, 0.36, 0.7, 1, 9),
-    ("l4", 0.030, 0.104, 0.004, 48, 0.128, 38, 5, 0.18, 0.24, 1.2, 0, 9),
-    ("l5", 0.068, 0.082, -0.024, 24, 0.120, 40, 5, 0.12, 0.22, 1.1, 0, 10),
-    ("l6", 0.062, 0.042, -0.022, 0, 0.120, 38, 4, 0.12, 0.20, 1.0, 0, 11),
-    ("l7", 0.038, 0.156, -0.060, 72, 0.094, 48, 5, 0.05, 0.40, 1.0, 1, 6),
+    ("l1", 0.014, 0.014, 0.002, -7, 0.106, 52, 4, 60, 0.16, 0.20, 0.9, 0, 0.70, 7),
+    ("l2", 0.016, 0.036, 0.016, 15, 0.158, 42, 5, 54, 0.15, 0.22, 1.3, 0, 0.45, 8),
+    ("l3", 0.017, 0.074, 0.030, 32, 0.090, 34, 3, 48, 0.20, 0.30, 0.9, 0, 0.15, 9),
+    ("l4", 0.034, 0.094, 0.004, 44, 0.142, 40, 4, 30, 0.16, 0.22, 1.3, 0, 0.75, 10),
+    ("l5", 0.056, 0.056, -0.014, 9, 0.130, 44, 5, 50, 0.12, 0.26, 1.1, 0, 1.00, 11),
+    ("l6", 0.044, 0.138, -0.064, 60, 0.094, 58, 4, 26, 0.05, 0.28, 1.0, 1, 0.90, 6),
 ]
-KEYS = "name x z fore dir length fan lobes cup roll ruffle over bone".split()
 SHELVES = [dict(zip(KEYS, s), seed=i * 17 + 3) for i, s in enumerate(SHELVES)]
+# the little ones on his shoulders and arms, baked beside the head and placed by build_hunter.py
+SMALL = [dict(name="s%d" % i, length=0.042, wide=1.75, flesh=0.35, fan=70, lobes=k, face=0, arch=a, hang=h, ruffle=w, over=0, orange=o, bone=0, foot=0.030, seed=401 + i * 13,
+              frame=(v3(3.0 + i * 0.2, 0, 0), v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)))
+         for i, (k, a, h, w, o) in enumerate(((3, 0.16, 0.26, 1.0, 1.0), (4, 0.20, 0.22, 0.9, 0.9), (3, 0.12, 0.28, 1.2, 0.65)))]
+SHEETS = SHELVES + SMALL
+ASIDE = ["cord", "lock"] + [s["name"] for s in SMALL]        # baked here, worn elsewhere
 BONES = 12
 ROWS = [0, 0.40, 0.72, 0.88, 0.955, 0.985, 1.0]       # rings of points from root to rim
 STEP = [4, 4, 2, 1, 1, 1, 1]                          # and how many rim points one point there stands for
@@ -74,51 +79,50 @@ def wave(x, seed, n=5):
 
 def place(s):
     """Root point and axes: A out along the shelf, B across it, N off its upper face."""
-    up = unit(v3(0, 0.42, 1.0))                         # the brow leans back
+    up = unit(v3(0, 0.36, 1.0))                         # the brow leans back
     t = np.clip(s["z"] / 0.17, 0, 1)
-    root = CLEFT + v3(s["x"], 0.050 * t ** 1.5, s["z"])
+    root = CLEFT + v3(s["x"], 0.010 + 0.050 * t ** 1.5, s["z"])
     a = math.radians(s["dir"])
     A = unit(v3(math.cos(a), 0, 0) + up * math.sin(a))
-    N = unit(v3(0, -1.0, 0.80 if not s["over"] else 0.30))
-    N = unit(N - A * (N @ A) + v3(0, 0, 0.34 if not s["over"] else 0.20))
+    e = math.radians(s["face"])
+    N = v3(0, -math.cos(e), math.sin(e))
     N = unit(N - A * (N @ A))
     if s["over"]:
         N = -N
-    B = np.cross(N, A)
-    return root + unit(v3(0, -1, 0.3)) * s["fore"], A, B, N
+    return root + unit(v3(0, -1, 0.3)) * s["fore"], A, np.cross(N, A), N
 
 
 def shelf(s, nu, vs, frame=None):
     """Middle surface, its normal and half thickness on a grid.
 
-    u runs across the fan (-1..1), vs from root to rim (0..1)."""
+    u runs across the fan (-1..1), vs from root to rim (0..1). One broad soft
+    sheet: it arches off the root, waves more and more towards the rim, and the
+    rim, thick and round, hangs over."""
+    frame = frame or s.get("frame")
     root, A, B, N = frame or place(s)
     u = np.linspace(-1, 1, nu) if np.ndim(nu) == 0 else np.asarray(nu, float)
     U, V = np.meshgrid(u, np.asarray(vs, float), indexing="ij")
     k, seed, R0 = s["lobes"], s["seed"], s["length"]
     R, warp, scallop = rim_shape(s, U)
-    fan = np.radians(s["fan"]) * 1.32 * U + 0.05 * V * wave(U, seed + 3)
+    fan = np.radians(s["fan"]) * U + 0.10 * V ** 2 * wave(U * 1.3, seed + 3)
     rho = R * V
-    foot = s.get("foot", 0.012 + 0.10 * R0)
-    P = root + (A[None, None] * np.cos(fan)[..., None] + B[None, None] * np.sin(fan)[..., None]) * rho[..., None] + B * (U * foot * (1 - 0.6 * V))[..., None]
-    side = 1.0 - 2.0 * s["over"]
-    lift = s["cup"] * rho ** 2 / R0 * 2.0
-    # broad swells across the sheet, a quicker wave only at the rim, and a rim
-    # that lips up on the front ones, curls over on the ones that stand behind
-    ruffle = s["ruffle"] * R0 * (0.105 * V ** 1.6 * wave(U * 1.7, seed + 4) + 0.034 * V ** 3 * np.sin(np.pi * 0.5 * k * (U + warp) + seed))
-    roll = (0.055 if not s["over"] else -s["roll"]) * R0 * smooth(0.60, 1.0, V) ** 1.6 * (0.6 + 0.5 * wave(U * 3.1, seed + 6))
-    # flesh swells between the folds, and the folds run in to the root
-    puff = 0.060 * R0 * (scallop - 0.80) * V ** 3.2
-    P = P + N * (lift + ruffle + roll + puff)[..., None]
+    foot = s.get("foot", 0.014 + 0.11 * R0)
+    P = root + (A[None, None] * np.cos(fan)[..., None] + B[None, None] * (np.sin(fan) * s.get("wide", 1.0))[..., None]) * rho[..., None] + B * (U * foot * (1 - 0.6 * V))[..., None]
+    arch = 1.45 * s["arch"] * (1 - (1 - V) ** 2.4) - 1.35 * s["hang"] * V ** 6 * (0.75 + 0.35 * wave(U * 2.3, seed + 6))
+    # every other lobe rides up, the ones between dip: a ruffle, not a pleat
+    ruffle = s["ruffle"] * (0.135 * V ** 5.0 * np.sin(np.pi * 0.5 * k * (U + warp) + seed) + 0.060 * V ** 1.7 * wave(U * 1.4, seed + 4) + 0.056 * V ** 8 * np.sin(np.pi * 1.25 * k * (U + 1.4 * warp) + 2.0 * seed))
+    puff = 0.075 * (scallop - 0.75) * V ** 7            # the notches between lobes stay at the rim
+    P = P + N * (R0 * (arch + ruffle + puff))[..., None]
     if frame is None:                                   # on the head: wrapped round the skull
-        P[..., 1] += 2.7 * (P[..., 0] ** 2) * smooth(0.02, 0.10, np.abs(P[..., 0])) * (0.55 if side > 0 else 0.35)       # wraps round the skull
+        P[..., 1] += (1.7 if not s["over"] else 0.9) * P[..., 0] ** 2 * smooth(0.01, 0.08, np.abs(P[..., 0]))
     du, dv = np.gradient(P, axis=0), np.gradient(P, np.asarray(vs, float), axis=1)
     n = np.cross(du, dv)
     n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
     if (n.reshape(-1, 3) @ N).mean() < 0:
         n = -n
-    thick = 0.0160 + (0.0108 - 0.0160) * smooth(0.0, 0.6, V) + 0.0050 * smooth(0.60, 0.92, V) + 0.0010 * wave(U * 5 + V * 3, seed + 5)
-    thick *= 0.75 + 0.25 * min(R0 / 0.14, 1.1)
+    # like an ear lobe: thin across the middle, fat at the rim
+    thick = 0.0150 - 0.0060 * smooth(0.0, 0.45, V) + 0.0070 * smooth(0.62, 0.93, V) + 0.0012 * wave(U * 4 + V * 2, seed + 5)
+    thick *= min(R0 / 0.125, 1.0) ** 0.8
     half = thick * 0.5
     gap = (1 - V) * R
     half = np.where(gap < half, np.sqrt(np.maximum(half ** 2 - (half - gap) ** 2, 0)), half)
@@ -135,21 +139,22 @@ def winds_up(P, n):
 def rim_shape(s, U):
     """Reach and angle of the rim across the fan (what shelf() uses)."""
     k, seed, R0 = s["lobes"], s["seed"], s["length"]
-    warp = 0.16 * wave(U * 1.7, seed)
+    warp = 0.15 * wave(U * 1.5, seed)
     turn = k * (U + warp) / 2 + 0.3 + seed * 0.37
-    scallop = (np.sin(np.pi * turn) ** 2 + 0.006) ** 0.34      # round lobes, soft notches
-    deep = 0.092 + 0.040 * wave(U * 2.1, seed + 1)
-    outline = np.maximum(1 - np.abs(U) ** 2.8, 0) ** 0.45
-    R = R0 * np.maximum(outline, 0.16) * (1 + deep * (scallop - 0.76) + 0.11 * wave(U * 1.9, seed + 2))
+    scallop = (np.sin(np.pi * turn) ** 2 + 0.03) ** 0.42      # broad round lobes, soft notches
+    deep = 0.115 + 0.050 * wave(U * 2.1, seed + 1)
+    minor = (np.sin(np.pi * (turn * 2.4 + 0.5 * wave(U * 2.7, seed + 8))) ** 2 + 0.05) ** 0.5
+    outline = np.maximum(1 - np.abs(U) ** 3.2, 0) ** 0.5
+    R = R0 * np.maximum(outline, 0.20) * (1 + deep * (scallop - 0.76) + 0.048 * (minor - 0.7) + 0.12 * wave(U * 1.6, seed + 2))
     return R, warp, scallop
 
 
 def lobe_samples(s, n=None):
     """Places across the fan, even along the rim and closer where it bends."""
-    n = n or (41 if s["length"] > 0.100 else 33)       # 4 k + 1, see shelf_low
+    n = n or (45 if s["length"] > 0.130 else 37 if s["length"] > 0.080 else 17)       # 4 k + 1, see shelf_low
     U = np.linspace(-1, 1, 4001)
     R, _, _ = rim_shape(s, U)
-    fan = np.radians(s["fan"]) * 1.32 * U
+    fan = np.radians(s["fan"]) * U
     c = np.stack([np.cos(fan) * R, np.sin(fan) * R], 1)
     d = np.diff(c, axis=0)
     step = np.linalg.norm(d, axis=1)
@@ -163,7 +168,7 @@ def rim_spacing(n, power=1.9):
     return 1 - (1 - np.linspace(0, 1, n)) ** power
 
 
-def shelf_high(s, nu=210, nv=88, frame=None):
+def shelf_high(s, nu=300, nv=130, frame=None):
     """Both faces with gills, wrinkles and drops, and their colours."""
     P, n, half, U, V, R = shelf(s, lobe_samples(s, nu), rim_spacing(nv), frame)
     r = np.random.default_rng(s["seed"])
@@ -173,58 +178,69 @@ def shelf_high(s, nu=210, nv=88, frame=None):
     mid = nz(q, 0.014, s["seed"] + 1, 3).reshape(U.shape)
     fine = nz(q, 0.0042, s["seed"] + 2, 2).reshape(U.shape)
     rad = np.maximum(R * V, 1e-4)
-    count = int(math.radians(s["fan"]) * 2.4 * s["length"] / 0.0042)
+    count = max(int(math.radians(s["fan"]) * 2 * s["length"] / 0.0046), 8)     # gills under it
+    cu, cv = U.ravel() * math.radians(s["fan"]) * 2, V.ravel()
+    # wrinkles that run out from the root but stay a few millimetres apart there: metres across, not degrees
+    across, out_ = cu * 0.5 * s["length"] * s.get("wide", 1.0) * (0.34 + 0.66 * cv), cv * s["length"]
+    lines = lambda w, l, k: nz(np.stack([across / w, out_ / l, np.full(U.size, s["seed"] * 1.3)], 1) + 0.35 * np.stack([broad.ravel()] * 3, 1), 1.0, s["seed"] + k, 2).reshape(U.shape)
+    fold, crease, hair = lines(0.024, 0.090, 7), lines(0.0085, 0.050, 8), lines(0.0030, 0.030, 12)
+    crinkle = np.sin(np.pi * s["lobes"] * 5.2 * (U + 0.10 * wave(U * 4, s["seed"] + 13)))
+    small = min(s["length"] / 0.12, 1.0)
     for face in (1, -1):
-        ang = U * count / 2 + 0.55 * wave(V * 5 + U * 3, s["seed"] + 6) + 0.5 * mid
-        g1 = np.abs(np.sin(np.pi * ang)) ** 0.8
-        g2 = np.abs(np.sin(np.pi * ang * 2 + 0.6)) ** 0.8
-        split = smooth(0.35, 0.65, V)
-        ridge = 1 - (g1 * (1 - split) + np.minimum(g1, g2) * split)             # 1 on the crest of a gill
-        rim = smooth(0.74, 0.92, V + 0.07 * broad)
+        gap = (1 - V) * R
+        rim = smooth(0.026 * small, 0.008 * small, gap + 0.006 * broad)
         if face < 0:
-            depth = 0.0032 * smooth(0.03, 0.20, V) * (1 - rim)
-            h = ridge * depth + 0.0006 * mid
-            dark = (1 - ridge) * (1 - rim) * smooth(0.02, 0.15, V)
+            ang = U * count / 2 + 0.45 * wave(V * 4 + U * 3, s["seed"] + 6) + 0.35 * mid
+            g1, g2 = np.abs(np.sin(np.pi * ang)) ** 0.9, np.abs(np.sin(np.pi * ang * 2 + 0.6)) ** 0.9
+            split = smooth(0.35, 0.65, V)
+            gill = (g1 * (1 - split) + np.minimum(g1, g2) * split) * (1 - rim) * smooth(0.02, 0.15, V)
+            h = -gill * 0.0026 * small + 0.0006 * mid
+            deep = gill * 0.75
         else:
-            fold = np.abs(nz(np.stack([U.ravel() * count * 0.16, V.ravel() * 0.9, np.full(U.size, s["seed"] * 1.3)], 1), 1.0, s["seed"] + 7, 2)).reshape(U.shape)
-            root = 1 - smooth(0.30, 0.86, V + 0.16 * broad)
-            h = root * (0.0034 * (1 - smooth(0.0, 0.34, fold)) + 0.0011 * ridge) + 0.0012 * mid + 0.0022 * broad * V
-            dark = root * smooth(0.22, 0.0, fold) * 0.45 + root * (1 - ridge) * 0.22
-        h = h + 0.00035 * fine + 0.0011 * rim * nz(q, 0.0085, s["seed"] + 8, 2).reshape(U.shape)
+            # flesh: a few fat folds that run in to the root and die out half way, then only soft wrinkles
+            near = 1 - smooth(0.16, 0.62, V + 0.12 * broad)
+            furrow = smooth(0.20, 0.0, np.abs(fold))
+            h = near * (0.0044 * (0.5 - furrow) + 0.0016 * crease) * small + (0.0015 * crease + 0.0007 * hair) * smooth(0.2, 0.5, V) * (1 - 0.6 * rim) * small + 0.0020 * broad * V + 0.0016 * mid
+            deep = near * furrow * 0.55
+        h = h + 0.00040 * fine + rim * small * (0.0022 * nz(q, 0.0100, s["seed"] + 9, 2).reshape(U.shape) + 0.0009 * crinkle * smooth(0.0, 0.012, gap))
         # drops standing on the wet face
         drops = np.zeros_like(h)
-        for _ in range(int(26 * (s["length"] / 0.14) ** 2)):
-            i, j = r.integers(4, nu - 4), int(nv * r.uniform(0.08, 0.93) ** 0.8)
-            c, dr = P[i, j], r.uniform(0.0010, 0.0030)
+        for _ in range(int(30 * (s["length"] / 0.14) ** 2) if face > 0 else 4):
+            i, j = r.integers(4, nu - 4), int(nv * r.uniform(0.06, 0.93) ** 0.8)
+            c, dr = P[i, j], r.uniform(0.0008, 0.0026)
             d = np.linalg.norm(P[max(i - 24, 0):i + 24, max(j - 24, 0):j + 24] - c, axis=-1) / dr
             block = drops[max(i - 24, 0):i + 24, max(j - 24, 0):j + 24]
-            np.maximum(block, np.sqrt(np.maximum(1 - d * d, 0)) * dr * 0.55, out=block)
+            np.maximum(block, np.sqrt(np.maximum(1 - d * d, 0)) * dr * 0.5, out=block)
         co = P + n * (face * (half + h * smooth(0.0, 0.0022, half) + drops))[..., None]
-        # colour: raw at the root, cream across, burnt orange on the rim
-        X = co.reshape(-1, 3)
-        cream = mix(np.tile(v3(0.590, 0.470, 0.315), (U.size, 1)), (0.470, 0.335, 0.205), smooth(-0.1, 0.6, broad.ravel()))
+        # colour: raw red flesh at the root, then mauve, then cream; the rim turns orange in its last two centimetres
+        cream = mix(np.tile(v3(0.610, 0.565, 0.400), (U.size, 1)), (0.530, 0.425, 0.265), smooth(-0.05, 0.65, broad.ravel() + 0.25 * mid.ravel()))
+        cream = mix(cream, (0.690, 0.650, 0.490), smooth(0.05, 0.6, crease.ravel() + 0.4 * hair.ravel()) * 0.35)
+        cream = mix(cream, (0.400, 0.245, 0.140), smooth(-0.12, -0.55, crease.ravel() + 0.6 * hair.ravel()) * 0.24)
         if face < 0:
-            cream = mix(cream, (0.500, 0.250, 0.095), np.full(U.size, 0.50))
-        orange = mix(np.tile(v3(0.560, 0.215, 0.062), (U.size, 1)), (0.390, 0.105, 0.028), smooth(0.05, 0.55, mid.ravel()))
-        orange = mix(orange, (0.600, 0.330, 0.140), smooth(0.15, 0.55, fine.ravel()) * 0.6)
-        gap = (1 - V) * R + 0.0075 * broad + 0.0030 * mid                 # metres in from the rim
-        col = mix(cream, orange, (smooth(0.026 if face > 0 else 0.040, 0.006, gap) * 0.92).ravel())
-        flesh = 1 - smooth(0.10, 0.46, V + 0.12 * broad + 0.05 * mid)
-        col = mix(col, (0.190, 0.026, 0.034), (flesh * 0.93).ravel())
-        col = mix(col, (0.250, 0.060, 0.050), (np.exp(-((V - 0.42 - 0.10 * broad) / 0.13) ** 2) * 0.55).ravel())
-        blush = np.abs(np.sin(U.ravel() * count * 0.21 + 2.0 * mid.ravel()))
-        col = mix(col, (0.520, 0.270, 0.150), smooth(0.35, 0.0, blush) * smooth(0.25, 0.6, V.ravel()) * smooth(-0.3, 0.3, broad.ravel()) * 0.42)
-        col = mix(col, (0.150, 0.045, 0.022) if face < 0 else (0.150, 0.040, 0.028), np.clip(dark.ravel() * 0.80, 0, 1))
-        spots = smooth(0.42, 0.60, nz(X, 0.0065, s["seed"] + 9, 2))
-        col = mix(col, (0.170, 0.050, 0.018), spots * rim.ravel() * 0.6)
-        wet = 0.52 + 0.08 * mid + 0.08 * fine - 0.26 * smooth(0.05, 0.40, nz(q, 0.040, s["seed"] + 11, 2).reshape(U.shape)) - 0.16 * flesh
-        wet = np.where(drops > 1e-5, 0.07, wet)
-        thin = np.clip(0.30 + 0.70 * smooth(0.35, 0.92, V), 0, 1) * (1 - 0.6 * flesh) * (1 - 0.35 * dark)
-        out.append((co, col, np.clip(wet, 0.06, 1).ravel(), thin.ravel()))
+            cream = mix(cream, (0.500, 0.290, 0.150), np.full(U.size, 0.55))
+        orange = mix(np.tile(v3(0.600, 0.250, 0.080), (U.size, 1)), (0.410, 0.125, 0.040), smooth(0.05, 0.55, mid.ravel()))
+        orange = mix(orange, (0.680, 0.420, 0.200), smooth(0.05, 0.50, fine.ravel() + 0.5 * crease.ravel()) * 0.6)
+        edge = smooth(0.034 * small, 0.012 * small, gap + 0.0090 * broad * small + 0.0080 * mid * small + 0.0060 * crease * small) * (0.30 + 0.65 * s["orange"])
+        col = mix(cream, orange, edge.ravel())
+        col = mix(col, (0.520, 0.250, 0.110), (smooth(0.30, 0.95, V + 0.2 * crease) * s["orange"] * 0.50).ravel())
+        if s["length"] < 0.08:
+            col = mix(col, (0.450, 0.265, 0.125), np.full(U.size, 0.45))
+        flesh = (1 - smooth(0.10, 0.44, V + 0.14 * broad + 0.10 * crease)) * s.get("flesh", 1.0)
+        col = mix(col, (0.430, 0.190, 0.160), (np.exp(-((V - 0.42 - 0.12 * broad) / 0.14) ** 2) * 0.60 * s.get("flesh", 1.0)).ravel())
+        col = mix(col, (0.265, 0.036, 0.042), (flesh * 0.93).ravel())
+        col = mix(col, (0.360, 0.085, 0.080), (flesh * smooth(0.0, 0.5, crease) * 0.55).ravel())
+        col = mix(col, (0.240, 0.085, 0.040) if face < 0 else (0.130, 0.018, 0.022), np.clip(deep.ravel(), 0, 1))
+        spots = smooth(0.46, 0.62, nz(co.reshape(-1, 3), 0.0065, s["seed"] + 10, 2))
+        col = mix(col, (0.240, 0.080, 0.030), spots * (0.1 + 0.9 * rim.ravel()) * 0.45)
+        runs = smooth(0.12, 0.42, nz(np.stack([cu * 2.4, cv * 0.8, np.full(U.size, 3.3)], 1), 1.0, s["seed"] + 11, 2)).reshape(U.shape)
+        wet = 0.72 + 0.10 * mid + 0.08 * fine - 0.36 * runs - 0.34 * flesh
+        wet = np.where(drops > 1e-5, 0.09, wet)
+        thin = np.clip(0.30 + 0.70 * smooth(0.35, 0.92, V), 0, 1) * (1 - 0.6 * flesh) * (1 - 0.3 * deep)
+        out.append((co, col, np.clip(wet, 0.09, 1).ravel(), thin.ravel()))
     return out
 
 
-def shelf_low(s, nu, frame=None, stride=1):
+def shelf_low(s, nu, frame=None):
     """The phone version: many points round the rim, few at the root.
 
     Returns points, faces, flat petal coordinates, and for every corner its
@@ -232,9 +248,17 @@ def shelf_low(s, nu, frame=None, stride=1):
     P, n, half, U, V, R = shelf(s, nu, ROWS, frame)
     nu, nv = len(U), len(ROWS)
     up = winds_up(P, n)
-    fan = np.radians(s["fan"]) * 1.32 * U
-    foot = s.get("foot", 0.012 + 0.10 * s["length"])
-    flat = np.stack([np.cos(fan) * R * V, np.sin(fan) * R * V + U * foot * (1 - 0.6 * V)], -1)
+    fan = np.radians(s["fan"]) * U
+    foot = s.get("foot", 0.014 + 0.11 * s["length"])
+    flat = np.stack([np.cos(fan) * R * V, np.sin(fan) * s.get("wide", 1.0) * R * V + U * foot * (1 - 0.6 * V)], -1)
+    rim = flat[:, -1]
+    t = np.gradient(rim, axis=0)
+    t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    off = np.stack([t[:, 1], -t[:, 0]], 1)
+    off *= np.sign((off * (rim - rim.mean(0))).sum())
+    ends = np.stack([-np.sin(fan[:, 0]), np.cos(fan[:, 0])], 1) * (np.sign(U[:, 0]) * smooth(0.90, 1.0, np.abs(U[:, 0])) * 0.0080 * min(s["length"] / 0.125, 1.0))[:, None]
+    flat = flat + ends[:, None, :]
+    flat = flat + off[:, None, :] * (np.array([0, 0, 0, 0.0005, 0.0030, 0.0062, 0.0105]) * min(s["length"] / 0.125, 1.0) ** 0.8)[None, :, None]
     co, index, faces, uvs, keys = [], {}, [], [], []
     def point(under, i, j):
         k = (0 if j == nv - 1 else under, i, j)
@@ -248,9 +272,10 @@ def shelf_low(s, nu, frame=None, stride=1):
         uvs.append([(flat[a][0], flat[a][1] * (-1 if under else 1) + under) for a in at])
         keys.append([(under, a[0], a[1]) for a in at])
     for under in (0, 1):
-        rows = [0, 1, 2, 3, 4, 5, 6] if not under and stride == 1 else [0, 2, 3, 5, 6] if stride == 1 else [0, 2, 5, 6]      # every row used here has baked corners
+        small = s["length"] < 0.08
+        rows = ([0, 2, 3, 5, 6] if small else [0, 1, 2, 3, 4, 5, 6]) if not under else [0, 2, 6] if small else [0, 2, 3, 5, 6]
         for a, b in zip(rows, rows[1:]):
-            sa, sb = min(STEP[a] * stride, 4), min(STEP[b] * stride, 4)
+            sa, sb = STEP[a], STEP[b]
             for i in range(0, nu - 1, sa):
                 if sa == sb:
                     face(under, (i, a), (i + sa, a), (i + sa, b), (i, b))
@@ -276,8 +301,8 @@ def grid_faces(nu, nv, wrap=False):
     return out
 
 
-DOME = v3(0.014, -0.112, 1.832)
-DOME_R = v3(0.062, 0.060, 0.056)
+DOME = v3(0.008, -0.116, 1.812)
+DOME_R = v3(0.066, 0.060, 0.058)
 
 
 def dome(nu, nv, fine):
@@ -296,7 +321,7 @@ def dome(nu, nv, fine):
     warp = np.stack([nz(q, 0.020, 302 + k, 3) for k in range(3)], 1) * 0.0075
     crack, lift = np.empty(len(q)), np.empty(len(q))
     for i, p in enumerate((q + warp).tolist()):
-        dd, pts = noise.voronoi(Vector(p) / 0.036)
+        dd, pts = noise.voronoi(Vector(p) / 0.046)
         crack[i] = dd[1] - dd[0]
         lift[i] = noise.noise(pts[0] * 7.7)
     small, tiny = nz(q, 0.012, 306, 3), nz(q, 0.0035, 307, 2)
@@ -304,11 +329,11 @@ def dome(nu, nv, fine):
     gap = smooth(0.13 + 0.05 * small, 0.03, crack)
     h = lift * 0.0040 * (1 - gap) - 0.0085 * gap + 0.0022 * smooth(0.30, 0.14, crack) * (1 - gap) - 0.0010 * smooth(0.030, 0.0, hair) + 0.0011 * small + 0.0004 * tiny
     P = P + d * h.reshape(a.shape)[..., None]
-    col = mix(np.tile(v3(0.330, 0.270, 0.195), (len(q), 1)), (0.200, 0.150, 0.105), smooth(-0.3, 0.5, nz(q, 0.030, 309, 3)))
-    col = mix(col, (0.430, 0.365, 0.275), smooth(0.1, 0.5, small) * 0.5)
+    col = mix(np.tile(v3(0.450, 0.380, 0.275), (len(q), 1)), (0.310, 0.240, 0.165), smooth(-0.3, 0.5, nz(q, 0.030, 309, 3)))
+    col = mix(col, (0.520, 0.470, 0.380), smooth(0.1, 0.5, small) * 0.5)
     col = mix(col, (0.070, 0.035, 0.024), smooth(0.030, 0.0, hair) * 0.75)
-    col = mix(col, (0.170, 0.035, 0.030), smooth(0.42, 0.12, crack) * 0.75)
-    col = mix(col, (0.045, 0.004, 0.006), gap)
+    col = mix(col, (0.200, 0.045, 0.038), smooth(0.30, 0.10, crack) * 0.70)
+    col = mix(col, (0.090, 0.009, 0.012), gap)
     col = mix(col, (0.110, 0.018, 0.022), smooth(1.05, 1.6, t.ravel() + 0.3 * small))
     rough = 0.42 + 0.14 * small + 0.12 * tiny - gap * 0.26 - smooth(0.3, 0.1, crack) * 0.10
     return P, a, t, (col, np.clip(rough, 0.1, 1), np.zeros(len(q)))
@@ -318,11 +343,11 @@ def cleft(ns, nt, fine):
     """The split from the skull down between the brows to the lip."""
     s, t = np.meshgrid(np.linspace(0, 1, ns), np.linspace(-1, 1, nt), indexing="ij")
     mid = curve([CLEFT + v3(0, 0.002, -0.012), CLEFT + v3(-0.001, -0.004, 0.008), CLEFT + v3(0.001, 0.006, 0.045), CLEFT + v3(0.003, 0.020, 0.090), CLEFT + v3(0.010, 0.050, 0.142)], ns)
-    wide = 0.030 + 0.030 * smooth(0.0, 0.5, s)
+    wide = 0.014 + 0.046 * smooth(0.0, 0.45, s)
     sway = 0.0035 * np.sin(s * 11 + 1)
     N = unit(v3(0, -1, 0.35))
     vee = np.abs(t)
-    P = mid[:, None, :] + v3(1, 0, 0) * (t * wide + sway)[..., None] + N * (0.013 - 0.036 * (1 - vee) ** 1.6 * (0.55 + 0.45 * np.sin(np.pi * np.clip(s * 1.05, 0, 1))))[..., None]
+    P = mid[:, None, :] + v3(1, 0, 0) * (t * wide + sway)[..., None] + N * (0.014 - 0.021 * (1 - vee) ** 1.6 * (0.55 + 0.45 * np.sin(np.pi * np.clip(s * 1.05, 0, 1))))[..., None]
     P[..., 1] += 9.0 * np.maximum(np.abs(P[..., 0]) - 0.020, 0) ** 2
     if not fine:
         return P, s, t, None
@@ -333,8 +358,8 @@ def cleft(ns, nt, fine):
     P = P + N * h[..., None] + v3(1, 0, 0) * (0.0025 * b * (1 - vee))[..., None]
     col = mix(np.tile(v3(0.300, 0.036, 0.040), (len(q), 1)), (0.160, 0.016, 0.034), smooth(-0.3, 0.4, a.ravel()))
     col = mix(col, (0.420, 0.105, 0.085), (smooth(0.3, 1.0, folds) * smooth(0.3, 0.8, vee) * 0.6).ravel())
-    col = mix(col, (0.016, 0.0015, 0.003), ((1 - smooth(0.0, 0.24, vee)) * 0.92).ravel())
-    col = mix(col, (0.070, 0.008, 0.012), smooth(-0.2, -0.9, folds).ravel() * 0.6)
+    col = mix(col, (0.060, 0.006, 0.009), ((1 - smooth(0.0, 0.16, vee)) * 0.60).ravel())
+    col = mix(col, (0.110, 0.013, 0.018), smooth(-0.2, -0.9, folds).ravel() * 0.6)
     rough = 0.17 + 0.10 * b.ravel() + 0.06 * c.ravel()
     return P, s, t, (col, np.clip(rough, 0.07, 1), np.full(len(q), 0.12))
 
@@ -343,7 +368,7 @@ def arch(k, lower):
     """A place along a row of teeth, k from -1 to 1: point, outward, along."""
     a = k * 1.28
     c = v3(0, -0.150, 1.6545) if not lower else v3(0, -0.144, 1.6455)
-    r = v3(0.0345, 0.040, 0) if not lower else v3(0.0320, 0.036, 0)
+    r = v3(0.0395, 0.042, 0) if not lower else v3(0.0365, 0.038, 0)
     p = c + v3(math.sin(a) * r[0], -math.cos(a) * r[1], 0)
     out = unit(v3(math.sin(a) / r[0], -math.cos(a) / r[1], 0))
     return p, out, np.cross(v3(0, 0, 1), out)
@@ -357,15 +382,15 @@ def teeth():
         n = 12 if not lower else 12
         for i in range(n):
             k = (i - (n - 1) / 2) / ((n - 1) / 2)
-            if (not lower and i in (5, 9)) or (lower and i in (2, 9)) :
+            if (not lower and i in (0, 6, 10, 11)) or (lower and i in (0, 9, 11)):
                 continue
             p, o, along = arch(k * 0.98 + r.normal(0, 0.012), lower)
             back = abs(k) > 0.62
-            w = (0.0048 if not back else 0.0060) * r.uniform(0.86, 1.10)
-            d = 0.0036 if not back else 0.0052
-            long = r.uniform(0.0125, 0.0165) if not back else r.uniform(0.0085, 0.011)
-            if r.random() < 0.38:
-                long *= r.uniform(0.45, 0.72)
+            w = (0.0055 if not back else 0.0066) * r.uniform(0.84, 1.10)
+            d = 0.0040 if not back else 0.0056
+            long = r.uniform(0.0150, 0.0195) if not back else r.uniform(0.0105, 0.0135)
+            if r.random() < 0.30:
+                long *= r.uniform(0.55, 0.78)
             down = unit(v3(0, 0, 1.0 if lower else -1.0) + o * r.normal(0.10, 0.10) + along * r.normal(0, 0.14))
             out.append((p, o, along, down, w, d, long, lower, int(r.integers(1000)), back))
     return out
@@ -373,12 +398,12 @@ def teeth():
 
 def tooth(t, ns, nr, fine):
     p, o, along, down, w, d, long, lower, seed, back = t
-    a, v = np.meshgrid(np.linspace(0, 2 * np.pi, ns, endpoint=False), np.linspace(0, 1, nr), indexing="ij")
+    a, v = np.meshgrid(np.linspace(0, 2 * np.pi, ns, endpoint=False), 1 - (1 - np.linspace(0, 1, nr)) ** 2.2, indexing="ij")
     r = np.random.default_rng(seed)
     tip, slope = r.uniform(0.62, 0.92), r.normal(0, 0.28)
     sq = 1 / np.maximum(np.abs(np.cos(a)) ** 3.2 + np.abs(np.sin(a)) ** 3.2, 1e-6) ** (1 / 3.2)
     taper = (0.80 + 0.30 * np.sin(np.pi * np.clip(v * 0.75 + 0.12, 0, 1))) * (1 + (tip - 1) * smooth(0.55, 1.0, v))
-    close = np.where(v > 0.94, 0.55, 1.0) * np.where(v >= 1.0, 0.02, 1.0)
+    close = np.sqrt(np.maximum(1 - np.clip((v - 0.84) / 0.16, 0, 1) ** 2, 0.0004))
     x, y = np.cos(a) * sq * w * taper * close, np.sin(a) * sq * d * (taper * (1 - 0.45 * v) if not back else taper) * close
     z = v * long + slope * x * smooth(0.6, 1.0, v) - 0.004
     P = p + along * x[..., None] + o * y[..., None] + down * z[..., None]
@@ -388,9 +413,9 @@ def tooth(t, ns, nr, fine):
     n1, n2 = nz(q, 0.005, seed, 3), nz(q, 0.0014, seed + 1, 2)
     chip = smooth(0.80, 1.0, v.ravel()) * nz(q, 0.0035, seed + 2, 2)
     P = (q + (o * np.sin(a).ravel()[:, None] + along * np.cos(a).ravel()[:, None]) * (0.00035 * n1 + 0.00012 * n2)[:, None] + down * (0.0022 * chip)[:, None]).reshape(P.shape)
-    col = mix(np.tile(v3(0.430, 0.315, 0.165), (len(q), 1)), (0.255, 0.145, 0.060), smooth(-0.1, 0.6, n1))
-    col = mix(col, (0.095, 0.040, 0.016), smooth(0.55, 0.12, v.ravel() + 0.2 * n1) * 0.9)
-    col = mix(col, (0.050, 0.022, 0.010), smooth(0.35, 0.6, nz(q * v3(1, 1, 0.3), 0.0022, seed + 3, 2)) * 0.8)
+    col = mix(np.tile(v3(0.560, 0.440, 0.265), (len(q), 1)), (0.340, 0.215, 0.100), smooth(-0.1, 0.6, n1))
+    col = mix(col, (0.170, 0.075, 0.032), smooth(0.48, 0.10, v.ravel() + 0.2 * n1) * 0.9)
+    col = mix(col, (0.110, 0.055, 0.025), smooth(0.35, 0.6, nz(q * v3(1, 1, 0.3), 0.0022, seed + 3, 2)) * 0.8)
     return P, (col, np.clip(0.26 + 0.12 * n1 + 0.1 * n2, 0.1, 1), np.full(len(q), 0.05))
 
 
@@ -414,7 +439,7 @@ def gum(lower, n, m, fine):
 def tongue(n, m, fine):
     t, a = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 2 * np.pi, m), indexing="ij")
     mid = curve([v3(0, -0.085, 1.612), v3(0.001, -0.115, 1.628), v3(0.003, -0.145, 1.633), v3(0.004, -0.166, 1.626)], n)
-    w = 0.0215 * np.sin(np.pi * np.clip(0.30 + 0.70 * t, 0, 1)) ** 0.5
+    w = 0.0245 * np.sin(np.pi * np.clip(0.30 + 0.70 * t, 0, 1)) ** 0.5
     P = mid[:, None] + v3(1, 0, 0) * (np.cos(a) * w)[..., None] + v3(0, 0.15, 1) * (np.sin(a) * w * 0.42 - 0.0040 * np.exp(-(np.cos(a) / 0.18) ** 2) * (np.sin(a) > 0))[..., None]
     if not fine:
         return P, None
@@ -437,10 +462,61 @@ def tendril(n, m, fine, length=0.20, rad=0.0055):
     rings = np.abs(np.sin(t.ravel() * length * 640 + 2.2 * b))
     h = 0.00070 * b + 0.00018 * c - 0.00045 * smooth(0.35, 0.0, rings) * smooth(-0.2, 0.3, d)
     P = P + (np.stack([np.cos(a), np.sin(a), np.zeros_like(a)], -1)) * h.reshape(t.shape)[..., None]
-    col = mix(np.tile(v3(0.480, 0.330, 0.220), (len(q), 1)), (0.380, 0.190, 0.120), smooth(-0.3, 0.4, d))
-    col = mix(col, (0.500, 0.360, 0.220), smooth(0.1, 0.6, b) * 0.6)
+    col = mix(np.tile(v3(0.570, 0.430, 0.300), (len(q), 1)), (0.440, 0.255, 0.170), smooth(-0.3, 0.4, d))
+    col = mix(col, (0.620, 0.500, 0.350), smooth(0.1, 0.6, b) * 0.6)
     col = mix(col, (0.150, 0.045, 0.030), np.clip(smooth(0.30, 0.0, rings) * 0.5 + smooth(0.16, 0.0, t.ravel()) * 0.8, 0, 1))
     return P, (col, np.clip(0.42 + 0.16 * c, 0.1, 1), np.full(len(q), 0.45) + 0.4 * t.ravel())
+
+
+def lock(n, m, fine):
+    """A few dry hairs stuck together: the map of what is left on his scalp."""
+    a, t = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, m), indexing="ij")
+    P = np.stack([a * 0.018 + 2.4, np.zeros_like(a), t * 0.050], -1)
+    if not fine:
+        return P, None
+    q = P.reshape(-1, 3)
+    hairs = nz(q * v3(1, 1, 0.06), 0.0011, 701, 2)
+    P = P + v3(0, -1, 0) * (0.0004 * hairs).reshape(a.shape)[..., None]
+    col = mix(np.tile(v3(0.460, 0.420, 0.345), (len(q), 1)), (0.170, 0.145, 0.115), smooth(0.25, -0.25, hairs))
+    return P, (col, np.clip(0.62 + 0.15 * hairs, 0.3, 1), np.full(len(q), 0.05))
+
+
+def scalp_hair(uv, body):
+    """Thin wisps, most of them at the back and over the ears."""
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    r = np.random.default_rng(77)
+    uv = uv.reshape(4, 4, 2)
+    co, faces, uvs = [], [], []
+    heart = v3(0, 0.010, 1.750)
+    for _ in range(40):
+        az, el = r.normal(0, 0.95), r.uniform(-0.05, 1.15)                  # 0 = straight back
+        d = v3(math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el))
+        for _ in range(int(r.integers(2, 5))):
+            hit = tree.ray_cast(Vector(heart + unit(d + r.normal(0, 0.05, 3)) * 0.4), Vector(-d))
+            if hit[0] is None or hit[0][1] < -0.055:
+                continue
+            p, n = np.array(hit[0]), np.array(hit[1])
+            step, wide, stray = r.uniform(0.008, 0.021), r.uniform(0.0007, 0.0015), r.uniform(0.0015, 0.0170) ** 1.0
+            go = unit(v3(r.normal(0, 0.35), 0.25, -1.0))
+            base, slot = len(co), r.uniform(0.25, 0.75)
+            for k in range(5):
+                go = unit(go + r.normal(0, 0.16, 3) + v3(0, 0, -0.25))
+                along = unit(go - n * (go @ n))
+                side = np.cross(along, n)
+                w = wide * (1 - 0.8 * (k / 4) ** 1.5)
+                lift = p + n * (0.0004 + stray * (k / 4) ** 1.3)
+                co += [lift - side * w, lift + side * w]
+                q = tree.find_nearest(Vector(p + along * step))
+                p, n = np.array(q[0]), np.array(q[1])
+            for k in range(4):
+                faces.append((base + 2 * k, base + 2 * k + 1, base + 2 * k + 3, base + 2 * k + 2))
+                u = [uv[k][0] + (uv[k][1] - uv[k][0]) * x for x in (slot - 0.03, slot + 0.03)] + [uv[k][3] + (uv[k][2] - uv[k][3]) * x for x in (slot + 0.03, slot - 0.03)]
+                uvs.append([tuple(x) for x in u])
+    print("hair triangles", len(faces) * 2)
+    ob = object_from("hair", co, faces, uvs)
+    give_weights(ob, ["head", "jaw"], np.tile([1.0, 0.0], (len(co), 1)))
+    return ob
 
 
 # ------------------------------------------------------------------ meshes
@@ -474,7 +550,7 @@ def grid_uv(nu, nv, P, wrap=False):
 def parts():
     """name, maker of the dense one, the phone one, bone. Made one at a time to save memory."""
     out = []
-    for s in SHELVES:
+    for s in SHEETS:
         nu = lobe_samples(s)
         def high(s=s):
             sheets = shelf_high(s)
@@ -509,6 +585,7 @@ def parts():
     for i, t in enumerate(teeth()):
         simple("tooth%d" % i, lambda n, m, f, t=t: tooth(t, n, m, f), (48, 40), (7, 5), "jaw" if t[7] else "head", t[7])
     simple("cord", tendril, (400, 60), (13, 8), "cord")
+    simple("lock", lock, (90, 160), (2, 5), "lock")
     return out
 
 
@@ -530,7 +607,7 @@ def face_front(ob, towards):
 
 
 def fix_normals(name, ob):
-    if name in ("cleft",):
+    if name in ("cleft", "lock"):
         face_front(ob, (0, -1, 0.3))
     elif name == "dome":
         face_front(ob, (0, -0.6, 0.8))
@@ -543,7 +620,7 @@ def low_parts():
     for name, high, low, bone in parts():
         co, faces, uvs = low()
         ob = object_from(name, co, faces, uvs)
-        if name not in [s["name"] for s in SHELVES]:
+        if name not in [s["name"] for s in SHEETS]:
             fix_normals(name, ob)
         ob["bone"] = bone
         obs.append((name, high, ob))
@@ -596,7 +673,7 @@ def pack(obs):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def bake_growth(obs, size=1024, names=None):
+def bake_growth(obs, size=2048, names=None):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
@@ -611,6 +688,7 @@ def bake_growth(obs, size=1024, names=None):
         t.node_tree.nodes.active = n
         targets[w] = t
     lows = [o for _, _, o in obs]
+    s_len = {s["name"]: s["length"] for s in SHEETS}
     def fill(h, ob):
         """The nearest colours first, so that a ray that misses leaves flesh, not a hole."""
         n = len(h.data.vertices)
@@ -636,25 +714,27 @@ def bake_growth(obs, size=1024, names=None):
             ob.data.materials.append(own)
             sc.cycles.samples = 2
             bpy.context.view_layer.objects.active = ob
-            bpy.ops.object.bake(type="EMIT", use_selected_to_active=False, margin=5, use_clear=False)
+            bpy.ops.object.bake(type="EMIT", use_selected_to_active=False, margin=8, use_clear=False)
     for name, high, ob in obs:
         if names and name not in names:
             continue
         h = high()
-        if name not in [s["name"] for s in SHELVES]:
+        if name not in [s["name"] for s in SHEETS]:
             fix_normals(name, h)
         fill(h, ob)
         for w in ims:
             for o in bpy.data.objects:
-                o.hide_render = not (o is h or o is ob or (w == "surface" and o in lows and o.name != "cord"))
+                o.hide_render = not (o is h or o is ob or (w == "surface" and o in lows and o.name not in ASIDE))
                 o.select_set(o in (h, ob))
             for o, m in ((h, mats[w]), (ob, targets[w])):
                 o.data.materials.clear()
                 o.data.materials.append(m)
             sc.cycles.samples = {"color": 2, "normal": 3, "surface": 8}[w]
+            ob.visible_shadow = False
             bpy.context.view_layer.objects.active = ob
-            bpy.ops.object.bake(type="NORMAL" if w == "normal" else "EMIT", use_selected_to_active=True, cage_extrusion=0.0075 if not name.startswith("tooth") else 0.002,
-                                max_ray_distance=0.019 if not name.startswith("tooth") else 0.006, margin=5, use_clear=False, normal_space="TANGENT")
+            bpy.ops.object.bake(type="NORMAL" if w == "normal" else "EMIT", use_selected_to_active=True, cage_extrusion=(0.0125 if s_len.get(name, 0) > 0.08 else 0.0075) if not name.startswith("tooth") else 0.002,
+                                max_ray_distance=(0.027 if s_len.get(name, 0) > 0.08 else 0.017) if not name.startswith("tooth") else 0.006, margin=8, use_clear=False, normal_space="TANGENT")
+        ob.visible_shadow = True
         me = h.data
         bpy.data.objects.remove(h)
         bpy.data.meshes.remove(me)
@@ -663,12 +743,16 @@ def bake_growth(obs, size=1024, names=None):
         px = np.empty(size * size * 4, np.float32)
         im.pixels.foreach_get(px)
         out[w] = px.reshape(size, size, 4)[..., :3]
-    ao = out["surface"][..., :1]
-    out["color"] = out["color"] * (0.40 + 0.60 * ao)
+    ao = out["surface"][..., 0]
+    for axis in (0, 1, 0, 1):                           # eight rays a point leave hard edges where shelves cross
+        ao = sum(np.roll(ao, k, axis) for k in range(-6, 7)) / 13
+    out["surface"][..., 0] = ao
+    out["color"] = out["color"] * (v3(0.66, 0.42, 0.36) + v3(0.34, 0.58, 0.64) * ao[..., None])
     os.makedirs(OUT, exist_ok=True)
     save_png(os.path.join(OUT, "growth_color.png"), out["color"], True)
     save_png(os.path.join(OUT, "growth_normal.png"), out["normal"], False)
-    save_png(os.path.join(OUT, "growth_surface.png"), out["surface"], False)
+    surf = out["surface"].reshape(size // 2, 2, size // 2, 2, 3).mean((1, 3))           # half size is plenty for this one
+    save_png(os.path.join(OUT, "growth_surface.png"), surf, False)
 
 
 def dressed(name, prefix):
@@ -741,10 +825,11 @@ def spit(uv):
     r = np.random.default_rng(12)
     co, faces, uvs, top, low = [], [], [], [], []
     def string(a, b, sag, wa, wb, thick):
-        n = 7
+        n = 9
         for i in range(n):
             t = i / (n - 1)
-            p = a + (b - a) * t + v3(0, 0, -sag * math.sin(math.pi * t))
+            p = a + (b - a) * t
+            p[2] = a[2] + (b[2] - a[2]) * (1 - (1 - t) ** (1 + sag * 130)) - sag * 0.4 * math.sin(math.pi * t)
             rad = thick * (0.35 + 0.65 * abs(2 * t - 1) ** 1.6 + (0.9 if 0.55 < t < 0.75 else 0.0) * r.uniform(0, 1))
             for j in range(3):
                 q = 2 * math.pi * j / 3
@@ -758,19 +843,20 @@ def spit(uv):
                 k = (j + 1) % 3
                 faces.append(tuple(base + x for x in (i * 3 + j, i * 3 + k, i * 3 + 3 + k, i * 3 + 3 + j)))
                 uvs.append([(0.0, i / n), (1.0, i / n), (1.0, (i + 1) / n), (0.0, (i + 1) / n)])
-    for k in (-0.62, -0.40, -0.22, 0.05, 0.30, 0.47, 0.70):
+    # from tooth to tooth, never straight across: each sags and thickens where it hangs lowest
+    for k, k2, sag, thick in ((-0.66, -0.30, 0.012, 0.0009), (-0.42, -0.55, 0.004, 0.0014), (-0.22, 0.12, 0.016, 0.0007), (0.10, 0.00, 0.003, 0.0015), (0.30, 0.64, 0.013, 0.0008), (0.52, 0.40, 0.005, 0.0013), (0.74, 0.34, 0.018, 0.0007)):
         a, o, _ = arch(k, False)
-        b, o2, _ = arch(k * r.uniform(0.75, 1.1), True)
-        string(a + v3(0, 0, -0.010) + o * 0.003, jawed(b + v3(0, 0, 0.008) + o2 * 0.004), 0.0, 0.0, 1.0, r.uniform(0.00055, 0.0011))
+        b, o2, _ = arch(k2, True)
+        string(a + v3(0, 0, -0.014) + o * 0.003, jawed(b + v3(0, 0, 0.011) + o2 * 0.004), sag, 0.0, 1.0, thick * 0.62)
     for k in (-0.55, 0.15, 0.6):
         b, o2, _ = arch(k, True)
         p = jawed(b + o2 * 0.016 + v3(0, 0, -0.004))
-        string(p, p + v3(0, -0.002, -r.uniform(0.025, 0.055)), 0.0, 1.0, 1.0, 0.0010)
+        string(p, p + v3(0.002, -0.003, -r.uniform(0.018, 0.045)), 0.0, 1.0, 1.0, 0.0006)
     for n, u, v in (("r1", 11, 5), ("r1", 16, 5), ("l1", 8, 5), ("r5", 14, 5), ("l6", 9, 5), ("l2", 6, 5)):
         s = next(x for x in SHELVES if x["name"] == n)
         P = shelf(s, lobe_samples(s), ROWS)[0]
         p = P[min(u * 2, len(P) - 2), -1]
-        string(p, p + v3(0, 0, -r.uniform(0.018, 0.060)), 0.0, 0.0, 0.0, 0.0010)
+        string(p, p + v3(0.002, 0, -r.uniform(0.012, 0.045)), 0.0, 0.0, 0.0, 0.0006)
     ob = object_from("spit", co, faces, uvs)
     outward(ob)
     give_weights(ob, ["head", "jaw"], np.stack([top, low], 1))
@@ -784,7 +870,7 @@ if __name__ == "__main__":
         lows = low_parts()
         ctx = context_body()
         for n, _, o in lows:
-            if n == "cord":
+            if n in ASIDE:
                 bpy.data.objects.remove(o)
         sc = bpy.context.scene
         sc.render.engine = "BLENDER_WORKBENCH"
@@ -794,7 +880,9 @@ if __name__ == "__main__":
         render(os.path.join(WORK, "h_side.png"), (0, -0.08, 1.75), -90, 0, 0.46, 560, 700)
         render(os.path.join(WORK, "h_three.png"), (0, -0.08, 1.75), 38, 12, 0.46, 700, 700)
         render(os.path.join(WORK, "h_back.png"), (0, -0.05, 1.75), 180, 0, 0.46, 560, 700)
-        print("triangles", sum(len(p.vertices) - 2 for n, _, o in lows if n != "cord" for p in o.data.polygons))
+        P = np.concatenate([np.array([v.co for v in o.data.vertices]) for n, _, o in lows if n in [x["name"] for x in SHELVES]])
+        print("frills: wide, deep, high", np.ptp(P, 0).round(3), "from", P.min(0).round(3))
+        print("triangles", sum(len(p.vertices) - 2 for n, _, o in lows if n not in ASIDE for p in o.data.polygons))
     if STAGE == "bake":
         lows = low_parts()
         pack(lows)
@@ -803,17 +891,17 @@ if __name__ == "__main__":
             uv = np.empty(len(o.data.loops) * 2)
             o.data.uv_layers[0].data.foreach_get("uv", uv)
             saved[n] = uv.reshape(-1, 2)
-        for s in SHELVES:
+        for s in SHEETS:
             keys = shelf_low(s, lobe_samples(s))[3]
             flat = [k for f in keys for k in f]
             corners[s["name"]] = {k: tuple(u) for k, u in zip(flat, saved[s["name"]])}
         bake_growth(lows)
         # last, so that a bake that dies leaves the old maps with their old coordinates
-        pickle.dump(dict(uv=saved, corners=corners, shelves=SHELVES, nu={s["name"]: lobe_samples(s) for s in SHELVES}), open(os.path.join(WORK, "growth.pkl"), "wb"))
+        pickle.dump(dict(uv=saved, corners=corners, small=SMALL, nu={s["name"]: lobe_samples(s) for s in SHEETS}), open(os.path.join(WORK, "growth.pkl"), "wb"))
         ctx = context_body()
         mat = dressed("growth", "growth")
         for n, _, o in lows:
-            o.hide_render = n == "cord"
+            o.hide_render = n in ASIDE
             o.data.materials.clear()
             o.data.materials.append(mat)
         ctx.hide_render = False
@@ -832,7 +920,7 @@ if __name__ == "__main__":
         rig = make_armature("Head", table)
         obs = []
         for n, _, o in low_parts():
-            if n == "cord":
+            if n in ASIDE:
                 bpy.data.objects.remove(o)
                 continue
             o.data.uv_layers[0].data.foreach_set("uv", book["uv"][n].astype(np.float32).ravel())
@@ -849,6 +937,9 @@ if __name__ == "__main__":
             W[:, 0], W[:, 1] = (1 - k, k) if bone.startswith("frill") or bone == "head" else (0.0, 1.0)
             give_weights(o, names, W)
             obs.append(o)
+        body = context_body()
+        obs.append(scalp_hair(book["uv"]["lock"], body))
+        bpy.data.objects.remove(body)
         obs.append(spit(book["uv"]["cord"]))
         for o in obs:
             o.data.transform(turn)

@@ -7,9 +7,9 @@ shader_type spatial;
 
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
-uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap;
-uniform sampler2D detail_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D detail_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic;
+uniform sampler2D detail_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D detail_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float detail_size = 0.2;        // metres to one repeat of the scan
 uniform float detail_mean = 0.2;        // how bright the scan is on average, so only its pattern is kept
 uniform float detail_colour = 0.35;
@@ -26,6 +26,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 col = texture(albedo_tex, UV).rgb * tint;
 	vec3 arm = texture(arm_tex, UV).rgb;
 	vec2 rg = texture(normal_tex, UV).rg * 2.0 - 1.0;
@@ -38,8 +39,8 @@ void fragment() {
 	rg += fine * detail_bump * near;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL * sqrt(max(1.0 - dot(rg, rg), 0.06)));
 	// Vertex alpha below 1: it stands in water, or has just come out of it.
-	float wet = 1.0 - COLOR.a;
-	ALBEDO = col * COLOR.rgb * mix(1.0, 0.5, wet);
+	float wet = 1.0 - vcol.a;
+	ALBEDO = col * vcol.rgb * mix(1.0, 0.5, wet);
 	ROUGHNESS = clamp(mix(arm.g * rough_scale + (lum - 1.0) * 0.06 * near, 0.11, wet * 0.85), 0.06, 1.0);
 	METALLIC = arm.b;
 	AO = arm.r;

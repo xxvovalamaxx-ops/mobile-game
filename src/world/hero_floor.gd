@@ -79,16 +79,10 @@ static func _floor_material(b: Building) -> ShaderMaterial:
 	return mat
 
 
-## Stand-ins until Greens has its own (drop the call then). What took root in the banks: ferns at the heart of the root mounds, weeds and
-## seedlings where the soil thins. Darker than the plants under the skylight.
+## What took root in the banks: ferns at the heart of the root mounds, weeds and seedlings where the soil thins (greens.gd).
 static func _grow(b: Building) -> void:
-	var beds := {}
-	var put := func(model: String, variant: String, x: float, z: float, y: float, scale: float) -> void:
-		var key := model + "|" + variant
-		if not beds.has(key):
-			beds[key] = []
-		var spin := Basis(Vector3.UP, fposmod(x * 37.7 + z * 11.3, TAU)) * Basis(Vector3.RIGHT, sin(x * 91.0) * 0.12)
-		(beds[key] as Array).append(Transform3D(spin.scaled(Vector3.ONE * scale), Vector3(x, y, z)))
+	var put := func(model: String, _variant: String, x: float, z: float, y: float, scale: float) -> void:
+		Greens.stand(b, model, Vector3(x, y, z), scale, fposmod(x * 37.7 + z * 11.3, TAU))
 	for f: Array in [[5.70, 4.86, 0.7, 0], [6.24, 5.02, 0.9, 1], [6.44, 4.90, 0.7, 2], [5.36, 4.84, 0.55, 3], [5.72, 7.74, 0.7, 2], [6.24, 7.58, 0.9, 0], [6.46, 7.72, 0.75, 1], [5.34, 7.76, 0.55, 3],
 			[1.95, 4.90, 0.7, 3], [10.3, 4.98, 0.8, 0], [9.75, 7.64, 0.7, 2], [14.5, 4.98, 0.8, 2], [15.4, 7.62, 0.7, 1]]:
 		put.call("fern_02", Building.FERNS[f[3]], f[0], f[1], 0.022, f[2])
@@ -97,22 +91,6 @@ static func _grow(b: Building) -> void:
 		put.call("weed_plant_02", Building.WEEDS[w[2]], w[0], w[1], 0.012, 0.95)
 	for s: Array in [[5.60, 5.24, 0], [6.25, 5.34, 1], [5.88, 5.38, 3], [5.62, 7.30, 2], [6.02, 7.24, 3], [6.38, 7.30, 0], [2.9, 5.1, 1], [7.95, 7.6, 0], [2.0, 5.1, 2], [9.8, 7.3, 1], [11.0, 5.0, 0], [14.6, 5.2, 3]]:
 		put.call("shrub_sorrel_01", Building.SORRELS[s[2]], s[0], s[1], 0.010, 1.5)
-	for key: String in beds:
-		var bits := key.split("|")
-		var piece := Props.plant_piece(bits[0], bits[1], 0.6)
-		if piece.is_empty():
-			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = piece.mesh
-		mm.instance_count = (beds[key] as Array).size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, (beds[key][i] as Transform3D) * (piece.xform as Transform3D))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = Mats.plant(bits[0], Color(0.60, 0.63, 0.48))
-		mmi.layers = Building.PLANT_LAYER
-		b._put(mmi)
 
 
 static func _show(b: Building, mm: MultiMesh, mat: Material, from: float, to: float, shadow: bool) -> MultiMeshInstance3D:

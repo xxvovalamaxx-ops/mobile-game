@@ -19,7 +19,8 @@ void vertex() {
 }
 
 void fragment() {
-	float edge = COLOR.r;
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
+	float edge = vcol.r;
 	float graze = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	// A thousand years of dust came down with it.
 	float film = texture(noise_tex, wpos.xz * 2.7).r;

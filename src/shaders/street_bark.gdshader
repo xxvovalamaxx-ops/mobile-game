@@ -20,16 +20,17 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(wn);
 	float patchy = texture(noise_tex, UV * vec2(0.23, 0.13)).r;
-	float moss = smoothstep(0.5, 0.72, patchy * 0.75 + n.y * 0.35 + 0.42 * (1.0 - COLOR.g) - n.z * 0.1);
+	float moss = smoothstep(0.5, 0.72, patchy * 0.75 + n.y * 0.35 + 0.42 * (1.0 - vcol.g) - n.z * 0.1);
 	vec3 bark = texture(albedo_tex, UV).rgb * tint;
-	bark *= mix(1.0, 0.22, black_foot * smoothstep(0.28, 0.02, COLOR.g + (patchy - 0.5) * 0.5));
+	bark *= mix(1.0, 0.22, black_foot * smoothstep(0.28, 0.02, vcol.g + (patchy - 0.5) * 0.5));
 	vec3 col = mix(bark, texture(moss_albedo, UV * 1.7).rgb * moss_tint, moss * 0.85);
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = mix(1.5, 0.7, moss);
 	ALBEDO = col;
-	AO = COLOR.r * (0.7 + 0.3 * n.y);
+	AO = vcol.r * (0.7 + 0.3 * n.y);
 	AO_LIGHT_AFFECT = 0.4;
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.25;
