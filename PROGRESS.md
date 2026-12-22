@@ -24,6 +24,9 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
 ## Now (2026-12-22, afternoon)
+**Stopped at 14:05: usage limit (resets 18:10 local, 16:10 UTC).** All 24 specialists were stopped mid-work; NOTHING of theirs is merged. Their files are in their worktrees, much of it uncommitted and unreviewed:
+do not clean up `.claude/worktrees`. To resume: message each by its id ("carry on; first check your last file is whole, commit, then finish"), corridor first (walls, floor, ceiling, doors, ivy), at most about 8 at a time:
+24 at once used a whole 5-hour allowance in about half an hour. Then merge, bake in steps, compare with owner_04.
 Goal: the first corridor at the level of the owner's 15 pictures (`look_targets/owner_01..15`, git-ignored), then the creature, kitchen and storeroom, then every other room.
 - The building was rebuilt to the picture's proportions (corridor 3.2 m wide, doors in pairs, hole through roof and upper floor, FOV 62). Briefs: `docs/swarm/CORRIDOR.md` + `CORRIDOR_2.md` (numbers), `OBJECTS.md`
   (every object judged alone, makers do not pass their own work), `CREATURE.md` (look decided by the owner: exactly the picture), `ROOMS.md` (kitchen, storeroom).
