@@ -65,7 +65,9 @@ Switch in the pause menu. No microphone.
 
 ## Hunter #1: one of "the ones who stayed"
 Someone who never left, after fifty years in the dark. Blind now, far too tall, half overgrown, and still in some way a child.
-It should be hard to understand and impossible to laugh at. Not a zombie; the word is not used. Not a fungus.
+It should be hard to understand and impossible to laugh at. Not a zombie; the word is not used.
+Its look is set by the owner's pictures (22 December): a starved man's body, the skull split open by
+wet orange frills of fungus, tendrils, torn jeans. The brief is docs/swarm/CREATURE.md.
 - **Senses:** hearing only. The torch is safe. It walks to where a sound WAS, and guesses wrong
   when the sound was faint.
 - **Tell:** it hums while it wanders. The hum stopping is the warning.

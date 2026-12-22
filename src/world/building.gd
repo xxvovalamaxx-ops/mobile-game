@@ -1153,11 +1153,11 @@ func _build_corridor() -> void:
 	_model("wooden_crate_01", Vector3(0.6, 0.35, 7.52), -0.25, true, "", 0.0, false)
 	_item(&"bottle", Vector3(0.7, 0.7, 7.5), 0.4)
 	_model("utility_box_01", Vector3(14.75, 0.85, 4.915), 0.0)
-	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(5.35, 1.45, 4.706)))
-	var ext := _loose("korean_fire_extinguisher_01", Vector3(5.35, 0, 4.94), 0.2, &"metal", 5.0, true)
+	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(10.5, 1.45, 4.706)))
+	var ext := _loose("korean_fire_extinguisher_01", Vector3(10.5, 0, 4.94), 0.2, &"metal", 5.0, true)
 	ext.display_name = "Extinguisher"
 	ext.loud_scale = 1.3
-	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(2.6, 0, 4.88)))
+	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(14.6, 0, 4.88)))
 	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
 	_loose("can_rusted", Vector3(6.1, 0, 7.5), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(12.0, 0, 5.1), 0.0, &"metal", 0.15, true, true, "", 0.0, true)

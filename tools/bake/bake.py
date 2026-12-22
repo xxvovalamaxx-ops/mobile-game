@@ -24,7 +24,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 SKY = (0.72, 0.86, 0.88)
-AIR_W, AIR_H = 1024, 512
+AIR_W, AIR_H = 1024, 640
 
 
 def main():
