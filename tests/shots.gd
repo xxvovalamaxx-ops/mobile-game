@@ -358,8 +358,16 @@ func _door_views() -> void:
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
 func _item_views() -> void:
-	await view("x_items_shelf", Vector3(12.35, 0.05, 0.55), 0.0, -0.32, true, 1.0)
-	await view("x_items_shelf_low", Vector3(15.0, 0.05, 2.75), -PI * 0.5, -0.62, true, 1.0)
+	# Wherever the storeroom put them: an arm's length off, from the middle of the room.
+	for id: StringName in [&"lamp_oil", &"first_aid", &"rope", &"battery", &"water_bottle"]:
+		for p in Game.building.find_children("*", "StaticBody3D", true, false):
+			if not p is Pickup or (p as Pickup).item_id != id or Game.graph.room_at((p as Pickup).global_position) != &"store":
+				continue
+			var at := (p as Pickup).global_position
+			var away := Vector3(13.0 - at.x, 0.0, 2.2 - at.z).normalized()
+			var from := at + away * 0.85
+			await view("x_items_store_" + String(id), Vector3(from.x, 0.05, from.z), atan2(away.x, away.z), -atan2(1.62 - at.y, 0.85), true, 1.0)
+			break
 	await view("x_items_note", Vector3(10.75, 0.05, 7.05), PI, -0.12, true, 1.0)
 	await view("x_items_desk", Vector3(6.75, 0.05, 10.75), 0.0, -0.62, true, 1.0)
 	await view("x_items_locker", Vector3(1.25, Building.UP + 0.05, 2.75), PI * 0.5, -0.72, true, 1.0)

@@ -3,8 +3,8 @@
 // letter would be a blank white sheet. An eye would have closed down by then,
 // so what comes in over a comfortable amount is let in ever more slowly.
 
-const float EASY = 2.2;        // up to here a light is what it is
-const float ROOM = 1.8;        // and past it, however bright, at most this much is added
+const float EASY = 2.8;        // up to here a light is what it is
+const float ROOM = 2.2;        // and past it, however bright, at most this much is added
 
 void light() {
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
