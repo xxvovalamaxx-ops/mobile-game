@@ -340,7 +340,7 @@ def board(part, xf, sec, l0, l1, *, gap=0.055, seed=0, base=0.11, patch=0.08, fo
     E = np.broadcast_to(e, (ns, m)).copy()
     D = np.broadcast_to(d, (ns, m)) + dirt
     if rot_:
-        gone = rot_ * np.clip(0.25 + 0.6 * wander(a, seed + 31, 0.021) + 0.5 * wander(a, seed + 32, 0.006), 0, 1.3)
+        gone = rot_ * np.clip(0.25 + 0.7 * wander(a, seed + 31, 0.034) + 0.16 * wander(a, seed + 32, 0.008), 0, 1.3)
         L = L + gone[None, :] * (1 - step(0.0, 0.16, L - lo))
         D = D + 0.8 * (1 - step(0.0, 0.05 + rot_, L - lo + 0.02 * wander(a, seed + 33, 0.02)[None, :]))
         E = E + 1.1 * (1 - step(0.0, 0.17, L - lo + 0.04 * wander(a, seed + 34, 0.012)[None, :]))
@@ -424,7 +424,7 @@ def board(part, xf, sec, l0, l1, *, gap=0.055, seed=0, base=0.11, patch=0.08, fo
     for sl, sa, rl, ra, k in sores:
         wet = np.clip(wet + 0.75 * k * np.exp(-((L - sl) / (rl * 0.9)) ** 2 - ((A - sa) / (ra * 0.5)) ** 2), 0, 1)
         drop = sl - L
-        rust += 0.8 * k * np.exp(-((A - sa) / (ra * 0.8)) ** 2) * step(-rl * 1.1, -rl * 0.2, drop) * np.exp(-np.maximum(drop - rl * 0.4, 0) / (rl * 1.5))
+        rust += 1.5 * k * np.exp(-((A - sa) / (ra * 0.75)) ** 2) * step(-rl * 1.1, -rl * 0.2, drop) * np.exp(-np.maximum(drop - rl * 0.4, 0) / (rl * 1.9))
     col = np.stack([wear, np.clip(D, 0, 1), wet, np.clip(rust, 0, 1)], -1)
     tone = (rng.random(), coat)
 

@@ -16,7 +16,7 @@ uniform sampler2D plank_tex : source_color, repeat_enable, filter_linear_mipmap_
 uniform sampler2D plank_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;    // relief of the wood
 uniform sampler2D coat_tex : repeat_enable, filter_linear_mipmap_anisotropic;                     // rg relief of the paint, b its light and dark, 0.5 on average
 uniform vec3 casing_paint = vec3(0.335, 0.338, 0.288);     // linear: grey-white gone green
-uniform vec3 door_paint = vec3(0.172, 0.188, 0.170);
+uniform vec3 door_paint = vec3(0.187, 0.186, 0.153);
 uniform vec3 casing_under = vec3(0.175, 0.180, 0.150);      // the coat before the last one
 uniform vec3 door_under = vec3(0.108, 0.104, 0.08);
 uniform float thick = 0.0011;         // metres of paint: many coats
@@ -114,7 +114,7 @@ void fragment() {
 	skin *= 1.0 + 0.28 * brink * brink * close;                          // the broken edge is clean
 	vec3 bare = wood.rgb * wood_tone * (0.9 + 0.2 * board.x);
 	bare = mix(bare, bare * vec3(0.86, 0.66, 0.47), clamp(told_.a * 1.2, 0.0, 0.55));      // brown under the hinges
-	bare *= 1.0 - (0.25 + 0.5 * close) * shade;                         // in the shadow of the lip
+	bare *= 1.0 - (0.25 + 0.3 * close) * shade;                         // in the shadow of the lip
 	bare = mix(bare, mix(under, top, 0.5) * 0.72, side);                 // the coats, end on
 	vec3 col = mix(bare, skin, paint);
 
@@ -122,7 +122,7 @@ void fragment() {
 	float grime = smoothstep(0.42, 0.74, runs) * 0.2 + 0.1;
 	col *= 1.0 - grime * vec3(0.8, 0.85, 0.95);
 	col *= 1.0 - told_.g * vec3(0.72, 0.76, 0.8);
-	col = mix(col, vec3(0.13, 0.046, 0.014) * (0.35 + 1.1 * broad), iron * smoothstep(0.38, 0.62, runs) * 0.85);
+	col = mix(col, vec3(0.17, 0.058, 0.015) * (0.3 + 1.2 * broad), iron * smoothstep(0.34, 0.56, runs) * 0.9);
 	float wet = told_.b;
 	float moss = smoothstep(0.56, 0.8, wet * (0.18 + 0.75 * broad + 0.55 * runs) + (1.0 - paint) * 0.08 * wet);
 	col *= 1.0 - 0.6 * wet * (0.4 + 0.6 * broad);
