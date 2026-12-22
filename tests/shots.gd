@@ -533,6 +533,9 @@ func view(shot: String, pos: Vector3, yaw: float, pitch: float, torch: bool, ins
 	await wait(3)
 	player._rig_basis = player.cam.global_basis
 	main._inside_mix = inside
+	await wait(2)
+	for i in 40:
+		player._update_bounce(1.0 / 30.0)      # the eye has got used to the light
 	await snap(shot)
 
 

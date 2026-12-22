@@ -1138,7 +1138,7 @@ func _build_corridor() -> void:
 	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
 	# Two floors of the building have fallen in here: open sky, and what comes in with it.
 	var middle := COLLAPSE_ROOF.get_center()
-	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 11.0, "color": Color(0.86, 0.94, 1.0)})
+	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": Vector2(2.8, 2.4), "level": 6.5, "color": Color(0.86, 0.94, 1.0)})
 	# The daylight hangs in the wet air under it: a few thin sheets, wider towards the floor.
 	for k in 3:
 		var shaft := MeshInstance3D.new()
