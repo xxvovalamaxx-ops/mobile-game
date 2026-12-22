@@ -201,7 +201,7 @@ void fragment() {
 	float det = dot(px, r1);
 	vec3 rise = sign(det) * (dFdx(depth) * r1 + dFdy(depth) * r2) / max(abs(det), 1e-9);
 	float lip = pool * (1.0 - smoothstep(0.35, 1.3 + soft, depth)) * (1.0 - smoothstep(0.8, 2.6, soft));
-	rise *= lip * 0.85 / max(length(rise), 30.0);
+	rise *= lip * 0.28 / max(length(rise), 30.0);
 	bumped = normalize(mix(bumped, vec3(-wave.x - rise.x, 1.0, -wave.y - rise.z), pool));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 
