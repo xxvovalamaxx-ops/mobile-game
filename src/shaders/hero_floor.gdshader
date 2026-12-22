@@ -16,9 +16,9 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D hra_tex : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;   // height, roughness, occlusion
-uniform sampler2D soil_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D soil_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D soil_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D soil_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D map_tex : hint_default_black, repeat_disable, filter_linear;   // water level; damp, then depth; shade; spilled soil
 uniform vec4 map_rect = vec4(0.0, 4.6, 16.0, 3.4);
 uniform vec3 tint : source_color = vec3(1.0);

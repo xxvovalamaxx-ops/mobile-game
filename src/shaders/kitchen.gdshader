@@ -7,9 +7,9 @@ shader_type spatial;
 
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
-uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap;
-uniform sampler2D detail_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D detail_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic;
+uniform sampler2D detail_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D detail_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float detail_size = 0.2;        // metres to one repeat of the scan
 uniform float detail_mean = 0.2;        // how bright the scan is on average, so only its pattern is kept
 uniform float detail_colour = 0.35;

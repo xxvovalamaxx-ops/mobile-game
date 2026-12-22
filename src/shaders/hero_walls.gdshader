@@ -13,16 +13,16 @@ render_mode cull_disabled;
 #include "res://src/shaders/planar.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D paint_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D plaster_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D plaster_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D stone_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D paint_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D plaster_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D plaster_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stone_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D mask_tex : hint_default_white, repeat_disable, filter_linear_mipmap_anisotropic;   // edge, moss, water, shade
-uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;          // old paint from close by: cracks, order of falling, chips
-uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap_anisotropic;          // old paint from close by: cracks, order of falling, chips
+uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief_tex : hint_normal, repeat_disable, filter_linear_mipmap_anisotropic;
 
 // Each scan's average, so what is left of it is only its pattern.
@@ -76,8 +76,8 @@ void fragment() {
 
 	// Into a hole the scans run on along its sides instead of smearing.
 	p += vec2(0.83, 0.57) * (side == 1 ? wpos.x : wpos.z) * (kind == 0 ? 0.0 : 1.0);
-	vec2 dx = dFdx(p);
-	vec2 dy = dFdy(p);
+	vec2 dx = dFdx(p) * 0.75;      // a touch sharper than the textbook: film grain hides what shimmers
+	vec2 dy = dFdy(p) * 0.75;
 	vec3 col;
 	vec3 m;
 	float rough;

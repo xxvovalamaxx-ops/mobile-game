@@ -10,13 +10,13 @@ render_mode cull_disabled;
 #include "res://src/shaders/planar.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D paint_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D stone_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;          // cracks, order of falling, chips
-uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D paint_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stone_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap_anisotropic;          // cracks, order of falling, chips
+uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float room_top = 3.0;
 uniform float gain = 1.0;
 

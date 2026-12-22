@@ -7,8 +7,8 @@ shader_type spatial;
 #include "res://src/shaders/baked.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D peel_tex : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D peel_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D peel_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D peel_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 paint : source_color = vec3(0.33, 0.39, 0.33);
 uniform vec3 primer : source_color = vec3(0.5, 0.49, 0.43);
 uniform vec3 timber : source_color = vec3(0.33, 0.285, 0.23);

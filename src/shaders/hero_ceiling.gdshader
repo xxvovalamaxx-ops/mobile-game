@@ -17,7 +17,7 @@ uniform sampler2D skin_albedo : source_color, repeat_enable, filter_linear_mipma
 uniform sampler2D skin_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D broken_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;    // stones in paste, half a metre of it
 uniform sampler2D broken_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 skin_tint : source_color = vec3(1.0);
 uniform float tex_size = 1.5;

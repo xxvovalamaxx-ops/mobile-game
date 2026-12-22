@@ -170,7 +170,7 @@ static func get_mat(id: StringName) -> Material:
 		&"shaft":
 			m = _shader_mat(SHAFT, {})
 		&"hole_shaft":
-			m = _shader_mat(SHAFT, {"strength": 0.06, "color": Color(0.88, 0.89, 0.8)})
+			m = _shader_mat(SHAFT, {"strength": 0.05, "color": Color(0.9, 0.89, 0.8)})
 		&"beam":
 			m = _shader_mat(BEAM, {})
 		&"blades":
