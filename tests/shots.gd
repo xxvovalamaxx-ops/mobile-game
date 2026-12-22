@@ -70,6 +70,19 @@ func _ready() -> void:
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
 	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
 
+	place_hunter(Vector3(12.0, 0.02, 6.8), PI * 0.5, Hunter.State.WANDER)      # out of the way
+	await view("x_ward_door", Vector3(2.75, Building.UP + 0.05, 5.15), 0.0, -0.1, true, 1.0)
+	await view("x_ward_nest", Vector3(2.75, Building.UP + 0.05, 2.75), 0.85, -0.32, true, 1.0)
+	await view("x_ward_beds", Vector3(2.2, Building.UP + 0.05, 4.7), -0.95, -0.16, true, 1.0)
+	await view("x_ward_wall", Vector3(3.3, Building.UP + 0.05, 2.5), 0.12, -0.18, true, 1.0)
+	await view("x_ward_hall", Vector3(9.5, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
+	await view("x_ward_exam", Vector3(1.6, 0.05, 4.9), -0.65, -0.12, true, 1.0)
+	await view("x_ward_flight", Vector3(7.05, 0.05, 7.1), 0.0, 0.22, true, 1.0)
+	await view("x_ward_down", Vector3(7.1, Building.UP + 0.05, 0.75), PI, -0.5, true, 1.0)
+	await view("x_ward_roof", Vector3(11.0, Building.UP + 0.05, 6.8), -PI * 0.5, 0.02, true, 1.0)
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_ward_asleep", Vector3(3.0, Building.UP + 0.05, 3.6), 0.62, -0.24, true, 1.0)
+
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7

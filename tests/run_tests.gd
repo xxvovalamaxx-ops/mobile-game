@@ -256,9 +256,31 @@ func _run() -> void:
 	check(hunter.state == Hunter.State.WANDER, "and eventually gives up", "%.1f s" % (guard / 60.0))
 	check(Game.catches == 0, "a silent, hidden player was not found")
 
+	print("\n== the ward and the exam room")
+	check(b.nest_pos.distance_to(DressWard.NEST) < 0.5, "it sleeps in the hollow of its nest")
+	for id: String in ["nest", "nest_fine", "shelf", "shoes", "bed_sunk", "bed_slid", "bed_made", "curtain", "couch", "cabinet", "sink", "flight", "heap", "roof_ward"]:
+		var piece := DressWard.piece(id)
+		var dressed := piece.mesh != null
+		for i in (piece.mesh.get_surface_count() if dressed else 0):
+			dressed = dressed and piece.get_surface_override_material(i) != null
+		check(dressed, "our own model is there and dressed: " + id)
+		piece.free()
+	for body in b.find_children("*", "StaticBody3D", true, false):
+		var at := (body as Node3D).global_position
+		if at.y > Building.UP + 0.1 and at.y < Building.TOP - 0.3 and at.x > 10.3 and at.x < 13.0 and at.z > 5.6 and at.z < 7.9:
+			check(false, "nothing solid in the walkway to the collapse", str(at))
+	for l: Loose in b.loose:
+		if is_instance_valid(l) and l.display_name == "Trolley":
+			check(l.global_position.y > 0.3 and l.global_position.distance_to(Vector3(1.3, 0.46, 2.78)) < 0.2, "the instrument trolley stands where it was left", str(l.global_position))
+
 	print("\n== it opens doors")
 	var kd: Draggable = b.doors[&"kitchen"]
 	check(kd.is_blocking(), "kitchen door starts shut")
+	# From a known spot: wherever its wandering had taken it, the front door it had
+	# just brushed past could still be swinging, and it would go back for that creak.
+	hunter.global_position = Vector3(3.0, 0.05, 6.8)
+	hunter.velocity = Vector3.ZERO
+	hunter._door = null
 	NoiseBus.emit_noise(Vector3(12.5, 0.1, 11.0), 80.0, &"impact", null, false)
 	guard = 0
 	reached = false

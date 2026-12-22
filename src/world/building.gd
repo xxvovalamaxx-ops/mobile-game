@@ -41,6 +41,7 @@ const SEEN_FROM := {
 	&"stairs": [&"stairs", &"corridor", &"lobby", &"exam", &"upper_hall", &"kitchen", &"store"],
 	&"upper": [&"upper_hall", &"ward", &"lobby", &"stairs"],
 	&"ward": [&"ward", &"upper_hall", &"lobby"],
+	&"stair_head": [&"corridor", &"exam", &"kitchen", &"store"],
 }
 ## What shows through the front door from the yard.
 const SEEN_FROM_YARD: Array[StringName] = [&"lobby", &"corridor"]
@@ -920,7 +921,7 @@ func _build_shell() -> void:
 
 func _build_stairs() -> void:
 	_zone = &"stairs"
-	# One smooth ramp to walk on, visual steps on top.
+	# One smooth ramp to walk on; the steps you see lie on top of it.
 	var rise := UP
 	var z_bottom := 5.4
 	var z_top := 1.15
@@ -940,16 +941,10 @@ func _build_stairs() -> void:
 	body.position = Vector3(7.0, rise * 0.5, (z_bottom + z_top) * 0.5) - normal * 0.1
 	body.add_to_group(&"nav")
 	add_child(body)
-	var steps := 16
-	for i in steps:
-		var z0 := z_bottom - run * float(i) / steps
-		var z1 := z_bottom - run * float(i + 1) / steps
-		_trim(Vector3(6.1, 0.0, z1), Vector3(7.9, rise * float(i + 1) / steps - 0.03, z0), &"concrete")
-	# A handrail on the open side.
-	_trim_at(Transform3D(Basis(Vector3.RIGHT, angle), Vector3(6.17, rise * 0.5 + 0.95, (z_bottom + z_top) * 0.5)), Vector3(0.05, 0.05, length), &"metal")
-	for i in 5:
-		var f := (float(i) + 0.5) / 5.0
-		_trim(Vector3(6.155, rise * f, z_bottom - run * f - 0.015), Vector3(6.185, rise * f + 0.95, z_bottom - run * f + 0.015), &"metal")
+	DressWard.stairs(self)
+	_zone = &"stair_head"
+	DressWard.stair_head(self)
+	_zone = &"stairs"
 	_scatter("weed_plant_02", WEEDS, Rect2(8.2, 1.8, 1.6, 3.4), 0.0, 5, 0.9, 1.5)
 	_scatter("shrub_sorrel_01", SORRELS, Rect2(8.2, 0.3, 1.6, 5.0), 0.0, 6, 1.5, 2.4)
 
@@ -1159,15 +1154,15 @@ func _build_corridor() -> void:
 
 func _build_exam() -> void:
 	_zone = &"exam"
-	_model("old_bed_frame", Vector3(1.95, 0, 1.87), PI * 0.5, false)                  # the couch
-	_blocker(Vector3(0.95, 0.0, 1.42), Vector3(2.95, 0.55, 2.32))
+	DressWard.exam(self)
+	_blocker(Vector3(0.95, 0.0, 1.42), Vector3(2.95, 0.55, 2.32))                 # the couch
 	_box(Vector3(3.4, 0.0, 0.1), Vector3(4.6, 0.58, 0.7), &"wood_pale")               # cabinet
 	_box(Vector3(3.4, 0.92, 0.1), Vector3(4.6, 0.97, 0.7), &"wood_pale")
 	_box(Vector3(3.4, 0.58, 0.1), Vector3(3.45, 0.92, 0.7), &"wood_pale")
 	_box(Vector3(4.55, 0.58, 0.1), Vector3(4.6, 0.92, 0.7), &"wood_pale")
 	_drawer(Vector3(4.0, 0.6, 0.7), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"])
-	_item(&"bottle", Vector3(4.2, 0.97, 0.4), 2.0)
-	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.7, 0.97, 0.45)))
+	_item(&"bottle", Vector3(4.2, 0.986, 0.4), 2.0)
+	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(4.42, 0.986, 0.56)))
 	# The doctor's desk under where the window was.
 	_model("metal_office_desk", Vector3(0.6, 0, 4.1), PI * 0.5)
 	_item(&"bottle", Vector3(0.45, 0.79, 3.5), 1.0)
@@ -1350,44 +1345,26 @@ func _build_upstairs() -> void:
 	_model("trashbag", Vector3(9.5, 0, 2.2), 1.0)
 	_litter(Rect2(8.2, 0.2, 1.7, 5.2), 70, false)
 
-	# Upper hall: rubble where the roof gave in at the east end.
 	_zone = &"upper"
-	_rubble(Vector3(14.7, UP, 6.75), Vector3(2.2, 0.9, 2.1), 0.12)
-	_rubble(Vector3(13.25, UP, 7.15), Vector3(0.9, 0.4, 1.1), -0.3)
-	_rubble(Vector3(13.4, UP, 6.0), Vector3(0.7, 0.3, 0.6), 0.6)
-	for i in 3:
-		var branch := Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][i])
-		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
-	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
-	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, 5.7, 12.0, 2.1), UP, 12, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 5.7, 12.0, 2.1), UP, 10, 1.5, 2.4)
-	for x in [1.5, 4.4, 7.2, 10.6, 13.9]:
+	DressWard.upper_hall(self)
+	_scatter("weed_plant_02", WEEDS, Rect2(0.3, 5.7, 9.6, 2.1), UP, 9, 0.9, 1.5)
+	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 5.7, 9.6, 2.1), UP, 8, 1.5, 2.4)
+	for x in [1.5, 4.4, 7.2]:
 		_strand(Vector3(x, TOP, 5.8 + _rng.randf() * 1.9), _rng.randf_range(0.8, 2.0), false)
-	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
+	_loose("metal_stool_02", Vector3(0.75, UP, 7.45), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
 	_loose("can_rusted", Vector3(6.2, UP, 6.2), 0.0, &"metal", 0.15, true, true)
+	_build_flat_hall_collapse()
 
 	# The ward: bed frames, and the nest in the far corner.
 	_zone = &"ward"
 	for i in 3:
 		var z := 0.95 + i * 1.6
-		_model("old_bed_frame", Vector3(4.85, UP, z), -PI * 0.5 + _rng.randf_range(-0.04, 0.04), false)
+		var frame := _model("old_bed_frame", Vector3(4.85, UP, z), -PI * 0.5, false)
+		var scan := _mesh_of(frame.get_child(1))
+		scan.lod_bias = 0.13      # most of the scan is wire springs, and there is a mattress on them
+		scan.visibility_range_end = DressWard.WARD_SIGHT
 		_blocker(Vector3(3.85, UP, z - 0.45), Vector3(5.85, UP + 0.5, z + 0.45))
-	var nest := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.05
-	sphere.height = 0.7
-	sphere.radial_segments = 20
-	sphere.rings = 10
-	nest.mesh = sphere
-	nest.material_override = Mats.get_mat(&"mound")
-	nest.position = Vector3(1.1, UP + 0.1, 1.1)
-	_put(nest)
-	for i in 7:
-		var twig := Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][i % 3])
-		var ang := float(i) / 7.0 * TAU
-		_deco(twig, Transform3D(Basis(Vector3.UP, ang + 1.0) * Basis(Vector3.RIGHT, _rng.randf_range(-0.2, 0.2)),
-			Vector3(1.1 + cos(ang) * 0.95, UP + 0.12 + _rng.randf() * 0.2, 1.1 + sin(ang) * 0.95)))
+	DressWard.ward(self)
 	# The hoard: things it carried up here and never touched again.
 	_model("wooden_crate_01", Vector3(0.46, UP, 3.42), PI * 0.5 + 0.04)
 	_model("wooden_crate_01", Vector3(0.45, UP + 0.35, 3.42), PI * 0.5 - 0.05, true, "", 0.0, false)
@@ -1397,17 +1374,25 @@ func _build_upstairs() -> void:
 	_item(&"jar_peaches", Vector3(0.45, UP + 0.7, 3.62), 0.0)
 	_item(&"bottle", Vector3(0.42, UP + 0.7, 4.2), 0.0)
 	_loose("SchoolChair_01", Vector3(2.3, UP, 4.6), 2.6, &"plastic", 4.0, false, false, "", 0.0, true)
-	_litter(Rect2(0.2, 0.2, 5.6, 5.2), 220, false, UP)
 	_zone = &"upper"
-	_litter(Rect2(0.2, 5.6, 13.0, 2.3), 120, false, UP)
+	_litter(Rect2(0.2, 5.6, 9.8, 2.3), 100, false, UP)
 	_zone = &"ward"
-	_ivy(Vector3(0.11, UP + 0.1, 0.4), Vector3(0, 0, 1.7), Vector3(0, 2.8, 0), Vector3.RIGHT, 70, false)
-	_ivy(Vector3(0.4, UP + 0.1, 0.11), Vector3(5.0, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 120, false)
-	_scatter("fern_02", FERNS, Rect2(0.3, 0.3, 2.2, 0.5), UP, 2, 0.7, 1.0)
-	_scatter("fern_02", FERNS, Rect2(2.2, 0.3, 1.2, 1.0), UP, 2, 0.6, 0.9)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, 0.3, 3.4, 5.0), UP, 9, 0.9, 1.6)
-	_scatter("shrub_03", SHRUBS, Rect2(0.3, 2.2, 1.6, 0.8), UP, 2, 0.9, 1.4)
 	_window(Vector3(0.105, UP + 1.5, 2.2), Vector3.RIGHT, 1.3, 1.2, 1.4)
+
+
+## The east end of the upper floor, where the roof gave in. Nothing solid west of x = 13.
+func _build_flat_hall_collapse() -> void:
+	_zone = &"flat_hall"
+	# These boxes only stop bodies and thrown things: the heap you see is DressWard's.
+	for lump: Array in [[Vector3(14.7, UP, 6.75), Vector3(2.2, 0.9, 2.1), 0.12], [Vector3(13.72, UP, 7.15), Vector3(0.9, 0.4, 1.1), -0.3], [Vector3(13.5, UP, 6.0), Vector3(0.7, 0.3, 0.6), 0.6]]:
+		var size: Vector3 = lump[1]
+		var body := _box(-size * 0.5, size * 0.5, &"concrete")
+		body.position = (lump[0] as Vector3) + Vector3(0, size.y * 0.5, 0)
+		body.rotation.y = lump[2]
+		_mesh_of(body).visible = false
+	DressWard.collapse(self)
+	_scatter("fern_02", FERNS, Rect2(13.2, 5.8, 0.9, 2.0), UP, 2, 0.6, 1.0)
+	_scatter("fern_02", FERNS, Rect2(13.9, 6.0, 1.6, 1.5), UP + 0.75, 3, 0.6, 0.9)
 
 
 func _build_outside() -> void:
