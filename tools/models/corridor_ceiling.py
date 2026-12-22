@@ -1801,19 +1801,23 @@ def main():
         obs, bays = [], [bay_plates(k) for k in range(len(BAYS))]
         marks(bays)
         concrete()
+        # One mesh a stretch: the engine works out its simpler versions, and the light bake must
+        # not meet two copies of one surface. The torn edge is by itself, since it throws shadows.
         for k in only:
-            for name, L in (("near", NEAR), ("far", FAR)):
-                p, w = Pile(), Pile()
-                build_bay(bays[k], L, p, w)
-                if k < len(BEAMS):
-                    build_beam(k, L, p, metal[name == "near"][min(k, len(cuts) - 2)])
-                if k == 2:
-                    build_tear(L, p, SLAB, 9500 if name == "near" else 1300)
-                # The heads of the openings, wherever the flat shell had a face of its own there.
-                for x0, x1, y, za, zb in HEADS:
-                    if BAYS[k][0] - 0.3 < (x0 + x1) / 2 < BAYS[k][1] + 0.3:
-                        box(p, ((x0 + x1) / 2, y - 0.0015, (za + zb) / 2), (x1 - x0, 0.002, zb - za), (0.4, 0, 0.8, CONCRETE), skip=((1, 1),))
-                obs.append(make("lid_%d_%s" % (k, name), [("plaster", p), ("timber", w)]))
+            p, w = Pile(), Pile()
+            build_bay(bays[k], NEAR, p, w)
+            if k < len(BEAMS):
+                build_beam(k, NEAR, p, metal[True][min(k, len(cuts) - 2)])
+                build_beam(k, FAR, Pile(), metal[False][min(k, len(cuts) - 2)])
+            if k == 2:
+                tear = Pile()
+                build_tear(NEAR, tear, SLAB, 9500)
+                obs.append(make("slab_edge", [("plaster", tear)]))
+            # The heads of the openings, wherever the flat shell had a face of its own there.
+            for x0, x1, y, za, zb in HEADS:
+                if BAYS[k][0] - 0.3 < (x0 + x1) / 2 < BAYS[k][1] + 0.3:
+                    box(p, ((x0 + x1) / 2, y - 0.0015, (za + zb) / 2), (x1 - x0, 0.002, zb - za), (0.4, 0, 0.8, CONCRETE), skip=((1, 1),))
+            obs.append(make("lid_%d" % k, [("plaster", p), ("timber", w)]))
         export(os.path.join(OUT, "ceiling.glb"), obs)
     if "services" in parts:
         obs = []

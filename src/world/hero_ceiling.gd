@@ -14,7 +14,7 @@ const BROKEN := preload("res://assets/models/own/corridor/broken_concrete_diff.j
 const BROKEN_N := preload("res://assets/models/own/corridor/broken_concrete_nor_gl.jpg")
 
 ## Closer than this to the middle of a thing, its full detail is drawn.
-const NEAR := 5.6
+const NEAR := 3.6
 ## How bright the sky is on the broken edges until the light is baked.
 const SKY_POWER := 2.6
 ## The far doorway: middle of the opening, and the size of the card behind it.
@@ -26,7 +26,10 @@ static func build(b: Building) -> void:
 	_clear_flat(b)
 	_forget_far_window(b)
 	var mats := materials()
-	_by_distance(Hero.place(b, "corridor", "ceiling", mats, &"corridor", [&"ceiling"]))
+	for mi in Hero.place(b, "corridor", "ceiling", mats, &"corridor", [&"ceiling"]):
+		if String(mi.name).begins_with("lid"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plain_shadows(b)
 	var fixed := Hero.place(b, "corridor", "services", mats)
 	_by_distance(fixed)
 	# The plaster round the far doorway is a wall's, greener and damper than the ceiling's.
@@ -75,15 +78,45 @@ static func materials() -> Dictionary:
 	}
 
 
-## Things modelled twice, "_near" and "_far", take turns.
+## Things modelled twice, "_near" and "_far", take turns. Neither throws a shadow: a hidden
+## copy of the light one does that at any distance, and it is the one the light bake sees.
 static func _by_distance(made: Array[MeshInstance3D]) -> void:
 	for mi in made:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if String(mi.name).ends_with("_near"):
 			mi.visibility_range_end = NEAR
-			mi.visibility_range_end_margin = 0.4
-		elif String(mi.name).ends_with("_far"):
-			mi.visibility_range_begin = NEAR
-			mi.visibility_range_begin_margin = 0.4
+			mi.visibility_range_end_margin = 0.3
+			continue
+		var shade := MeshInstance3D.new()
+		shade.mesh = mi.mesh
+		shade.transform = mi.transform
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		for i in mi.mesh.get_surface_count():
+			shade.set_surface_override_material(i, mi.get_surface_override_material(i))
+		mi.add_sibling(shade)
+		mi.visibility_range_begin = NEAR
+		mi.visibility_range_begin_margin = 0.3
+
+
+## What keeps the torch from shining through the beams and the slab: a few boxes inside
+## them, never drawn, instead of thirty thousand triangles of plaster drawn twice.
+static func _plain_shadows(b: Building) -> void:
+	var hole := Building.COLLAPSE.grow(0.02)
+	var boxes: Array[AABB] = [
+		AABB(Vector3(0.0, 3.125, 4.6), Vector3(hole.position.x, 0.06, 3.4)), AABB(Vector3(hole.end.x, 3.125, 4.6), Vector3(16.0 - hole.end.x, 0.06, 3.4)),
+		AABB(Vector3(hole.position.x, 3.125, 4.6), Vector3(hole.size.x, 0.06, hole.position.y - 4.6)), AABB(Vector3(hole.position.x, 3.125, hole.end.y), Vector3(hole.size.x, 0.06, 8.0 - hole.end.y))]
+	for x: float in [1.6, 6.0, 10.0, 14.15]:
+		boxes.append(AABB(Vector3(x - 0.12, 2.745, 4.7), Vector3(0.24, 0.38, 3.2)))
+	b._zone = &"corridor"
+	for box in boxes:
+		var mi := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = box.size
+		mi.mesh = mesh
+		mi.material_override = Mats.get_mat(&"concrete")
+		mi.position = box.get_center()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		b._put(mi)
 
 
 ## The flat boxes stay for collisions, sound and the light bake, but without a bake
