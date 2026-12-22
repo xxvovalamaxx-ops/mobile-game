@@ -9,7 +9,15 @@ const BACK_OFF := {"n": Vector3.FORWARD, "s": Vector3.BACK, "e": Vector3.RIGHT, 
 
 
 static func build(b: Building) -> void:
-	for mi in Hero.place(b, "corridor", "walls", {"walls": material()}, &"corridor", [&"wall"]):
+	var placed := Hero.place(b, "corridor", "walls", {"walls": material()}, &"corridor", [&"wall"])
+	# Which copy shows is measured from the middle of its box: give both copies the same box,
+	# or there is a distance at which neither does.
+	var boxes := {}
+	for mi in placed:
+		var stretch := String(mi.name).trim_suffix("_far")
+		boxes[stretch] = (boxes[stretch] as AABB).merge(mi.mesh.get_aabb()) if boxes.has(stretch) else mi.mesh.get_aabb()
+	for mi in placed:
+		mi.custom_aabb = boxes[String(mi.name).trim_suffix("_far")]
 		var called := String(mi.name)
 		if called.ends_with("_far"):
 			mi.visibility_range_begin = NEAR

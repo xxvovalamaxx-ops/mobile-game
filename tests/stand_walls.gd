@@ -9,14 +9,14 @@ extends Node3D
 const OUT := "res://tests/shots/"
 ## name: [point on the wall, metres away, camera left or right of square-on (radians), up or down, torch from (-1 west, 1 east)]
 const VIEWS := {
-	"paint": [Vector3(2.9, 2.0, 4.7), 0.5, -0.35, 0.05, -1.0],
-	"paint_near": [Vector3(2.92, 1.98, 4.7), 0.27, -0.3, 0.05, -1.0],
+	"paint": [Vector3(2.8, 1.12, 7.9), 0.5, 0.3, 0.05, 1.0],
+	"paint_near": [Vector3(2.2, 1.1, 4.7), 0.3, -0.3, 0.05, -1.0],
 	"gouge": [Vector3(3.17, 1.5, 4.7), 0.75, -0.3, 0.05, -1.0],
 	"gouge_near": [Vector3(3.17, 1.32, 4.69), 0.4, -0.3, 0.15, -1.0],
 	"pillar": [Vector3(5.93, 1.18, 4.85), 0.62, -0.62, 0.12, -1.0],
 	"pillar_near": [Vector3(5.9, 1.14, 4.84), 0.36, -0.7, 0.2, -1.0],
 	"plaster": [Vector3(2.32, 1.2, 4.7), 0.5, 0.35, 0.05, -1.0],
-	"brick": [Vector3(2.35, 1.5, 7.9), 0.6, 0.3, 0.05, 1.0],
+	"brick": [Vector3(2.38, 0.62, 7.9), 0.6, 0.3, 0.05, 1.0],
 	"moss": [Vector3(2.45, 0.44, 4.7), 0.42, -0.35, 0.25, 1.0],
 	"moss_near": [Vector3(5.96, 1.08, 4.86), 0.3, -0.35, 0.45, -1.0],
 	"skirting": [Vector3(2.64, 0.1, 4.72), 0.5, -0.5, 0.55, -1.0],

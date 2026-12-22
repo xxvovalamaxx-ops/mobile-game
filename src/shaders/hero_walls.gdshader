@@ -89,7 +89,7 @@ void fragment() {
 		float band = smoothstep(DADO + 0.006, DADO - 0.006, wpos.y + (noise.z - 0.5) * 0.02);
 		vec3 upper = mix(vec3(0.185, 0.187, 0.148), vec3(0.272, 0.268, 0.217), smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5));
 		vec3 lower = mix(vec3(0.12, 0.126, 0.095), vec3(0.185, 0.184, 0.142), smoothstep(0.36, 0.66, noise.y * 0.6 + noise.x * 0.4));
-		col = mix(upper, lower, band) * mix(vec3(1.0), scan * scan, 0.8);
+		col = mix(upper, lower, band * 0.65) * mix(vec3(1.0), scan * scan, 0.8);
 		col *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(wpos.y - DADO + 0.045)) * band;
 		// Chips have dropped out of the top coat, most of them near a tear, and an older coat shows.
 		vec2 cq = p / 0.8;
@@ -135,8 +135,8 @@ void fragment() {
 		vec3 scan = pattern(textureGrad(stone_albedo, q, dx / 1.1, dy / 1.1).rgb, STONE_MEAN, 0.55);
 		m = normal_from_rg(textureGrad(stone_normal, q, dx / 1.1, dy / 1.1).rg, 0.62);
 		vec2 q2 = p.yx / 0.37;
-		m.xy += (textureGrad(stone_normal, q2, dx.yx / 0.37, dy.yx / 0.37).gr * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.55;
-		m.xy += (texture(noise_tex, p * 13.0).r - texture(noise_tex, p * 13.0 + vec2(0.012, 0.0)).r) * vec2(5.0, 4.0) * clamp(1.0 - length(dx) / 0.003, 0.0, 1.0);
+		m.xy += (textureGrad(stone_normal, q2, dx.yx / 0.37, dy.yx / 0.37).gr * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.36;
+		m.xy += (texture(noise_tex, p * 13.0).r - texture(noise_tex, p * 13.0 + vec2(0.012, 0.0)).r) * vec2(3.0, 2.4) * clamp(1.0 - length(dx) / 0.003, 0.0, 1.0);
 		col = mix(vec3(0.17, 0.15, 0.12), vec3(0.245, 0.22, 0.178), noise.y) * mix(vec3(1.0), scan, 0.75);
 		float grit = texture(noise_tex, p * 9.0).r;
 		col *= mix(1.0, 0.45 + 1.0 * smoothstep(0.3, 0.7, grit), COLOR.g);
@@ -171,7 +171,7 @@ void fragment() {
 		// Skirting: grey paint on a deal board, knocked by fifty years of trolleys before the fifty of rain.
 		vec2 grain = vec2(p.x * 1.7, p.y * 21.0) + COLOR.b * 3.0;
 		float g = texture(noise_tex, grain).r;
-		vec3 wood = mix(vec3(0.075, 0.06, 0.046), vec3(0.2, 0.175, 0.14), smoothstep(0.3, 0.7, g));
+		vec3 wood = mix(vec3(0.045, 0.039, 0.032), vec3(0.115, 0.103, 0.086), smoothstep(0.3, 0.7, g));
 		vec2 cq = p.yx / 0.62;
 		vec3 cz = textureGrad(craze_tex, cq, dx.yx / 0.62, dy.yx / 0.62).rgb;
 		float low = smoothstep(0.1, 0.0, wpos.y);
@@ -180,7 +180,7 @@ void fragment() {
 		float gone = smoothstep(-0.03, 0.03, worn - cz.g);
 		float gx = smoothstep(-0.03, 0.03, worn - textureGrad(craze_tex, cq + vec2(0.0, 0.002), dx.yx / 0.62, dy.yx / 0.62).g);
 		float gy = smoothstep(-0.03, 0.03, worn - textureGrad(craze_tex, cq + vec2(0.002, 0.0), dx.yx / 0.62, dy.yx / 0.62).g);
-		col = mix(mix(vec3(0.105, 0.112, 0.105), vec3(0.18, 0.183, 0.165), noise.z) * (1.0 - 0.5 * cz.r), wood, gone);
+		col = mix(mix(vec3(0.066, 0.071, 0.068), vec3(0.112, 0.116, 0.107), noise.z) * (1.0 - 0.5 * cz.r), wood, gone);
 		m = vec3((gx - gone) * 0.8, (gone - gy) * 0.8 + (g - 0.5) * 1.1 * gone, 1.0);
 		m.xy += (textureGrad(craze_normal, cq, dx.yx / 0.62, dy.yx / 0.62).gr * 2.0 - 1.0) * (1.0 - gone);
 		// Wet dirt has crept up from the floor, dust and moss lie along the top.
@@ -238,10 +238,10 @@ void fragment() {
 	// Green film first, then moss.
 	// Green keeps low, where the wall dries last; higher up a run leaves only its dark streak.
 	float low = smoothstep(1.45, 0.25, wpos.y + (noise.x - 0.5) * 1.1);
-	float green = max(low, smoothstep(0.05, 0.3, mask.g)) * smoothstep(0.42, 0.85, wet * 0.8 + (noise.z - 0.5) * 0.7 + noise.y * 0.35) * (kind >= 5 ? 0.0 : 1.0);
+	float green = max(low, smoothstep(0.05, 0.3, mask.g)) * smoothstep(0.34, 0.74, wet * 0.8 + (noise.z - 0.5) * 0.8 + noise.y * 0.35) * (kind >= 5 ? 0.0 : 1.0);
 	col = mix(col, col * vec3(0.44, 0.47, 0.2) + vec3(0.013, 0.015, 0.0035), green * 0.85 * (1.0 - 0.5 * COLOR.g));
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
-	float moss = smoothstep(0.2, 0.5, mask.g + (noise.z - 0.5) * 0.7 + (tuft - 0.16) * 1.8 - 0.12) * step(0.02, mask.g) * (bar || kind == 8 ? 0.0 : (kind == 7 ? 0.6 : 1.0));
+	float moss = smoothstep(0.2, 0.5, mask.g * 0.9 + (noise.z - 0.5) * 0.9 + (tuft - 0.16) * 2.2 + (texture(noise_tex, p * 7.0).r - 0.5) * 0.7 - 0.14) * step(0.02, mask.g) * (bar || kind == 8 ? 0.0 : (kind == 7 ? 0.6 : 1.0));
 	vec3 cushion = mix(vec3(0.02, 0.024, 0.008), vec3(0.072, 0.077, 0.025), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35));
 	col = mix(col, cushion, moss * 0.92);
 	rough = mix(rough, 0.97, moss);
