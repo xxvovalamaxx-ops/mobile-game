@@ -97,9 +97,9 @@ def leaf(base, along, up, length, width, curl=0.0, rows=5, cols=3, fold=0.25, ti
 
 # ------------------------------------------------------------------ fern
 
-GREEN = np.array([0.046, 0.066, 0.019])
-DARK = np.array([0.021, 0.034, 0.010])
-VEIN = np.array([0.085, 0.100, 0.040])
+GREEN = np.array([0.046, 0.058, 0.015])
+DARK = np.array([0.022, 0.031, 0.009])
+VEIN = np.array([0.072, 0.082, 0.030])
 RUST = np.array([0.125, 0.062, 0.024])
 DEAD = np.array([0.150, 0.092, 0.042])
 
@@ -193,9 +193,9 @@ def frond(length, half, pairs, dead):
 
 # ------------------------------------------------------------------ moss
 
-MOSS_ROOT = np.array([0.026, 0.018, 0.009])
-MOSS_MID = np.array([0.040, 0.047, 0.013])
-MOSS_TIP = np.array([0.112, 0.122, 0.030])
+MOSS_ROOT = np.array([0.017, 0.011, 0.006])
+MOSS_MID = np.array([0.030, 0.035, 0.010])
+MOSS_TIP = np.array([0.100, 0.106, 0.025])
 
 
 def moss_colour(t, k):
@@ -246,14 +246,14 @@ def star(cx, cy, reach, k, z):
     out = []
     turn = R.uniform(0, 6.28)
     lean = np.array([R.uniform(-0.3, 0.3), R.uniform(-0.3, 0.3), 1.0])
-    for i in range(24):
-        t = i / 23.0
+    for i in range(30):
+        t = i / 29.0
         turn += 2.39996
         rise = math.radians(4 + 66 * t ** 1.4 + R.uniform(-6, 6))
         ring = np.array([math.cos(turn), math.sin(turn), 0.0])
         along = ring * math.cos(rise) + unit(lean) * math.sin(rise)
         size = reach * (1.0 - 0.45 * t) * R.uniform(0.85, 1.15)
-        p = leaf((cx, cy, z + t * reach * 0.35), along, unit(lean) * math.cos(rise) - ring * math.sin(rise), size, size * 0.17, curl=R.uniform(-0.25, 0.1), fold=0.5)
+        p = leaf((cx, cy, z + t * reach * 0.35), along, unit(lean) * math.cos(rise) - ring * math.sin(rise), size, size * 0.115, curl=R.uniform(-0.25, 0.1), fold=0.5)
         s = np.linspace(0, 1, 5)[:, None, None]
         c = moss_colour(0.48 + 0.50 * t, k * R.uniform(0.8, 1.2)) * (0.80 + 0.45 * s)
         out.append((p, np.broadcast_to(c, p.shape), 0.8))
@@ -352,7 +352,7 @@ def ivy(kind):
     rad = np.zeros(nt)
     for a, r, w in lobes:
         rad = np.maximum(rad, r * np.exp(-np.abs((th - a) / w) ** 1.22 * 0.66))
-    web = 0.56 * (0.82 + 0.18 * np.cos(th))
+    web = 0.62 * (0.84 + 0.16 * np.cos(th))
     rad = (rad ** 5 + web ** 5) ** 0.2
     rad *= 1 - 0.62 * np.exp(-((np.abs(th) - math.pi) / 0.30) ** 2)
     rad *= 1 + 0.012 * np.sin(th * 23 + kind) + 0.010 * np.sin(th * 41)
@@ -376,10 +376,10 @@ def ivy(kind):
         fine = np.maximum(fine, near * np.clip(wave - 0.72, 0, 1) / 0.28 * np.clip(off / 0.04, 0, 1))
         quilt += near * (0.5 - 0.5 * wave) * 0.018
     z = quilt - vein * 0.022 - 0.10 * (s[:, None] ** 2) * rad[None] ** 2 + 0.05 * np.sin(th * 3 + kind)[None] * s[:, None] ** 3
-    base = np.array([[0.024, 0.047, 0.016], [0.034, 0.060, 0.018], [0.021, 0.040, 0.016], [0.105, 0.088, 0.022]][kind])
+    base = np.array([[0.024, 0.036, 0.011], [0.034, 0.047, 0.013], [0.021, 0.031, 0.011], [0.082, 0.064, 0.018]][kind])
     blot = 0.5 + 0.5 * np.sin(x * 9 + 3 * np.sin(y * 7 + kind)) * np.cos(y * 11 + 2 * np.sin(x * 6))
     c = base[None, None] * (0.78 + 0.35 * blot + 0.10 * R.normal(size=x.shape))[..., None]
-    pale = np.array([0.088, 0.112, 0.050]) if kind != 3 else np.array([0.050, 0.070, 0.022])
+    pale = np.array([0.066, 0.080, 0.032]) if kind != 3 else np.array([0.050, 0.070, 0.022])
     c += (pale - c) * np.clip(vein * 0.85 + fine * 0.30, 0, 1)[..., None]
     if kind >= 2:
         rot = np.clip((s[:, None] ** 3 * (0.6 + 0.8 * np.sin(th * 2.2 + 1.0)[None]) - (0.42 if kind == 3 else 0.62)) * 3.5 + 0.2 * R.normal(size=x.shape), 0, 1)
@@ -424,7 +424,7 @@ def blade(kind):
     grain = fbm(w, h * 1, 5, 400 + kind)
     long_ = value_noise(w, h, 40, 420 + kind)
     if kind == 3:       # the rib of a frond or the stem of a weed: brown and scaly at the foot
-        c = np.array([0.055, 0.032, 0.016]) + (np.array([0.072, 0.070, 0.028]) - np.array([0.055, 0.032, 0.016])) * np.clip(t * 2.2 - 0.3, 0, 1)[:, None, None]
+        c = np.array([0.055, 0.032, 0.016]) + (np.array([0.050, 0.047, 0.020]) - np.array([0.055, 0.032, 0.016])) * np.clip(t * 2.2 - 0.3, 0, 1)[:, None, None]
         c = c * (0.55 + 0.9 * grain)[..., None]
         high = 0.9 * (1 - x[None] ** 2) + 0.8 * grain
         return c, np.ones((h, w)), high, np.full((h, w), 0.1)
@@ -432,7 +432,7 @@ def blade(kind):
     dry = np.clip([t * 1.6 - 1.05, t * 1.5 - 0.35, t * 0.3 + 0.85][kind] + (long_.mean(1) - 0.5) * 1.1, 0, 1)
     foot = np.clip(1 - t / 0.16, 0, 1)
     c = green + (straw - green) * dry[:, None, None]
-    c = c + (np.array([0.120, 0.105, 0.060]) - c) * (foot[:, None, None] * 0.8)
+    c = c + (np.array([0.060, 0.045, 0.024]) - c) * (foot[:, None, None] * 0.85)
     c = c * (0.72 + 0.30 * veins + 0.35 * (grain - 0.5))[..., None]
     spots = np.clip((fbm(w, h, 7, 460 + kind) - 0.62) * 9, 0, 1)
     c = c + (np.array([0.055, 0.030, 0.014]) - c) * (spots * 0.7)[..., None]
@@ -450,7 +450,7 @@ def cap(kind):
     x, y, r, a = disc(128)
     wob = 0.012 * np.sin(a * 7 + kind) + 0.01 * np.sin(a * 13)
     lines = 0.5 + 0.5 * np.cos(a * (46 if kind == 0 else 38) + 0.8 * np.sin(a * 5))
-    mid, edge = [(np.array([0.060, 0.038, 0.022]), np.array([0.185, 0.145, 0.098])), (np.array([0.120, 0.058, 0.020]), np.array([0.230, 0.150, 0.070]))][kind]
+    mid, edge = [(np.array([0.045, 0.029, 0.018]), np.array([0.130, 0.102, 0.070])), (np.array([0.085, 0.042, 0.016]), np.array([0.150, 0.098, 0.050]))][kind]
     k = np.clip((r + wob - 0.12) / 0.75, 0, 1) ** 1.1
     c = mid + (edge - mid) * k[..., None]
     c = c * (1 - 0.42 * lines * np.clip(r * 1.6 - 0.45, 0, 1))[..., None]
@@ -494,7 +494,7 @@ def lichen(kind):
     crack = np.clip((two[..., 1] - two[..., 0]) / 1.7, 0, 1)
     which = np.argmin(d2, -1)
     tone = (0.80 + 0.25 * n1 + 0.15 * n2) * (0.86 + 0.28 * np.random.default_rng(710 + kind).random(1936)[which])
-    body = [np.array([0.235, 0.245, 0.175]), np.array([0.205, 0.225, 0.165]), np.array([0.215, 0.125, 0.036]), np.array([0.170, 0.185, 0.095])][kind]
+    body = [np.array([0.235, 0.245, 0.175]), np.array([0.205, 0.225, 0.165]), np.array([0.165, 0.098, 0.036]), np.array([0.170, 0.185, 0.095])][kind]
     c = body * tone[..., None]
     pale = np.clip(1 - size / 0.07, 0, 1)
     c = c + (body * 1.45 - c) * (pale * 0.7)[..., None]
@@ -600,7 +600,7 @@ def main():
     for i in range(8):
         soup.place(tuft(i, [88, 104, 74, 96, 110, 82, 66, 100][i]), "tuft%d" % i)
     for i in range(4):
-        soup.place(stars([13, 9, 17, 7][i], [21, 25, 18, 27][i], [50, 46, 52, 40][i]), "star%d" % i)
+        soup.place(stars([24, 19, 30, 15][i], [17, 20, 15, 21][i], [52, 50, 54, 46][i]), "star%d" % i)
     soup.place(ground(), "ground")
     for i in range(2):
         soup.place(strand(i), "strand%d" % i)

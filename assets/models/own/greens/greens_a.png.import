@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deevqfk1tncwi"
-path="res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.ctex"
+path.s3tc="res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.s3tc.ctex"
+path.etc2="res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/own/greens/greens_a.png"
-dest_files=["res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.ctex"]
+dest_files=["res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.s3tc.ctex", "res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.etc2.ctex"]
 
 [params]
 

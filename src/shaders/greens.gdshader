@@ -59,22 +59,23 @@ void fragment() {
 	n = FRONT_FACING || fluff > 0.5 ? n : -n;
 	n = normalize(n + (wt * lean.x + wb * lean.y) * mix(0.9, 0.55, fluff));
 	float lum = dot(tex.rgb, vec3(0.3, 0.59, 0.11));
-	vec3 dead = lum * vec3(1.95, 1.05, 0.42) + vec3(0.012, 0.006, 0.002);
-	seen = COLOR.r * mix(1.0, map.a, 0.75);
+	vec3 dead = lum * vec3(1.55, 0.92, 0.42) + vec3(0.012, 0.006, 0.002);
+	float open = COLOR.r * mix(1.0, map.a, 0.75);
+	seen = open * mix(1.0, open, fluff * 0.7);
 	ALBEDO = mix(tex.rgb, dead, COLOR.g);
 	through = map.b * (1.0 - 0.6 * COLOR.g) * (1.0 - fluff);
 	ROUGHNESS = mix(0.92, 0.48, COLOR.a);
 	SPECULAR = 0.5;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	IRRADIANCE = vec4(day * seen * (0.72 + 0.28 * n.y), inside);
+	IRRADIANCE = vec4(day * mix(0.12, 1.0, open) * (0.75 + 0.25 * n.y), inside);
 }
 
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	// What lies deep in the plant is in the shade of the rest of it.
-	vec3 lit = LIGHT_COLOR * ATTENUATION * mix(0.10, 1.0, seen) / PI;
+	vec3 lit = LIGHT_COLOR * ATTENUATION * mix(0.05, 1.0, seen) / PI;
 	// Moss is all tips: light creeps round it. A leaf lets a little through, yellower.
-	float front = max(mix(nl, (nl + 0.30) / 1.30, fluff), 0.0);
+	float front = max(mix(nl, (nl + 0.16) / 1.16, fluff), 0.0);
 	DIFFUSE_LIGHT += lit * (front + max(-nl, 0.0) * through * vec3(0.42, 0.40, 0.10));
 	if (nl > 0.0) {
 		vec3 h = normalize(LIGHT + VIEW);

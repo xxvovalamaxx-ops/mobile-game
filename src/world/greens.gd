@@ -17,7 +17,7 @@ const CELL := 3.6                         # metres a bed covers
 ## project's three pixels they take over at about 1.8 and 4.5 m.
 const STEPS := [0.0085, 0.021]
 ## These throw a shadow of their own in the torch; the rest is too low to.
-const TALL := ["fern", "grass", "ivy", "mush"]
+const TALL := ["fern", "gras", "ivy_", "mush", "moss"]
 
 ## What the scans used to stand for, so that old calls still work: kinds, and
 ## what the old model's scale has to be divided by.
@@ -77,7 +77,9 @@ static func _load() -> void:
 		arrays[Mesh.ARRAY_INDEX] = index.slice(0, ends[0])
 		var lower := {}
 		for level in range(1, ends.size()):
-			lower[STEPS[level - 1]] = index.slice(ends[level - 1], ends[level])
+			var fewer := index.slice(ends[level - 1], ends[level])
+			if fewer.size() < ends[0] and (lower.is_empty() or fewer.size() < (lower.values()[-1] as PackedInt32Array).size()):
+				lower[STEPS[level - 1]] = fewer
 		var out := ArrayMesh.new()
 		out.resource_name = kind
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lower)
@@ -153,9 +155,8 @@ static func flush(b: Building) -> void:
 			bed.multimesh = mm
 			bed.material_override = material()
 			var outside := zone == &"outside"
-			var tall := not outside and TALL.has(kind.left(4)) or kind.begins_with("fern") or kind.begins_with("grass")
 			bed.layers = Building.SUN_LAYERS if outside else Building.PLANT_LAYER
-			bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tall and not outside else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if TALL.has(kind.left(4)) and not outside else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b._put(bed)
 	b._plants.clear()
 

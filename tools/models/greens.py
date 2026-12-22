@@ -148,7 +148,7 @@ def leaflet(plant, r, base, along, up, length, cell, steps, seen, dead, sway, cu
     c[..., 0] = np.clip(seen * (0.62 + 0.45 * s[:, None]), 0, 1)
     c[..., 1] = np.clip(dead + 0.25 * dead * s[:, None], 0, 1)
     c[..., 2] = sway
-    c[..., 3] = 0.45
+    c[..., 3] = 0.28
     n = unit(top[:, None] + out[:, None] * (q * 0.35)[None, :, None] + along[None, None] * 0.12)
     plant.grid(p, np.stack([vv, uu], -1), c, n)
 
@@ -182,7 +182,7 @@ def frond(r, base, azimuth, length, steep, arch, half, pairs, level, dead=0.0, b
         n = 11 if level == 0 else 6
         keep = np.linspace(0, tip_from + 0.03, n)
         col = np.stack([light(keep), np.full(n, dead * 0.6), [swayed(k) for k in keep], np.full(n, 0.15)], 1)
-        tube(plant, [at(k) for k in keep], length * 0.0056 * (1 - 0.80 * keep) + 0.0004, 4 if level == 0 else 3, col)
+        tube(plant, [at(k) for k in keep], length * 0.0048 * (1 - 0.80 * keep) + 0.0004, 4 if level == 0 else 3, col)
         for i in range(pairs):
             t = (i + 0.35) / pairs
             s = bare + (tip_from + 0.02 - bare) * t
@@ -250,14 +250,53 @@ def crozier(r, base, azimuth, height, level):
     return plant
 
 
+def pad(plant, r, radius, level):
+    """The handful of black humus it stands in: a low, ragged heap."""
+    sides, rings = [(22, 3), (11, 2), (6, 1)][level]
+    a = np.linspace(0, 2 * math.pi, sides + 1)
+    ph = r.uniform(0, 6.28, 4)
+    ragged = 0.86 + 0.13 * np.sin(a * 2 + ph[0]) + 0.10 * np.sin(a * 3 + ph[1]) + 0.07 * np.sin(a * 5 + ph[2])
+    t = np.linspace(0, 1, rings + 1)
+    x, y = np.cos(a)[None] * ragged[None] * radius * t[:, None], np.sin(a)[None] * ragged[None] * radius * t[:, None]
+    bump = 0.5 + 0.5 * np.sin(x * 330 + ph[0]) * np.cos(y * 290 + ph[1])
+    z = radius * 0.20 * (1 - t[:, None] ** 1.6) * (0.65 + 0.6 * bump) - 0.0012 * t[:, None] ** 4
+    p = np.stack([x, y, z], -1)
+    gx, gy, w, h = CELLS["ground"]
+    uv = np.stack([gx + w / 2 + x / 0.16 * w, gy + h / 2 + y / 0.16 * h], -1)
+    uv[..., 0], uv[..., 1] = np.clip(uv[..., 0], gx + 3, gx + w - 3), np.clip(uv[..., 1], gy + 3, gy + h - 3)
+    c = np.empty(p.shape[:2] + (4,))
+    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = (0.30 + 0.34 * bump) * (1 - 0.45 * t[:, None] ** 3), 0.88, 0.0, 0.0
+    n = unit(np.stack([x / radius * 0.7 + 0.35 * np.cos(x * 330 + ph[0]), y / radius * 0.7 + 0.35 * np.cos(y * 290 + ph[1]), np.ones_like(x)], -1))
+    plant.grid(p, uv, c, n)
+
+
 def collar(plant, r, radius, level, thick=1.0):
     """Moss and crumbs about the foot, so nothing grows straight out of a tile."""
+    pad(plant, r, radius * 0.95, level)
     if level == 2:
         return
     count = [34, 12][level]
     for i in range(int(count * thick)):
-        a, d = r.uniform(0, 6.28), radius * math.sqrt(r.random()) * (1 + 0.5 * r.random() ** 3)
-        moss_card(plant, r, np.array([math.cos(a) * d, math.sin(a) * d * 0.8, -0.002]), unit([math.cos(a) * 0.4, math.sin(a) * 0.4, 1.0]), r.uniform(0.009, 0.016) * [1, 1.5][level], 0.55 + 0.35 * d / radius, i % 3 == 0)
+        # Most of it breaks up the edge of the heap; some of it is dead.
+        a, d = r.uniform(0, 6.28), radius * (r.uniform(0.62, 0.98) if i % 4 else math.sqrt(r.random())) * (1 + 0.6 * r.random() ** 4)
+        moss_card(plant, r, np.array([math.cos(a) * d, math.sin(a) * d * 0.8, -0.002]), unit([math.cos(a) * 0.4, math.sin(a) * 0.4, 1.0]), r.uniform(0.009, 0.016) * [1, 1.5][level], 0.55 + 0.35 * d / radius, i % 3 == 0, dead=0.9 if r.random() < 0.45 else 0.05)
+
+
+def crown(plant, r, radius, level):
+    """The rootstock: a shaggy brown knob of chaff with the broken stalks of other years in it."""
+    if level == 2:
+        return
+    for i in range([46, 14][level]):
+        a, k = r.uniform(0, 6.28), r.random()
+        out = np.array([math.cos(a), math.sin(a), 0.0])
+        at = out * radius * (0.25 + 0.75 * k) + UP * radius * 0.55 * (1 - k * k)
+        moss_card(plant, r, at, unit(out * (0.35 + k) + UP * (1.1 - 0.6 * k)), radius * r.uniform(0.55, 0.95) * [1, 1.5][level], 0.75, False, dead=r.uniform(0.75, 1.0))
+    for i in range(7):
+        a, h, tilt = i * 2.4 + r.uniform(-0.4, 0.4), radius * r.uniform(0.7, 1.7), r.uniform(0.2, 0.9)
+        out = np.array([math.cos(a), math.sin(a), 0.0])
+        if level == 0:
+            p0 = out * radius * 0.5
+            tube(plant, [p0, p0 + (out * tilt + UP) * h * 0.5, p0 + (out * tilt * 1.3 + UP) * h], [0.0021, 0.0018, 0.0013], 4, (0.6, 0.75, 0.0, 0.05))
 
 
 def fern(kind, level):
@@ -268,25 +307,29 @@ def fern(kind, level):
             old = i >= 7
             a = i * 2.39996 + r.uniform(-0.25, 0.25)
             plant.add(frond(r, [math.cos(a) * 0.012, math.sin(a) * 0.012, 0], a, r.uniform(0.34, 0.46) * (0.9 if old else 1), r.uniform(1.00, 1.32) - 0.05 * i, r.uniform(1.05, 1.45), 0.078, 19, level, dead=0.9 if old else r.uniform(0, 0.12), kinds=(3, 3, 3, 2) if old else (0, 0, 1, 1, 0, 2), limp=1.0 if old else 0.0))
-        collar(plant, r, 0.055, level)
+        crown(plant, r, 0.026, level)
+        collar(plant, r, 0.065, level, 1.8)
     elif kind == "b":      # young: few fronds, two still rolled
         for i in range(5):
             a = i * 2.39996 + 0.7 + r.uniform(-0.3, 0.3)
             plant.add(frond(r, [math.cos(a) * 0.008, math.sin(a) * 0.008, 0], a, r.uniform(0.17, 0.25), r.uniform(1.0, 1.35), r.uniform(0.8, 1.2), 0.047, 15, level, dead=r.uniform(0, 0.06), kinds=(0, 0, 0, 1)))
         for i in range(2):
             plant.add(crozier(r, [0.006 * (1 - 2 * i), 0.008, 0], 1.0 + 2.4 * i, [0.085, 0.055][i], level))
-        collar(plant, r, 0.035, level, 0.7)
+        crown(plant, r, 0.015, level)
+        collar(plant, r, 0.040, level, 1.2)
     elif kind == "c":      # going under: more brown than green
         for i in range(8):
             old = i >= 3
             a = i * 2.39996 + 2.0 + r.uniform(-0.3, 0.3)
             plant.add(frond(r, [math.cos(a) * 0.012, math.sin(a) * 0.012, 0], a, r.uniform(0.26, 0.38), r.uniform(0.7, 1.0) if old else r.uniform(1.0, 1.25), r.uniform(1.1, 1.6), 0.066, 17, level, dead=r.uniform(0.75, 1.0) if old else r.uniform(0.1, 0.3), kinds=(3, 3, 2) if old else (0, 1, 2), limp=r.uniform(0.7, 1.2) if old else 0.0, reach=0.8 if old else 1.0))
-        collar(plant, r, 0.05, level)
+        crown(plant, r, 0.026, level)
+        collar(plant, r, 0.06, level, 1.6)
     else:                  # rooted in a ledge: everything leans out (+x) and hangs
         for i in range(8):
             a = (i - 3.5) * 0.36 + r.uniform(-0.12, 0.12)
             plant.add(frond(r, [0.0, (i - 3.5) * 0.006, 0], a, r.uniform(0.28, 0.42), r.uniform(0.45, 1.05), r.uniform(1.4, 2.0), 0.070, 18, level, dead=0.85 if i in (1, 6) else r.uniform(0, 0.14), kinds=(3, 2) if i in (1, 6) else (0, 1, 1, 0, 2)))
-        collar(plant, r, 0.04, level)
+        crown(plant, r, 0.020, level)
+        collar(plant, r, 0.05, level, 1.4)
     return plant
 
 
@@ -297,7 +340,7 @@ def smooth(a, b, x):
     return x * x * (3 - 2 * x)
 
 
-def moss_card(plant, r, at, n, size, seen, flat, kind=None):
+def moss_card(plant, r, at, n, size, seen, flat, kind=None, dead=None):
     """A few shoots on a card: standing up from the cushion, or a rosette lying on it."""
     turn = r.uniform(0, 6.28)
     n = unit(n)
@@ -321,7 +364,7 @@ def moss_card(plant, r, at, n, size, seen, flat, kind=None):
         tall = size * r.uniform(0.85, 1.25)
         low = at - n * size * 0.22
         p = np.array([[low - side * k, low + side * k], [low - side * k + grow * tall, low + side * k + grow * tall]])
-        shade = np.array([[0.12, 0.12], [1.0, 1.0]]) * seen * r.uniform(0.80, 1.05)
+        shade = np.array([[0.05, 0.05], [1.0, 1.0]]) * seen * r.uniform(0.70, 1.05)
         nn = unit(n * 0.85 + grow * 0.3 + np.cross(side, grow) * r.uniform(-0.35, 0.35))
     x, y, w, h = CELLS[name]
     if r.random() < 0.5:
@@ -329,7 +372,7 @@ def moss_card(plant, r, at, n, size, seen, flat, kind=None):
     b = 1.5 * np.sign(w)
     uv = np.array([[[x + b, y + h - 1.5], [x + w - b, y + h - 1.5]], [[x + b, y + 1.5], [x + w - b, y + 1.5]]])
     c = np.empty((2, 2, 4))
-    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = shade, np.clip(r.normal(0.03, 0.12), 0, 0.7), 0.0, 0.0
+    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = shade, np.clip(r.normal(0.03, 0.10), 0, 0.7) if dead is None else dead, 0.0, 0.0
     plant.grid(p, uv, c, nn)
 
 
@@ -347,14 +390,28 @@ class Cushion:
         for f, a, ph in self.wave:
             wob = wob + np.sin((u * math.cos(a) + v * math.sin(a)) * f + ph) / (1 + f * 0.012)
         wob = wob / 3.2
-        h = np.full(u.shape, -1.0)
+        h, self.inside = np.full(u.shape, -1.0), np.full(u.shape, -1.0)
         for x, y, a, b, turn, tall in self.blobs:
             c, s = math.cos(turn), math.sin(turn)
             dx, dy = u - x, v - y
             d = np.hypot((dx * c + dy * s) / a, (-dx * s + dy * c) / b) + wob * self.rough * 0.5
             top = np.where(d < 1, tall * np.sqrt(np.clip(1 - d * d, 0, 1)) * (0.86 + 0.14 * wob), -1.0)
-            h = np.maximum(h, top)
+            h, self.inside = np.maximum(h, top), np.maximum(self.inside, 1 - d)
         return h
+
+    def clump(self, u, v):
+        """0 to 1: where the shoots stand short or tall."""
+        t = np.zeros_like(np.asarray(u, float))
+        for f, a, ph in self.wave[:5]:
+            t = t + np.sin((np.asarray(u) * math.sin(a) - np.asarray(v) * math.cos(a)) * (f * 0.7 + 90) + ph * 2)
+        return np.clip(0.5 + t * 0.24, 0, 1)
+
+    def age(self, u, v):
+        """Patches that dried out and browned."""
+        t = np.zeros_like(np.asarray(u, float))
+        for f, a, ph in self.wave[5:]:
+            t = t + np.sin((np.asarray(u) * math.cos(a) + np.asarray(v) * math.sin(a)) * (f * 0.25 + 25) + ph * 3)
+        return np.clip(t * 0.22 - 0.12, 0, 0.6)
 
     def place(self, u, v, h):
         """The point `h` above the surface at (u, v), and the way the surface faces there."""
@@ -375,7 +432,7 @@ def moss(kind, level):
     r = np.random.default_rng(seed)
     lay, hang = None, 0.0
     if kind == "a":        # a round cushion, several grown into one
-        blobs = [(0, 0, 0.052, 0.044, 0.3, 0.021), (0.040, 0.018, 0.034, 0.028, 1.0, 0.016), (-0.036, -0.022, 0.032, 0.030, 0.0, 0.017), (-0.018, 0.036, 0.026, 0.020, 0.5, 0.012), (0.022, -0.038, 0.022, 0.018, 0.0, 0.010), (0.079, 0.004, 0.012, 0.010, 0, 0.006), (-0.074, 0.014, 0.010, 0.012, 0, 0.006)]
+        blobs = [(0, 0, 0.050, 0.043, 0.3, 0.030), (0.040, 0.018, 0.034, 0.028, 1.0, 0.022), (-0.036, -0.022, 0.032, 0.030, 0.0, 0.021), (-0.018, 0.036, 0.026, 0.020, 0.5, 0.012), (0.022, -0.038, 0.022, 0.018, 0.0, 0.010), (0.079, 0.004, 0.012, 0.010, 0, 0.006), (-0.074, 0.014, 0.010, 0.012, 0, 0.006)]
         bounds, area = (-0.095, 0.095, -0.07, 0.07), 0.0115
     elif kind == "b":      # a seam: along a skirting, a joint between tiles
         blobs = []
@@ -412,20 +469,31 @@ def moss(kind, level):
     cell = [0.0068, 0.0105, 0.0190][level]
     nu, nv = int((bounds[1] - bounds[0]) / cell) + 2, int((bounds[3] - bounds[2]) / cell) + 2
     u, v = np.meshgrid(np.linspace(bounds[0], bounds[1], nu), np.linspace(bounds[2], bounds[3], nv))
+    u = u + r.uniform(-0.28, 0.28, u.shape) * cell
+    v = v + r.uniform(-0.28, 0.28, v.shape) * cell
     h = cushion.height(u, v)
-    solid = h > 0.0
-    grown = solid.copy()
+    solid = cushion.inside > [0.16, 0.10, 0.0][level]
+    # The ring round the solid part is drawn in under it and sunk: the rim is all shoots, never a cut edge.
+    grown, near, pull = solid.copy(), np.zeros(u.shape), np.zeros(u.shape + (2,))
     for ax in (0, 1):
         for sh in (1, -1):
-            grown |= np.roll(solid, sh, ax)
-    p = cushion.place(u, v, np.where(solid, h * 0.86, -0.0015))[0]
-    n = cushion.normal(u, v)
-    dark = cavity(cushion, u, v, np.maximum(h, 0))
+            other = np.roll(solid, sh, ax)
+            grown |= other
+            near += other
+            pull += np.roll(np.stack([u, v], -1), sh, ax) * other[..., None]
+    ring = grown & ~solid
+    mid = pull / np.maximum(near, 1)[..., None]
+    u0, v0 = u, v
+    u = np.where(ring, u * 0.45 + mid[..., 0] * 0.55, u)
+    v = np.where(ring, v * 0.45 + mid[..., 1] * 0.55, v)
+    p = cushion.place(u, v, np.where(solid, h * 0.80, -0.0025))[0]
+    n = cushion.normal(u0, v0)
+    dark = cavity(cushion, u0, v0, np.maximum(h, 0))
     x, y, w, hh = CELLS["ground"]
     # Folded back and forth, so the picture of the moss need not repeat within the sheet.
     fold = lambda t, k: np.abs((t / k) % 2.0 - 1.0)
     uv = np.stack([x + 6 + (w - 12) * fold(u - bounds[0], 0.105), y + 6 + (hh - 12) * fold(v - bounds[2], 0.105)], -1)
-    c = np.stack([np.clip(dark * np.where(solid, 0.62 if level == 0 else 0.80, 0.3), 0, 1), np.full(u.shape, 0.03), np.zeros(u.shape), np.zeros(u.shape)], -1)
+    c = np.stack([np.clip(dark * np.where(solid, 0.50 if level == 0 else 0.80, 0.12), 0, 1), np.clip(cushion.age(u, v) + ring * 0.4, 0, 1), np.zeros(u.shape), np.zeros(u.shape)], -1)
     idx = np.arange(nu * nv).reshape(nv, nu)
     quads = grown[:-1, :-1] & grown[1:, :-1] & grown[:-1, 1:] & grown[1:, 1:] & (solid[:-1, :-1] | solid[1:, :-1] | solid[:-1, 1:] | solid[1:, 1:])
     a, b, d, e = idx[:-1, :-1][quads], idx[:-1, 1:][quads], idx[1:, 1:][quads], idx[1:, :-1][quads]
@@ -434,8 +502,8 @@ def moss(kind, level):
     back[used] = np.arange(len(used))
     plant.tris(p.reshape(-1, 3)[used], uv.reshape(-1, 2)[used], c.reshape(-1, 4)[used], n.reshape(-1, 3)[used], back[np.concatenate([np.stack([a, b, d], 1), np.stack([a, d, e], 1)])])
 
-    # The shoots.
-    want, size = [(area / 0.0000070, 0.0112), (area / 0.0000420, 0.0185), (area / 0.0003300, 0.0300)][level]
+    # The shoots: taller in some clumps than in others, a few rosettes looking straight up.
+    want, size = [(area / 0.0000085, 0.0118), (area / 0.0000500, 0.0195), (area / 0.0003300, 0.0300)][level]
     if kind == "e":
         size *= 0.72
         want *= 1.7
@@ -444,24 +512,34 @@ def moss(kind, level):
         tries += 1
         uu, vv = r.uniform(bounds[0], bounds[1]), r.uniform(bounds[2], bounds[3])
         hh = float(cushion.height(uu, vv))
-        rim = hh < 0
-        if rim:
-            # A few strays past the edge, so that it frays instead of ending.
-            near = max(float(cushion.height(uu + dx, vv + dy)) for dx, dy in ((0.006, 0), (-0.006, 0), (0, 0.006), (0, -0.006)))
-            if near < 0 or r.random() > 0.45:
-                continue
-            hh = 0.0
-        at, face = cushion.place(uu, vv, hh * 0.86)
-        n = cushion.normal(uu, vv) if not rim else np.asarray(face)
-        k = size * (0.62 + 0.38 * smooth(0, 0.010, hh)) * r.uniform(0.75, 1.25) * (0.75 if rim else 1.0)
-        seen = float(cavity(cushion, uu, vv, max(hh, 0)))
-        steep = 1 - n[2]
-        moss_card(plant, r, at, n, k, seen, r.random() < (0.40 if level == 0 else 0.5) * (1 - 0.6 * min(steep, 1)))
+        if hh < 0:
+            continue
+        at, n = cushion.place(uu, vv, hh * 0.80)[0], cushion.normal(uu, vv)
+        clump = float(cushion.clump(uu, vv))
+        k = size * (0.66 + 0.34 * smooth(0, 0.010, hh)) * r.uniform(0.75, 1.2) * (0.72 + 0.62 * clump)
+        seen = float(cavity(cushion, uu, vv, max(hh, 0))) * (0.72 + 0.36 * clump)
+        old = np.clip(float(cushion.age(uu, vv)) + r.normal(0, 0.07), 0, 1)
+        flat = r.random() < (0.16 if level == 0 else 0.40) * max(n[2], 0.5)
+        moss_card(plant, r, at, n, k * (0.85 if flat else 1), min(seen, 1), flat, dead=old)
         done += 1
+    # The rim: shoots leaning out over the floor, browner and lower, thinning into crumbs.
+    if level < 2:
+        where = np.argwhere(ring)
+        r.shuffle(where)
+        for iv, iu in where[:len(where) if level == 0 else len(where)]:
+            for _ in range(3 if level == 0 else 1):
+                uu, vv = u[iv, iu] + r.normal(0, cell * 0.45), v[iv, iu] + r.normal(0, cell * 0.45)
+                out = np.array([u0[iv, iu] - mid[iv, iu, 0], v0[iv, iu] - mid[iv, iu, 1]])
+                out = out / max(np.hypot(*out), 1e-6)
+                step = 0.004
+                a0, face = cushion.place(uu, vv, 0.0)
+                a1 = cushion.place(uu + out[0] * step, vv + out[1] * step, 0.0)[0]
+                lean = unit(unit(np.asarray(a1) - np.asarray(a0)) * r.uniform(0.5, 1.4) + np.asarray(face))
+                moss_card(plant, r, np.asarray(a0), lean, size * r.uniform(0.45, 0.85), r.uniform(0.35, 0.75), r.random() < (0.45 if kind == "c" else 0.25), dead=np.clip(r.uniform(0.0, 0.7), 0, 1))
 
     # Long strands creep down where it hangs, and out over the edge where it lies flat.
     if level < 2:
-        for i in range(int({"a": 10, "b": 16, "c": 34, "d": 46, "e": 4}[kind] * (1 if level == 0 else 0.4))):
+        for i in range(int({"a": 6, "b": 10, "c": 26, "d": 52, "e": 2}[kind] * (1 if level == 0 else 0.4))):
             for _ in range(200):
                 uu, vv = r.uniform(bounds[0], bounds[1]), r.uniform(bounds[2], bounds[3])
                 hh = float(cushion.height(uu, vv))
@@ -472,7 +550,7 @@ def moss(kind, level):
             down = unit(-UP + n * r.uniform(0.0, 0.45)) if hang else unit(n - np.asarray(face) * np.dot(n, face) + r.normal(0, 0.35, 3))
             down = unit(down - np.asarray(face) * np.dot(down, face) * (0.75 if not hang else 0.6))
             side = unit(np.cross(face, down))
-            long_, half = r.uniform(0.018, 0.034) * (1 if level == 0 else 1.5) * (1.35 if hang else 0.9), 0.5
+            long_, half = r.uniform(0.016, 0.030) * (1 if level == 0 else 1.5) * (1.35 if hang else 0.62), 0.5
             s = np.linspace(0, 1, 3)
             mid = np.asarray(at)[None] + down[None] * (long_ * s)[:, None] - np.asarray(face)[None] * (0.18 * long_ * s ** 2)[:, None] + np.asarray(face)[None] * 0.0035
             q = np.array([-1.0, 1.0]) * long_ * half
@@ -480,7 +558,7 @@ def moss(kind, level):
             x, y, w, hh2 = CELLS["strand%d" % r.integers(2)]
             uu2, vv2 = np.meshgrid([x + 1.5, x + w - 1.5], y + 1.5 + (hh2 - 3) * s)
             c = np.empty((3, 2, 4))
-            c[..., 0], c[..., 1], c[..., 2], c[..., 3] = np.array([0.30, 0.65, 0.95])[:, None], np.clip(r.normal(0.08, 0.15), 0, 0.6), 0.0, 0.0
+            c[..., 0], c[..., 1], c[..., 2], c[..., 3] = np.array([0.20, 0.50, 0.85])[:, None], np.clip(r.normal(0.12, 0.18), 0, 0.7), 0.0, 0.0
             plant.grid(card, np.stack([uu2, vv2], -1), c, unit(n * 0.7 + np.asarray(face) * 0.6))
 
     # A cushion in fruit.
@@ -506,7 +584,7 @@ def cavity(cushion, u, v, h):
     around = np.zeros(np.shape(u))
     for a in np.linspace(0, 2 * math.pi, 7)[:-1]:
         around = around + np.maximum(cushion.height(u + math.cos(a) * 0.011, v + math.sin(a) * 0.011), 0) / 6
-    return np.clip(0.72 + (h - around) * 75, 0.25, 1.0)
+    return np.clip(0.60 + (h - around) * 95, 0.12, 1.0)
 
 
 # ------------------------------------------------------------------ grass
@@ -566,7 +644,7 @@ def grass(kind, level):
                 x, y, cw, ch = CELLS["blade2"]
                 uu, vv = np.meshgrid([x + 6, x + 22], [y + 200, y + 170, y + 140])
                 plant.grid(p, np.stack([uu, vv], -1), (1.0, 0.25, min(h * t / 0.35, 1) ** 2, 0.2), unit(d * 0.3 + np.cross(side, d)))
-    collar(plant, r, foot * 1.5, level, 0.7)
+    collar(plant, r, foot * 1.8, level, 1.0)
     return plant
 
 
@@ -587,7 +665,7 @@ def blade_leaf(plant, r, base, along, up, size, cell, steps, seen, dead, sway):
     p = p + up[None, None] * (size * lift)[..., None]
     uu, vv = np.meshgrid(x + w / 2 + q * (w / 2 - 1.5), y + h - 1.5 - s * (h - 3))
     c = np.empty(p.shape[:2] + (4,))
-    c[...] = (seen, dead, sway, 0.85)
+    c[...] = (seen, dead, sway, 0.60)
     c[..., 0] *= (0.8 + 0.2 * s)[:, None]
     plant.grid(p, np.stack([uu, vv], -1), c)
 
@@ -636,7 +714,7 @@ def seedling(kind, level):
             if level == 2 and i % 2:
                 continue
             blade_leaf(plant, r, tip, flat, face, size * 1.75 * (1.25 if level == 2 else 1), cell, [4, 2, 1][level], seen * r.uniform(0.85, 1.05), dead, sway)
-    collar(plant, r, 0.016 if kind != "b" else 0.03, level, 0.35)
+    collar(plant, r, 0.020 if kind != "b" else 0.032, level, 0.45)
     return plant
 
 
@@ -676,10 +754,9 @@ def mushroom(plant, r, base, lean, height, cap, flat, skin, level):
     if level < 2:
         inner = 2 if level else 3
         t = np.linspace(1, 0.10, inner)
-        q = crown[None, None] + ring[None] * (p[-1] - crown + axis * fall[-1]).dot(axis)[None, :, None] * 0
-        rim = p[-1]
-        core = top + axis * cap * 0.10
-        q = core[None, None] + (rim - core)[None] * t[:, None, None] + axis[None, None] * (cap * (0.42 - 0.25 * flat) * np.sin(np.pi * (1 - t)))[:, None, None]
+        under = np.interp(t, np.linspace(0, 1, rings + 1), fall)
+        wide = np.interp(t, np.linspace(0, 1, rings + 1), rad)
+        q = crown[None, None] + ring[None] * (wide[:, None] * (1 + (ragged[None] - 1) * t[:, None] ** 2))[..., None] - axis[None, None] * (under + cap * (0.015 + 0.20 * (1 - t ** 2)))[:, None, None]
         gx, gy, gw, gh = CELLS["gills"]
         uu, vv = gx + gw / 2 + np.cos(a)[None] * t[:, None] * (gw / 2 - 2), gy + gh / 2 - np.sin(a)[None] * t[:, None] * (gh / 2 - 2)
         plant.grid(q, np.stack([uu, vv], -1), np.stack([0.30 * t + 0.05, t * 0, t * 0, t * 0 + 0.25], 1)[:, None], unit(-axis[None, None] + ring[None] * 0.3 * np.ones((inner, 1, 1))))
