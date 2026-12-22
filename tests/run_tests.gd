@@ -742,8 +742,8 @@ func _run() -> void:
 	var passable := true
 	for i in 29:
 		lane.transform.origin = b.spawn_pos.lerp(Vector3(4.5, 0.05, 14.9), i / 28.0) + Vector3(0, 0.95, 0)
-		clear = clear and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
-	check(clear, "nothing in the yard blocks the path from the gate to the door")
+		passable = passable and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
+	check(passable, "nothing in the yard blocks the path from the gate to the door")
 
 	# The phone renderer lights a surface with at most eight spots.
 	var worst := 0
