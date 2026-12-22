@@ -20,11 +20,13 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 skin_tint : source_color = vec3(1.0);
 uniform float tex_size = 1.5;
 uniform bool timber = false;          // the first UV is metres along and across the grain
-uniform vec4 lid = vec4(0.0, 5.5, 16.0, 2.5);      // where the map of marks lies: x, z, length, width
-// Daylight through the second hole: middle of the opening, and half its size.
-uniform vec3 sky_at = vec3(6.99, 3.13, 6.6);
-uniform vec2 sky_half = vec2(0.36, 0.42);
-uniform vec3 sky_color : source_color = vec3(0.8, 0.93, 0.95);
+uniform vec4 lid = vec4(0.0, 4.55, 16.0, 3.5);      // where the map of marks lies: x, z, length, width
+// Until the light is baked: the sky over the broken roof as one large lamp (its middle and
+// half its size), and the opening it reaches this mesh through (x, z, half length, half width).
+uniform vec3 sky_at = vec3(7.9, 6.42, 6.3);
+uniform vec2 sky_half = vec2(0.9, 0.9);
+uniform vec4 opening = vec4(7.85, 6.3, 0.55, 0.42);
+uniform vec3 sky_color : source_color = vec3(0.8, 0.92, 1.0);
 uniform float sky_power = 0.0;
 
 varying vec3 wpos;
@@ -71,7 +73,7 @@ void fragment() {
 		vec3 scan = texture(base_albedo, g).rgb;
 		nrg = texture(base_normal, g).rg;
 		// Old softwood that has been wet and dried many times: grey over brown.
-		col = mix(scan, vec3(grey(scan)), 0.45) * tint * (0.6 + 0.8 * n_mid) * (0.75 + 0.5 * own);
+		col = mix(scan, vec3(grey(scan)), 0.62) * tint * (0.6 + 0.8 * n_mid) * (0.75 + 0.5 * own);
 		wet = smoothstep(0.45, 0.8, n_mid + 0.2 * (own - 0.5)) * 0.5;
 	} else {
 		// Every plate shows its own piece of the scan, turned its own way.
@@ -82,7 +84,7 @@ void fragment() {
 		bool concrete = kind > 0.5 && kind < 0.85;
 		bool brick = kind > 0.85;
 		bool above = kind < 0.5 && wpos.y > 2.9;
-		vec3 marks = above ? texture(marks_tex, (wpos.xz - lid.xy) / lid.zw).rgb : vec3(smoothstep(0.42, 0.8, n_mid) * 0.8, 1.0, 0.25 + 0.4 * n_fine);
+		vec4 marks = above ? texture(marks_tex, (wpos.xz - lid.xy) / lid.zw) : vec4(smoothstep(0.42, 0.8, n_mid) * 0.8, 1.0, 0.25 + 0.4 * n_fine, 0.0);
 		vec4 age = hero_age(UV2);
 
 		vec3 bare = texture(base_albedo, tuv).rgb;
@@ -90,41 +92,59 @@ void fragment() {
 		vec2 bare_n = texture(base_normal, tuv).rg;
 		vec2 kept_n = texture(skin_normal, tuv * 0.83 + 0.37).rg;
 		// Paint on a painted plate has worn through in freckles; on concrete it survives in islands.
-		float hold = painted ? smoothstep(0.23, 0.31, grey(kept) * 0.75 + 0.36 * n_fine - 0.10 * marks.r) : 0.0;
+		float hold = painted ? smoothstep(0.17, 0.25, grey(kept) * 0.55 + 0.42 * n_fine + 0.06 - 0.12 * marks.r) : 0.0;
 		hold = concrete ? smoothstep(0.50, 0.55, n_mid * 0.75 + n_fine * 0.25 + 0.10 * (grey(kept) - 0.4)) * 0.9 : hold;
 		hold *= 1.0 - raw;
-		bare = mix(bare, vec3(grey(bare)), 0.35) * tint;
-		kept = mix(kept, vec3(grey(kept)), 0.72) * skin_tint;
+		bare = mix(bare, vec3(grey(bare)), 0.62) * tint;
+		// The paint is one coat somebody rolled on: quieter than the scan of it.
+		kept = mix(vec3(grey(kept)), kept, 0.22);
+		kept = mix(vec3(0.27), kept, 0.42) * skin_tint;
 		col = mix(bare, kept, hold);
 		nrg = mix(bare_n, kept_n, hold);
 		if (brick) {
-			col = mix(vec3(0.17, 0.075, 0.045), vec3(0.24, 0.13, 0.085), own) * (0.55 + 1.5 * grey(bare));
+			// Under fifty years of dust and the smears of its own mortar.
+			vec3 clay = mix(vec3(0.105, 0.058, 0.040), vec3(0.155, 0.098, 0.072), own);
+			col = mix(clay, vec3(0.17, 0.16, 0.14), smoothstep(0.38, 0.72, n_mid * 0.6 + n_fine * 0.5)) * (0.5 + 1.6 * grey(bare));
 		}
-		// Broken plaster is chalk and sand: paler than the face, never clean.
-		vec3 chalk = mix(vec3(0.34, 0.31, 0.255), vec3(0.17, 0.15, 0.12), smoothstep(0.35, 0.7, n_fine)) * (0.6 + 0.9 * grey(bare));
-		col = mix(col, chalk, raw * (brick ? 0.3 : 0.8));
-		col *= 0.80 + 0.40 * own;
+		// A broken face. Plaster crumbles to chalk and sand; concrete is stones in a grey paste.
+		float stone = texture(noise_tex, tuv * 6.3 + 0.17).r;
+		vec3 paste = mix(vec3(0.19, 0.18, 0.155), vec3(0.115, 0.11, 0.095), smoothstep(0.3, 0.7, n_fine));
+		vec3 pebble = mix(vec3(0.30, 0.285, 0.25), vec3(0.085, 0.085, 0.085), smoothstep(0.42, 0.58, texture(noise_tex, tuv * 1.9 + 0.61).r));
+		vec3 rubble = mix(paste, pebble, smoothstep(0.53, 0.57, stone) * 0.75) * (0.55 + 1.5 * grey(bare));
+		vec3 chalk = mix(vec3(0.27, 0.255, 0.215), vec3(0.13, 0.12, 0.10), smoothstep(0.30, 0.70, n_fine)) * (0.6 + 0.9 * grey(bare));
+		col = mix(col, concrete ? rubble : chalk, raw * (brick ? 0.3 : 0.9));
+		col *= 0.82 + 0.36 * own;
+		if (above) {
+			// Dirt has gathered in the step under the edge of the paint, and the edge itself has yellowed.
+			float from_paint = (marks.a - 0.5) * 0.08;
+			col *= 1.0 - 0.45 * (1.0 - hold) * smoothstep(-0.016, -0.001, from_paint) * (1.0 - raw);
+			col = mix(col, col * vec3(0.80, 0.74, 0.60), hold * smoothstep(0.026, 0.004, from_paint));
+		}
 
-		// Water: a dark heart, and at its edge the brown line where it kept drying.
+		// Water: a dark heart, and at its edge the faint brown line where it kept drying.
 		wet = max(marks.r, age.x);
-		float ragged = wet + (n_fine - 0.5) * 0.16 + (n_mid - 0.5) * 0.12;
-		float tide = smoothstep(0.16, 0.26, ragged) * smoothstep(0.40, 0.27, ragged) + 0.6 * smoothstep(0.52, 0.58, ragged) * smoothstep(0.68, 0.59, ragged);
-		col = mix(col, col * vec3(0.62, 0.45, 0.25), tide * 0.8);
-		col *= mix(vec3(1.0), vec3(0.50, 0.47, 0.38), smoothstep(0.28, 0.85, ragged));
+		float ragged = wet + (n_fine - 0.5) * 0.14 + (n_mid - 0.5) * 0.16;
+		float tide = smoothstep(0.17, 0.25, ragged) * smoothstep(0.38, 0.27, ragged) + 0.5 * smoothstep(0.52, 0.58, ragged) * smoothstep(0.68, 0.59, ragged);
+		col = mix(col, col * vec3(0.72, 0.62, 0.46), tide * 0.65);
+		col *= mix(vec3(1.0), vec3(0.52, 0.51, 0.45), smoothstep(0.30, 0.85, ragged));
 		// Mould in the damp, in dots that run together; green where it has the light.
-		float mould = smoothstep(0.66, 0.92, wet * 0.55 + n_fine * 0.75 + marks.b * 0.10);
-		col = mix(col, vec3(0.022, 0.024, 0.018), mould * 0.72);
-		float green = smoothstep(0.62, 0.84, wet * 0.6 + n_mid * 0.6 + age.z * 0.5) * (1.0 - raw * 0.5);
-		col = mix(col, texture(moss_albedo, uv * 1.7).rgb * vec3(0.40, 0.44, 0.28), green * 0.55);
-		// Hairlines: half a millimetre to a millimetre and a half, wider than a pixel or gone.
+		float mould = smoothstep(0.74, 1.02, wet * 0.55 + n_fine * 0.75 + marks.b * 0.10);
+		col = mix(col, vec3(0.024, 0.026, 0.021), mould * 0.62);
+		float green = smoothstep(0.66, 0.90, wet * 0.6 + n_mid * 0.6 + age.z * 0.5) * (1.0 - raw * 0.35);
+		vec3 moss = texture(moss_albedo, uv * 1.7).rgb;
+		col = mix(col, mix(moss, vec3(grey(moss)), 0.35) * vec3(0.46, 0.46, 0.33), green * 0.55);
+		// Hairlines: half a millimetre to a millimetre and a half, wider than a pixel or gone;
+		// and the grime that every crack draws in along both its sides.
 		float line = marks.g * 0.04;
-		float width = 0.0006 + 0.0013 * n_mid;
+		float width = 0.0005 + 0.0012 * n_mid;
 		float hair = (1.0 - smoothstep(width, width + max(px * 0.8, 0.0012), line)) * min(1.0, width * 2.5 / max(px, 0.0008));
-		col *= 1.0 - 0.72 * hair * (1.0 - raw);
-		shade *= 1.0 - 0.55 * marks.b * marks.b;
-		col *= mix(vec3(1.0), vec3(0.62, 0.60, 0.55), marks.b * 0.7);
-		rough = mix(0.93, 0.72, hold);
-		strength = mix(1.25, 0.9, hold);
+		float sooty = smoothstep(0.013, 0.0, line + (n_fine - 0.5) * 0.010);
+		col *= 1.0 - (0.62 * hair + 0.42 * sooty * (1.0 - hair)) * (1.0 - raw);
+		shade *= 1.0 - 0.60 * marks.b * marks.b;
+		col *= mix(vec3(1.0), vec3(0.60, 0.59, 0.55), marks.b * 0.75);
+		rough = mix(0.93, 0.70, hold);
+		strength = mix(1.25, 0.75, hold);
+		strength = concrete ? mix(strength, 1.7, raw) : strength;
 	}
 
 	vec3 m = normal_from_rg(nrg, strength);
@@ -137,15 +157,15 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.6;
 
 	vec4 light = hero_light(UV2, wpos, n, bumped);
-	if (sky_power > 0.0) {
-		// The sky seen through the hole, as one lamp at its nearest point.
+	if (sky_power > 0.0 && lightmapped < 0.5) {
 		vec3 near = vec3(clamp(wpos.x, sky_at.x - sky_half.x, sky_at.x + sky_half.x), sky_at.y, clamp(wpos.z, sky_at.z - sky_half.y, sky_at.z + sky_half.y));
 		vec3 to = near - wpos;
-		float away = length(to.xz);
-		float lit = max(dot(bumped, to / max(length(to), 0.01)), 0.0) / (1.0 + 6.0 * dot(to, to)) * smoothstep(0.55, 0.12, away);
-		// And what the lit dust below the hole throws back up.
-		float halo = 0.030 * exp(-away * 2.6) * smoothstep(2.3, 2.8, wpos.y);
-		light.rgb += sky_color * (sky_power * (lit + halo));
+		float past = length(max(abs(wpos.xz - opening.xy) - opening.zw, vec2(0.0)));
+		float size = 4.0 * sky_half.x * sky_half.y;
+		float lit = max(dot(bumped, normalize(to)), 0.0) * size / (size + 3.14 * dot(to, to)) * smoothstep(0.42, 0.10, past);
+		// And what the lit dust and the wet floor below throw back up.
+		float halo = 0.012 * exp(-past * 1.7) * (0.6 - 0.4 * bumped.y);
+		light.rgb += sky_color * (sky_power * (lit + halo)) * mix(1.0, shade, 0.7);
 	}
 	IRRADIANCE = light;
 }

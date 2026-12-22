@@ -103,15 +103,14 @@ func _ready() -> void:
 
 	# The corridor's ceiling, from a ladder and from the floor.
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
-	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.75), -PI * 0.5, 0.34)
-	await ladder_view("x_ceiling_hole", Vector3(4.05, 2.35, 6.55), -PI * 0.5 + 0.35, 0.62)
-	await ladder_view("x_ceiling_plate", Vector3(3.3, 2.42, 6.4), -PI * 0.5 - 0.4, 0.75)
-	await ladder_view("x_ceiling_beam", Vector3(4.75, 2.25, 7.0), -PI * 0.5 + 0.2, 0.42)
-	await ladder_view("x_ceiling_sky", Vector3(5.95, 1.95, 6.8), -PI * 0.5, 0.62)
-	await ladder_view("x_ceiling_pipe", Vector3(7.45, 2.35, 7.15), -PI * 0.5 - 0.75, 0.30)
-	await ladder_view("x_ceiling_fitting", Vector3(7.7, 2.0, 7.1), -PI * 0.5 + 0.35, 0.45)
-	await ladder_view("x_ceiling_door", Vector3(12.9, 1.65, 6.8), -PI * 0.5, -0.05)
-	await ladder_view("x_ceiling_rubble", Vector3(14.75, 1.25, 7.0), -PI * 0.5 + 0.2, -0.35)
+	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
+	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
+	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)
+	await ladder_view("x_ceiling_lamp", Vector3(6.75, 2.05, 6.75), -PI * 0.5 + 0.45, 0.35)
+	await ladder_view("x_ceiling_pipe", Vector3(4.55, 2.30, 7.05), -PI * 0.5 - 0.75, 0.25)
+	await ladder_view("x_ceiling_door", Vector3(12.9, 1.65, 6.3), -PI * 0.5, -0.05)
+	await ladder_view("x_ceiling_roof", Vector3(6.4, 4.9, 6.3), -PI * 0.5, 0.45)
 
 	for id: StringName in [&"flat_front", &"flat_living", &"flat_bed"]:
 		Game.building.doors[id].value = 1.5

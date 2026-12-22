@@ -33,6 +33,7 @@ from mathutils.geometry import delaunay_2d_cdt
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--part", default="ceiling,services")
+ap.add_argument("--stand", default="", help="folder: write every object by itself instead")
 ap.add_argument("--bays", default="", help="only these bays (0..4), to look at one quickly")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -55,8 +56,10 @@ SKY_C = ((SKY[0] + SKY[1]) / 2, (SKY[2] + SKY[3]) / 2)
 # Where only the plaster has fallen and the laths show.
 BARE = [(4.96, 5.50, 0.62, 0.72), (3.10, 7.50, 0.42, 0.21), (2.35, 4.98, 0.36, 0.20), (6.62, 7.15, 0.30, 0.24), (9.20, 5.10, 0.44, 0.24),
         (9.35, 7.30, 0.34, 0.26), (12.15, 7.20, 0.50, 0.30), (11.2, 5.05, 0.36, 0.22), (15.0, 5.6, 0.35, 0.30)]
+# Undersides of the openings' heads: x0, x1, y, z0, z1.
+HEADS = [(3.5, 4.6, 2.1, 7.9, 8.1), (6.6, 7.7, 2.1, 7.9, 7.98), (11.0, 12.1, 2.1, 7.9, 8.0)] + [(x, x + 1.1, 2.1, 4.5, 4.7) for x in (3.5, 6.6, 8.5, 12.5)]
 JOISTS = [4.90, 5.30, 5.70, 6.10, 6.50, 6.90, 7.30, 7.70]
-NEAR = dict(tol=0.0026, ring=0.014, grid=0.12, rows=2, small=0.0011)
+NEAR = dict(tol=0.0036, ring=0.016, grid=0.15, rows=2, small=0.0011)
 FAR = dict(tol=0.0085, ring=0.0, grid=0.45, rows=1, small=0.014)
 
 # What the vertex colour means to hero_ceiling.gdshader:
@@ -454,6 +457,57 @@ def tube(pile, path, r, sides, colour, uv, cap=False, inside=False, wob=0.0):
             pile.add(ring, d[i] * s, tt, cc, uv)
 
 
+RIB = 0.0150        # hero_services.gdshader draws the shine on the ribs at the same step
+
+
+def rebar(pile, path, r=0.0078, sides=8, ribs=True, bare=0.0):
+    """Ribbed steel, ribs and all: they stand a millimetre proud, slanted, two to the inch. The first
+    UV tells the shader how far along and round the bar it is, moved out to 10 and beyond."""
+    path = np.asarray(path, float)
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    if ribs:
+        pitch = RIB
+        at = np.arange(0, along[-1], pitch)
+        at = at[at > bare]
+        high = np.concatenate([np.zeros(1), np.tile([0.0, 1.0, 1.0, 0.0], len(at)) * 0.0014])
+        at = np.concatenate([[0.0], (at[:, None] + pitch * np.array([0.04, 0.30, 0.52, 0.80])).ravel()])
+        high, at = high[at < along[-1]], at[at < along[-1]]
+    else:
+        at, high = along, np.zeros(len(along))
+    q = np.stack([np.interp(at, along, path[:, k]) for k in range(3)], 1)
+    d = unit(np.gradient(q, axis=0))
+    u = unit(np.cross(d[0], (0, 1, 0) if abs(d[0][1]) < 0.9 else (1, 0, 0)))
+    v, n, uv = [], [], []
+    a = np.arange(sides + 1) * 2 * math.pi / sides
+    for i in range(len(q)):
+        u = unit(u - d[i] * np.dot(u, d[i]))
+        ring = np.cos(a)[:, None] * u + np.sin(a)[:, None] * np.cross(d[i], u)
+        # Rust has eaten some of it thinner and swollen the rest.
+        rr = r * (1 + 0.13 * perlin(np.cos(a) * 0.9 + 3, np.sin(a) * 0.9 + at[i] * 21, 5)) + high[i] * (0.55 + 0.45 * np.abs(np.sin(a))) * (0.7 + 0.5 * perlin(a * 0 + at[i] * 40, a * 0, 6))
+        slant = 0.0062 * np.cos(a) if ribs else 0.0
+        v.append(q[i] + ring * rr[:, None] + d[i] * np.reshape(slant * np.ones(sides + 1), (-1, 1)))
+        n.append(ring)
+        uv.append(np.stack([10 + np.full(sides + 1, at[i]), np.arange(sides + 1) / sides], 1))
+    t = []
+    for i in range(len(q) - 1):
+        for k in range(sides):
+            a_, b_ = i * (sides + 1) + k, i * (sides + 1) + k + 1
+            t += [(a_, b_, a_ + sides + 1), (b_, b_ + sides + 1, a_ + sides + 1)]
+    V = np.vstack(v)
+    N = np.vstack(n)
+    if ribs:            # let the ribs shade: normals from the shape itself
+        T = np.array(t)
+        fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+        N2 = np.zeros_like(V)
+        for k in range(3):
+            np.add.at(N2, T[:, k], fn)
+        N = unit(unit(N2) + 0.25 * N)
+    pile.add(V, N, t, (*RUST, 1.0), np.vstack(uv))
+    for i, way in ((0, -1), (len(q) - 1, 1)):
+        tt = [(0, k, k + 1) if way > 0 else (0, k + 1, k) for k in range(1, sides - 1)]
+        pile.add(v[i][:-1], d[i] * way, tt, (*RUST, 1.0), (0.9, 0.2))
+
+
 def hull(pile, points, colour, uv, turn=None, centre=(0, 0, 0)):
     """The convex shell round some points, flat faces: broken stone."""
     bm = bmesh.new()
@@ -615,6 +669,8 @@ def build_bay(b, L, plaster, wood):
             if zc - za < 0.03 or r[0] < 0.07:
                 continue
             at_hole = samp(b["hole"], o, np.array([[x, za - 0.012], [x, zc + 0.012]])) > -0.005
+            if at_hole.all():
+                continue            # nothing left to hold it up
             for end, broken in enumerate(at_hole):
                 stretch = rng.uniform(-0.01, 0.10) if broken else 0.0
                 if end == 0:
@@ -666,6 +722,170 @@ def build_cavity(b, L, wood, rng):
                 z += wide + rng.uniform(0.003, 0.012)
 
 
+# ---------------------------------------------------------------- the slabs, broken through
+
+# Each torn slab: middle, half size of the opening at its top, height of its underside, how
+# far the break spreads underneath, and whether a flat ceiling still hides behind it there.
+SLAB = dict(c=SKY_C, half=(0.62, 0.47), y=3.0, spread=1.0, flat=False, seed=400, count=(560, 150))
+ROOF = dict(c=(7.9, 6.3), half=(0.77, 0.77), y=6.2, spread=0.86, flat=True, seed=500, count=(420, 130))
+
+
+def rim_at(a, h=SLAB):
+    """The torn edge at the top of a slab, as a point for each angle."""
+    c, d = np.cos(a), np.sin(a)
+    r = (np.abs(c / h["half"][0]) ** 3.2 + np.abs(d / h["half"][1]) ** 3.2) ** (-1 / 3.2)
+    return np.stack([h["c"][0] + c * r, h["c"][1] + d * r], -1)
+
+
+def build_tear(L, pile, h, target):
+    """A slab comes away in layers: wide where the steel swelled underneath, narrow on top,
+    with ledges between. Worked as one skin pulled over that profile, then chipped."""
+    near, sd = L["rows"] == 2, h["seed"]
+    count, dense = (h["count"][0], 5) if near else (h["count"][1], 2)
+    # How far out from the rim, how high, and which layer: 0 underneath .. 3 the top.
+    prof = [(0.62, 0.018, 0), (0.46, 0.016, 0), (0.36, 0.013, 0), (0.285, 0.012, 0), (0.262, 0.020, 0.1), (0.250, 0.040, 0.2), (0.240, 0.056, 0.3), (0.205, 0.063, 0.7), (0.150, 0.066, 1), (0.112, 0.070, 1),
+            (0.095, 0.080, 1.1), (0.086, 0.100, 1.2), (0.078, 0.116, 1.4), (0.050, 0.122, 1.8), (0.022, 0.126, 2), (0.004, 0.136, 2.1), (-0.006, 0.156, 2.3), (-0.004, 0.180, 2.6),
+            (0.004, 0.197, 2.8), (0.030, 0.204, 3), (0.080, 0.205, 3), (0.170, 0.204, 3)]
+    if h["flat"]:
+        prof = [(0.40, -0.004, 0), (0.32, -0.007, 0), (0.275, -0.008, 0)] + [(o, max(y, 0.004), k) for o, y, k in prof[4:]]
+    rows = []
+    for a, b in zip(prof[:-1], prof[1:]):
+        k = max(1, int(dense * math.dist(a[:2], b[:2]) / 0.04))
+        rows += [tuple(np.array(a) + (np.array(b) - np.array(a)) * i / k) for i in range(k)]
+    rows = np.array(rows + [prof[-1]])
+    rows[:, 0] *= h["spread"]
+    ang = np.arange(count) * 2 * math.pi / count
+    rim = rim_at(ang, h)
+    arc = np.cumsum(np.linalg.norm(np.roll(rim, -1, 0) - rim, axis=1))
+    way = np.stack([np.cos(ang), np.sin(ang)], 1)
+    # Each layer breaks along its own jagged line.
+    ring = lambda f, seed: fbm(np.cos(ang) * f * 0.5 + 7, np.sin(ang) * f * 0.5 - 3, 1.0, 3, seed)
+    c1, _ = cells(arc, arc * 0, 0.13, sd + 1)
+    c2, _ = cells(arc, arc * 0, 0.045, sd + 2)
+    layers = np.array([swing * ring(3.4, sd + 10 + i) + chip * perlin(c1 * 17.0, c1 * 0 + i * 3.7, sd + 20 + i) + 0.4 * chip * perlin(c2 * 41.0, c2 * 0 + i * 5.1, sd + 30 + i)
+                       for i, (swing, chip) in enumerate(((0.085, 0.045), (0.085, 0.060), (0.070, 0.055), (0.05, 0.04)))])
+    if h["flat"]:
+        layers[0] = np.minimum(layers[0], 0.0)
+    li = np.clip(rows[:, 2], 0, 2.999).astype(int)
+    lf = smooth(0.25, 0.75, np.clip(rows[:, 2], 0, 3) - li)
+    shift = layers[li] * (1 - lf)[:, None] + layers[np.minimum(li + 1, 3)] * lf[:, None]
+    shift[rows[:, 2] >= 2] = np.minimum(shift[rows[:, 2] >= 2], 0.018)        # never past the cut in the shell
+    off = rows[:, 0][:, None] + shift * smooth(0.62, 0.34, rows[:, 0])[:, None]
+    P = np.zeros((len(rows), count, 3))
+    P[..., 0] = rim[None, :, 0] + way[None, :, 0] * off
+    P[..., 2] = rim[None, :, 1] + way[None, :, 1] * off
+    P[..., 1] = h["y"] + rows[:, 1][:, None]
+    # Chip it: flat facets a few centimetres across, each set back and tipped its own way.
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(rows[:, :2], axis=0), axis=1))])
+    S, T_ = np.meshgrid(along, arc, indexing="ij")
+    N = unit(np.cross(np.roll(P, -1, 1) - np.roll(P, 1, 1), np.gradient(P, axis=0)))
+    mid = int(np.argmin(np.abs(rows[:, 2] - 2.3)))
+    if N[mid, 0] @ np.array((-way[0, 0], 0, -way[0, 1])) < 0:
+        N = -N
+    move = 0.0
+    for size, deep, lean, seed in ((0.150, 0.026, 0.20, sd + 41), (0.055, 0.011, 0.24, sd + 51), (0.021, 0.0035, 0.20, sd + 61)):
+        cx, cz = cells(S, T_, size, seed)
+        move = move + deep * perlin(cx * 37, cz * 37, seed) * 1.3 + lean * ((S - cx) * perlin(cx * 23, cz * 29, seed + 5) + (T_ - cz) * perlin(cx * 31, cz * 19, seed + 6))
+    # The layers it was poured in show as shelves.
+    move = move + 0.010 * perlin(np.floor(S / 0.022) * 3.7, T_ * 2.2, sd + 42) + 0.0022 * fbm(S, T_, 24, 2, sd + 43)
+    P = P + N * (move * smooth(0.52, 0.30, rows[:, 0])[:, None] * np.where(rows[:, 2] >= 2.8, 0.12, 1.0)[:, None])[..., None]
+    P[..., 1] = np.minimum(P[..., 1], h["y"] + 0.2065)
+    raw = np.clip(smooth(0.42, 0.27, rows[:, 0])[:, None] * (0.85 + 0.35 * fbm(S, T_, 6, 2, sd + 44)), 0, 1)
+    open_ = 0.55 + 0.45 * smooth(-0.014, 0.010, move)
+    # The ledge above throws its shade on the break below it.
+    open_ = open_ * np.interp(rows[:, 2], [0, 0.15, 0.7, 1.0, 1.15, 1.8, 2.1, 3], [1, 0.95, 0.62, 0.72, 0.95, 0.66, 0.95, 1])[:, None]
+    nr = len(rows)
+    idx = np.arange(nr * count).reshape(nr, count)
+    a, b, c, d = idx[:-1], np.roll(idx, -1, 1)[:-1], np.roll(idx, -1, 1)[1:], idx[1:]
+    T = np.vstack([np.stack([a.ravel(), b.ravel(), c.ravel()], 1), np.stack([a.ravel(), c.ravel(), d.ravel()], 1)])
+    q = P.reshape(-1, 3)[T]
+    if np.sum(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]) * N.reshape(-1, 3)[T[:, 0]]) < 0:
+        T = T[:, [0, 2, 1]]
+    col = np.stack([np.full(nr * count, 0.45), raw.ravel(), open_.ravel(), np.full(nr * count, CONCRETE)], 1)
+    # Stones that stand out of the break, and lumps lying on the ledges.
+    rng = np.random.default_rng(sd + 60)
+    inside = np.flatnonzero((rows[:, 2] > 0.1) & (rows[:, 2] < 2.6))
+    for i in range((90 if h is SLAB else 40) if near else 8):
+        r, c = rng.choice(inside), rng.integers(count)
+        size = rng.uniform(0.006, 0.017) if i % 4 else rng.uniform(0.020, 0.042)
+        pts = unit(rng.normal(0, 1, (10 if size > 0.02 else 8, 3))) * (size, size * 0.65, size * 0.85)
+        hull(pile, pts, (float(rng.random()), 1.0, 0.9, CONCRETE), (0, 0), turn=rot(1, rng.uniform(0, 6)) @ rot(0, rng.uniform(0, 6)), centre=P[r, c] + N[r, c] * size * 0.15)
+    V, T, col = simplify(P.reshape(-1, 3), T, col, target)
+    split(pile, V, T, col, 33)
+
+
+def build_steel(bars, stone, wood, h, near=True):
+    """The mat of bars the slab was cast on, cut and bent where it tore, and what the bars still hold."""
+    rng = np.random.default_rng(h["seed"] + 452)
+
+    def bar(axis, at, side, n, bend, y):
+        w = h["half"][1 - axis]
+        r = h["half"][axis] * max(0.0, 1 - (abs(at - h["c"][1 - axis]) / w) ** 3.2) ** (1 / 3.2)
+        s = np.concatenate([[-0.24, -0.10], np.linspace(0, n, 6)])
+        p = np.zeros((len(s), 3))
+        k = 0 if axis == 0 else 2
+        p[:, k] = h["c"][axis] + side * (r - s)
+        p[:, 2 - k] = at + rng.normal(0, 0.10) * np.maximum(s, 0) ** 1.5
+        p[:, 1] = h["y"] + y - bend * np.maximum(s, 0) ** 2
+        rebar(bars, p, rng.uniform(0.0070, 0.0086), 6 if near else 4, near and h is SLAB, 0.20)
+
+    if h is SLAB:
+        # Across the corridor, and along it one bar's thickness higher.
+        for at, side, n, bend in ((7.33, -1, 0.80, 0.02), (7.56, -1, 0.34, 0.9), (7.56, 1, 0.20, -0.3), (7.80, 1, 0.42, 1.0), (7.80, -1, 0.15, 0.4), (8.04, -1, 0.40, 0.5), (8.04, 1, 0.12, 0.0),
+                                  (8.29, 1, 0.76, 0.05), (8.29, -1, 0.10, 0.0)):
+            bar(1, at, side, n, bend, 0.074)
+        for at, side, n, bend in ((5.92, -1, 0.52, 0.45), (5.92, 1, 0.30, 0.1), (6.12, -1, 0.22, 0.3), (6.12, 1, 0.47, 0.8), (6.36, -1, 0.44, 1.1), (6.36, 1, 0.16, 0.0), (6.58, 1, 0.38, 0.35), (6.58, -1, 0.30, 0.2)):
+            bar(0, at, side, n, bend, 0.090)
+    else:
+        for k in range(7):
+            for side in (-1, 1):
+                if rng.random() < 0.8:
+                    bar(1, 7.27 + 0.21 * k, side, rng.uniform(0.08, 0.55), rng.uniform(-0.2, 0.7), 0.074)
+                if rng.random() < 0.8:
+                    bar(0, 5.67 + 0.21 * k, side, rng.uniform(0.08, 0.50), rng.uniform(-0.2, 0.7), 0.090)
+    if h is SLAB:
+        # A length of batten that spanned the hole; the lamp's far chain is still round it.
+        box(wood, (8.36, 3.045, 6.02), (0.92, 0.036, 0.085), (0.5, 0, 0.95, 0), uv=(0.7, 0.2, 0), turn=basis((-1, -0.03, 0.05)), taper=(0.75, -0.2, 0.3, 0.04))
+        # Laths that hang on by the plaster round the break.
+        for x, z, n, d in ((6.90, 5.62, 0.40, (0.80, -0.16, 0.55)), (6.88, 6.12, 0.36, (0.95, -0.26, -0.12)), (6.92, 6.84, 0.44, (0.75, -0.12, -0.62)), (7.62, 7.16, 0.34, (0.2, -0.30, -0.92)), (8.82, 6.62, 0.36, (-0.9, -0.22, -0.2))):
+            d = unit(d)
+            box(wood, np.array((x, 3.009, z)) + d * n * 0.5, (n, 0.0065, 0.030), (float(rng.random()), 0, 0.95, 0), uv=(rng.uniform(0, 5), rng.uniform(0, 2), 0), turn=basis(d), taper=(0.4, rng.uniform(-0.3, 0.3), rng.uniform(-0.5, 0.5), 0.05))
+
+
+def hair_roots(pile, at, n, long, rng, spread=0.05, near=True):
+    """A bunch of roots that found the hole and went on down, looking for water."""
+    at = np.array(at, float)
+    for i in range(n if near else n // 3):
+        big = i < max(2, n // 9)
+        thick = rng.uniform(0.0030, 0.0062) if big else 0.0026 * rng.random() ** 2 + 0.0008
+        length = long * (rng.uniform(0.7, 1.05) if big else rng.uniform(0.25, 0.9))
+        k = max(7, int(length / (0.030 if big else 0.042))) if near else 4
+        p = [at + (rng.normal(0, spread), rng.uniform(-0.01, 0.05), rng.normal(0, spread))]
+        d = np.array((rng.normal(0, 0.6), -0.4, rng.normal(0, 0.6)))
+        turn, curl = np.zeros(3), 0.16 if big else 0.24
+        for j in range(k - 1):
+            turn = turn * 0.72 + rng.normal(0, curl, 3) * (1, 0.4, 1)         # bends run on for a while before they change
+            d = unit(d * 0.86 + turn * 0.55 + np.array((0, -0.20, 0)))
+            p.append(p[-1] + d * length / k)
+        shade = rng.uniform(0.55, 1.5)
+        c = (ROOT[0] * shade, ROOT[1] * shade, ROOT[2] * shade, 0)
+        fat = thick * np.linspace(1, 0.25, k) * (1 + 0.22 * np.array([float(perlin(j * 0.9, i * 3.3, 14)) for j in range(k)]))
+        tube(pile, p, fat * (1 if near else 1.6), (6 if big else 3) if near else 3, c, (0.95, 0), wob=0.25)
+        if near:
+            for j in range(2, k - 1):
+                if rng.random() < (0.55 if big else 0.16):
+                    e = unit(np.array((rng.normal(0, 1), -0.5, rng.normal(0, 1))))
+                    m = rng.uniform(0.03, 0.14) if big else rng.uniform(0.015, 0.05)
+                    q = p[j]
+                    tube(pile, [q, q + e * m * 0.4, q + e * m * 0.7 - (0, m * 0.22, 0), q + e * m * 0.85 - (0, m * 0.55, 0)], fat[j] * np.array([0.45, 0.3, 0.22, 0.1]), 3, c, (0.95, 0))
+    # The earth they still hold.
+    if near:
+        for _ in range(7):
+            size = rng.uniform(0.010, 0.030)
+            pts = unit(rng.normal(0, 1, (10, 3))) * (size, size * 0.8, size)
+            hull(pile, pts, (0.052, 0.042, 0.030, 0.0), (0.98, 0.0), centre=at + (rng.normal(0, spread * 0.8), rng.uniform(0.0, 0.05), rng.normal(0, spread * 0.8)))
+
+
 # ---------------------------------------------------------------- beams
 
 def build_beam(k, L, pile, bars):
@@ -704,15 +924,15 @@ def build_beam(k, L, pile, bars):
         xx = xb + (side * (w - x_in) if c != 0 else 0.0)
         V[i] = np.stack([np.broadcast_to(xx, zz.shape), np.minimum(low + (y_in if c != 0 else micro + 0 * zz), top), zz], 1)
         raw[i] = np.where(m & (leg > 0.012), 1.0, 0.0)
-        if c != 0 and not under and t == 0.0 and bars is not None:
+        if c != 0 and not under and t == 0.0:
             for run in np.split(np.arange(len(zz)), np.flatnonzero(np.diff((blow > 0.020).astype(int))) + 1):
                 if blow[run[0]] > 0.020 and len(run) > 4:
                     a, b_ = zz[run[0]] - 0.05, zz[run[-1]] + 0.05
                     s = np.linspace(a, b_, max(4, int((b_ - a) / 0.05)))
                     bow = 0.004 * np.sin((s - a) / (b_ - a) * math.pi)
                     p = np.stack([xb + side * (w - 0.0165 + bow), low + 0.0165 - bow, s], 1)
-                    rebar(bars, p, 0.0075)
-                    for q in np.arange(a + 0.07, b_ - 0.03, 0.17):        # links round the main bar
+                    rebar(bars, p, 0.0075, 6 if near else 4, near)
+                    for q in np.arange(a + 0.07, b_ - 0.03, 0.17) if near else []:        # links round the main bar
                         tube(bars, [(xb + side * (w - 0.012), low + 0.10, q), (xb + side * (w - 0.010), low + 0.014, q), (xb + side * (w - 0.03), low + 0.0095, q), (xb + side * (w - 0.11), low + 0.012, q)],
                              0.0035, 4, (0.12, 0.06, 0.035, 1.0), (0.9, 0.2))
     nu, nz = raw.shape
@@ -843,12 +1063,12 @@ def marks(bays):
 # Vertex colour for hero_services.gdshader: rgb what it was painted, a how much of it has
 # rusted. The first UV is not a place: x is roughness, y how much it is still metal.
 
-PAINT = (0.33, 0.34, 0.29)
-ENAMEL = (0.50, 0.50, 0.44)
+PAINT = (0.205, 0.210, 0.180)
+ENAMEL = (0.235, 0.250, 0.225)
 RUST = (0.13, 0.07, 0.04)
-GLASS = (0.56, 0.58, 0.55, 0.0)
+GLASS = (0.30, 0.315, 0.30, 0.0)
 CABLE = (0.035, 0.034, 0.031, 0.0)
-ROOT = (0.075, 0.052, 0.034, 0.0)
+ROOT = (0.105, 0.078, 0.050, 0.0)
 PIPE_Y, PIPE_Z, PIPE_R = 2.622, 7.668, 0.056
 FLANGES = [2.10, 5.25, 8.60, 11.30, 13.45]
 WEEPS = 5.25
@@ -878,14 +1098,14 @@ def pipe_at(x):
     return PIPE_Y - 0.010 * float(smooth(0, 0.9, near)) + 0.006 * math.sin(x * 0.9)
 
 
-def build_pipes(piles):
+def build_pipes(piles, near=True):
     rng = np.random.default_rng(811)
     for x0, x1, pile in piles:
         xs = np.arange(math.ceil(x0 / 0.27) * 0.27, x1, 0.27)
         xs = np.concatenate([[x0], xs[(xs > x0 + 0.05) & (xs < x1 - 0.05)], [x1]])
         path = np.stack([xs, [pipe_at(x) for x in xs], np.full(len(xs), PIPE_Z)], 1)
         rust = [0.52 + 0.4 * sum(math.exp(-((x - f) / 0.35) ** 2) for f in FLANGES) + 0.12 * float(perlin(x * 1.3, 0.0, 2)) for x in xs]
-        tube(pile, path, PIPE_R, 14, np.array([(*PAINT, min(1.0, r)) for r in rust]), (0.72, 0.3), wob=0.012)
+        tube(pile, path, PIPE_R, 14 if near else 7, np.array([(*PAINT, min(1.0, r)) for r in rust]), (0.72, 0.3), wob=0.012)
         for f in FLANGES:
             if not x0 <= f < x1:
                 continue
@@ -893,19 +1113,21 @@ def build_pipes(piles):
             for s in (-1, 1):
                 gap = 0.004 if f != WEEPS else 0.009
                 p = [(s * gap, 0.050), (s * gap, 0.094), (s * (gap + 0.004), 0.097), (s * (gap + 0.013), 0.097), (s * (gap + 0.016), 0.094), (s * (gap + 0.018), 0.067), (s * (gap + 0.045), 0.058)]
-                ring_x(pile, f, y, PIPE_Z, p, 16, (*RUST, 0.95), (0.85, 0.35))
+                ring_x(pile, f, y, PIPE_Z, p if near else [p[1], p[4]], 16 if near else 8, (*RUST, 0.95), (0.85, 0.35))
             ring_x(pile, f, y, PIPE_Z, [(-0.005, 0.082), (0.005, 0.082)], 12, (0.03, 0.028, 0.025, 0.1), (0.9, 0.0))
-            for i in range(6):
+            for i in range(6 if near else 0):
                 a = i * math.pi / 3 + 0.3
                 c = np.array((0, math.cos(a), math.sin(a))) * 0.081 + (f, y, PIPE_Z)
                 tube(pile, [c - (0.034, 0, 0), c + (0.034, 0, 0)], 0.0055, 5, (*RUST, 1.0), (0.85, 0.4), cap=True)
                 for s in (-1, 1):
                     tube(pile, [c + (s * 0.017, 0, 0), c + (s * 0.028, 0, 0)], 0.0105, 6, (*RUST, 1.0), (0.85, 0.4), cap=True)
             # What the joint wept: a beard of rust and lime underneath.
-            for i in range(6 if f == WEEPS else 2):
+            for i in range(0 if not near else 6 if f == WEEPS else 2):
                 q = np.array((f + rng.uniform(-0.03, 0.03), y - 0.092, PIPE_Z + rng.uniform(-0.025, 0.025)))
-                n = rng.uniform(0.02, 0.075) if f == WEEPS else rng.uniform(0.01, 0.03)
-                tube(pile, [q + (0, 0.012, 0), q - (0, n * 0.4, 0), q - (0.001, n, 0)], [0.006, 0.0038, 0.0012], 5, (0.30, 0.20, 0.11, 0.35), (0.6, 0.0))
+                n = rng.uniform(0.015, 0.050) if f == WEEPS else rng.uniform(0.008, 0.022)
+                w = rng.uniform(0.004, 0.009)
+                k = np.linspace(0, 1, 6)
+                tube(pile, np.stack([q[0] + 0.004 * np.sin(k * 5 + i), q[1] + 0.012 - (n + 0.012) * k, q[2] + 0.003 * np.cos(k * 4 + i)], 1), w * (1 - 0.8 * k ** 0.8) * (1 + 0.25 * np.sin(k * 14 + i)), 6, (0.135, 0.085, 0.048, 0.55), (0.7, 0.0), cap=True)
         for x in HANGERS:
             if not x0 <= x < x1:
                 continue
@@ -914,12 +1136,14 @@ def build_pipes(piles):
             ring_x(pile, x, y, PIPE_Z, [(-0.019, 0.055), (-0.019, 0.0605), (0.019, 0.0605), (0.019, 0.055)], 14, (*RUST, 0.85), (0.8, 0.4))
             tip = rng.normal(0, 0.03)
             box(pile, (x, y + 0.069, PIPE_Z + 0.105), (0.036, 0.005, 0.30), (*PAINT, 0.8), (0.75, 0.4), turn=rot(0, tip))
+            if not near:
+                continue
             box(pile, (x + 0.0165, y + 0.05, PIPE_Z + 0.12), (0.004, 0.036, 0.25), (*PAINT, 0.8), (0.75, 0.4), turn=rot(0, tip))
             box(pile, (x, y + 0.03, 7.884), (0.05, 0.13, 0.006), (*PAINT, 0.75), (0.75, 0.4))
             for s in (-1, 1):
                 tube(pile, [(x, y + 0.03 + s * 0.045, 7.884), (x, y + 0.03 + s * 0.045, 7.874)], 0.008, 6, (*RUST, 1.0), (0.85, 0.4), cap=True)
         # Paint and scale lifting off in curls.
-        for _ in range(int((x1 - x0) * 11)):
+        for _ in range(int((x1 - x0) * 11) if near else 0):
             f = FLANGES[rng.integers(len(FLANGES))] if rng.random() < 0.5 else rng.uniform(x0, x1)
             x = f + rng.normal(0, 0.28)
             if not x0 < x < x1:
@@ -936,66 +1160,112 @@ def build_pipes(piles):
                 pile.add(q, r0 * flip, tt if flip * np.dot(np.cross(q[1] - q[0], q[2] - q[0]), r0) > 0 else [(a_, c_, b_) for a_, b_, c_ in tt], (*(PAINT if rng.random() < 0.5 else RUST), 0.45), (0.8, 0.1))
         # Two conduits higher up, pinned to the wall, going through the beams.
         for y, z, r, drop in ((2.925, 7.857, 0.0125, 0.004), (2.888, 7.861, 0.0095, 0.010)):
-            xs = np.linspace(x0, x1, max(2, int((x1 - x0) / 0.24)) + 1)
+            xs = np.linspace(x0, x1, max(2, int((x1 - x0) / (0.24 if near else 1.2))) + 1)
             p = np.stack([xs, y - drop * np.abs(np.sin(xs * 2.1)), np.full(len(xs), z)], 1)
-            tube(pile, p, r, 7, (0.22, 0.225, 0.20, 0.5), (0.7, 0.35))
+            tube(pile, p, r, 7 if near else 4, (0.22, 0.225, 0.20, 0.5), (0.7, 0.35))
         for x in np.arange(0.4, 15.8, 0.82):
-            if x0 <= x < x1 and min(abs(x - b) for b in BEAMS) > HALF + 0.03:
+            if near and x0 <= x < x1 and min(abs(x - b) for b in BEAMS) > HALF + 0.03:
                 box(pile, (x, 2.906, 7.870), (0.017, 0.082, 0.030), (*RUST, 0.9), (0.8, 0.4))
 
 
-def build_fitting(pile, turn, at, tubes, rng, bar=1.26):
-    """A twin-tube fitting: folded steel trough, lamp holders, what is left of the tubes.
-    Local axes: x along it, y up, hung from y = 0."""
+def build_fitting(pile, turn, at, tubes, bar=1.26, near=True):
+    """A twin-tube fitting: a box for the gear, a folded reflector under it, lamp holders, and what
+    is left of the tubes. Local axes: x along it, y up, hung from y = 0."""
     at = np.array(at, float)
     into = lambda p: np.asarray(p, float) @ turn.T + at
-    prof = np.array([(-0.105, -0.066), (-0.092, -0.066), (-0.070, -0.010), (0.070, -0.010), (0.092, -0.066), (0.105, -0.066)])
-    outer = np.array([(-0.105, -0.0665), (-0.105, -0.050), (-0.080, 0.0), (0.080, 0.0), (0.105, -0.050), (0.105, -0.0665)])
-    xs = np.linspace(-bar / 2, bar / 2, 6)
-    bend = 0.004 * np.sin(np.linspace(0, 5, 6))
-    for line, s in ((prof, 1), (outer, -1)):
-        for (z0, y0), (z1, y1) in zip(line[:-1], line[1:]):
-            d = np.array((0, z1 - z0, -(y1 - y0)))       # the way the fold faces, in (x, y, z)
-            n = unit(-d * s)
-            v = np.array([p for x, b in zip(xs, bend) for p in ((x, y0 + b, z0), (x, y1 + b, z1))])
-            t = []
-            for i in range(len(xs) - 1):
-                a = i * 2
-                t += [(a, a + 1, a + 2), (a + 1, a + 3, a + 2)]
-            t = np.array(t)
-            if np.cross(v[t[0, 1]] - v[t[0, 0]], v[t[0, 2]] - v[t[0, 0]]) @ n < 0:
-                t = t[:, [0, 2, 1]]
-            pile.add(into(v), turn @ n, t, (*ENAMEL, 0.60 + 0.08 * (s < 0)), (0.5, 0.15))
+    # Across it, going round: up one flared side of the reflector, over the box, down the other, and back underneath.
+    shell = [(-0.128, -0.100), (-0.128, -0.082), (-0.070, -0.050), (-0.062, -0.048), (-0.062, 0.0), (0.062, 0.0), (0.062, -0.048), (0.070, -0.050), (0.128, -0.082), (0.128, -0.100),
+             (0.122, -0.100), (0.121, -0.085), (0.066, -0.055), (-0.066, -0.055), (-0.121, -0.085), (-0.122, -0.100)]
+    m = 15 if near else 3
+    xs = np.linspace(-bar / 2, bar / 2, m)
+    for i, (z0, y0) in enumerate(shell):
+        z1, y1 = shell[(i + 1) % len(shell)]
+        # Knocked about: the thin lips are dented, the box hardly.
+        loose = lambda z, y: 0.0045 * smooth(0.066, 0.12, abs(z)) * perlin(xs * 5.1, xs * 0 + (3 if z > 0 else 8), 12) + 0.003 * np.sin(xs * 2.4)
+        n = unit(np.array((0, z1 - z0, y0 - y1)))
+        n = n if i < 9 else -n * (1 if i in (9, 15) else 1)
+        b0, b1 = loose(z0, y0), loose(z1, y1)
+        v = np.stack([np.stack([xs, y0 + b0, np.full(m, z0) + b0 * 0.7], 1), np.stack([xs, y1 + b1, np.full(m, z1) + b1 * 0.7], 1)], 1).reshape(-1, 3)
+        mid = np.array(((z0 + z1) / 2, (y0 + y1) / 2))
+        out = np.array((0, 1.0, 0)) if i == 4 else np.array((0, 0, np.sign(mid[0]))) if i < 9 else np.array((0, -1.0, 0))
+        if i in (1, 2, 6, 7):
+            out = np.array((0, 0.8, 0.6 * np.sign(mid[0])))
+        if n @ out < 0:
+            n = -n
+        t = []
+        for k in range(m - 1):
+            a = k * 2
+            t += [(a, a + 1, a + 2), (a + 1, a + 3, a + 2)]
+        t = np.array(t)
+        if np.cross(v[t[0, 1]] - v[t[0, 0]], v[t[0, 2]] - v[t[0, 0]]) @ n < 0:
+            t = t[:, [0, 2, 1]]
+        x = np.abs(xs) / (bar / 2)
+        ends = 0.30 + 0.30 * x ** 6 + (0.12 if i in (0, 8, 9, 15) else 0.0) + 0.10 * perlin(xs * 3, xs * 0 + i, 13)
+        c = np.concatenate([np.tile(ENAMEL, (len(v), 1)), np.repeat(np.clip(ends, 0.05, 1), 2)[:, None]], 1)
+        pile.add(into(v), turn @ n, t, c, (0.5, 0.15))
     for s in (-1, 1):
-        box(pile, into((s * (bar / 2 + 0.001), -0.034, 0)), (0.003, 0.068, 0.206), (*ENAMEL, 0.66), (0.55, 0.15), turn=turn)
-        for z in (-0.042, 0.042):
-            box(pile, into((s * (bar / 2 - 0.016), -0.036, z)), (0.020, 0.052, 0.034), (0.45, 0.43, 0.36, 0.08), (0.6, 0.0), turn=turn)
-    box(pile, into((0, -0.020, 0)), (bar - 0.12, 0.020, 0.040), (*ENAMEL, 0.7), (0.55, 0.15), turn=turn)
-    y, end = -0.046, bar / 2 - 0.026
-    for z, runs in zip((-0.042, 0.042), tubes):
+        x = s * (bar / 2 + 0.0015)
+        p = [(x, y_, z_) for z_, y_ in shell[:10]]
+        for way in (1, -1):
+            t = [(0, 1, 2), (0, 2, 7), (0, 7, 8), (0, 8, 9), (2, 3, 6), (2, 6, 7), (3, 4, 5), (3, 5, 6)]
+            q = np.array(p) + (way * 0.0012, 0, 0)
+            a, b, c = t[0]
+            if np.cross(q[b] - q[a], q[c] - q[a])[0] * way < 0:
+                t = [(a_, c_, b_) for a_, b_, c_ in t]
+            pile.add(into(q), turn @ np.array((way, 0, 0.0)), t, (*ENAMEL, 0.52), (0.55, 0.15))
+        tube(pile, into([(x, -0.024, 0), (x + s * 0.009, -0.024, 0)]), 0.0085, 6, (*RUST, 1.0), (0.85, 0.4), cap=True)
+        ring = [(x + s * 0.0014, -0.024 + math.cos(w) * 0.014, math.sin(w) * 0.014) for w in np.arange(9) * math.pi / 4]
+        if near:
+            tube(pile, into(ring), 0.0022, 4, (*RUST, 1.0), (0.85, 0.4))
+        for z in (-0.056, 0.056):
+            box(pile, into((s * (bar / 2 - 0.016), -0.074, z)), (0.022, 0.040, 0.036), (0.22, 0.21, 0.17, 0.10), (0.6, 0.0), turn=turn)
+    y = -0.083
+    for z, runs in zip((-0.056, 0.056), tubes):
         for a, b, jag_a, jag_b in runs:           # from, to, and whether each end is smashed
-            sides = 10
+            sides = 14 if near else 6
             an = np.arange(sides) * 2 * math.pi / sides
+            ring = np.stack([an * 0, np.cos(an), np.sin(an)], 1)
             for flip in (1, -1):
-                ring = np.stack([an * 0, np.cos(an), np.sin(an)], 1)
                 p0, p1 = ring * 0.0185 + (a, y, z), ring * 0.0185 + (b, y, z)
                 if jag_a:
-                    p0[:, 0] += [0.05 * _RA[(i * 7 + int(a * 99)) & 1023] for i in range(sides)]
+                    p0[:, 0] += 0.045 * _RA[(np.arange(sides) * 7 + int(a * 99)) & 1023] + 0.03 * np.abs(np.sin(an * 1.5))
                 if jag_b:
-                    p1[:, 0] -= [0.07 * _RB[(i * 5 + int(b * 99)) & 1023] for i in range(sides)]
+                    p1[:, 0] -= 0.055 * _RB[(np.arange(sides) * 5 + int(b * 99)) & 1023] + 0.04 * np.abs(np.cos(an * 1.5))
                 k = np.arange(sides)
                 j = (k + 1) % sides
                 t = np.vstack([np.stack([k, j, k + sides], 1), np.stack([j, j + sides, k + sides], 1)])
-                if flip < 0:
+                q = np.vstack([p0, p1])
+                if np.cross(q[t[0, 1]] - q[t[0, 0]], q[t[0, 2]] - q[t[0, 0]]) @ ring[0] * flip < 0:
                     t = t[:, [0, 2, 1]]
                 if flip < 0 and not (jag_a or jag_b):
                     continue
                 g = np.array(GLASS) * ((1, 1, 1, 1) if flip > 0 else (0.7, 0.7, 0.66, 1))
-                pile.add(into(np.vstack([p0, p1])), np.vstack([ring, ring]) @ turn.T * flip, t, g, (0.16 if flip > 0 else 0.7, 0.0))
+                pile.add(into(q), np.vstack([ring, ring]) @ turn.T * flip, t, g, (0.16 if flip > 0 else 0.7, 0.0))
             for x, bad in ((a, jag_a), (b, jag_b)):
                 if not bad:
                     s = 1 if x > 0 else -1
-                    tube(pile, into([(x - s * 0.018, y, z), (x + s * 0.001, y, z)]), 0.0192, 10, (0.38, 0.37, 0.33, 0.35), (0.45, 0.7), cap=True)
+                    tube(pile, into([(x - s * 0.024, y, z), (x + s * 0.001, y, z)]), 0.0194, sides, (0.24, 0.235, 0.21, 0.46), (0.5, 0.5), cap=True)
+                    # The tube has blackened next to its cathode.
+                    tube(pile, into([(x - s * 0.075, y, z), (x - s * 0.024, y, z)]), [0.01855, 0.0187], sides, (0.115, 0.115, 0.105, 0.0), (0.2, 0.0))
+    return into
+
+
+def chain(pile, a, b, near=True):
+    """Welded links, every second one turned a quarter."""
+    a, b = np.array(a, float), np.array(b, float)
+    d, pitch = unit(b - a), 0.0215
+    if not near:
+        tube(pile, [a, b], 0.0055, 4, (0.10, 0.055, 0.032, 1.0), (0.85, 0.4))
+        return
+    m = basis(d, (1, 0, 0))
+    for i in range(int(np.linalg.norm(b - a) / pitch) + 1):
+        w = 0.25 * math.sin(i * 1.7)
+        side = (m[:, 1] if i % 2 else m[:, 2]) * math.cos(w) + (m[:, 2] if i % 2 else -m[:, 1]) * math.sin(w)
+        c = a + d * pitch * i
+        an = np.arange(11) * 2 * math.pi / 10
+        # A long link, not a ring: straight sides.
+        p = [c + d * (math.sin(q) * 0.0088 + math.copysign(0.0060, math.sin(q)) * min(1, abs(math.sin(q)) * 4)) + side * math.cos(q) * 0.0082 for q in an]
+        tube(pile, p, 0.0027, 5, (0.10, 0.055, 0.032, 1.0), (0.85, 0.4))
 
 
 def hang_wire(a, b, slack, n=14):
@@ -1006,36 +1276,74 @@ def hang_wire(a, b, slack, n=14):
     return p
 
 
-def build_electrics(pile_at):
-    rng = np.random.default_rng(822)
-    # The one overhead still hangs straight; one of its tubes is smashed.
-    e = 1.26 / 2 - 0.026
-    build_fitting(pile_at(3.0), basis((1, 0.004, 0.012)), (2.98, 2.984, 6.76), [[(-e, e, 0, 0)], [(-e, -0.22, 0, 1), (e - 0.10, e, 1, 0)]], rng)
-    # The next has let go at one end and hangs by its wire.
-    d = unit(np.array((0.955, -0.30, 0.05)))
-    turn = basis(d) @ rot(0, 0.22)
-    c = np.array((8.36, 2.985, 6.72)) + d * 0.62
-    build_fitting(pile_at(8.6), turn, c, [[(-e, e, 0, 0)], [(-e, 0.05, 0, 1)]], rng)
-    tail = c + d * 0.60
-    tube(pile_at(8.6), hang_wire(tail + (0, 0.0, 0.01), (9.05, 3.0, 6.80), 0.05, 9), 0.0032, 4, CABLE, (0.7, 0))
-    tube(pile_at(8.6), hang_wire(tail + (0.01, 0.0, -0.01), tail + (0.12, -0.34, 0.05), -0.05, 8), 0.0028, 4, (0.16, 0.05, 0.03, 0), (0.7, 0))
-    # A third, further on, only the trough and one tube.
-    build_fitting(pile_at(12.3), basis((1, 0.0, -0.02)), (12.35, 2.982, 6.78), [[], [(-e, e, 0, 0)]], rng)
+def build_lamp(pile, near=True):
+    """Under the hole one still swings from its two chains, one tube broken, its wires pulled out."""
+    e = 1.26 / 2 - 0.028
+    turn = basis((0.93, 0.20, 0.30)) @ rot(0, 0.10)
+    into = build_fitting(pile, turn, (7.80, 2.50, 6.02), [[(-e, -0.10, 0, 1), (0.02, 0.17, 1, 1)][:1], [(-e, e, 0, 0)]], near=near)
+    for x, top in ((-0.52, (7.33, 3.066, 5.86)), (0.50, (8.24, 3.030, 6.155))):
+        foot = into([(x, 0.004, 0.0)])[0]
+        tube(pile, [foot - turn[:, 1] * 0.010, foot + turn[:, 1] * 0.012], 0.006, 6, (*RUST, 1.0), (0.85, 0.4), cap=True)
+        chain(pile, foot + turn[:, 1] * 0.012, top, near)
+    rng = np.random.default_rng(823)
+    for i in range(7):
+        a = into([(-0.575 + 0.010 * i, -0.058, -0.035 + 0.010 * i)])[0]
+        c = [(0.10, 0.03, 0.02, 0.0), (0.03, 0.03, 0.03, 0.0), (0.06, 0.05, 0.03, 0)][i % 3]
+        tube(pile, hang_wire(a, a + (rng.uniform(-0.05, 0.05), -rng.uniform(0.08, 0.24), rng.uniform(-0.05, 0.05)), rng.uniform(-0.05, 0.05), 7), 0.0016, 4, c, (0.6, 0))
+    tube(pile, hang_wire(into([(0.60, -0.02, 0.0)])[0], (8.70, 3.02, 6.30), 0.17, 14), 0.0036, 5, CABLE, (0.65, 0))
+    tube(pile, hang_wire((7.10, 3.02, 6.30), into([(-0.60, -0.02, 0.0)])[0], 0.20, 14), 0.0034, 5, CABLE, (0.65, 0))
+
+
+def old_cable(pile, a, b, slack, rng, sides=7):
+    """Three wires in a rubber sheath that has gone hard and split where it was bent."""
+    p = hang_wire(a, b, slack, 22)
+    p = p + np.stack([p[:, 0] * 0, 0.004 * np.sin(np.arange(22) * 1.3), 0.006 * np.sin(np.arange(22) * 0.8)], 1) * smooth(0, 3, np.minimum(np.arange(22), 21 - np.arange(22)))[:, None]
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    at = lambda s: np.array([np.interp(s, along, p[:, k]) for k in range(3)])
+    cuts, s = [], rng.uniform(0.15, 0.45) * along[-1]
+    while s < along[-1] - 0.1:
+        cuts.append((s, s + rng.uniform(0.012, 0.050)))
+        s += rng.uniform(0.35, 0.9)
+    start = 0.0
+    for c0, c1 in cuts + [(along[-1], along[-1])]:
+        q = np.unique(np.concatenate([[start, start + 0.004], along[(along > start + 0.01) & (along < c0 - 0.01)], [c0 - 0.004, c0]]))
+        lift = np.where((q < start + 0.002) & (start > 0) | (q > c0 - 0.002) & (c1 > c0), 1.22, 1.0)         # the ends curl back
+        tube(pile, [at(x) for x in q], 0.0060 * lift, sides, CABLE, (0.62, 0), cap=True, wob=0.10)
+        for i, c in enumerate(((0.11, 0.035, 0.022, 0), (0.05, 0.055, 0.065, 0), (0.15, 0.13, 0.085, 0))):
+            if c1 > c0:
+                w = np.array([(0, 0.0024 * math.cos(i * 2.1 + x * 60), 0.0024 * math.sin(i * 2.1 + x * 60)) for x in np.linspace(c0 - 0.004, c1 + 0.004, 5)])
+                tube(pile, [at(x) + o for x, o in zip(np.linspace(c0 - 0.004, c1 + 0.004, 5), w)], 0.0017, 4, c, (0.5, 0))
+        start = c1
+
+
+def build_electrics(pile_at, near=True):
+    e = 1.26 / 2 - 0.028
+    # The one overhead still sits straight; one of its tubes is smashed.
+    build_fitting(pile_at(2.5), basis((1, 0.004, 0.010)), (2.52, 2.982, MID), [[(-e, e, 0, 0)], [(-e, -0.22, 0, 1), (e - 0.10, e, 1, 0)]], near=near)
+    # A third, further on; one of its tubes is gone.
+    build_fitting(pile_at(11.3), basis((1, 0.0, -0.012)), (11.30, 2.982, MID + 0.02), [[], [(-e, e, 0, 0)]], near=near)
     # The conduits that fed them, up the wall and across the lid, with their boxes.
-    for x, zend in ((3.42, 6.87), (8.30, 6.82), (12.75, 6.88)):
+    for x, zend in ((2.94, MID + 0.07), (6.52, 6.9), (11.75, MID + 0.08)):
         p = pile_at(x)
-        tube(p, [(x, 2.925, 7.857), (x, 2.952, 7.846), (x, 2.960, 7.80), (x + 0.004, 2.961, 7.2), (x, 2.963, zend)], 0.0098, 7, (0.24, 0.24, 0.21, 0.45), (0.7, 0.35))
-        tube(p, [(x, 2.925, 7.878), (x, 2.925, 7.838)], 0.034, 10, (0.24, 0.24, 0.21, 0.55), (0.65, 0.3), cap=True)
-        for z in (7.62, 7.18):
-            box(p, (x, 2.967, z), (0.05, 0.014, 0.017), (*RUST, 0.9), (0.8, 0.4))
+        tube(p, [(x, 2.925, 7.857), (x, 2.952, 7.846), (x, 2.959, 7.80), (x + 0.004, 2.960, 7.1), (x, 2.962, zend)], 0.0098, 7 if near else 4, (0.24, 0.24, 0.21, 0.45), (0.7, 0.35))
+        tube(p, [(x, 2.925, 7.878), (x, 2.925, 7.838)], 0.034, 10 if near else 6, (0.24, 0.24, 0.21, 0.55), (0.65, 0.3), cap=True)
+        for z in (7.62, 7.08):
+            box(p, (x, 2.966, z), (0.05, 0.014, 0.017), (*RUST, 0.9), (0.8, 0.4))
     # The cable somebody ran later, clipped to the pipe brackets and long since slack.
-    posts = [(1.80, 2.60), (4.48, 2.56), (6.41, 2.50), (8.34, 2.57), (10.27, 2.53), (12.20, 2.58), (14.13, 2.54), (15.86, 2.45)]
+    posts = [(1.80, 2.56), (4.50, 2.55), (6.45, 2.50), (8.25, 2.56), (10.55, 2.53), (12.35, 2.56), (14.13, 2.54), (15.82, 2.45)]
     for i, (a, b) in enumerate(zip(posts[:-1], posts[1:])):
-        z = 7.80 if i else 7.79
-        tube(pile_at((a[0] + b[0]) / 2), hang_wire((a[0], a[1], z), (b[0], b[1], z), [0.10, 0.17, 0.12, 0.26, 0.14, 0.20, 0.10][i], 16), 0.0058, 5, CABLE, (0.62, 0))
-    # And one that crosses, low, near the end.
-    tube(pile_at(13.0), hang_wire((13.55, 2.93, 5.62), (13.2, 2.90, 7.86), 0.20, 20), 0.005, 5, CABLE, (0.62, 0))
-    tube(pile_at(7.4), hang_wire((7.10, 3.05, 6.85), (7.55, 2.42, 7.02), 0.10, 9), 0.0034, 4, CABLE, (0.7, 0))
+        p = pile_at((a[0] + b[0]) / 2)
+        if not near:
+            tube(p, hang_wire((a[0], a[1], 7.728), (b[0], b[1], 7.728), [0.09, 0.20, 0.12, 0.27, 0.14, 0.20, 0.10][i], 9), 0.0064, 3, CABLE, (0.62, 0))
+            continue
+        old_cable(p, (a[0], a[1], 7.728), (b[0], b[1], 7.728), [0.09, 0.20, 0.12, 0.27, 0.14, 0.20, 0.10][i], np.random.default_rng(880 + i))
+        # Tied up to the bracket with a twist of iron wire.
+        w = np.arange(9) * math.pi / 4
+        tube(p, np.stack([a[0] + 0.004 * np.sin(w * 0.5), a[1] + 0.012 + 0.020 * np.cos(w), 7.728 + 0.009 * np.sin(w)], 1), 0.0014, 4, (*RUST, 1.0), (0.85, 0.3))
+        tube(p, [(a[0], a[1] + 0.03, 7.728), (a[0], pipe_at(a[0]) - PIPE_R, 7.70)], 0.0014, 4, (*RUST, 1.0), (0.85, 0.3))
+    # One that crossed the break and still does, and one that crosses low near the end.
+    tube(pile_at(7.8), hang_wire((7.02, 3.02, 6.98), (8.72, 3.02, 6.82), 0.34, 20 if near else 9), 0.0036, 5 if near else 3, CABLE, (0.65, 0))
+    tube(pile_at(13.0), hang_wire((13.55, 2.93, 4.72), (13.2, 2.90, 7.86), 0.24, 22 if near else 9), 0.005, 5 if near else 3, CABLE, (0.62, 0))
 
 
 # ---------------------------------------------------------------- what hangs out of the holes
@@ -1075,62 +1383,72 @@ def slab_piece(pile, at, turn, size, pid, rng, kind=PLASTER, thick=0.014):
     pile.add(v, np.vstack([out, out]) @ turn.T, t, (pid, 1, 0.9, PLASTER))
 
 
-def build_hanging(metal, stone, wood, hole):
+def build_hanging(metal, stone, wood, hole, near=True):
     """Broken laths, plates held by their horsehair, roots that came down looking for water."""
-    e = HOLES[hole]
     rng = np.random.default_rng(830 + hole)
-    # Laths still nailed at one end.
-    for x, z, dx, dy, dz, n in ([(4.42, 6.02, 0.10, -0.55, 0.83, 0.26), (4.62, 6.42, -0.12, -0.78, -0.62, 0.21), (4.98, 6.03, 0.05, -0.92, 0.38, 0.30), (5.16, 6.38, 0.15, -0.42, -0.9, 0.24),
-                                 (5.24, 6.02, -0.03, -0.30, 0.95, 0.22), (4.75, 6.47, 0.2, -0.25, -0.95, 0.27)] if hole == 0 else
-                                [(6.70, 6.22, 0.10, -0.60, 0.80, 0.22), (7.22, 6.28, 0.0, -0.75, 0.62, 0.27), (7.08, 6.98, 0.1, -0.5, -0.86, 0.2), (6.80, 7.02, -0.1, -0.85, -0.5, 0.18)]):
+    if hole == 0:
+        laths = [(4.80, 5.16, 0.10, -0.55, 0.83, 0.26), (4.96, 6.02, -0.12, -0.78, -0.62, 0.21), (5.28, 5.12, 0.05, -0.92, 0.38, 0.30), (5.36, 5.98, 0.15, -0.42, -0.9, 0.24),
+                 (5.40, 5.20, -0.03, -0.30, 0.95, 0.26), (5.05, 6.06, 0.2, -0.25, -0.95, 0.30)]
+        plates = [(5.44, 2.950, 5.66, 0.10, -0.30, 0.3, 0.36, 0.28), (4.72, 2.962, 6.00, 0.24, 0.16, 1.1, 0.24, 0.20), (5.24, 2.940, 5.02, 0.45, 0.1, 0.4, 0.24, 0.18)]
+    else:
+        laths = []
+        plates = [(6.96, 2.965, 5.62, 0.10, 0.26, 0.5, 0.34, 0.26), (8.72, 2.955, 6.95, -0.24, -0.24, 0.9, 0.36, 0.26), (7.30, 2.955, 7.12, -0.34, 0.12, 0.2, 0.30, 0.22)]
+    for x, z, dx, dy, dz, n in laths:
         d = unit((dx, dy, dz))
         box(wood, np.array((x, 3.012, z)) + d * n * 0.5, (n, 0.0065, 0.030), (float(rng.random()), 0, 0.85, 0), uv=(rng.uniform(0, 5), rng.uniform(0, 2), 0), turn=basis(d), taper=(0.3, rng.uniform(-0.3, 0.3), rng.uniform(-0.5, 0.5), 0.05))
-    # Plates that have swung down.
-    for x, y, z, pitch, roll, yaw, sx, sz in ([(5.20, 2.945, 6.16, 0.10, -0.42, 0.3, 0.34, 0.25), (4.44, 2.962, 6.47, 0.24, 0.16, 1.1, 0.22, 0.19), (4.98, 2.925, 5.93, 0.55, 0.1, 0.4, 0.20, 0.16)] if hole == 0 else
-                                             [(7.02, 2.925, 6.20, 0.55, 0.10, 0.2, 0.36, 0.24), (7.30, 2.95, 6.82, -0.20, -0.36, 0.5, 0.28, 0.24), (6.66, 2.95, 6.90, -0.30, 0.25, 1.4, 0.22, 0.18)]):
+    for x, y, z, pitch, roll, yaw, sx, sz in plates:
         turn = rot(1, yaw) @ rot(0, pitch) @ rot(2, roll)
         slab_piece(stone, (x, y, z), turn, (sx, sz), float(rng.random()), rng, SKIN if rng.random() < 0.6 else PLASTER)
-        for _ in range(3):
-            q = np.array((x + rng.uniform(-0.06, 0.06), y, z + rng.uniform(-0.05, 0.05)))
-            tube(metal, [q, q + (rng.normal(0, 0.01), 0.09, rng.normal(0, 0.01))], 0.0012, 3, (*ROOT[:3], 0), (0.9, 0))
-    for _ in range(11 if hole == 0 else 5):
-        a = rng.uniform(0, 2 * math.pi)
-        rr = rng.uniform(0.35, 0.98)
-        long = rng.uniform(0.22, 0.85) if rng.random() < 0.6 else rng.uniform(0.1, 0.3)
-        root(metal, (e[0] + math.cos(a) * e[2] * rr, 3.07, e[1] + math.sin(a) * e[3] * rr), long if hole == 0 else long * 0.6, rng.uniform(0.0022, 0.0062), rng, lean=rng.normal(0, 0.3, 2))
+        for _ in range(5 if near else 0):
+            q = np.array((x + rng.uniform(-0.08, 0.08), y, z + rng.uniform(-0.06, 0.06)))
+            tube(metal, [q, q + (rng.normal(0, 0.01), 3.02 - y, rng.normal(0, 0.01))], 0.0012, 3, (*ROOT[:3], 0), (0.9, 0))
+    if hole == 0:
+        e = HOLES[0]
+        for _ in range(10 if near else 4):
+            a, rr = rng.uniform(0, 2 * math.pi), rng.uniform(0.35, 0.98)
+            long = rng.uniform(0.22, 0.85) if rng.random() < 0.6 else rng.uniform(0.1, 0.3)
+            root(metal, (e[0] + math.cos(a) * e[2] * rr, 3.10, e[1] + math.sin(a) * e[3] * rr), long, rng.uniform(0.0022, 0.0062), rng, depth=0 if near else 2, lean=rng.normal(0, 0.3, 2))
+        hair_roots(metal, (5.40, 3.02, 5.92), 16, 0.45, rng, 0.03, near)
+    else:
+        for (x, z), n, long in BUNCHES:
+            hair_roots(metal, (x, 3.045, z), n, long, rng, 0.034, near)
+
+
+BUNCHES = (((7.22, 5.88), 34, 0.60), ((8.49, 6.02), 26, 0.52), ((8.32, 6.76), 30, 0.66), ((7.42, 6.82), 18, 0.36), ((7.92, 5.75), 14, 0.30))
 
 
 # ---------------------------------------------------------------- the way out at the far end
 
-DOOR_Z, DOOR_W, DOOR_H = 6.75, 1.10, 2.20
+DOOR_Z, DOOR_W, DOOR_H = 6.30, 1.40, 2.20
 
 
-def build_doorway(stone, wood, metal):
+def build_doorway(stone, wood, metal, near=True):
     rng = np.random.default_rng(840)
-    o = (5.62, 0.0)
-    a, y = np.arange(5.62, 7.881, G, dtype=np.float32), np.arange(0.0, 2.84, G, dtype=np.float32)
+    z0, z1 = 5.02, 7.58
+    o = (z0, 0.0)
+    a, y = np.arange(z0, z1 + 0.001, G, dtype=np.float32), np.arange(0.0, 2.84, G, dtype=np.float32)
     A_, Y = np.meshgrid(a, y, indexing="ij")
     wa, wy = jag(A_, Y, 850, 0.55)
     # Inside the opening: + . Its top corner on the right has been torn away.
     door = np.minimum(DOOR_W / 2 - np.abs(wa - DOOR_Z), DOOR_H - wy)
-    door = np.maximum(door, ellipse(wa, wy, (7.26, 2.22, 0.27, 0.23)))
-    door = np.maximum(door, ellipse(wa, wy, (6.17, 1.18, 0.12, 0.26)) * 0.7)
+    door = np.maximum(door, ellipse(wa, wy, (6.94, 2.20, 0.26, 0.20)))
+    door = np.maximum(door, ellipse(wa, wy, (5.60, 1.20, 0.10, 0.24)) * 0.7)
     # Plaster: gone in big bites round the opening, ragged on the outside where it meets the wall's own.
     wa2, wy2 = jag(A_, Y, 860)
-    bite = -door - 0.035 - 0.16 * smooth(-0.15, 0.55, fbm(A_, Y, 1.9, 3, 861))
-    for e in ((7.47, 1.33, 0.20, 0.26), (6.02, 1.05, 0.15, 0.30), (6.55, 2.42, 0.34, 0.11), (7.50, 0.55, 0.16, 0.20)):
+    bite = -door - 0.018 - 0.075 * smooth(-0.05, 0.6, fbm(A_, Y, 1.9, 3, 861))
+    for e in ((7.17, 1.36, 0.15, 0.25), (5.44, 1.24, 0.14, 0.22), (6.72, 2.36, 0.24, 0.09)):
         bite = np.minimum(bite, -ellipse(wa2, wy2, e))
-    reach = 0.30 + 0.22 * fbm(wa2, wy2, 1.6, 2, 862)
+    reach = 0.34 + 0.20 * fbm(wa2, wy2, 1.6, 2, 862)
     rim = np.minimum(reach + door, 0.25)
     rim = np.where(wy2 < 0.4, np.minimum(rim, 0.3), rim)
     whole = np.minimum(bite, rim)
     best, label = np.full(A_.shape, np.inf, np.float32), np.zeros(A_.shape, np.int32)
-    seeds = [(rng.uniform(5.7, 7.8), rng.uniform(0.1, 2.75)) for _ in range(17)]
+    seeds = [(rng.uniform(5.1, 7.5), rng.uniform(0.1, 2.75)) for _ in range(19)]
     for i, s in enumerate(seeds):
         d = np.hypot(wa2 - s[0], wy2 - s[1])
         m = d < best
         best, label = np.where(m, d, best), np.where(m, i, label)
-    L = dict(NEAR, tol=0.0035, grid=0.14, small=0.0015)
+    L = dict(NEAR, tol=0.0035, grid=0.14, small=0.0015) if near else dict(FAR, tol=0.014, small=0.006)
     for i in range(len(seeds)):
         mine = (label == i) & (whole > 0)
         if mine.sum() < 150:
@@ -1140,16 +1458,17 @@ def build_doorway(stone, wood, metal):
         pid, E, lift = float(rng.random()), np.minimum(np.maximum(F, 0), 0.2), rng.uniform(0.0, 0.010)
         sheet(stone, END_WALL, F, o, lambda p: off + lift * np.exp(-samp(E, o, p) / 0.03) + 0.002 * fbm(p[:, 0], p[:, 1], 7, 2, 863), L, thick=0.022, colour=(pid, 0, 1, PLASTER))
         S = np.minimum(F - 0.004, 0.11 * (0.12 + fbm(A_, Y, 2.1, 3, 864)))
-        sheet(stone, END_WALL, S, o, lambda p: off + 0.003 + lift * np.exp(-samp(E, o, p) / 0.03) + 0.002 * fbm(p[:, 0], p[:, 1], 7, 2, 863), L, thick=0.003, colour=(pid, 0, 1, SKIN), rows=1)
+        sheet(stone, END_WALL, S, o, lambda p: off + 0.003 + lift * np.exp(-samp(E, o, p) / 0.03) + 0.002 * fbm(p[:, 0], p[:, 1], 7, 2, 863), L, thick=0.003, colour=(pid, 0, 1, SKIN), rows=1 if near else 0)
     # The bricks behind it. Course by course; those at the opening are broken or gone.
     row, yy = 0, 0.0
     while yy < 2.78:
-        z = 5.62 - (row % 2) * 0.115
-        while z < 7.88:
-            q = np.array([[np.clip(z + 0.1075, 5.63, 7.87), yy + 0.033]])
+        z = z0 - (row % 2) * 0.115
+        while z < z1 - 0.01:
+            q = np.array([[np.clip(z + 0.1075, z0 + 0.01, z1 - 0.01), yy + 0.033]])
             d = float(samp(door, o, q)[0])
             r = float(samp(rim, o, q)[0])
-            if d < 0.02 and r > -0.03:
+            shown = float(samp(whole, o, q)[0]) < 0.05
+            if d < 0.02 and r > 0.05 and shown and near:
                 size = np.array((0.215, 0.065, 0.035 + 0.006 * rng.random()))
                 c = np.array((z + 0.1075, yy + 0.033))
                 if d > -0.10:
@@ -1173,30 +1492,30 @@ def build_doorway(stone, wood, metal):
     # Mortar behind the bricks.
     sheet(stone, END_WALL, np.minimum(-door - 0.006, rim + 0.02), o, lambda p: np.full(len(p), 0.012) + 0.003 * fbm(p[:, 0], p[:, 1], 11, 2, 865), dict(L, ring=0.0, grid=0.3), thick=0.012, colour=(0.5, 0.35, 0.55, CONCRETE), rows=1, tol=0.006)
     # What is left of the door frame: one jamb and half of the head.
-    box(wood, (15.812, 1.06, 6.185), (2.12, 0.062, 0.05), (0.2, 0, 1, 0), uv=(0.4, 0.3, 0), turn=basis((0.004, 1, 0.012), (1, 0, 0)), taper=(0.9, 0.1, 0.1, 0.08))
-    box(wood, (15.812, 2.165, 6.50), (0.66, 0.058, 0.05), (0.5, 0, 1, 0), uv=(1.4, 0.6, 0), turn=basis((0.02, -0.10, 1), (0, 1, 0)), taper=(0.35, 0.4, -0.5, 0.10))
-    box(wood, (15.815, 0.66, 7.335), (1.22, 0.058, 0.048), (0.7, 0, 1, 0), uv=(2.4, 0.1, 0), turn=basis((-0.02, 1, 0.035), (1, 0, 0)), taper=(0.3, -0.5, 0.4, 0.12))
+    box(wood, (15.812, 1.06, 5.585), (2.12, 0.062, 0.05), (0.2, 0, 1, 0), uv=(0.4, 0.3, 0), turn=basis((0.004, 1, 0.012), (1, 0, 0)), taper=(0.9, 0.1, 0.1, 0.08))
+    box(wood, (15.812, 2.175, 6.02), (0.92, 0.058, 0.05), (0.5, 0, 1, 0), uv=(1.4, 0.6, 0), turn=basis((0.02, -0.10, 1), (0, 1, 0)), taper=(0.35, 0.4, -0.5, 0.10))
+    box(wood, (15.815, 0.98, 7.015), (1.90, 0.058, 0.048), (0.7, 0, 1, 0), uv=(2.4, 0.1, 0), turn=basis((-0.02, 1, 0.035), (1, 0, 0)), taper=(0.3, -0.5, 0.4, 0.12))
     # Steel left sticking out of the torn side.
-    for z, yy, n, bow in ((7.42, 1.47, 0.30, 0.05), (7.44, 1.31, 0.36, -0.06), (7.43, 1.17, 0.27, 0.03), (6.10, 1.30, 0.26, 0.05), (6.09, 1.12, 0.22, -0.03)):
+    for z, yy, n, bow in ((7.14, 1.50, 0.30, 0.05), (7.16, 1.35, 0.34, -0.06), (7.15, 1.21, 0.27, 0.03), (5.47, 1.34, 0.28, 0.05), (5.46, 1.18, 0.24, -0.03)):
         s = np.linspace(0, 1, 8)
         way = -1 if z > DOOR_Z else 1
         p = np.stack([15.832 - 0.05 * s ** 2, yy + bow * s ** 2, z + way * (s - 0.35) * n], 1)
-        tube(metal, p, 0.0055, 6, (*RUST, 1.0), (0.9, 0.3), cap=True)
-    for z in (7.39, 7.50):
-        tube(metal, [(15.836, 1.02, z), (15.838, 1.30, z + 0.004), (15.834, 1.60, z)], 0.0045, 5, (*RUST, 1.0), (0.9, 0.3))
+        rebar(metal, p, 0.0068, 6 if near else 4, near)
+    for z in (7.11, 7.22, 5.42):
+        rebar(metal, [(15.836, 1.04, z), (15.838, 1.32, z + 0.004), (15.834, 1.66, z)], 0.0055, 5 if near else 4, False)
     # Rubble, below the knee: a core so no light leaks through, bricks and plaster on top.
-    n = 15
+    n = 18
     for i in range(n):
-        z = 6.17 + (i + 0.5) / n * 1.16
+        z = DOOR_Z - DOOR_W / 2 + (i + 0.5) / n * DOOR_W
         top = 0.33 + 0.06 * math.sin(i * 1.9) + rng.uniform(-0.04, 0.04)
         pts = np.array([(rng.uniform(-0.02, 0.02) + a_ * 0.11, b_ * top, c_ * 0.075 + rng.uniform(-0.02, 0.02)) for a_, b_ in ((1, 0), (-1.5, 0), (-0.9, 0.45), (1, 1), (-0.1, 0.9)) for c_ in (-1, 1)])
         hull(stone, pts, (float(rng.random()), 0.6, 0.6, CONCRETE), (0, 0), centre=(15.78, 0.0, z))
-    for i in range(62):
+    for i in range(96 if near else 30):
         f = rng.random()
         out = rng.random() ** 1.5
         x = 15.83 - 0.27 * out
         top = max(0.0, 0.40 * (1 - out) ** 0.8) * rng.uniform(0.55, 1.05)
-        z = rng.uniform(6.16, 7.36)
+        z = rng.uniform(DOOR_Z - DOOR_W / 2 - 0.05, DOOR_Z + DOOR_W / 2 + 0.05)
         turn = rot(1, rng.uniform(0, 6.3)) @ rot(0, rng.normal(0, 0.45)) @ rot(2, rng.normal(0, 0.45))
         if f < 0.34:
             h = np.array((0.1075, 0.0325, 0.051)) * (1, 1, 1)
@@ -1210,7 +1529,7 @@ def build_doorway(stone, wood, metal):
             hull(stone, pts, (float(rng.random()), 0.9, 0.95, CONCRETE), (0, 0), turn=turn, centre=(x, top + s * 0.3, z))
         else:
             slab_piece(stone, (x, top + 0.02, z), turn, (rng.uniform(0.1, 0.26), rng.uniform(0.08, 0.18)), float(rng.random()), rng, SKIN)
-    for c, d, n in (((15.70, 0.25, 6.62), (0.25, 0.42, 0.9), 0.78), ((15.72, 0.30, 7.02), (-0.35, 0.30, -0.9), 0.62), ((15.74, 0.52, 6.33), (0.12, 0.95, -0.16), 0.9)):
+    for c, d, n in (((15.70, 0.25, 6.20), (0.25, 0.32, 0.9), 0.86), ((15.72, 0.30, 6.66), (-0.35, 0.26, -0.9), 0.62), ((15.70, 0.56, 5.42), (0.10, 0.93, 0.26), 1.15)):
         box(wood, c, (n, 0.022, 0.09), (float(rng.random()), 0, 1, 0), uv=(rng.uniform(0, 4), 0.3, 0), turn=basis(d), taper=(0.7, 0.2, -0.3, 0.06))
 
 
@@ -1262,43 +1581,93 @@ def export(path, obs):
     print("wrote", path, "%d kB" % (os.path.getsize(path) // 1024))
 
 
+def stretches(name, build):
+    """Make one stretch of services twice: as it is, and light enough to be seen from far off."""
+    obs = []
+    for word, near in (("near", True), ("far", False)):
+        m, st, w = Pile(), Pile(), Pile()
+        build(m, st, w, near)
+        obs.append(make("%s_%s" % (name, word), [("metal", m), ("plaster", st), ("timber", w)]))
+    return obs
+
+
+def broken_slab(m, st, w, near):
+    build_steel(m, st, w, SLAB, near)
+    build_hanging(m, st, w, 1, near)
+    build_lamp(m, near)
+
+
+def broken_roof(m, st, w, near):
+    build_tear(NEAR if near else FAR, st, ROOF, 5200 if near else 900)
+    build_steel(m, st, w, ROOF, near)
+    rng = np.random.default_rng(871)
+    for a, n, long in ((0.6, 14, 0.5), (2.2, 18, 0.7), (3.9, 12, 0.45), (5.1, 16, 0.6)):
+        q = rim_at(np.array([a]), ROOF)[0]
+        hair_roots(m, (q[0], 6.25, q[1]), n, long, rng, 0.05, near)
+
+
+def stand(folder):
+    """Every object by itself, near the origin, to be looked at close up (tests/ceiling_stand.gd)."""
+    os.makedirs(folder, exist_ok=True)
+
+    def alone(name, build, at):
+        m, st, w = Pile(), Pile(), Pile()
+        build(m, st, w)
+        for p in (m, st, w):
+            p.v = [v - np.array(at, float) for v in p.v]
+        export(os.path.join(folder, name + ".glb"), [make(name, [("metal", m), ("plaster", st), ("timber", w)])])
+
+    rng = np.random.default_rng(5)
+    s = np.linspace(-0.4, 0.4, 9)
+    alone("bar", lambda m, st, w: (rebar(m, np.stack([s, -0.10 * np.maximum(s, 0) ** 2, s * 0], 1)), rebar(m, np.stack([s * 0 + 0.02, s * 0 + 0.016, s], 1))), (0, 0, 0))
+    alone("roots", lambda m, st, w: hair_roots(m, (0, 0, 0), 34, 0.60, rng, 0.034), (0, 0, 0))
+    alone("lamp", lambda m, st, w: build_lamp(m), (7.80, 2.50, 6.02))
+    alone("straight_lamp", lambda m, st, w: build_fitting(m, np.eye(3), (0, 0, 0), [[(-0.602, 0.602, 0, 0)], [(-0.602, -0.22, 0, 1), (0.502, 0.602, 1, 0)]]), (0, 0, 0))
+    alone("pipe", lambda m, st, w: build_pipes([(4.2, 5.9, m)]), (5.0, PIPE_Y, PIPE_Z))
+    alone("cable", lambda m, st, w: old_cable(m, (-0.8, 0, 0), (0.8, 0.02, 0), 0.18, np.random.default_rng(884), 9), (0, 0, 0))
+
+
 def main():
     parts = A.part.split(",")
     only = [int(i) for i in A.bays.split(",")] if A.bays else range(len(BAYS))
-    marks()
-    # One pile per stretch of corridor, so what is behind the camera is not drawn.
-    cuts = [0.1, 1.75, 5.75, 10.55, 15.9]
-    metal = [Pile() for _ in cuts[1:]]
-    stone, wood = [Pile() for _ in cuts[1:]], [Pile() for _ in cuts[1:]]
-    pile_at = lambda x: metal[max(0, min(len(metal) - 1, sum(x >= c for c in cuts) - 1))]
+    if A.stand:
+        stand(os.path.abspath(A.stand))
+        return
+    # One pile per stretch of corridor, so what is behind the camera is not drawn; and each twice.
+    cuts = [0.1, 1.77, 6.17, 10.17, 15.9]
+    metal = {near: [Pile() for _ in cuts[1:]] for near in (True, False)}
+    at_ = lambda near: lambda x: metal[near][max(0, min(len(cuts) - 2, sum(x >= c for c in cuts) - 1))]
     if "ceiling" in parts:
-        obs = []
+        obs, bays = [], [bay_plates(k) for k in range(len(BAYS))]
+        marks(bays)
         for k in only:
-            b = bay_plates(k)
             for name, L in (("near", NEAR), ("far", FAR)):
                 p, w = Pile(), Pile()
-                build_bay(b, L, p, w)
+                build_bay(bays[k], L, p, w)
                 if k < len(BEAMS):
-                    build_beam(k, L, p, metal[min(k, len(metal) - 1)] if name == "near" else None)
-                if k == 1:      # the heads of the two openings in the south wall
-                    box(p, (3.5, 2.3985, 8.0), (2.0, 0.002, 0.2), (0.4, 0, 0.8, CONCRETE), skip=((1, 1),))
-                if k == 3:
-                    box(p, (11.55, 2.0985, 7.95), (1.1, 0.002, 0.1), (0.4, 0, 0.8, CONCRETE), skip=((1, 1),))
+                    build_beam(k, L, p, metal[name == "near"][min(k, len(cuts) - 2)])
+                if k == 2:
+                    build_tear(L, p, SLAB, 9500 if name == "near" else 1300)
+                # The heads of the openings, wherever the flat shell had a face of its own there.
+                for x0, x1, y, za, zb in HEADS:
+                    if BAYS[k][0] - 0.3 < (x0 + x1) / 2 < BAYS[k][1] + 0.3:
+                        box(p, ((x0 + x1) / 2, y - 0.0015, (za + zb) / 2), (x1 - x0, 0.002, zb - za), (0.4, 0, 0.8, CONCRETE), skip=((1, 1),))
                 obs.append(make("lid_%d_%s" % (k, name), [("plaster", p), ("timber", w)]))
         export(os.path.join(OUT, "ceiling.glb"), obs)
     if "services" in parts:
-        if "ceiling" not in parts:
-            for k in range(len(BEAMS)):
-                build_beam(k, NEAR, Pile(), metal[min(k, len(metal) - 1)])
-        build_pipes([(a, b, m) for a, b, m in zip(cuts[:-1], cuts[1:], metal)])
-        build_electrics(pile_at)
-        build_hanging(metal[1], stone[1], wood[1], 0)
-        build_hanging(metal[2], stone[2], wood[2], 1)
-        door = (Pile(), Pile(), Pile())
-        build_doorway(*door)
-        obs = [make("services_%d" % i, [("metal", metal[i]), ("plaster", stone[i]), ("timber", wood[i])]) for i in range(len(metal))]
-        obs.append(make("way_out", [("plaster", door[0]), ("timber", door[1]), ("metal", door[2])]))
+        obs = []
+        for near in (True, False):
+            if "ceiling" not in parts:
+                for k in range(len(BEAMS)):
+                    build_beam(k, NEAR if near else FAR, Pile(), metal[near][min(k, len(cuts) - 2)])
+            build_pipes([(a, b, m) for a, b, m in zip(cuts[:-1], cuts[1:], metal[near])], near)
+            build_electrics(at_(near), near)
+            obs += [make("services_%d_%s" % (i, "near" if near else "far"), [("metal", m)]) for i, m in enumerate(metal[near])]
+        obs += stretches("torn", lambda m, st, w, near: build_hanging(m, st, w, 0, near))
+        obs += stretches("slab", broken_slab)
+        obs += stretches("way_out", lambda m, st, w, near: build_doorway(st, w, m, near))
         export(os.path.join(OUT, "services.glb"), obs)
+        export(os.path.join(OUT, "roof.glb"), stretches("roof", broken_roof))
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

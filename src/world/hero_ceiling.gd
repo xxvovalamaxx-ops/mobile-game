@@ -1,49 +1,89 @@
 class_name HeroCeiling
 extends RefCounted
-## The corridor's lid: sagging plaster, the two holes, the beams, and all that is
-## fixed up there (pipes, fittings, cables, the torn doorway at the far end).
+## The corridor's lid: sagging plaster on laths, the beams, the hole where the slab
+## came down and the larger one in the roof above it, and all that is fixed up there
+## (pipes, fittings, cables, roots, the torn doorway at the far end).
 ## Modelled in tools/models/corridor_ceiling.py; everything here only places it.
 
-const CERAMIC := preload("res://src/shaders/hero_ceiling.gdshader")
+const LID := preload("res://src/shaders/hero_ceiling.gdshader")
 const SERVICES := preload("res://src/shaders/hero_services.gdshader")
 const HAZE := preload("res://src/shaders/hero_haze.gdshader")
+const SKYLINE := preload("res://src/shaders/hero_skyline.gdshader")
 const MARKS := preload("res://assets/models/own/corridor/ceiling_marks.png")
 
-## Closer than this to the middle of a stretch of ceiling, its full detail is drawn.
+## Closer than this to the middle of a thing, its full detail is drawn.
 const NEAR := 5.6
-
-## The second hole, where the daylight gets in: middle, and size along x and z.
-const SKY_AT := Vector3(6.99, 3.125, 6.6)
-const SKY_SIZE := Vector2(1.02, 1.12)
-const SKY_POWER := 5.0
-## The way out you cannot take: middle of the opening, and its width and height.
-const DOOR_AT := Vector3(15.857, 1.2, 6.75)
-const DOOR_SIZE := Vector2(1.5, 2.5)
+## How bright the sky is on the broken edges until the light is baked.
+const SKY_POWER := 2.6
+## The far doorway: middle of the opening, and the size of the card behind it.
+const DOOR_AT := Vector3(15.859, 1.2, 6.3)
+const DOOR_SIZE := Vector2(1.75, 2.5)
 
 
 static func build(b: Building) -> void:
+	_clear_flat(b)
 	_forget_far_window(b)
-	var plaster := Mats._shader_mat(CERAMIC, {
+	var mats := materials()
+	_by_distance(Hero.place(b, "corridor", "ceiling", mats, &"corridor", [&"ceiling"]))
+	_by_distance(Hero.place(b, "corridor", "services", mats))
+	mats["plaster"] = _plaster({"sky_at": Vector3(7.9, 9.4, 6.3), "sky_half": Vector2(3.0, 3.0), "opening": Vector4(7.9, 6.3, 1.0, 1.0)})
+	_by_distance(Hero.place(b, "corridor", "roof", mats, &"upper"))
+	_outdoors(b)
+	b._zone = &"corridor"
+
+
+static func _plaster(more: Dictionary = {}) -> ShaderMaterial:
+	var p := {
 		"base_albedo": Mats.tex("grey_plaster_02", "diff"), "base_normal": Mats.tex("grey_plaster_02", "nor_gl"),
 		"skin_albedo": Mats.tex("worn_mossy_plasterwall", "diff"), "skin_normal": Mats.tex("worn_mossy_plasterwall", "nor_gl"),
 		"moss_albedo": Mats.tex("concrete_moss", "diff"), "marks_tex": MARKS,
-		"tint": Color(0.80, 0.78, 0.70), "skin_tint": Color(1.0, 0.98, 0.88), "sky_power": SKY_POWER})
-	var timber := Mats._shader_mat(CERAMIC, {
-		"base_albedo": Mats.tex("weathered_brown_planks", "diff"), "base_normal": Mats.tex("weathered_brown_planks", "nor_gl"),
-		"skin_albedo": Mats.tex("weathered_brown_planks", "diff"), "skin_normal": Mats.tex("weathered_brown_planks", "nor_gl"),
-		"timber": true, "tint": Color(0.95, 0.88, 0.78), "sky_power": SKY_POWER})
-	var metal := Mats._shader_mat(SERVICES, {
-		"rust_albedo": Mats.tex("rusty_metal_sheet", "diff"), "rust_normal": Mats.tex("rusty_metal_sheet", "nor_gl")})
-	var mats := {"plaster": plaster, "timber": timber, "metal": metal}
-	for mi in Hero.place(b, "corridor", "ceiling", mats, &"corridor", [&"ceiling"]):
+		"tint": Color(0.74, 0.745, 0.70), "skin_tint": Color(0.92, 0.915, 0.84), "sky_power": SKY_POWER}
+	p.merge(more, true)
+	return Mats._shader_mat(LID, p)
+
+
+## By the names they have in Blender.
+static func materials() -> Dictionary:
+	return {
+		"plaster": _plaster(),
+		"timber": Mats._shader_mat(LID, {
+			"base_albedo": Mats.tex("weathered_brown_planks", "diff"), "base_normal": Mats.tex("weathered_brown_planks", "nor_gl"),
+			"skin_albedo": Mats.tex("weathered_brown_planks", "diff"), "skin_normal": Mats.tex("weathered_brown_planks", "nor_gl"),
+			"timber": true, "tint": Color(0.88, 0.86, 0.80), "sky_power": SKY_POWER}),
+		"metal": Mats._shader_mat(SERVICES, {
+			"rust_albedo": Mats.tex("rusty_metal_sheet", "diff"), "rust_normal": Mats.tex("rusty_metal_sheet", "nor_gl")}),
+	}
+
+
+## Things modelled twice, "_near" and "_far", take turns.
+static func _by_distance(made: Array[MeshInstance3D]) -> void:
+	for mi in made:
 		if String(mi.name).ends_with("_near"):
 			mi.visibility_range_end = NEAR
 			mi.visibility_range_end_margin = 0.4
-		else:
+		elif String(mi.name).ends_with("_far"):
 			mi.visibility_range_begin = NEAR
 			mi.visibility_range_begin_margin = 0.4
-	Hero.place(b, "corridor", "services", mats)
-	_outdoors(b)
+
+
+## The flat boxes stay for collisions, sound and the light bake, but without a bake
+## they are also what is drawn, and a flat ceiling would show through every crack.
+static func _clear_flat(b: Building) -> void:
+	for s: Dictionary in b.shell:
+		var lo: Vector3 = s.a
+		var hi: Vector3 = s.b
+		var mi := s.mesh as MeshInstance3D
+		var in_corridor := lo.x > -0.2 and hi.x < 16.2 and lo.z >= 4.4 and hi.z <= 8.2
+		if in_corridor and is_equal_approx(lo.y, 2.7):
+			mi.mesh = null            # a beam: ours covers all of it
+		elif in_corridor and lo.y > 2.95 and hi.y < 3.3:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var half := (hi - lo) * 0.5
+			for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(c.x * half.x, half.y, c.y * half.z))
+			mi.mesh = st.commit()     # only its top, the floor upstairs
 
 
 ## The boarded window at the far end stays on the light bake's list, since that is
@@ -57,7 +97,6 @@ static func _forget_far_window(b: Building) -> void:
 	for n: Node in (b._zones[&"far_window"] as Node3D).get_children():
 		if not n is Light3D:
 			n.free()
-	b._zone = &"corridor"
 
 
 static func _card(b: Building, mat: Material, size: Vector2, xf: Transform3D) -> void:
@@ -71,15 +110,15 @@ static func _card(b: Building, mat: Material, size: Vector2, xf: Transform3D) ->
 	b._put(mi)
 
 
-## The sky over the second hole and the dust it lights; the mist beyond the doorway.
+## The skyline over the broken roof, the dust its light falls through, and the dark
+## beyond the doorway.
 static func _outdoors(b: Building) -> void:
-	b._zone = &"corridor"
 	var down := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 	var back := Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
-	_card(b, Mats._shader_mat(HAZE, {"sky": true, "mist": Color(0.86, 0.95, 0.96), "power": 1.5}), SKY_SIZE, Transform3D(down, SKY_AT))
-	_card(b, Mats._shader_mat(HAZE, {"middle": DOOR_AT.z}), DOOR_SIZE, Transform3D(back, DOOR_AT))
-	# One sheet of lit dust under the hole, one spilling in through the doorway.
-	var dust := {"slats": 0.0, "strength": 0.10, "color": Color(0.62, 0.74, 0.76)}
-	_card(b, Mats._shader_mat(Mats.SHAFT, dust), Vector2(1.5, 2.0), Transform3D(back, Vector3(6.99, 2.02, 6.62)))
-	dust = {"slats": 0.0, "strength": 0.07, "color": Color(0.45, 0.58, 0.64)}
-	_card(b, Mats._shader_mat(Mats.SHAFT, dust), Vector2(2.1, 2.6), Transform3D(back, Vector3(15.3, 1.25, 6.75)))
+	var roof := Building.COLLAPSE_ROOF
+	b._zone = &"upper"
+	_card(b, Mats._shader_mat(SKYLINE, {}), roof.size + Vector2(0.5, 0.5), Transform3D(down, Vector3(roof.get_center().x, Building.TOP + 0.24, roof.get_center().y)))
+	b._zone = &"corridor"
+	_card(b, Mats._shader_mat(HAZE, {}), DOOR_SIZE, Transform3D(back, DOOR_AT))
+	var hole := Building.COLLAPSE.get_center()
+	_card(b, Mats._shader_mat(Mats.SHAFT, {"slats": 0.0, "strength": 0.085, "color": Color(0.70, 0.80, 0.82)}), Vector2(1.5, 3.1), Transform3D(back, Vector3(hole.x, 1.55, hole.y)))
