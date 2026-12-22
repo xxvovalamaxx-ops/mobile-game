@@ -107,6 +107,17 @@ func _ready() -> void:
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
 	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
 
+	# The corridor's ceiling, from a ladder and from the floor.
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
+	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
+	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)
+	await ladder_view("x_ceiling_lamp", Vector3(6.75, 2.05, 6.75), -PI * 0.5 + 0.45, 0.35)
+	await ladder_view("x_ceiling_pipe", Vector3(4.55, 2.30, 7.05), -PI * 0.5 - 0.75, 0.25)
+	await ladder_view("x_ceiling_door", Vector3(12.9, 1.65, 6.3), -PI * 0.5, -0.05)
+	await ladder_view("x_ceiling_roof", Vector3(6.4, 4.9, 6.3), -PI * 0.5, 0.45)
+
 	for id: StringName in [&"flat_front", &"flat_living", &"flat_bed"]:
 		Game.building.doors[id].value = 1.5
 		Game.building.doors[id]._apply()
@@ -283,6 +294,15 @@ func view(shot: String, pos: Vector3, yaw: float, pitch: float, torch: bool, ins
 	player._rig_basis = player.cam.global_basis
 	main._inside_mix = inside
 	await snap(shot)
+
+
+## With the eye at an exact place in the air, torch on.
+func ladder_view(shot: String, eye: Vector3, yaw: float, pitch: float) -> void:
+	if not wants(shot):
+		return
+	player.set_physics_process(false)
+	await view(shot, eye - Vector3(0.0, player._eye, 0.0), yaw, pitch, true, 1.0)
+	player.set_physics_process(true)
 
 
 ## Down by the floor with the torch on, two rings already spreading in front.
