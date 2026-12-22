@@ -2,8 +2,8 @@
 
 blender -b --factory-startup -P tools/models/ward_nest.py -- assets/models/own/ward/nest.glb [--look=nest] [--out=folder]
 A woven shelter in the corner, open towards the room, origin on the floor (DressWard.NEST says where). Under it, laid out
-the way a bed is laid out: a mattress, a pillow end, a cover pushed under at the sides. What lives here sheds: the frills
-and threads that grow on it have rooted in the branches it leans on. Bearings: 0 = east, 90 degrees = south.
+the way a bed is laid out: a mattress, a pillow end, a cover pushed under at the sides. What it has heaped round it,
+and what has grown through that, is ward_heap.py's. Bearings: 0 = east, 90 degrees = south.
 """
 import math
 import os
@@ -14,6 +14,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bedding import mattress, slab
+from nest_shape import AXIS, MOUTH, OPEN, TALL, UPW, WIDE, abed, corner, cross, dome, lining, lip, rim
 from meshkit import Part, curve, drape, export, fbm, grid, lerp, preview, smooth, start, unit
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
@@ -21,32 +22,9 @@ LOOK = next((a[7:].split(",") for a in ARGS if a.startswith("--look=")), [])
 OUT = next((a[6:] for a in ARGS if a.startswith("--out=")), "")
 start()
 random.seed(1047)
-X, UPW, Z = np.eye(3)
-OPEN = math.radians(50)                                          # which way its mouth faces
-MOUTH = np.array([math.cos(OPEN), 0.0, math.sin(OPEN)])
-AXIS = np.array([math.cos(OPEN - math.pi / 2), 0.0, math.sin(OPEN - math.pi / 2)])   # from foot to foot, right as you face it
-WIDE, TALL, DEEP = 1.08, 1.13, 1.1
 
 nest = Part("nest")            # boughs, cloth, what throws a shadow
 fine = Part("nest_fine")       # twigs, threads, flex
-growth = Part("nest_growth")   # what has come off it and taken root
-
-
-def dome(tau, f, k=1.0, foot=0.0):
-    """On the hood: tau runs over the arch from the right foot (0) to the left (pi),
-    f tilts the arch from the floor behind (0) up to the lip over the mouth."""
-    c, s = math.cos(f), math.sin(f)
-    out = 1.0 / math.sqrt((c / DEEP) ** 2 + (s / TALL) ** 2)
-    ring = -MOUTH * c + UPW * s
-    p = AXIS * (math.cos(tau) * WIDE * k) + ring * (max(math.sin(tau), 0.0) ** 0.85 * out * k)
-    p = p + MOUTH * foot * (1.0 - math.sin(tau)) ** 2
-    p = p + unit(p + 1e-6) * 0.045 * fbm(p[0], p[1], p[2], 1.6)
-    p[1] = max(p[1], 0.008)
-    return p
-
-
-def lip(tau):
-    return math.radians(99 + 8.0 * fbm(math.cos(tau), math.sin(tau), 2.0, 1.8))
 
 
 def shaky(path, amount, seed, low=0.007):
@@ -59,21 +37,17 @@ def shaky(path, amount, seed, low=0.007):
     return out
 
 
-def corner(p):      # it fills its corner: nothing may poke through the two walls behind it
-    p[0], p[2] = max(p[0], -1.185 + 0.02 * p[1]), max(p[2], -1.285 + 0.02 * p[1])
-    return p
-
-
 def stick(path, r0, r1, mat="bark", g=0.0, amount=0.05, seed=0.0, ends=("snap", "taper")):
     path = [corner(p) for p in shaky(path, amount, seed, r0 * 0.7)]
     big = r0 > 0.0095
     part = nest if big else fine
     part.tone = min(max(random.gauss(0.5, 0.2), 0.05), 0.95)      # they came from different trees, in different years
     if r0 > 0.0055:
-        part.limb(path, r0, r1, 9 if r0 > 0.02 else (6 if big else 4), mat, g, ends, "heart", 1.0, 0.7)
+        part.limb(path, r0, r1, 8 if r0 > 0.02 else (5 if big else 3), mat, g, ends, "heart", 1.0, 0.7)
     else:
+        path = path[::2] + ([path[-1]] if len(path) % 2 == 0 else [])
         n = len(path) - 1
-        part.tube(path, [lerp(r0, r1, (i / n) ** 0.8) for i in range(n + 1)], 4, mat, g)
+        part.tube(path, [lerp(r0, r1, (i / n) ** 0.8) for i in range(n + 1)], 3, mat, g)
     part.tone = 0.5
 
 
@@ -89,7 +63,7 @@ for i in range(58):
     if i <= 8:
         f = math.radians((101, 96, 84, 66, 48, 100, 30, 75, 92)[i])
     ph, foot, k = random.random() * 9.0, random.uniform(-0.32, 0.3), random.uniform(0.95, 1.06)
-    n = max(int(abs(t1 - t0) * 8), 6)
+    n = max(int(abs(t1 - t0) * 6), 5)
     stick([dome(lerp(t0, t1, j / n), f + 0.08 * math.sin(j * 0.55 + ph), k + 0.035 * math.sin(lerp(t0, t1, j / n) * 9.0 + ph), foot) for j in range(n + 1)],
           thick, thick * 0.4, "bark", random.uniform(0.0, 0.5), 0.05, ph)
 # The other way: up the back and out over the lip.
@@ -99,7 +73,7 @@ for i in range(74):
     f0 = math.radians(random.uniform(0, 45) * random.random())
     ph, k, lean = random.random() * 9.0, random.uniform(0.96, 1.07), random.uniform(-0.35, 0.35)
     thick = random.uniform(0.006, 0.0165)
-    stick([dome(min(max(tau + lean * (j / 9 - 0.5), 0.02), 3.12), lerp(f0, f1, j / 9), k + 0.035 * math.sin(j * 1.2 + ph)) for j in range(10)],
+    stick([dome(min(max(tau + lean * (j / 7 - 0.5), 0.02), 3.12), lerp(f0, f1, j / 7), k + 0.035 * math.sin(j * 1.5 + ph)) for j in range(8)],
           thick, thick * 0.4, "bark", random.uniform(0.0, 0.5), 0.05, ph, ("snap", random.choice(("snap", "taper"))))
 # Sticks stood against it outside, thick at both feet: they give it its shaggy edge.
 for i in range(66):
@@ -113,7 +87,7 @@ for i in range(66):
     bow = unit(np.cross(d, UPW)) * random.uniform(-0.09, 0.09) + side * random.uniform(0.0, 0.08)
     r = random.uniform(0.0045, 0.0125)
     stick([foot + (end - foot) * (j / 7) + bow * math.sin(j / 7 * math.pi) for j in range(8)], r, r * 0.45, "bark", random.uniform(0.0, 0.4), 0.05, i, ("snap", random.choice(("snap", "taper", "taper"))))
-for i in range(230):      # twigs, wherever there was a gap
+for i in range(170):      # twigs, wherever there was a gap
     tau, f = random.uniform(0.05, 3.09), math.radians(random.uniform(8, 104))
     p = dome(tau, f, random.uniform(0.94, 1.05))
     n = unit(p)
@@ -150,55 +124,19 @@ for i in range(60):      # ends that stick through to the inside
 fine.tone = 0.5
 
 
-def rim(a):
-    """Half-ellipse in front of the mouth: radius and height at bearing a."""
-    d = a - OPEN
-    return 1.0 / math.sqrt((math.sin(d) / WIDE) ** 2 + (math.cos(d) / 0.98) ** 2), 0.1 + 0.19 * abs(math.sin(d)) ** 2.5
-
-
-def cross(a, psi, k=1.0):
-    r, h = rim(a)
-    p = np.array([math.cos(a), 0.0, math.sin(a)]) * (r + 0.15 * k * math.cos(psi))
-    p[1] = max(h * 0.5 + h * 0.52 * k * math.sin(psi), 0.006)
-    return p
-
-
 for i in range(40):
     a0 = OPEN + random.uniform(-1.75, 1.75)
     span = random.uniform(0.6, 1.9) * (1 if a0 < OPEN else -1)
     r0 = random.uniform(0.006, 0.019) if i > 5 else random.uniform(0.026, 0.04)
     psi, turns, k = random.uniform(-0.6, 3.6), random.uniform(0.6, 2.4) * random.choice((-1, 1)), random.uniform(0.75, 1.12)
-    n = max(int(abs(span) * 10), 6)
+    n = max(int(abs(span) * 7), 5)
     stick([cross(a0 + span * j / n, psi + turns * span * j / n, k) for j in range(n + 1)], r0, r0 * 0.4, "bark", 0.2 + 0.5 * random.random(), 0.04, i, ("snap", random.choice(("snap", "taper"))))
 
 
-def bowl(x, z):
-    """The floor of it: leaves trodden flat where the bed stands, banked up behind."""
-    a = math.atan2(z, x)
-    d = (a - OPEN + math.pi) % math.tau - math.pi
-    r = math.hypot(x, z)
-    edge, h = rim(OPEN + min(max(d, -1.57), 1.57))
-    u = r / edge
-    top = h * 0.8 * smooth(0.6, 0.98, u) * (1.0 - smooth(1.0, 1.2, u)) if abs(d) < 1.75 else 0.24 * smooth(0.5, 0.95, u)
-    along, deep = x * AXIS[0] + z * AXIS[2], x * MOUTH[0] + z * MOUTH[2] - 0.02
-    bed = smooth(0.8, 0.64, abs(along)) * smooth(0.46, 0.3, abs(deep))
-    return max((0.05 * (1.0 - smooth(1.0, 1.2, u)) + top + 0.045 * fbm(x, 0.0, z, 4.5) + 0.02 * fbm(x, 4.0, z, 12.0)) * (1.0 - bed) + 0.03 * bed, 0.0)
-
-
-def lining(s, t):
-    a, r = s * math.tau, t * 1.26
-    x, z = r * math.cos(a), r * math.sin(a)
-    return corner(np.array((x, bowl(x, z) if t < 0.999 else -0.01, z))), (x, z), 0.45 + 0.5 * fbm(x, 5.0, z, 2.2), 0.0
-
-
-nest.sheet(60, 22, lining, "lining")
+nest.sheet(44, 16, lining, "lining")
 
 
 # ---------------------------------------------------------------- the bed in it
-def abed(x, y, z):
-    return AXIS * x + MOUTH * (z + 0.02) + UPW * y
-
-
 def cot(p, n):
     """Taken from a cot, and slept on by something four times too big for one."""
     z, y, x = p[0], p[1], p[2]
@@ -330,17 +268,17 @@ for tau, f in ((0.9, 97), (1.75, 98), (2.35, 90), (0.5, 75)):      # springs
     n = unit(p)
     side = unit(np.cross(n, UPW))
     up = np.cross(side, n)
-    fine.tube([p + n * (k / 40 * 0.1 - 0.02) + (side * math.cos(k / 40 * 4.2 * math.tau) + up * math.sin(k / 40 * 4.2 * math.tau)) * 0.028 * (0.75 + abs(k / 40 - 0.5)) for k in range(41)], 0.0022, 4, "iron", 0.6)
+    fine.tube([p + n * (k / 28 * 0.1 - 0.02) + (side * math.cos(k / 28 * 3.6 * math.tau) + up * math.sin(k / 28 * 3.6 * math.tau)) * 0.028 * (0.75 + abs(k / 28 - 0.5)) for k in range(29)], 0.0022, 3, "iron", 0.6)
 for i in range(5):      # flex, wound along the lip: this is what holds it together
     t0, span, ph = random.uniform(0.2, 1.4), random.uniform(1.0, 1.7), random.random() * 6.0
     pts = []
-    for j in range(int(span * 44)):
-        tau = t0 + j / 44
+    for j in range(int(span * 30)):
+        tau = t0 + j / 30
         c = dome(tau, lip(tau) - 0.03, 1.0)
         n, al = unit(c), unit(dome(tau + 0.05, lip(tau), 1.0) - c)
-        w = ph + j * 0.62
+        w = ph + j * 0.9
         pts.append(c + (n * math.cos(w) + np.cross(n, al) * math.sin(w)) * (0.05 + 0.012 * math.sin(j * 0.3)))
-    fine.tube(pts, random.uniform(0.0035, 0.0055), 5, "cable")
+    fine.tube(pts, random.uniform(0.0035, 0.0055), 4, "cable")
 for tau, ln in ((0.35, 0.55), (2.7, 0.6)):      # and its ends, stripped to the copper
     p = dome(tau, lip(tau), 1.05)
     path = shaky([p + MOUTH * 0.12 * math.sin(j * 0.5) - UPW * j * ln / 12 for j in range(13)], 0.06, tau)
@@ -364,82 +302,20 @@ for i in range(8):      # strips of cloth, knotted round and left to hang; one o
     fine.sheet(3, 12, tail, mat)
 
 
-# ---------------------------------------------------------------- what grows on it has taken root here
-def frill(at, out, up, size, seed, dry):
-    """One bracket: a wavy fan with thickness, folds that deepen to the rim. uv = (round it, out along it)."""
-    side = unit(np.cross(up, out))
-    up = np.cross(out, side)
-    nu, nt, reach = 15, 4, random.uniform(1.15, 1.5)
-    lobes = random.randint(3, 5)
-    def pt(s, t, under):
-        a = (s - 0.5) * 2.0 * reach
-        wave = math.sin(a * lobes + seed)
-        r = size * (0.86 + 0.13 * wave * t + 0.12 * fbm(a * 1.2, seed, 0.0, 1.0)) * (0.14 + 0.86 * t)
-        lift = size * (0.3 * t ** 1.6 + 0.17 * t * t * math.sin(a * lobes * 2.0 + seed * 1.7) + 0.08 * t * fbm(a * 3.0, t, seed, 1.0) - 0.22 * dry * t ** 3)
-        thick = size * lerp(0.17, 0.035, t ** 0.7) + 0.0012
-        gill = 0.0014 * abs(math.sin(a * 26.0)) * smooth(0.05, 0.3, t) if under else 0.0
-        rim = 0.45 if t > 0.99 else 1.0
-        return at + (out * math.cos(a) + side * math.sin(a)) * r + up * (lift - (thick * rim + gill if under else thick * (1 - rim)))
-    for under in (False, True):
-        growth.sheet(nu, nt, lambda s, t: (pt(1.0 - s if under else s, t, under), (s * reach * 0.6 + seed, 0.02 + 0.96 * t), 0.3 * dry, 0.0), "frill")
-    growth.thin.clear()
-    for k in range(nu):      # close the rim
-        a, b, c, d = pt(k / nu, 1.0, False), pt((k + 1) / nu, 1.0, False), pt((k + 1) / nu, 1.0, True), pt(k / nu, 1.0, True)
-        growth.add([a, d, c, b], [[0, 1, 2, 3]], [[(seed, 0.98), (seed, 0.99), (seed + 0.03, 0.99), (seed + 0.03, 0.98)]], "frill")
-
-
-def cluster(at, out, up, count, big, spread=0.03):
-    """Stacked like roof tiles, biggest in the middle."""
-    side = unit(np.cross(up, out))
-    for k in range(count):
-        u = k / max(count - 1, 1)
-        growth.tone = random.uniform(0.35, 0.65)
-        o = unit(out + side * random.uniform(-0.55, 0.55) + up * random.uniform(-0.1, 0.25))
-        frill(at + up * (u - 0.5) * count * spread * 0.8 + side * random.uniform(-1.0, 1.0) * spread, o, unit(up + out * random.uniform(-0.3, 0.1)),
-              big * (0.45 + 0.65 * math.sin(math.pi * (0.15 + 0.7 * u))) * random.uniform(0.8, 1.15), random.random() * 9.0, random.uniform(0.2, 1.0))
-    growth.tone = 0.5
-
-
-def tendril(p, d, ln, r, curl):
-    path, n = [np.array(p, float)], 14
-    d = unit(np.array(d, float))
-    turn = unit(np.cross(d, [random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-1, 1)]))
-    for k in range(n):
-        w = curl * (k / n) ** 1.6
-        d = unit(d + np.cross(turn, d) * w * 0.28 + np.array([random.gauss(0, 0.05) for _ in range(3)]))
-        path.append(corner(np.maximum(path[-1] + d * ln / n, [-9, 0.004, -9])))
-    growth.tone = random.uniform(0.35, 0.7)
-    growth.tube(path, [r * (1.0 - 0.8 * (k / n) ** 1.3) * (1.0 + 0.12 * math.sin(k * 1.9)) for k in range(n + 1)], 5, "tendril", 0.2)
-    growth.tone = 0.5
-
-
-for tau, f, count, big in ((0.42, 88, 6, 0.075), (0.62, 74, 4, 0.05), (0.3, 60, 5, 0.06), (2.62, 90, 5, 0.06), (2.8, 70, 3, 0.045), (1.72, 99, 3, 0.04), (2.05, 97, 2, 0.032)):
-    p = dome(tau, math.radians(f), 1.03)
-    out = unit(MOUTH * 0.8 + unit(p) * 0.6 + AXIS * random.uniform(-0.3, 0.3))
-    cluster(p, unit(out - UPW * out[1] * 0.7), UPW, count, big)
-    for _ in range(2):
-        tendril(p + out * 0.02, out + UPW * random.uniform(-0.6, 0.5) + AXIS * random.uniform(-0.6, 0.6), random.uniform(0.09, 0.24), random.uniform(0.003, 0.0062), random.uniform(0.6, 1.6) * random.choice((-1, 1)))
-cluster(abed(0.7, 0.07, -0.18), unit(AXIS + MOUTH * 0.3), UPW, 4, 0.05, 0.02)      # by the pillow, where its head goes
-cluster(abed(0.5, 0.06, 0.345), MOUTH, UPW, 3, 0.036, 0.016)
-for _ in range(12):      # threads of it between the sticks and out over the leaves
-    a = OPEN + random.uniform(-1.6, 1.6)
-    p = cross(a, random.uniform(0.6, 1.6), 1.05)
-    tendril(p, np.array((math.cos(a + 2.0), 0.0, math.sin(a + 2.0))) + UPW * 0.05, random.uniform(0.2, 0.5), random.uniform(0.0016, 0.0032), random.uniform(-0.5, 0.5))
-for _ in range(46):      # and spun across the mouth, fine as spit
-    tau = random.uniform(0.15, 0.85) if random.random() < 0.55 else random.uniform(2.35, 3.0)
-    a = dome(tau, lip(tau) - random.uniform(0.0, 0.5), 0.98)
-    b = dome(tau + random.uniform(-0.22, 0.22), lip(tau) - random.uniform(0.0, 0.7), random.uniform(0.86, 1.0))
-    sag = np.linalg.norm(b - a) * random.uniform(0.05, 0.3)
-    growth.tube([a + (b - a) * t - UPW * sag * 4 * t * (1 - t) for t in (0, 0.25, 0.5, 0.75, 1)], 0.00055, 3, "silk", 0.0, caps=False)
-
+# What throws its shadow: nobody counts twigs in a shadow.
+dim = Part("nest_shadow")
+dim.sheet(16, 6, lambda s, t: skin(s, t, 0.99), "thatch")
+dim.sheet(20, 4, lambda s, t: (cross(OPEN + (s - 0.5) * 3.6, t * math.pi, 0.95), (s, t), 0, 0), "thatch")
+for i in range(9):
+    f, j0 = math.radians(60 + i * 5), 0.12 + 0.05 * (i % 3)
+    dim.tube([dome(lerp(j0, math.pi - j0, k / 9), f, 1.04) for k in range(10)], 0.016, 3, "thatch", caps=False)
 nest.shade(0.55, 22, 0.0, beside=fine)
 fine.shade(0.4, 12, 0.0, beside=nest)
-growth.shade(0.12, 18, None, beside=nest)
-for part in (nest, fine, growth):
-    part.object()
+for part, keep in ((nest, 0.62), (fine, 1.0), (dim, 1.0)):
+    part.object(keep)
 if OUT:
     import bpy
-    whole = [bpy.data.objects[n] for n in ("nest", "nest_fine", "nest_growth")]
+    whole = [bpy.data.objects[n] for n in ("nest", "nest_fine")]
     bpy.ops.object.select_all(action="DESELECT")
     for ob in whole:
         ob.select_set(True)

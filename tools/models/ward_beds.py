@@ -52,7 +52,7 @@ if wanted("bed_sunk"):
     rail = slab((0.9, 0.03, 0.04), (0, 0.8, 1.0), (4, 1, 1))
     lay_down(a, 28, 22, 1.02, 0.78, (0.12, 0.74, 0.56), [bed, slab((3.0, 0.1, 3.0), (0, -0.05, 0), (4, 1, 4))], "linen", 60, bend=0.25, wear=0.32, turn=0.35, wild=0.5)
     pillow_at(a, (0.08, SPRINGS + 0.09, -0.72), 0.9, 0.35, "ticking")
-    a.shade(0.22, 22).object()
+    a.shade(0.22, 22).object(0.6)
 
 # ================================================================ the second: pulled off in a hurry, and left
 if wanted("bed_slid"):
@@ -80,7 +80,7 @@ if wanted("bed_slid"):
     ground = slab((3.4, 0.1, 3.2), (0.6, -0.05, 0), (4, 1, 4))
     lay_down(a, 34, 34, 1.25, 1.3, (0.34, 0.86, 0.2), [solid, ground], "linen", 75, bend=0.2, wear=0.28, turn=-0.4, wild=0.3, itself=True)
     pillow_at(a, (0.86, 0.0, -0.62), 1.2, 1.0)
-    a.shade(0.25, 22).object()
+    a.shade(0.25, 22).object(0.7)
 
 # ================================================================ the third: made. It has been made every day.
 if wanted("bed_made"):
@@ -107,7 +107,7 @@ if wanted("bed_made"):
     c = np.array((0.02, top + 0.0755, 0.425))      # paper, on a loop of thread
     a.box((0.055, 0.0009, 0.018), (c, unit(np.array((1, 0, 0.12))), Y, unit(np.array((-0.12, 0, 1)))), "paper", 0.2)
     a.tube(curve([c + X * 0.028, c + X * 0.05 + Z * 0.018, c + X * 0.03 + Z * 0.036, c - X * 0.02 + Z * 0.034, c - X * 0.046 + Z * 0.012, c - X * 0.028], 18), 0.0008, 4, "thread", 0.2)
-    a.shade(0.22, 22).object()
+    a.shade(0.22, 22).object(0.6)
 
 if wanted("pillow_small"):      # the one in the nest: taken off a cot
     a = Part("pillow_small")

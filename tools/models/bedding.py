@@ -95,7 +95,36 @@ def stuffing(part, move, tear, count):
     part.tone = 0.5
 
 
-def lay_down(part, nu, nv, w, l, at, solids, mat, frames=55, pins=(), bend=0.4, hem=0.0035, wear=0.15, mass=0.25, turn=0.0, wild=0.0, itself=False, stripe=None, held=None, swing=0.0):
+def edges(faces):
+    """The open edges of a sheet, as runs of points."""
+    used = {}
+    for f in faces:
+        for a, z in zip(f, f[1:] + f[:1]):
+            used[(min(a, z), max(a, z))] = used.get((min(a, z), max(a, z)), 0) + 1
+    links = {}
+    for (a, z), c in used.items():
+        if c == 1:
+            links.setdefault(a, []).append(z)
+            links.setdefault(z, []).append(a)
+    seen, runs = set(), []
+    for first in links:
+        if first in seen:
+            continue
+        run, k = [first], first
+        seen.add(first)
+        while True:
+            onward = [q for q in links[k] if q not in seen]
+            if not onward:
+                break
+            k = onward[0]
+            seen.add(k)
+            run.append(k)
+        if len(run) > 3:
+            runs.append(run + ([first] if first in links[k] else []))
+    return runs
+
+
+def lay_down(part, nu, nv, w, l, at, solids, mat, frames=55, pins=(), bend=0.4, hem=0.0035, wear=0.15, mass=0.25, turn=0.0, wild=0.0, itself=False, stripe=None, held=None, swing=0.0, grow=0.0, cut=None):
     """A cloth w by l let go above `solids`, then hemmed and worn."""
     pts = []
     cs, sn = math.cos(turn), math.sin(turn)
@@ -106,25 +135,32 @@ def lay_down(part, nu, nv, w, l, at, solids, mat, frames=55, pins=(), bend=0.4, 
             p = np.array((at[0] + x * cs + z * sn, at[1] + y, at[2] - x * sn + z * cs))
             pts.append(held(i / nu, j / nv, p) if held else p)
     faces = grid(nu, nv)
-    rest = drape(pts, faces, solids, pins, frames, mass, 14.0, bend, 0.004, itself)
     uv = [((i / nu) * w, (j / nv) * l) for j in range(nv + 1) for i in range(nu + 1)]
+    if cut:      # a garment: only the quads inside its outline (metres from the middle)
+        faces = [f for f in faces if cut(sum(uv[k][0] for k in f) / 4 - w / 2, sum(uv[k][1] for k in f) / 4 - l / 2)]
+        used = sorted({k for f in faces for k in f})
+        new = {k: n for n, k in enumerate(used)}
+        faces, pts, uv = [[new[k] for k in f] for f in faces], [pts[k] for k in used], [uv[k] for k in used]
+    rest = drape(pts, faces, solids, pins, frames, mass, 14.0, bend, 0.004, itself, None, grow)
     g = []
-    for j in range(nv + 1):
-        for i in range(nu + 1):
-            e = min(i / nu * w, (1 - i / nu) * w, j / nv * l, (1 - j / nv) * l)
-            g.append(wear + 0.45 * smooth(0.05, 0.0, e) + 0.35 * max(0.0, fbm(i / nu * w, j / nv * l, wear * 9.0, 3.0)))
+    for u, v in uv:
+        e = min(u, w - u, v, l - v) if not cut else 1.0
+        g.append(wear + 0.45 * smooth(0.05, 0.0, e) + 0.35 * max(0.0, fbm(u, v, wear * 9.0, 3.0)))
     first = len(part.v)
     part.thin.update(range(first, first + len(rest)))
     part.add(rest, faces, [[uv[k] for k in f] for f in faces], mat, g, 0.0)
-    if hem:      # an edge turned over twice has a body of its own
+    if cut and hem:
+        for run in edges(faces):
+            part.tube([rest[k] for k in run], hem, 3, stripe or mat, 0.4, caps=False)
+    elif hem:      # an edge turned over twice has a body of its own
         row = [j * 0 + i for i in range(nu + 1)] + [j * (nu + 1) + nu for j in range(1, nv + 1)] + [nv * (nu + 1) + i for i in range(nu - 1, -1, -1)] + [j * (nu + 1) for j in range(nv - 1, -1, -1)]
-        part.tube([rest[k] for k in row], hem, 5, stripe or mat, 0.5, caps=False)
+        part.tube([rest[k] for k in row], hem, 5 if itself is False else 3, stripe or mat, 0.5, caps=False)
     return rest
 
 
-def pillow_at(part, centre, plump, yaw, mat="linen", sink=None):
+def pillow_at(part, centre, plump, yaw, mat="linen", sink=None, n=18):
     """Two squares sewn at the edge and filled; the corners pucker by themselves."""
-    n, w, l = 18, 0.56, 0.36
+    w, l = 0.56, 0.36
     top = [(i / n - 0.5, j / n - 0.5) for j in range(n + 1) for i in range(n + 1)]
     rim = lambda i, j: i in (0, n) or j in (0, n)
     verts, index = [], {}

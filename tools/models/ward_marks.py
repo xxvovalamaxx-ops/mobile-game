@@ -103,34 +103,52 @@ def runs(alpha, count, longest):
     return out
 
 
-mud = np.stack([0.085 + 0.05 * cloud(N, N, 12), 0.066 + 0.035 * cloud(N, N, 12), 0.044 + 0.02 * cloud(N, N, 12)], -1)
-cells = [runs(hand(1.0, 1.0, 1.0), 5, 0.14), runs(hand(1.42, 0.8, 1.15), 6, 0.16)]
-# The dragged one: four fingers and a heel, pulled down until the mud ran out.
-base = hand(1.42, 0.8, 0.9)
-drag = np.zeros((N, N))
-shifted = np.roll(base, -int(0.1 * N), 0)
-shifted[-int(0.1 * N):] = 0
-cur = shifted.copy()
-for y in range(1, N):
-    cur[y] = np.maximum(shifted[y], cur[y - 1] * 0.9945)
-cells.append(np.maximum(shifted, cur * (0.35 + 0.65 * step(0.35, 0.7, cloud(N, 1, 4, 1) * 0 + np.tile(cloud(1, N, 60, 2), (N, 1)))) * step(1.0, 0.8, yy)))
-# Scratches: four nails, pale plaster where they went in and dirt along the edge.
-cut, dirt = np.zeros((N, N)), np.zeros((N, N))
-for i in range(5):
-    x0, bend, y0, y1 = 0.24 + i * 0.105, rng.uniform(0.1, 0.16), 0.08 + 0.035 * abs(i - 1.6), 0.93 - 0.05 * abs(i - 2)
-    path = x0 + 0.17 * (1.0 - yy) ** 1.6 + bend * 0.1 * np.sin(yy * 5) + 0.004 * (cloud(N, N, 30, 2) - 0.5)
-    w = 0.0075 * step(y0, y0 + 0.18, yy) * step(y1, y1 - 0.4, yy) + 0.0008
-    on = step(y0 - 0.01, y0 + 0.02, yy) * step(y1, y1 - 0.02, yy)
-    d = np.abs(xx - path)
-    cut = np.maximum(cut, step(w, w * 0.4, d) * on)
-    dirt = np.maximum(dirt, step(w * 2.6 + 0.002, w, d) * on * (0.4 + 0.6 * cloud(N, N, 50, 2)))
-sheet = np.zeros((N * 2, N * 2, 4))
+mud = np.stack([0.150 + 0.07 * cloud(N, N, 12), 0.104 + 0.045 * cloud(N, N, 12), 0.066 + 0.03 * cloud(N, N, 12)], -1)
+
+
+def touched(a, share, smear, turn):
+    """No two alike: part of the hand never met the wall, and it slid a little as it left."""
+    a = a * step(share - 0.12, share + 0.12, cloud(N, N, 4, 3) * 0.8 + cloud(N, N, 30, 3) * 0.2 + 0.22)
+    out = a.copy()
+    if smear:
+        dx, dy = math.sin(turn), math.cos(turn)
+        for k in range(1, 26):
+            f = k / 26 * smear * N
+            out = np.maximum(out, np.roll(np.roll(a, int(dy * f), 0), int(dx * f), 1) * (0.62 - 0.55 * k / 26) * (0.5 + 0.5 * cloud(N, N, 60, 2)))
+    return np.clip(out, 0, 1)
+
+
+cells = []
+for share, smear, turn, drops, amount in ((0.12, 0.0, 0, 5, 1.0), (0.38, 0.05, 0.3, 3, 0.85), (0.22, 0.10, -0.5, 7, 1.0), (0.45, 0.0, 0, 1, 0.6), (0.18, 0.03, 2.8, 4, 0.9), (0.33, 0.14, 0.1, 6, 0.75)):      # a child's
+    cells.append(runs(touched(hand(rng.uniform(0.92, 1.05), rng.uniform(0.95, 1.08), rng.uniform(0.7, 1.25)), share, smear, turn), drops, 0.16) * amount)
+for share, smear, turn, drops, amount in ((0.12, 0.0, 0, 7, 1.0), (0.36, 0.06, 0.2, 5, 0.85), (0.22, 0.15, -0.3, 9, 1.0), (0.46, 0.0, 0, 2, 0.6), (0.2, 0.04, 2.9, 6, 0.95), (0.32, 0.18, 0.15, 8, 0.8)):      # what it became
+    cells.append(runs(touched(hand(rng.uniform(1.3, 1.5), rng.uniform(0.72, 0.86), rng.uniform(0.8, 1.35)), share, smear, turn), drops, 0.2) * amount)
+for ln, far in ((0.9945, 0.9), (0.9915, 0.7)):      # dragged down until the mud ran out
+    base = hand(1.42, 0.8, rng.uniform(0.8, 1.1))
+    shifted = np.roll(base, -int(0.1 * N), 0)
+    shifted[-int(0.1 * N):] = 0
+    cur = shifted.copy()
+    for y in range(1, N):
+        cur[y] = np.maximum(shifted[y], cur[y - 1] * ln)
+    cells.append(np.maximum(shifted, cur * (0.35 + 0.65 * step(0.35, 0.7, np.tile(cloud(N, N, 60, 2)[:1], (N, 1)))) * step(1.0, far - 0.1, yy)))
+sheet = np.zeros((N * 4, N * 4, 4))
 for k, a in enumerate(cells):
-    r, c = divmod(k, 2)
-    tile = np.dstack([mud, np.clip(a, 0, 1)])
-    sheet[r * N:(r + 1) * N, c * N:(c + 1) * N] = tile
-pale = np.array([0.36, 0.33, 0.27])
-sheet[N:, N:] = np.dstack([mud * 0.6 * (1 - cut[..., None]) + pale * cut[..., None], np.clip(np.maximum(cut * 0.95, dirt * 0.8), 0, 1)])
+    r, c = divmod(k, 4)
+    sheet[r * N:(r + 1) * N, c * N:(c + 1) * N] = np.dstack([mud * (0.8 + 0.4 * cloud(N, N, 5, 3))[..., None], np.clip(a * 0.92, 0, 1)])
+# Scratches: nails in an arc, pale plaster where they went in and dirt along the edge.
+pale = np.array([0.40, 0.37, 0.31])
+for k, (count, sweep) in enumerate(((4, 0.34), (3, -0.26))):
+    cut, dirt = np.zeros((N, N)), np.zeros((N, N))
+    for i in range(count):
+        x0, y0, y1 = 0.30 + i * rng.uniform(0.075, 0.105), 0.06 + 0.05 * abs(i - 1.4) + rng.uniform(0, 0.05), 0.94 - 0.09 * abs(i - 1.2) - rng.uniform(0, 0.12)
+        path = x0 + sweep * (1.0 - yy) ** 1.9 + 0.012 * np.sin(yy * rng.uniform(4, 7) + i) + 0.006 * (cloud(N, N, 40, 2) - 0.5)
+        skip = step(0.26, 0.36, cloud(N, N, 9, 2))
+        w = rng.uniform(0.0035, 0.0065) * step(y0, y0 + 0.25, yy) * step(y1, y1 - 0.5, yy) + 0.0008
+        on = step(y0 - 0.01, y0 + 0.02, yy) * step(y1, y1 - 0.02, yy) * skip
+        d = np.abs(xx - path)
+        cut = np.maximum(cut, step(w, w * 0.4, d) * on)
+        dirt = np.maximum(dirt, step(w * 2.2 + 0.002, w, d) * on * (0.3 + 0.5 * cloud(N, N, 50, 2)))
+    sheet[3 * N:, (2 + k) * N:(3 + k) * N] = np.dstack([mud * 0.45 * (1 - cut[..., None]) + pale * cut[..., None], np.clip(np.maximum(cut * 0.95, dirt * 0.75), 0, 1)])
 save_png(os.path.join(OUT, "marks.png"), sheet)
 
 # ---------------------------------------------------------------- the photograph

@@ -23,7 +23,9 @@ uniform float roughness = 0.9;
 uniform float metallic = 0.0;
 uniform float sway = 0.0;
 uniform float stripes = 0.0;          // ticking
-uniform vec4 soak : source_color = vec4(0.1, 0.06, 0.03, 0.0);   // what has dried into it where it is worn; a = how strongly
+uniform vec4 soak = vec4(0.7, 0.5, 0.3, 0.0);   // what has dried into it where it is worn: a dye, not a colour; a = how strongly
+uniform sampler2D crease_tex : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform float crumple = 0.0;          // cloth that was slept on and never ironed
 uniform float glow = 0.0;             // thin flesh: the torch comes a little way through it
 
 varying vec3 wpos;
@@ -47,8 +49,9 @@ void fragment() {
 	float fine = texture(noise_tex, UV * 2.6 + broad * 0.2).r;
 	if (rot > 0.0) {
 		// Cloth goes a thread at a time: the last of them cross the holes.
-		vec2 thread = abs(sin(UV * 420.0));
-		if (fine * 0.55 + n * 0.45 + 0.13 * max(thread.x, thread.y) < rot * COLOR.g - 0.04) {
+		vec2 thread = abs(sin(UV * 1900.0)) * smoothstep(1.2, 0.3, fwidth(UV.x + UV.y) * 1900.0);
+		float eaten = fine * 0.55 + n * 0.45 + 0.05 * (texture(noise_tex, UV * 23.0).r - 0.5);
+		if (eaten + 0.05 * max(thread.x, thread.y) < rot * COLOR.g - 0.04) {
 			discard;
 		}
 	}
@@ -61,20 +64,31 @@ void fragment() {
 	float rough = roughness;
 	float metal = metallic;
 	if (paint.a > 0.0) {
-		float left = smoothstep(0.0, 0.05, fine * 0.55 + n * 0.45 - 0.69 + paint.a * 0.5 - COLOR.g * 0.2);
-		col = mix(col, paint.rgb * (0.72 + 0.5 * fine), left);
+		float chip = texture(noise_tex, UV * 19.0).r;
+		float hold = fine * 0.45 + n * 0.40 + chip * 0.15 - 0.69 + paint.a * 0.5 - COLOR.g * 0.2;
+		float left = smoothstep(0.0, 0.018, hold);
+		vec3 coat = paint.rgb * (0.66 + 0.4 * fine + 0.2 * chip);
+		// What is under it bleeds through long before it lets go, and creeps out from every chip.
+		coat = mix(coat, coat * vec3(0.62, 0.42, 0.27), smoothstep(0.13, 0.0, hold) * 0.75);
+		coat = mix(coat, col * 0.7, smoothstep(0.70, 0.76, chip) * smoothstep(0.30, 0.05, hold));
+		col = mix(col * mix(0.55, 1.0, smoothstep(0.0, -0.05, hold)), coat, left);
 		rough = mix(rough, 0.42, left);
 		metal *= 1.0 - left;
 	}
 	col *= mix(1.0, 0.35 + 1.15 * n, stain);
 	if (soak.a > 0.0) {
-		float wet = COLOR.g + (n - 0.5) * 0.9;
-		float ring = smoothstep(0.2, 0.34, wet) * (1.0 - 0.45 * smoothstep(0.36, 0.5, wet));      // darkest at its tide line
-		col = mix(col, col * soak.rgb * 6.0, ring * soak.a);
+		float wet = COLOR.g * 0.8 + (n - 0.5) * 1.1;
+		// Dried in from the edges inwards, darker along the lines where it stopped.
+		float line = smoothstep(0.035, 0.0, abs(wet - 0.36 + (fine - 0.5) * 0.12)) + 0.7 * smoothstep(0.025, 0.0, abs(wet - 0.17 + (fine - 0.5) * 0.10));
+		col *= mix(vec3(1.0), soak.rgb, (smoothstep(0.02, 0.55, wet) * 0.62 + line * 0.30 * smoothstep(0.25, 0.6, fine)) * soak.a);
 	}
 	float grown = smoothstep(0.62, 0.8, n * 0.45 + fine * 0.2 + max(up, 0.0) * 0.25 + COLOR.g * 0.35 + moss * 0.5 - 0.25) * step(0.001, moss);
 	col = mix(col, texture(moss_tex, opos.xz * 1.5 + opos.y).rgb * moss_tint, grown);
 	vec2 rg = (texture(normal_tex, uv).rg * 2.0 - 1.0) * normal_strength;
+	if (crumple > 0.0) {
+		rg += (texture(crease_tex, UV / 0.6).rg * 2.0 - 1.0) * crumple;
+		rg *= min(1.0, 0.95 / max(length(rg), 0.001));
+	}
 	vec3 face = NORMAL;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + face * sqrt(max(1.0 - dot(rg, rg), 0.04)));
 	if (dot(face, VIEW) < 0.0) {

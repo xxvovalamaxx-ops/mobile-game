@@ -1,7 +1,7 @@
 """The crack in the ward's roof and what it has let fall; the bare path across the boards.
 
 blender -b --factory-startup -P tools/models/ward_roof.py -- assets/models/own/ward/roof.glb [--look=crack] [--out=folder]
-`crack` hangs from the ceiling (y = 0). `crumbs` lie on the floor. `trail` and `moss` are in the ward's own coordinates (its corner is 0, 0).
+`crack` hangs from the ceiling (y = 0). `crumbs` lie on the floor.
 """
 import math
 import os
@@ -141,28 +141,6 @@ if wanted("roots"):      # down a wall (z = 0, the wall behind): about 1.5 wide,
     for p in a.v:
         p[2] = max(p[2], 0.001)
     a.shade(0.1, 14, None).object()
-
-if wanted("trail"):      # bare boards: the way in from the door, walked every night. g fades it out at the edges
-    a = Part("trail")
-    way = curve([(3.0, 0, 5.45), (2.92, 0, 4.7), (2.62, 0, 3.8), (2.25, 0, 3.0), (1.9, 0, 2.4), (1.5, 0, 1.9)], 40)
-    def tread(s, t):
-        k = int(round(t * 40))
-        d = unit(way[min(k + 1, 40)] - way[max(k - 1, 0)])
-        w = 0.46 + 0.12 * fbm(t * 6.0, 0.0, 0.0, 1.0)
-        p = way[k] + np.array((-d[2], 0, d[0])) * (s - 0.5) * 2.0 * w
-        return (p[0], 0.0045, p[2]), (p[0], p[2]), (1.0 - abs(s - 0.5) * 2.0) * smooth(1.0, 0.86, t) * smooth(-0.04, 0.05, t), 0.0
-    a.sheet(10, 40, tread, "trail")
-    a.object()
-
-if wanted("moss"):      # where the rain lands. TODO: lay the GREEN specialist's cushions here when they arrive
-    a = Part("moss")
-    def cushion(s, t):
-        x, z = (s - 0.5) * 2.3, (t - 0.5) * 1.9
-        r = math.hypot(x / 1.05, z / 0.85) * (1.0 + 0.3 * fbm(x, 1.0, z, 1.6))
-        clump = max(0.0, fbm(x, 3.0, z, 3.4)) * 0.06 + max(0.0, fbm(x, 7.0, z, 9.0)) * 0.024 + max(0.0, fbm(x, 9.0, z, 26.0)) * 0.006
-        return (3.3 + x, 0.004 + clump * smooth(1.05, 0.5, r), 2.75 + z), (x, z), smooth(0.3, 1.0, r) * 0.95 + 0.35 * max(0.0, -fbm(x, 3.0, z, 3.4)), 0.0
-    a.sheet(64, 52, cushion, "moss")
-    a.shade(0.06, 14, 0.0).object()
 
 if OUT:
     preview(OUT, LOOK, None, ((0.5, -0.6), (0.2, -0.9)) if "crack" in LOOK else ((0.6, 0.6),), (960, 720))

@@ -103,7 +103,7 @@ if wanted("toy"):
             continue
         lay = unit(np.array([c[0] * 6.0 + random.gauss(0, 0.4), -0.5, 0.6 + random.gauss(0, 0.4)]))
         d = unit(n * 0.5 + lay)
-        ln, w = random.uniform(0.004, 0.009), 0.00055
+        ln, w = random.uniform(0.0022, 0.0048), 0.0005
         s = unit(np.cross(d, n + 0.01)) * w
         t.tone = random.uniform(0.3, 0.75)
         t.add([c - s, c + s, c + d * ln], [[0, 1, 2]], [[(0, 0), (0.002, 0), (0.001, 0.006)]], "tuft", 0.8)
@@ -269,9 +269,9 @@ if wanted("frame"):
         for i in range(cuts + 1):
             for a, b in prof:
                 x = lerp(-L * 0.5 + a, L * 0.5 - a, i / cuts)
-                chip = max(0.0, fbm(x, seed, a * 9.0, 26.0) - 0.42) * 0.005 * (b > 0.0)
+                chip = max(0.0, fbm(x, seed, a * 9.0, 9.0) - 0.42) * 0.003 * (b > 0.0)
                 verts.append(c + d * x + inn * (-D * 0.5 + a + chip) + az * (b - chip * 0.7 + loose * i / cuts))
-                wear.append(0.2 + 0.75 * (b > 0.0075) * max(0.0, 0.4 + fbm(x, seed, 0.0, 14.0)) + chip * 260.0)
+                wear.append(0.3 + 0.35 * (b > 0.0075) + chip * 160.0)
         m = len(prof)
         faces = [[i * m + j, (i + 1) * m + j, (i + 1) * m + (j + 1) % m, i * m + (j + 1) % m] for i in range(cuts) for j in range(m)] + [list(range(m)), [cuts * m + j for j in range(m)][::-1]]
         s.add(verts, faces, [[(np.dot(verts[q] - c, inn), np.dot(verts[q] - c, d)) for q in f] for f in faces], "framewood", wear, closed=True)
@@ -397,7 +397,7 @@ if wanted("jar_flowers"):
             p1, p2 = end + o * 0.008 - dd * 0.002 * curl, end + o * 0.014 - dd * 0.009 * curl
             s.thin.update(range(len(s.v), len(s.v) + 6))
             s.add([end + o * 0.003 - side2 * 0.5, end + o * 0.003 + side2 * 0.5, p1 - side2, p1 + side2, p2 - side2 * 0.4, p2 + side2 * 0.4], [[0, 1, 3, 2], [2, 3, 5, 4]],
-                  [[(0, 0), (0.004, 0), (0.004, 0.006), (0, 0.006)], [(0, 0.006), (0.004, 0.006), (0.004, 0.012), (0, 0.012)]], "petal", 0.4)
+                  [[(0, 0), (0.004, 0), (0.004, 0.006), (0, 0.006)], [(0, 0.006), (0.004, 0.006), (0.004, 0.012), (0, 0.012)]], "dried", 0.4)
         s.tone = 0.5
     done(s, 0.05)
 

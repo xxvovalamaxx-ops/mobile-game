@@ -60,7 +60,7 @@ def laths(b, at, along, up, x0, x1, y0, y1, rng, whole=0.72):
         y += 0.0385
 
 
-def wall(name, origin, along, length, holes, seed, blown=(), torn=(), kept=(), calm=(), dry=0.0, step=0.14, tol=0.006, bare=0.0, plate=0.36):
+def wall(name, origin, along, length, holes, seed, blown=(), torn=(), kept=(), calm=(), dry=0.0, step=0.18, tol=0.0085, bare=0.0, plate=0.36):
     """`blown`: plaster down to the laths; `torn`: paint gone; `kept`: paint that held; `calm`: held and
     lies flat, because hands have been over it. All (u, y, half width, half height), seen from the room."""
     b = Body(name)
@@ -195,7 +195,7 @@ def ceiling():
     def droop(p):
         k = 1 - np.clip(g.read(near, p) / 0.13, 0, 1)
         return 0.0142 + g.read(sag, p) + g.read(hang, p) + (0.0035 + 0.020 * g.read(soft, p)) * k ** 2.0
-    b.sheet(F, g, at, 0.003, "ceiling", depth=droop, step=0.12, tol=0.0068, small=0.009, ring=(0.016, 0.044), own=lambda p: g.read(own, p), under="coat",
+    b.sheet(F, g, at, 0.003, "ceiling", depth=droop, step=0.16, tol=0.0105, small=0.016, ring=(0.026,), own=lambda p: g.read(own, p), under="coat",
             lift=lambda p: np.clip((droop(p) - 0.014) / 0.08, 0, 1), wob=0.0008)
     return [b]
 
@@ -264,7 +264,7 @@ def floor():
     while z < SOUTH:
         for lo, hi in ((WEST, 2.2), (2.2, EAST)) if abs(z - 1.4) > 1.7 else ((2.2, EAST), (WEST, 2.2)):
             wet = float(eaten(np.array([(lo + hi) / 2]), np.array([z]))[0])
-            b.block((lo, UP - THICK - 0.185, z - 0.024), (hi, UP - THICK - 0.002 - (0.006 if wet > 0 else 0), z + 0.024), "joist", 0.004, grain=0, wob=0.006, seed=int(z * 50) % 90, step=0.16, mask=(0, 0, float(rng.random()), 0))
+            b.block((lo, UP - THICK - 0.185, z - 0.024), (hi, UP - THICK - 0.002 - (0.006 if wet > 0 else 0), z + 0.024), "joist", 0.004, grain=0, wob=0.006, seed=int(z * 50) % 90, step=0.32, mask=(0, 0, float(rng.random()), 0))
         z += BAY
     v = np.array([(WEST, -SOUTH), (EAST, -SOUTH), (EAST, -NORTH), (WEST, -NORTH)])
     b.add(flat((0, UP - THICK - 0.10, 0), (1, 0, 0), (0, 0, -1))(v, np.zeros(4)), [(0, 1, 2), (0, 2, 3)], "dark", v)
@@ -280,13 +280,20 @@ def floor():
     return [b]
 
 
-def ship(name, bodies, angle=35):
+def ship(name, bodies, angle=35, keep=1.0):
     obs = [b.bare(KINDS, angle) for b in bodies]
+    if keep < 1.0:      # fewer cuts where nothing bends
+        for ob in obs:
+            m = ob.modifiers.new("fewer", "DECIMATE")
+            m.ratio = keep
+            bpy.context.view_layer.objects.active = ob
+            with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
+                bpy.ops.object.modifier_apply(modifier=m.name)
     kit.pick(obs)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_yup=True, export_apply=True)
     print("total", sum(len(o.data.polygons) for o in obs), "tris", name, flush=True)
 
 
-for name, make, angle in (("walls", walls, 35), ("ceiling", ceiling, 62), ("floor", floor, 40)):
+for name, make, angle, keep in (("walls", walls, 35, 0.55), ("ceiling", ceiling, 62, 0.85), ("floor", floor, 40, 0.36)):
     if ONLY in ("", name):
-        ship(name, make(), angle)
+        ship(name, make(), angle, keep)

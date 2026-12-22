@@ -453,7 +453,8 @@ class Part:
         self.ao = out
         return self
 
-    def object(self):
+    def object(self, keep=1.0):
+        """The finished mesh. `keep` is the share of its triangles worth having: the flat and the straight go first."""
         me = bpy.data.meshes.new(self.name)
         me.from_pydata([(p[0], -p[2], p[1]) for p in self.v], [], self.f)
         names = sorted(set(self.mat))
@@ -474,13 +475,18 @@ class Part:
         me.update()
         ob = bpy.data.objects.new(self.name, me)
         bpy.context.scene.collection.objects.link(ob)
-        tris = sum(len(f) - 2 for f in self.f)
+        if keep < 1.0:
+            m = ob.modifiers.new("fewer", "DECIMATE")
+            m.ratio = keep
+            with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
+                bpy.ops.object.modifier_apply(modifier=m.name)
+        tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         size = np.ptp(np.array(self.v), axis=0).round(2)
         print(f"PART {self.name}: {tris} tris, {len(names)} materials, size {size}", flush=True)
         return ob
 
 
-def drape(verts, faces, solids, pins=(), frames=50, mass=0.25, stiff=12.0, bend=0.4, gap=0.005, itself=False, push=None):
+def drape(verts, faces, solids, pins=(), frames=50, mass=0.25, stiff=12.0, bend=0.4, gap=0.005, itself=False, push=None, grow=0.0):
     """Let a cloth fall on solid things and return where its points come to rest.
     `solids` are Parts (or (verts, faces)); `pins` are the points that are held."""
     scene = bpy.context.scene
@@ -514,6 +520,10 @@ def drape(verts, faces, solids, pins=(), frames=50, mass=0.25, stiff=12.0, bend=
     c.tension_damping = c.compression_damping = 8.0
     if len(pins):
         c.vertex_group_mass = "held"
+    if grow:      # more cloth than there is room for: it has to crumple, not squash
+        c.shrink_min = -grow
+        c.tension_stiffness = c.compression_stiffness = stiff * 5.0
+        c.shear_stiffness = stiff * 2.0
     if push is not None:
         c.use_pressure, c.uniform_pressure_force = True, push
     m.collision_settings.distance_min = gap
@@ -544,6 +554,8 @@ LOOKS = {
     "steel": ("rusty_metal_sheet", (1.1, 1.05, 1.0), 0.4, 0.4, 0.6), "enamel": (None, (0.52, 0.51, 0.44), 1, 0.4, 0), "lining": ("leaves_forest_ground", (0.6, 0.5, 0.38), 0.9, 0.95, 0),
     "linen": (None, (0.36, 0.31, 0.23), 1, 1, 0), "gown": (None, (0.24, 0.27, 0.22), 1, 1, 0), "blanket": (None, (0.1, 0.1, 0.105), 1, 1, 0), "ticking": (None, (0.42, 0.37, 0.28), 1, 1, 0), "curtain": (None, (0.42, 0.37, 0.26), 1, 1, 0),
     "plush": (None, (0.2, 0.13, 0.07), 1, 1, 0), "worn": (None, (0.4, 0.31, 0.2), 1, 0.8, 0), "leather": (None, (0.09, 0.045, 0.03), 1, 0.55, 0), "rubber": (None, (0.03, 0.028, 0.026), 1, 0.7, 0), "cable": (None, (0.03, 0.03, 0.03), 1, 0.6, 0),
+    "print": (None, (0.42, 0.33, 0.27), 1, 1, 0), "check": (None, (0.3, 0.33, 0.36), 1, 1, 0), "knit": (None, (0.27, 0.18, 0.09), 1, 1, 0), "flannel": (None, (0.27, 0.29, 0.31), 1, 1, 0), "wool": (None, (0.17, 0.11, 0.07), 1, 1, 0),
+    "petal": (None, (0.62, 0.3, 0.12), 1, 0.3, 0), "tendril": (None, (0.55, 0.42, 0.3), 1, 0.4, 0), "vein": (None, (0.17, 0.02, 0.02), 1, 0.35, 0), "silk": (None, (0.6, 0.55, 0.45), 1, 0.5, 0),
     "thread": (None, (0.3, 0.26, 0.19), 1, 1, 0), "dark": (None, (0.02, 0.016, 0.013), 1, 0.8, 0), "straw": ("leaves_forest_ground", (0.9, 0.72, 0.45), 0.3, 1, 0), "thatch": (None, (0.02, 0.016, 0.012), 1, 1, 0),
     "frill": (None, (0.55, 0.3, 0.14), 1, 0.35, 0), "bone": (None, (0.6, 0.55, 0.42), 1, 0.6, 0), "plaster": ("worn_plaster_wall", (0.75, 0.74, 0.68), 0.9, 0.95, 0), "pane": (None, (0.6, 0.66, 0.62), 1, 0.08, 0), "photo": (None, (0.4, 0.34, 0.24), 1, 0.5, 0),
 }

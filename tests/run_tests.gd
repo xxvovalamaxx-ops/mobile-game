@@ -507,7 +507,7 @@ func _run() -> void:
 	print("\n== the ward")
 	check(b.nest_pos.distance_to(DressWard.NEST) < 0.5, "it sleeps in the hollow of its nest")
 	for id: String in ["nest", "nest_fine", "nest_growth", "shelf", "toy", "shoe_l", "shoe_r", "pillow_small", "frame", "jar_buttons", "jar_shells", "jar_flowers", "spoon_0", "spoon_3",
-			"mug_0", "locker", "drip", "pendant", "bed_sunk", "bed_slid", "bed_made", "curtain", "crack", "crumbs", "moss", "trail", "roots"]:
+			"mug_0", "locker", "drip", "pendant", "bed_sunk", "bed_slid", "bed_made", "curtain", "crack", "crumbs", "roots", "nest_heap", "nest_growth", "window", "hoard_a", "hoard_b", "Ward_boards", "Ward_flakes", "Ward_north"]:
 		var piece := DressWard.piece(id)
 		var dressed := piece.mesh != null
 		for i in (piece.mesh.get_surface_count() if dressed else 0):

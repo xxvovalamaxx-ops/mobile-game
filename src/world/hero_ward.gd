@@ -11,8 +11,8 @@ const DIR := "res://assets/models/own/ward/%s.glb"
 const IVY := "res://assets/models/own/ward/ivy.tres"
 const SHADER := preload("res://src/shaders/ward_shell.gdshader")
 const UP := Vector3(0.0, Building.UP, 0.0)
-const NEAR := 3.0            ## Folded leaves and knotted stems up to here.
-const FOLDED := 0.38
+const NEAR := 2.6            ## Folded leaves and knotted stems up to here.
+const FOLDED := 0.22
 const FAR := 0.75
 const SHADE := 0.3
 
@@ -64,7 +64,7 @@ static func build(b: Building) -> void:
 			mi.mesh = got[id][0]
 			mi.transform = got[id][1]
 			mi.material_override = material()
-			mi.lod_bias = 0.6 if set_name == "floor" else 0.5
+			mi.lod_bias = 0.4 if set_name == "floor" else 0.3
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the flat box behind throws it
 			b._put(mi)
 
@@ -132,24 +132,48 @@ static func leaves(b: Building, rows: Array) -> void:
 	m.set_shader_parameter(&"normal_tex", load(HeroFloor.TEX % "leaves_nor"))
 	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
 	var far := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
-	for lot: Array in [[close, 1, 0.0, 3.4, false], [far, 1, 3.4, DressWard.SIGHT, false], [far, 3, 0.0, 0.0, true]]:
+	var beds: Array = [[], [], [], []]      # a quarter of the room each, so that only the near ones are drawn curled
+	for l: Array in rows:
+		(beds[(1 if (l[0] as Vector3).x > 2.6 else 0) + (2 if (l[0] as Vector3).z > 1.9 else 0)] as Array).append(l)
+	for bed: Array in beds:
+		_lay(b, m, bed, close, 1, 0.0, 2.6, false)
+		_lay(b, m, bed, far, 1, 2.6, DressWard.SIGHT, false)
+	_lay(b, m, rows, far, 3, 0.0, 0.0, true)
+
+
+static func _lay(b: Building, m: ShaderMaterial, rows: Array, mesh: Mesh, every: int, from: float, to: float, shadow: bool) -> void:
+	if not rows.is_empty():
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.use_custom_data = true
-		mm.mesh = lot[0]
-		mm.instance_count = rows.size() / int(lot[1])
+		mm.mesh = mesh
+		mm.instance_count = rows.size() / every
 		for i in mm.instance_count:
-			var l: Array = rows[i * int(lot[1])]
+			var l: Array = rows[i * every]
 			var frame := HeroFloor._turned((l[1] as Vector3).normalized(), l[2]).scaled_local(Vector3.ONE * float(l[3]))
 			mm.set_instance_transform(i, Transform3D(frame, l[0]))
 			var odd := fposmod(float(l[2]) * 7.13, 1.0)
 			var light := 0.46 + 0.66 * pow(odd, 1.5)
 			mm.set_instance_color(i, Color(light * (0.95 + 0.12 * fposmod(odd * 5.0, 1.0)), light, light * (0.8 + 0.22 * fposmod(odd * 9.0, 1.0)), l[8]))
 			mm.set_instance_custom_data(i, Color(float(l[4]) / 8.0 + 0.0625, l[5], l[6], minf(l[7], 0.99) + (2.0 if l[9] else 0.0)))
-		var mmi := HeroFloor._show(b, mm, m, lot[2], lot[3], lot[4])
-		if lot[4]:
+		var mmi := HeroFloor._show(b, mm, m, from, to, shadow)
+		if shadow:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+## Eight faces, none like the next: all that a crumb of plaster needs.
+static func _chip() -> ArrayMesh:
+	var c: Array[Vector3] = [Vector3(0.52, 0.05, 0.08), Vector3(-0.06, 0.02, 0.46), Vector3(-0.47, -0.04, -0.1), Vector3(0.1, 0.06, -0.5), Vector3(0.09, 0.42, -0.07), Vector3(-0.05, -0.4, 0.05)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 4:
+		for tip: Array in [[4, i, (i + 1) % 4], [5, (i + 1) % 4, i]]:
+			var n := (c[tip[1]] - c[tip[0]]).cross(c[tip[2]] - c[tip[0]]).normalized()
+			for k: int in ([tip[0], tip[1], tip[2]] if n.dot(c[tip[0]] + c[tip[1]] + c[tip[2]]) < 0.0 else [tip[0], tip[2], tip[1]]):
+				st.set_normal(n if n.dot(c[tip[0]] + c[tip[1]] + c[tip[2]]) > 0.0 else -n)
+				st.add_vertex(c[k])
+	return st.commit()
 
 
 ## Crumbs of plaster, flakes of paint, splinters: [place, size, how flat, colour, light].
@@ -157,7 +181,7 @@ static func crumbs(b: Building, rows: Array, r: RandomNumberGenerator) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = HeroFloor._crumb_mesh()
+	mm.mesh = _chip()
 	mm.instance_count = rows.size()
 	for i in rows.size():
 		var c: Array = rows[i]
@@ -165,4 +189,4 @@ static func crumbs(b: Building, rows: Array, r: RandomNumberGenerator) -> void:
 		mm.set_instance_transform(i, Transform3D(frame.scaled_local(Vector3(1.0, c[2], r.randf_range(0.45, 1.0)) * float(c[1])), c[0]))
 		var tone: Color = c[3]
 		mm.set_instance_color(i, Color(tone.r, tone.g, tone.b, c[4]))
-	HeroFloor._show(b, mm, Mats._shader_mat(HeroFloor.CRUMB, {}), 0.0, 5.0, false)
+	HeroFloor._show(b, mm, Mats._shader_mat(HeroFloor.CRUMB, {}), 0.0, 4.2, false)

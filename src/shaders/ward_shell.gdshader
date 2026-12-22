@@ -183,8 +183,11 @@ void fragment() {
 	col = mix(col, over ? col * vec3(0.32, 0.31, 0.26) : col * vec3(0.55, 0.55, 0.33) + vec3(0.014, 0.0145, 0.006), green * 0.7 * (1.0 - 0.5 * torn));
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
 	float bed = (wet * 0.5 + rain * 0.16 + smoothstep(0.3, 0.7, edge) * 0.10 * rain) * float((!over && kind < 3) || kind == 6);
+	if (kind == 6) {      // on the boards it lies in carpets, with bare black wood between
+		bed = rain * 0.62 - 0.10 + smoothstep(0.45, 0.62, noise.x) * 0.22 * rain;
+	}
 	float moss = smoothstep(0.42, 0.72, bed + (noise.z - 0.5) * 0.6 + (tuft - 0.16) * 1.5 + (noise.y - 0.5) * 0.5);
-	col = mix(col, mix(vec3(0.024, 0.026, 0.012), vec3(0.078, 0.078, 0.034), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35)), moss * 0.9);
+	col = mix(col, mix(vec3(0.024, 0.026, 0.012), vec3(0.078, 0.078, 0.034), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35)) * (kind == 6 ? 1.35 : 1.0), moss * 0.9);
 	rough = mix(rough, 0.97, moss);
 	m.xy *= 1.0 - 0.45 * moss;
 
