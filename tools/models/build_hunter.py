@@ -1425,7 +1425,7 @@ def body_growth(data, order, W, tree, P):
         w = np.empty((n, len(order) + extra))
         for i in range(n):
             q, nrm = surface(tree, path[i])
-            if lift is not None and i > 0:
+            if lift is not None and (i > 0 or held == "chest"):
                 path[i] = q + nrm * rad * lift * (1 - 0.5 * t[i]) + (path[i] - q) * 0.25
             w[i] = rooted(q, 1)[0]
         first = np.zeros(len(order) + extra)
@@ -1436,21 +1436,23 @@ def body_growth(data, order, W, tree, P):
             w[1:-1] = 0.25 * w[:-2] + 0.5 * w[1:-1] + 0.25 * w[2:]
         path[1:-1] = path[1:-1] + r.normal(0, rad * 0.16, (n - 2, 3))
         rr = rad * (1.25 - taper * t) * np.array([r.uniform(0.86, 1.16) for _ in t])
-        rr[0], rr[-1] = rad * 1.45, rad * 0.35                  # it spreads where it leaves the jaw, and sinks in at the end
-        c, f, u, ring = hh.tube(path, rr, ns, wear)
+        rr[0], rr[-1] = rad * (0.30 if held == "chest" else 1.45), rad * 0.35                  # it spreads where it leaves the jaw, and sinks in at the end
+        c, f, u, ring = hh.tube(path, rr, ns, book["table"]["sinew"])
         w = np.stack([np.concatenate([four(x[None, :len(order)])[0], np.zeros(extra)]) for x in w])
         add(c, f, u, [w[i] for i in ring])
     for s in (1.0, -1.0):
         o = lambda *p: [((x + r.normal(0, 0.003)) * s, y, z + r.normal(0, 0.003)) for x, y, z in p]
-        root(o((0.081, -0.062, 1.622), (0.078, -0.070, 1.580), (0.064, -0.080, 1.543), (0.046, -0.092, 1.512), (0.030, -0.100, 1.476)), 0.0112, "head")
-        root(o((0.060, -0.104, 1.556), (0.054, -0.092, 1.538), (0.062, -0.086, 1.516), (0.094, -0.080, 1.500), (0.140, -0.066, 1.502)), 0.0098, "jaw")
-        root(o((0.036, -0.126, 1.532), (0.033, -0.106, 1.520), (0.024, -0.100, 1.500), (0.016, -0.106, 1.462)), 0.0074 if s > 0 else 0.0088, "jaw", 6, 11)
-        root(o((0.090, -0.028, 1.640), (0.089, -0.034, 1.596), (0.100, -0.036, 1.560), (0.126, -0.030, 1.548), (0.164, -0.012, 1.546)), 0.0090, "head")
-        root(o((0.071, -0.074, 1.565), (0.084, -0.066, 1.536), (0.104, -0.062, 1.516), (0.118, -0.066, 1.486)), 0.0058, "head", 5, 9)
+        # the great one: off the shoulder, across the collarbone, into the breast; from it one up to the jaw
+        root(o((0.150, -0.006, 1.572), (0.118, -0.046, 1.560), (0.092, -0.078, 1.532), (0.060, -0.098, 1.500), (0.036, -0.108, 1.462), (0.026, -0.108, 1.428)), 0.0145 if s > 0 else 0.0130, "chest", 8, 14, 0.50)
+        root(o((0.082, -0.052, 1.632), (0.086, -0.058, 1.590), (0.094, -0.066, 1.555), (0.090, -0.080, 1.528)), 0.0092, "head", 7, 10, 0.45, 0.35)
+        root(o((0.112, -0.052, 1.556), (0.146, -0.052, 1.532), (0.176, -0.040, 1.520)), 0.0072, "chest", 6, 8, 0.45)
+        # sinews from the jaw down the throat
+        root(o((0.062, -0.100, 1.560), (0.060, -0.088, 1.536), (0.052, -0.090, 1.512), (0.044, -0.100, 1.482)), 0.0078, "jaw", 6, 10, 0.40)
+        root(o((0.036, -0.126, 1.532), (0.034, -0.104, 1.518), (0.026, -0.100, 1.496), (0.018, -0.106, 1.462)), 0.0062 if s > 0 else 0.0074, "jaw", 6, 10, 0.40)
         # thin ones that have come away and hang in a loop
-        root(o((0.074, -0.090, 1.580), (0.090, -0.112, 1.548), (0.084, -0.118, 1.512), (0.058, -0.100, 1.492)), 0.0027, "jaw", 4, 10, None, 0.3)
+        root(o((0.074, -0.090, 1.580), (0.092, -0.110, 1.548), (0.084, -0.116, 1.512), (0.058, -0.104, 1.490)), 0.0026, "jaw", 4, 10, None, 0.3)
         if s > 0:
-            root(o((0.086, -0.060, 1.640), (0.106, -0.078, 1.590), (0.096, -0.092, 1.540), (0.104, -0.080, 1.505)), 0.0040, "head", 5, 11, None, 0.4)
+            root(o((0.086, -0.060, 1.640), (0.106, -0.078, 1.590), (0.096, -0.092, 1.540), (0.104, -0.080, 1.505)), 0.0036, "head", 5, 11, None, 0.4)
     me = bpy.data.meshes.new("growth")
     me.from_pydata(co, [], faces)
     me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array([x for f in uvs for x in f], np.float32).ravel())

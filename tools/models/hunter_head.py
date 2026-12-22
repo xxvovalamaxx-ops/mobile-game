@@ -35,7 +35,7 @@ JOINT, SRC = BODY["T"], BODY["S"]
 SHELVES, SMALL = frills.SHELVES, frills.SMALL
 jawed = face.jawed
 BONES = 12
-ASIDE = ["cord", "lock"] + [s["name"] for s in SMALL]        # baked here, worn elsewhere
+ASIDE = ["cord", "sinew", "lock"] + [s["name"] for s in SMALL]        # baked here, worn elsewhere
 NEAR = dict(r1=45, r2=33, r3=47, r4=39, r5=39, r6=29, r7=39, r8=45, r9=19, l1=41, l2=53, l3=25, l4=43, l5=37, l6=39, s0=13, s1=13, s2=11)     # points along each rim
 line = lambda n: np.linspace(0, 1, n)
 
@@ -69,6 +69,7 @@ def pieces():
     for i, t in enumerate(face.teeth()):
         plain("tooth%d" % i, lambda u, w, f, t=t: face.tooth(t, u, w, f), (56, 44), (7, [0, 0.35, 0.72, 0.90, 1.0]), "jaw" if t[8] else "head", 1.35)
     plain("cord", face.cord, (420, 90), (13, 8), "head", 0.95)
+    plain("sinew", lambda u, w, f: face.cord(u, w, f, True), (420, 90), (13, 8), "head", 1.25)
     plain("lock", face.lock, (90, 160), (2, 5), "head", 0.5, (0, -1, 0))
     return out
 
@@ -198,7 +199,7 @@ def paint_mat(what, im):
                 nt.links.new(A(n), c.inputs[i])
         else:
             ao = _node(nt, "ShaderNodeAmbientOcclusion", {"samples": 16})
-            ao.inputs["Distance"].default_value = 0.045
+            ao.inputs["Distance"].default_value = 0.060
             nt.links.new(ao.outputs["AO"], c.inputs[0])
             nt.links.new(A("c_rough"), c.inputs[1])
             nt.links.new(A("c_thin"), c.inputs[2])
@@ -269,7 +270,7 @@ def bake_growth(parts, table, size=2048):
     for axis in (0, 1, 0, 1):                           # a few rays a point leave hard edges where shelves cross
         ao = sum(np.roll(ao, k, axis) for k in range(-3, 4)) / 7
     surface[..., 0] = ao
-    color = color * (v3(0.42, 0.26, 0.24) + v3(0.58, 0.74, 0.76) * ao[..., None])
+    color = color * (v3(0.30, 0.17, 0.16) + v3(0.70, 0.83, 0.84) * smooth(0.0, 0.92, ao)[..., None])
     os.makedirs(OUT, exist_ok=True)
     save_png(os.path.join(OUT, "growth_color.png"), color, True)
     save_png(os.path.join(OUT, "growth_normal.png"), normal, False)
@@ -299,18 +300,19 @@ def dressed(name, prefix):
 
 # ------------------------------------------------------------------ tubes, hair, slime
 
-def tube(path, radii, ns, table):
-    """A cord along a path in the cord's map: points, faces, flat coordinates, ring of each point."""
+def tube(path, radii, ns, table, broad=1.0):
+    """A cord along a path in the cord's map (`broad` times as wide as thick): points,
+    faces, flat coordinates, ring of each point."""
     n = len(path)
     co, faces, uvs, ring = [], [], [], []
-    up = unit(np.cross(path[1] - path[0], v3(0.3, 0.2, 1)))
+    up = unit(np.cross(path[1] - path[0], v3(0.3, 0.2, 1))) if broad == 1 else unit(path[len(path) // 2] - v3(0, -0.02, path[len(path) // 2][2]))
     for i, p in enumerate(path):
         d = unit(path[min(i + 1, n - 1)] - path[max(i - 1, 0)])
         up = unit(up - d * (up @ d))
         side = np.cross(d, up)
         for j in range(ns):
             a = 2 * math.pi * j / ns
-            co.append(p + (up * math.cos(a) + side * math.sin(a)) * radii[i])
+            co.append(p + (up * math.cos(a) / broad ** 0.5 + side * math.sin(a) * broad ** 0.5) * radii[i])
             ring.append(i)
     nu, nv = table.shape[:2]
     def at(t, k):
@@ -338,11 +340,11 @@ def object_from(name, co, faces, uvs):
     return show(me, name)
 
 
-def cords(name, rows, ns, table):
+def cords(name, rows, ns, table, broad=1.0):
     """Many tubes as one object that follows the head and the jaw. rows: (path, radii, jaw's share)."""
     co, faces, uvs, w = [], [], [], []
     for path, radii, jaw in rows:
-        c, f, u, ring = tube(np.asarray(path), radii, ns, table)
+        c, f, u, ring = tube(np.asarray(path), radii, ns, table, broad)
         faces += [tuple(x + len(co) for x in q) for q in f]
         co += c
         uvs += u
@@ -353,7 +355,7 @@ def cords(name, rows, ns, table):
 
 
 def strands(table):
-    return cords("strands", face.strands(), 5, table["cord"])
+    return cords("strands", face.strands(), 6, table["sinew"], 1.5)
 
 
 def slime(table):

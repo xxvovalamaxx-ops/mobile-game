@@ -34,8 +34,8 @@ SHELVES = [
     ("r4", -0.014, 0.086, 0.036, 118, 0.140, 0.020, 0.022, 0.80, 0.013, 0.40, 0, 0.24, 0.14, 0.046, 0.34, 0.0125, 0.85, 3),
     ("r5", -0.045, 0.056, -0.034, 179, 0.152, 0.042, 0.036, 0.66, 0.018, 0.85, 0, 0.10, 0.16, 0.046, 0.32, 0.0150, 1.00, 4),
     ("r6", -0.058, 0.120, -0.050, 176, 0.126, 0.030, 0.030, 0.66, 0.014, 0.60, 0, 0.08, 0.16, 0.044, 0.30, 0.0140, 0.95, 5),
-    ("r7", -0.088, 0.126, -0.046, 126, 0.094, 0.050, 0.046, 0.74, 0.016, -0.30, 1, 0.05, 0.36, 0.070, 0.24, 0.0180, 0.90, 6),
-    ("r8", -0.034, 0.184, -0.040, 92, 0.090, 0.064, 0.062, 0.68, 0.030, -0.40, 1, 0.05, 0.46, 0.088, 0.26, 0.0240, 0.95, 6),
+    ("r7", -0.098, 0.132, -0.040, 128, 0.094, 0.050, 0.046, 0.74, 0.016, -0.30, 1, 0.05, 0.36, 0.070, 0.24, 0.0180, 0.90, 6),
+    ("r8", -0.034, 0.184, -0.040, 92, 0.090, 0.064, 0.062, 0.68, 0.030, -0.40, 1, 0.05, 0.46, 0.095, 0.17, 0.0290, 0.95, 6),
     ("r9", -0.086, 0.160, -0.030, 100, 0.066, 0.019, 0.018, 0.70, 0.009, 0.20, 0, 0.12, 0.20, 0.040, 0.20, 0.0150, 0.75, 5),
     # his left
     ("l1", 0.012, 0.015, 0.004, 0, 0.110, 0.026, 0.036, 0.64, 0.010, 0.95, 0, 0.28, 0.15, 0.036, 0.32, 0.0125, 0.95, 7),
@@ -97,11 +97,11 @@ def outline(s, u):
     free = smooth(0.18, 0.50, a / s["long"])
     n, seed = max(round(arc * 0.80 / s["lobe"]), 1), s["seed"]
     turn = n * (u + 0.19 * wave(u * 2.6, seed) + 1) / 2 + 0.13 * seed
-    lobe = (np.sin(np.pi * turn) ** 2 + 0.09) ** 0.55          # broad round lobes, tight notches
+    lobe = (np.sqrt(np.sin(np.pi * turn) ** 2 + 0.05) - 0.22) / 0.80          # broad round lobes, soft notches
     small = (np.sin(np.pi * (turn * 2.7 + 0.5 * wave(u * 5.1, seed + 8))) ** 2 + 0.05) ** 0.5
     big = wave(u * 2.2, seed + 1, 3)
-    grow = free * (s["lobe"] * (0.24 + 0.10 * wave(u * 6.0, seed + 3)) * (lobe - 0.74) + s["lobe"] * 0.035 * (small - 0.7)) + 0.065 * s["long"] * big * smooth(0.0, 0.5, a / s["long"])
-    return a + na * grow, b + nb * grow, lobe, free, arc
+    grow = free * (s["lobe"] * (0.29 + 0.12 * wave(u * 6.0, seed + 3)) * (lobe - 0.62) + s["lobe"] * 0.035 * (small - 0.7)) + 0.065 * s["long"] * big * smooth(0.0, 0.5, a / s["long"])
+    return a + na * grow, b + nb * grow, np.sin(np.pi * turn) ** 2, free, arc
 
 
 def rest_sheet(s):
@@ -120,7 +120,8 @@ def rest_sheet(s):
     up = np.clip(y / max(s["high"], s["low"]), -1, 1)           # +1 on its upper side
     h = L * s["lift"] * (1 - (1 - np.clip(x / L, 0, 1)) ** 3.0)
     h = h + 0.10 * L * np.clip(up, -1, 1) ** 2 * np.sin(np.pi * np.clip(x / L, 0, 1) ** 0.8)
-    h = h - L * s["hang"] * np.exp(-gap / 0.020) * (1 - 0.35 * up) * free + s["lobe"] * 0.10 * (lobe - 0.70) * np.exp(-gap / 0.016) * free
+    h = h - L * s["hang"] * np.exp(-gap / 0.016) * (1 - 0.35 * up) * free + s["lobe"] * 0.17 * (lobe - 0.50) * np.exp(-gap / 0.017) * free
+    h = h - 0.0042 * np.exp(-((gap - 1.9 * s["fat"]) / (0.75 * s["fat"])) ** 2) * free                 # a hollow behind the lip, so that it reads as rolled
     h = h - 0.030 * np.maximum(1 - V / 0.20, 0) ** 2 + L * 0.05 * wave(u * 1.9, s["seed"] + 14, 3)[:, None] * V ** 2 * free
     P = root + A * x[..., None] + B * y[..., None] + N * h[..., None]
     if "frame" not in s:                                        # it goes round the head
@@ -131,7 +132,7 @@ def rest_sheet(s):
 def relax(P0, gap, free, s, times=360):
     """Lengthen the rim and let the sheet find room for it."""
     P, V = P0.copy(), np.linspace(0, 1, GV)
-    g = 1 + s["grow"] * np.exp(-gap / 0.0125) * free
+    g = 1 + 0.80 * s["grow"] * np.exp(-gap / 0.0125) * free
     g = 0.5 * (g[1:] + g[:-1])
     eu, ev = P0[1:] - P0[:-1], P0[:, 1:] - P0[:, :-1]
     ru, rv = np.linalg.norm(eu, axis=-1) * g, np.linalg.norm(ev, axis=-1)
@@ -172,7 +173,7 @@ def relax(P0, gap, free, s, times=360):
         P[:, :2] = P0[:, :2]
     # flesh this thick cannot be folded sharply: the tight creases at the rim open again
     k = (0.35 + 0.65 * smooth(0.45, 0.9, V))[None, :, None]
-    for _ in range(9):
+    for _ in range(6):
         P[1:-1] += k * (0.25 * (P[2:] + P[:-2]) - 0.5 * P[1:-1])
     return P
 
@@ -242,7 +243,7 @@ def skin(s, u, w, fine):
     R = np.hypot(a, b - u * s["foot"])[:, None]
     lobe, L, seed = lobe[:, None], s["long"], s["seed"]
     size = min(L / 0.12, 1.0)
-    r = 0.5 * s["fat"] * (1 + 0.10 * wave(U * 7, seed + 5) + 0.14 * (lobe - 0.7)) * (0.55 + 0.45 * free[:, None])
+    r = 0.5 * s["fat"] * (1 + 0.10 * wave(U * 7, seed + 5) + 0.10 * (lobe - 0.5)) * (0.55 + 0.45 * free[:, None])
     gap = (1 - V) * R * (square * V + 1 - V)                     # metres to the rim
     swell = 1 - smooth(0.25 * s["fat"], 2.7 * s["fat"], gap)
     half = (0.0052 * size * (1 - 0.35 * smooth(0.0, 0.4, V))) * (1 - swell) + r * swell
@@ -265,15 +266,15 @@ def skin(s, u, w, fine):
     top, under = smooth(1.35, 0.95, W), smooth(1.75, 2.05, W)
     arc = 2 * s["foot"] * (1 - V) + arc * V * 0.85                # how wide the fan is here
     turns = (U * 0.5 + 0.5) + 0.012 * wave(V * 5 + U * 9, seed + 6) + 0.022 * broad + 0.007 * mid
-    n0 = max(round(2 * s["foot"] / 0.0100), 2)
-    fork = np.log2(np.maximum(arc / (n0 * 0.0125), 1.0))
+    n0 = max(round(2 * s["foot"] / 0.0125), 2)
+    fork = np.log2(np.maximum(arc / (n0 * 0.0165), 1.0))
     fold = ridges(turns * n0, None, fork)                        # fat folds near the cleft
     n1 = max(round(2 * s["foot"] / 0.0050), 3)
     wrinkle = ridges(turns * n1 + 0.31, None, np.log2(np.maximum(arc / (n1 * 0.0062), 1.0)) + 0.45 * mid)
     from_root = R * V                                          # metres from the cleft
     root = 1 - smooth(0.020, 0.075, from_root + 0.012 * broad)
     patch = smooth(-0.10, 0.50, broad + 0.6 * mid)                # smooth in places, wrinkled in others
-    h_top = root * 0.0052 * (fold ** 0.8 - 0.6) + (1 - 0.72 * swell) * smooth(0.10, 0.35, V) * (0.10 + 0.90 * patch) * (1 - 0.45 * smooth(0.06, 0.12, from_root)) * 0.0016 * (wrinkle ** 0.8 - 0.55) + 0.0010 * mid * (1 - root)
+    h_top = root * 0.0056 * (fold ** 1.0 - 0.5) + (1 - 0.72 * swell) * smooth(0.030, 0.062, from_root) * (0.10 + 0.90 * patch) * (1 - 0.45 * smooth(0.06, 0.12, from_root)) * 0.0016 * (wrinkle ** 0.8 - 0.55) + 0.0010 * mid * (1 - root)
     n2 = max(round(2 * s["foot"] / 0.0030), 6)
     blade = ridges(turns * n2 + 0.15, None, np.log2(np.maximum(arc / (n2 * 0.0034), 1.0)))
     gilled = under * smooth(0.3 * s["fat"], 1.0 * s["fat"], gap)
@@ -296,22 +297,22 @@ def skin(s, u, w, fine):
     # ---- colour: wine at the cleft, mauve, cream, then burnt orange at the rim
     F = lambda x: np.asarray(x).ravel()
     o = s["orange"] * smooth(0.030, 0.090, from_root)          # orange only out at the rim, never down in the cleft
-    cream = mix(np.tile(v3(0.660, 0.520, 0.335), (U.size, 1)), (0.500, 0.385, 0.215), F(smooth(-0.1, 0.55, broad + 0.3 * mid)))
-    cream = mix(cream, (0.760, 0.650, 0.470), F(smooth(0.55, 1.0, wrinkle) * patch * 0.55))
+    cream = mix(np.tile(v3(0.670, 0.550, 0.375), (U.size, 1)), (0.470, 0.380, 0.235), F(smooth(-0.1, 0.55, broad + 0.3 * mid)))
+    cream = mix(cream, (0.740, 0.665, 0.520), F(smooth(0.55, 1.0, wrinkle) * patch * 0.55))
     cream = mix(cream, (0.300, 0.165, 0.090), F(smooth(0.42, 0.0, wrinkle) * (0.35 + 0.65 * patch) * (1 - 0.6 * swell) * 0.62))
     rust = mix(np.tile(v3(0.560, 0.158, 0.038), (U.size, 1)), (0.330, 0.062, 0.016), F(smooth(0.0, 0.55, mid + 0.4 * grain)))
     rust = mix(rust, (0.760, 0.400, 0.190), F(smooth(0.02, 0.50, grain - 0.4 * mid) * 0.70))
     far = gap + 0.012 * broad * size + 0.006 * mid + 0.004 * (wrinkle - 0.5)
     edge = smooth((0.026 + 0.032 * o) * size, 0.005 * size, far) * (0.20 + 0.80 * o ** 0.8) * smooth(-0.55 - 0.6 * o, 0.05, broad + 0.35 * mid + 0.35 * wave(U * 3.0, seed + 21))
-    blush = smooth(0.25, 1.0, V + 0.15 * mid) * o * 0.42
+    blush = smooth(0.45, 1.0, V + 0.15 * mid) * o * 0.30
     col = mix(cream, (0.560, 0.255, 0.110), F(blush))
     col = col + (rust - col) * F(edge)[:, None]
     # the root: raw flesh, purple in the furrows, and a bruise where it stops
-    raw = 1 - smooth(0.022, 0.056, from_root + 0.014 * broad + 0.007 * mid - 0.008 * (fold - 0.5))
-    bruise = np.exp(-((from_root - 0.058 - 0.016 * broad) / 0.022) ** 2)
-    col = mix(col, (0.270, 0.135, 0.125), F(bruise * 0.80 * (0.5 + 0.5 * (1 - wrinkle))))
-    col = mix(col, (0.135, 0.022, 0.032), F(raw * 0.96))
-    col = mix(col, (0.330, 0.105, 0.105), F(raw * smooth(0.55, 1.0, fold + 0.3 * mid) * smooth(0.012, 0.035, from_root) * 0.75))
+    raw = 1 - smooth(0.018, 0.048, from_root + 0.014 * broad + 0.007 * mid - 0.008 * (fold - 0.5))
+    bruise = np.exp(-((from_root - 0.050 - 0.016 * broad) / 0.022) ** 2)
+    col = mix(col, (0.255, 0.130, 0.135), F(bruise * 0.80 * (0.5 + 0.5 * (1 - wrinkle))))
+    col = mix(col, (0.140, 0.020, 0.034), F(raw * 0.96))
+    col = mix(col, (0.310, 0.100, 0.120), F(raw * smooth(0.55, 1.0, fold + 0.3 * mid) * smooth(0.012, 0.035, from_root) * 0.75))
     col = mix(col, (0.034, 0.004, 0.008), F(np.maximum(raw, root * 0.6) * smooth(0.45, 0.05, fold) * 0.85))
     # underneath: pale blades, brown between them
     belly = mix(np.tile(v3(0.620, 0.400, 0.235), (U.size, 1)), (0.230, 0.075, 0.026), F(1 - smooth(0.05, 0.60, blade)))
@@ -321,8 +322,8 @@ def skin(s, u, w, fine):
     col = mix(col, (0.260, 0.070, 0.022), spots)
     # wet in small broken patches, dry between them
     film = nz(q * v3(1, 1, 0.7), 0.011, seed + 11, 3).reshape(U.shape) + 0.30 * grain
-    wet = smooth(0.00, 0.22, film + 0.25 * raw - 0.06 * swell)
-    rough = 0.52 + 0.12 * grain - 0.38 * wet - 0.18 * raw * (1 - wet)
+    wet = smooth(-0.02, 0.18, film + 0.25 * raw)
+    rough = 0.50 + 0.14 * grain - 0.38 * wet - 0.18 * raw * (1 - wet)
     rough = np.where(drops > 1e-5, 0.07, rough)
     thin = np.clip(0.25 + 0.55 * smooth(0.40, 0.85, V) - 0.25 * swell, 0, 1) * (1 - 0.7 * raw)
     return Q, col, np.clip(F(rough), 0.07, 1), F(thin)

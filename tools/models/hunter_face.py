@@ -61,8 +61,8 @@ def dome(u, w, fine):
     pits = smooth(0.25, 0.60, nz(q, 0.0042, 310, 2))
     h = lift * 0.0050 * (1 - gap) - 0.0080 * gap + 0.0014 * smooth(0.22, 0.09, crack) * (1 - gap) - 0.0013 * smooth(0.030, 0.0, hair) + 0.0014 * small + 0.0005 * tiny - 0.0008 * pits
     P = P + d * h.reshape(a.shape)[..., None]
-    col = mix(np.tile(v3(0.310, 0.255, 0.195), (len(q), 1)), (0.185, 0.140, 0.100), smooth(-0.3, 0.5, nz(q, 0.026, 309, 3)))
-    col = mix(col, (0.430, 0.375, 0.300), smooth(0.05, 0.5, small + 0.4 * tiny) * 0.6)
+    col = mix(np.tile(v3(0.430, 0.350, 0.270), (len(q), 1)), (0.270, 0.205, 0.150), smooth(-0.3, 0.5, nz(q, 0.026, 309, 3)))
+    col = mix(col, (0.580, 0.500, 0.400), smooth(0.05, 0.5, small + 0.4 * tiny) * 0.6)
     col = mix(col, (0.090, 0.050, 0.034), np.maximum(smooth(0.034, 0.0, hair), pits * 0.6) * 0.8)
     col = mix(col, (0.170, 0.034, 0.030), smooth(0.20, 0.06, crack) * 0.80)
     col = mix(col, (0.050, 0.005, 0.007), gap)
@@ -104,7 +104,7 @@ def cleft(u, w, fine):
 # Rings round the mouth, from the throat out to the edge of the jaw, each given at
 # seven places from the top (12 o'clock) down his left side to the chin.
 RINGS = [
-    [(0, -0.070, 1.640), (0.008, -0.070, 1.638), (0.014, -0.070, 1.632), (0.016, -0.070, 1.624), (0.014, -0.070, 1.616), (0.008, -0.070, 1.612), (0, -0.070, 1.610)],
+    [(0, -0.062, 1.6262), (0.0008, -0.062, 1.6260), (0.0014, -0.062, 1.6255), (0.0016, -0.062, 1.6250), (0.0014, -0.062, 1.6245), (0.0008, -0.062, 1.6240), (0, -0.062, 1.6238)],
     [(0, -0.140, 1.674), (0.020, -0.140, 1.670), (0.035, -0.128, 1.652), (0.039, -0.116, 1.624), (0.036, -0.110, 1.600), (0.020, -0.112, 1.582), (0, -0.114, 1.577)],
     [(0, -0.186, 1.670), (0.022, -0.184, 1.665), (0.0405, -0.170, 1.650), (0.0445, -0.156, 1.620), (0.0415, -0.148, 1.592), (0.025, -0.149, 1.577), (0, -0.150, 1.572)],
     [(0, -0.197, 1.674), (0.024, -0.195, 1.669), (0.0430, -0.177, 1.651), (0.0470, -0.163, 1.620), (0.0445, -0.158, 1.587), (0.027, -0.163, 1.569), (0, -0.165, 1.564)],
@@ -159,13 +159,13 @@ def mask(u, w, fine):
     # strands of flesh: long cells hung between the shelves and the jaw; their walls are what is left
     hang = np.stack([np.arctan2(q[:, 0], -(q[:, 1] + 0.02)) * 0.115, np.zeros(len(q)), q[:, 2]], 1)
     lean = hang[:, 0] + 0.30 * (q[:, 2] - 1.60) * -np.sign(q[:, 0])
-    bent = np.stack([lean, np.full(len(q), 0.013), q[:, 2] * 0.23], 1) + 0.0045 * np.stack([F(big), 0 * F(big), F(mid) * 0.4], 1)
+    bent = np.stack([lean, np.full(len(q), 0.013), q[:, 2] * 0.30], 1) + 0.0085 * np.stack([F(big), 0 * F(big), F(mid) * 0.4], 1)
     w1, l1 = cells(bent, 0.0155, 0.21)
-    w2, _ = cells(np.stack([lean, np.full(len(q), 0.004), q[:, 2] * 0.16], 1) + 0.0022 * np.stack([F(mid), 0 * F(mid), F(small) * 0.4], 1), 0.0062, 0.77)
+    w2, _ = cells(np.stack([lean, np.full(len(q), 0.004), q[:, 2] * 0.20], 1) + 0.0032 * np.stack([F(mid), 0 * F(mid), F(small) * 0.4], 1), 0.0062, 0.77)
     w1, l1, w2 = R(w1), R(l1), R(w2)
     cheek = smooth(0.37, 0.47, Wm) * smooth(1.0, 0.93, Wm) * smooth(0.28, 0.55, side + 0.10 * big)
-    cord = smooth(0.36, 0.06, w1)
-    hole = smooth(0.17, 0.42, w1) * smooth(-0.35, 0.05, l1 + 0.2 * big)
+    cord = smooth(0.46, 0.08, w1)
+    hole = smooth(0.24, 0.52, w1) * smooth(-0.20, 0.18, l1 + 0.2 * big)
     fibre = smooth(0.55, 0.08, w2)
     chin = smooth(0.40, 0.50, Wm) * smooth(0.95, 0.78, Wm) * smooth(0.80, 0.45, side) * smooth(0.6, 0.9, low)
     inside = smooth(0.24, 0.17, Wm)
@@ -174,17 +174,17 @@ def mask(u, w, fine):
     h = h + lip * (0.0018 * mid + 0.0003 * small - 0.0009 * smooth(0.35, 0.0, crease)) + 0.0004 * small + 0.0002 * tiny + inside * 0.0022 * mid
     P = P + n * h[..., None]
     col = mix(np.tile(v3(0.250, 0.145, 0.098), (len(q), 1)), (0.150, 0.066, 0.046), F(smooth(-0.3, 0.45, big + 0.4 * mid)))
-    col = mix(col, (0.440, 0.285, 0.190), F(cheek * smooth(0.40, 0.95, cord) * (0.45 + 0.4 * fibre)))
+    col = mix(col, (0.390, 0.225, 0.155), F(cheek * smooth(0.40, 0.95, cord) * (0.45 + 0.4 * fibre)))
     col = mix(col, (0.190, 0.040, 0.034), F(cheek * smooth(0.60, 0.10, cord) * 0.75))
     col = mix(col, (0.036, 0.004, 0.005), F(cheek * hole * 0.96))
     col = mix(col, (0.110, 0.035, 0.025), F(cheek * smooth(0.45, 0.10, fibre) * 0.40))
     raw = mix(np.tile(v3(0.250, 0.034, 0.034), (len(q), 1)), (0.110, 0.012, 0.018), F(smooth(-0.2, 0.45, mid)))
     raw = mix(raw, (0.360, 0.120, 0.095), F(smooth(0.1, 0.6, small) * 0.45))
     col = col + (raw - col) * F(np.clip(chin * smooth(-0.75, -0.05, big + 0.5 * mid), 0, 1) * 0.94)[:, None]
-    red = mix(np.tile(v3(0.215, 0.040, 0.046), (len(q), 1)), (0.110, 0.014, 0.022), F(smooth(-0.3, 0.4, mid + 0.5 * big)))
+    red = mix(np.tile(v3(0.270, 0.066, 0.070), (len(q), 1)), (0.135, 0.020, 0.028), F(smooth(-0.3, 0.4, mid + 0.5 * big)))
     red = mix(red, (0.360, 0.120, 0.105), F(smooth(0.1, 0.6, small + 0.4 * mid) * 0.5))
     red = mix(red, (0.070, 0.008, 0.012), F(smooth(0.30, 0.0, crease) * 0.6))
-    lipped = np.clip(smooth(0.46, 0.36, Wm + 0.05 * mid + 0.03 * big + 0.05 * side) * smooth(0.14, 0.20, Wm), 0, 1)
+    lipped = np.clip(smooth(0.46, 0.36, Wm + 0.05 * mid + 0.03 * big + 0.10 * side) * smooth(0.14, 0.20, Wm), 0, 1)
     col = col + (red - col) * F(lipped)[:, None]
     col = mix(col, (0.090, 0.010, 0.014), F(smooth(0.22, 0.12, Wm)))
     col = mix(col, (0.004, 0.001, 0.001), F(smooth(0.13, 0.02, Wm)))
@@ -277,7 +277,7 @@ def gum(lower, u, w, fine):
 
 def tongue(u, w, fine):
     t, a = np.meshgrid(u, w * 2 * np.pi, indexing="ij")
-    mid = curve([v3(0, -0.078, 1.612), v3(0.000, -0.100, 1.632), v3(0.002, -0.126, 1.634), v3(0.003, -0.148, 1.622), v3(0.003, -0.156, 1.610)], 41)
+    mid = curve([v3(0, -0.076, 1.604), v3(0.000, -0.096, 1.622), v3(0.002, -0.120, 1.624), v3(0.003, -0.142, 1.611), v3(0.003, -0.150, 1.600)], 41)
     mid = np.stack([np.interp(u, np.linspace(0, 1, 41), mid[:, k]) for k in range(3)], 1)
     wide = 0.0270 * np.sin(np.pi * np.clip(0.26 + 0.74 * t, 0, 1)) ** 0.50
     P = mid[:, None] + v3(1, 0, 0) * (np.cos(a) * wide)[..., None] + v3(0, 0.15, 1) * (np.sin(a) * wide * 0.44 - 0.0045 * np.exp(-(np.cos(a) / 0.16) ** 2) * (np.sin(a) > 0))[..., None]
@@ -286,32 +286,39 @@ def tongue(u, w, fine):
     q = P.reshape(-1, 3)
     b, c, e = nz(q, 0.010, 521, 3), nz(q, 0.0013, 522, 2), nz(q, 0.0045, 523, 2)
     P = P + v3(0, 0, 1) * (0.0014 * b + 0.0007 * c + 0.0007 * e).reshape(t.shape)[..., None]
-    col = mix(np.tile(v3(0.270, 0.056, 0.055), (len(q), 1)), (0.130, 0.020, 0.026), smooth(-0.2, 0.5, b))
+    col = mix(np.tile(v3(0.215, 0.050, 0.052), (len(q), 1)), (0.100, 0.018, 0.024), smooth(-0.2, 0.5, b))
     col = mix(col, (0.330, 0.130, 0.110), smooth(0.0, 0.5, c + 0.5 * e) * 0.4)
     return P, col, np.clip(0.30 + 0.25 * e + 0.10 * c, 0.09, 1), np.full(len(q), 0.3)
 
 
 # ------------------------------------------------------------------ what the rest of him wears
 
-def cord(u, w, fine, length=0.20, rad=0.0060):
-    """One straight root of flesh, far from the head: every cord, strand and tendril on
-    him wears its map. u along, w round."""
+def cord(u, w, fine, sinew=False, length=0.20, rad=0.0060):
+    """One straight root of flesh, far from the head, whose map others wear: tendrils the
+    pale one; the bands over his cheeks and the cords in his neck the raw, wet one
+    (`sinew`). u along, w round."""
     t, a = np.meshgrid(u, w * 2 * np.pi, indexing="ij")
     r = rad * (1 - 0.25 * t)
-    P = np.stack([np.cos(a) * r + 2.0, np.sin(a) * r, t * length], -1)
+    P = np.stack([np.cos(a) * r + (2.2 if sinew else 2.0), np.sin(a) * r, t * length], -1)
     if not fine:
         return P
     q = P.reshape(-1, 3)
     b, c, d = nz(q * v3(1, 1, 0.30), 0.006, 601, 3), nz(q, 0.0018, 602, 2), nz(q, 0.020, 603, 2)
     fibre = np.abs(nz(q * v3(1, 1, 0.10), 0.0034, 604, 2))
     rings = np.abs(np.sin(t.ravel() * length * 520 + 2.6 * b))
-    h = 0.00080 * b + 0.00020 * c - 0.00055 * smooth(0.12, 0.0, fibre) - 0.00040 * smooth(0.35, 0.0, rings) * smooth(-0.1, 0.4, d)
+    h = 0.00080 * b + 0.00020 * c - (0.00045 if sinew else 0.00055) * smooth(0.12, 0.0, fibre) - (0 if sinew else 0.00040) * smooth(0.35, 0.0, rings) * smooth(-0.1, 0.4, d)
     P = P + (np.stack([np.cos(a), np.sin(a), np.zeros_like(a)], -1)) * h.reshape(t.shape)[..., None]
-    col = mix(np.tile(v3(0.470, 0.330, 0.215), (len(q), 1)), (0.330, 0.170, 0.110), smooth(-0.3, 0.4, d))
-    col = mix(col, (0.560, 0.430, 0.290), smooth(0.05, 0.5, b) * 0.6)
-    col = mix(col, (0.150, 0.045, 0.030), np.clip(smooth(0.10, 0.0, fibre) * 0.55 + smooth(0.25, 0.0, rings) * 0.3 + smooth(0.14, 0.0, t.ravel()) * 0.8, 0, 1))
-    wet = smooth(0.05, 0.28, nz(q * v3(1, 1, 0.5), 0.0075, 605, 3))
-    return P, col, np.clip(0.52 + 0.14 * c - 0.34 * wet, 0.1, 1), np.full(len(q), 0.40) + 0.35 * t.ravel()
+    ends = smooth(0.16, 0.0, t.ravel()) + (smooth(0.84, 1.0, t.ravel()) if sinew else 0)
+    if sinew:
+        col = mix(np.tile(v3(0.330, 0.205, 0.140), (len(q), 1)), (0.200, 0.085, 0.062), smooth(-0.25, 0.4, d + 0.4 * b))
+        col = mix(col, (0.460, 0.325, 0.225), smooth(0.05, 0.5, b) * 0.55)
+        col = mix(col, (0.100, 0.018, 0.018), np.clip(smooth(0.08, 0.0, fibre) * 0.28 + ends * 0.75 + smooth(0.15, 0.5, nz(q, 0.012, 606, 3)) * 0.45, 0, 1))
+    else:
+        col = mix(np.tile(v3(0.500, 0.325, 0.215), (len(q), 1)), (0.350, 0.165, 0.110), smooth(-0.3, 0.4, d))
+        col = mix(col, (0.580, 0.430, 0.300), smooth(0.05, 0.5, b) * 0.6)
+        col = mix(col, (0.150, 0.045, 0.030), np.clip(smooth(0.10, 0.0, fibre) * 0.55 + smooth(0.25, 0.0, rings) * 0.3 + ends * 0.8, 0, 1))
+    wet = smooth(-0.12 if sinew else 0.05, 0.20, nz(q * v3(1, 1, 0.5), 0.0075, 605, 3))
+    return P, col, np.clip(0.52 + 0.14 * c - 0.36 * wet, 0.1, 1), np.full(len(q), 0.25 if sinew else 0.40) + 0.30 * t.ravel()
 
 
 def lock(u, w, fine):
@@ -353,19 +360,19 @@ def strands():
         return rd(M), rd(n)
     out = []
     # (from: turn, ring; to: turn, ring; how far it stands off; radius), his left; turn 0 = top, 0.25 = side, 0.5 = chin
-    rows = [(0.115, 0.52, 0.330, 0.46, 0.0060, 0.0026), (0.130, 0.62, 0.360, 0.56, 0.0045, 0.0034), (0.140, 0.72, 0.300, 0.44, 0.0075, 0.0020), (0.145, 0.80, 0.350, 0.70, 0.0060, 0.0038),
-            (0.160, 0.88, 0.395, 0.62, 0.0080, 0.0022), (0.170, 0.92, 0.330, 0.86, 0.0040, 0.0034), (0.128, 0.56, 0.270, 0.74, 0.0055, 0.0017)]
+    rows = [(0.118, 0.50, 0.345, 0.47, 0.0034, 0.0042), (0.135, 0.64, 0.375, 0.58, 0.0040, 0.0056), (0.140, 0.72, 0.290, 0.43, 0.0060, 0.0026), (0.150, 0.82, 0.350, 0.76, 0.0046, 0.0060),
+            (0.165, 0.90, 0.410, 0.66, 0.0066, 0.0030), (0.205, 0.44, 0.275, 0.80, 0.0030, 0.0036), (0.225, 0.86, 0.300, 0.46, 0.0044, 0.0024)]
     r = np.random.default_rng(7)
     for s in (1, -1):
         for i, (u0, w0, u1, w1, off, rad) in enumerate(rows):
-            if s < 0 and i in (2, 6):
+            if s < 0 and i == 2:
                 continue
-            j = r.normal(0, 1, 4) * (0.008, 0.03, 0.012, 0.03)
+            j = r.normal(0, 1, 4) * (0.008, 0.03, 0.018, 0.03)
             t = np.linspace(0, 1, 9)
-            u = u0 + j[0] + (u1 + j[2] - u0 - j[0]) * t + 0.010 * np.sin(np.pi * t * 1.4) * r.normal()
-            w = w0 + j[1] + (w1 + j[3] - w0 - j[1]) * t + 0.05 * np.sin(np.pi * t) * r.normal()
+            u = u0 + j[0] + (u1 + j[2] - u0 - j[0]) * t + 0.020 * np.sin(np.pi * t * 1.6) * r.normal()
+            w = w0 + j[1] + (w1 + j[3] - w0 - j[1]) * t + 0.07 * np.sin(np.pi * t) * r.normal()
             p, m = on(u if s > 0 else 1 - u, np.clip(w, 0.40, 0.97))
-            rr = rad * r.uniform(0.9, 1.15) * (0.60 + 0.80 * np.abs(2 * t - 1) ** 2.0)
+            rr = rad * r.uniform(0.9, 1.15) * (0.55 + 1.15 * np.abs(2 * t - 1) ** 2.4)
             p = p + m * (off * np.sin(np.pi * t) ** 0.7 - 0.6 * rr * np.abs(2 * t - 1) ** 6)[:, None]
             out.append((p, rr, smooth(1.668, 1.600, p[:, 2])))
     # loose ends that hang and curl off the lip and the chin
