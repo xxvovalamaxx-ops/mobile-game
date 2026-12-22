@@ -105,6 +105,7 @@ func _ready() -> void:
 	_held = HeldTorch.new()
 	_held.build(_beam_mesh(0.023, 0.15, 0.62))
 	_rig.add_child(_held)
+	cam.add_child(_held.left)
 
 	# A hot centre with a wide, soft falloff, so the edges of the frame are dim
 	# rather than black.
@@ -214,6 +215,7 @@ func _set_flashlight(on: bool, silent: bool) -> void:
 	_bounce.visible = on
 	_held.lit = on
 	if not silent:
+		_held.click()
 		Sfx.play(&"flashlight_click", -6.0, 1.0 if on else 0.9)
 		NoiseBus.emit_noise(head_position(), 6.0, &"click", self, true)
 
@@ -420,13 +422,23 @@ func _process(delta: float) -> void:
 	_move_camera(delta)
 	# Flashlight lag.
 	_rig_basis = _rig_basis.orthonormalized().slerp(cam.global_basis.orthonormalized(), clampf(delta * 13.0, 0.0, 1.0))
-	_rig.global_basis = _rig_basis
+	_carry(delta)
 
 	_focus_timer -= delta
 	if _focus_timer <= 0.0:
 		_focus_timer = 0.08
 		_update_focus()
 	_sense_stillness(delta)
+
+
+## The hands: the rig moves as one, so the beam always leaves the lens.
+func _carry(delta: float) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var crouched := clampf(inverse_lerp(EYE_STAND, EYE_CROUCH, _eye), 0.0, 1.0)
+	_held.move(delta, speed, clampf(_step_dist / _stride, 0.0, 1.0), _sway._side, crouched, grabbed != null, Game.tension,
+			1.0 if Game.camera_motion else 0.25)
+	_rig.position = HAND_REST + _held.shift
+	_rig.global_basis = _rig_basis * Basis.from_euler(_held.turn)
 
 
 ## Steps, turns, stops and breath, on the camera only: the neck above carries
@@ -634,6 +646,7 @@ func _collect(p: Pickup) -> void:
 		Game.say("No room" if has_pack else "No pack - hands full")
 		return
 	inventory.append(p.item_id)
+	_held.reach(cam.to_local(p.global_position))
 	Sfx.play(&"pickup", -6.0, Sfx.rpitch())
 	NoiseBus.emit_noise(p.global_position, 3.0, &"pickup", self, true)
 	Game.say(Items.display_name(p.item_id))
@@ -648,6 +661,7 @@ func _collect_loose(l: Loose) -> void:
 		Game.say("No room" if has_pack else "No pack - hands full")
 		return
 	inventory.append(l.item_id)
+	_held.reach(cam.to_local(l.global_position))
 	Sfx.play(&"pickup", -6.0, Sfx.rpitch())
 	NoiseBus.emit_noise(l.global_position, 3.0, &"pickup", self, true)
 	Game.say(Items.display_name(l.item_id))
@@ -676,6 +690,7 @@ func throw_item() -> void:
 		return
 	var id: StringName = inventory[idx]
 	inventory.remove_at(idx)
+	_held.fling()
 	var t := Thrown.create(id)
 	get_parent().add_child(t)
 	t.global_position = cam.global_position + cam.global_basis * Vector3(0.12, -0.12, -0.45)

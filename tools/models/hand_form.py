@@ -153,7 +153,7 @@ class Hand:
         for i, n in enumerate(name):
             t = along[i]
             if n == "fore":
-                sure[i] = t > 0.30
+                sure[i] = t > 0.40
             elif n == "hand":
                 sure[i] = 0.24 < t < 0.72
             elif n == "thumb_1":

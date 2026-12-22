@@ -50,6 +50,37 @@ func _check_held_torch() -> void:
 	player._set_flashlight(false, true)
 	check(lit and not player._held.lens.emission_enabled and not player._held.glare.visible, "the lens glows only while the torch is on")
 	player._set_flashlight(was, true)
+	_check_hands()
+
+
+## However the hands move, the beam leaves the lens and points where the torch points.
+func _check_hands() -> void:
+	var held := player._held
+	for key: StringName in [&"press", &"squeeze", &"loose", &"grab", &"push", &"fling"]:
+		if not held._shapes.has(key):
+			check(false, "the hands know how to do everything", String(key) + " is missing")
+			return
+	check(true, "the hands know how to do everything")
+	var far := 0.0
+	var off := 0.0
+	var tilt := 0.0
+	for i in 240:
+		held.move(1.0 / 60.0, 3.9 if i < 120 else 1.2, fmod(i * 0.09, 1.0), 1.0 if i % 22 < 11 else -1.0, 0.0 if i < 120 else 1.0, i > 180, 1.0, 1.0)
+		player._rig.position = Player.HAND_REST + held.shift
+		player._rig.global_basis = player.cam.global_basis * Basis.from_euler(held.turn)
+		far = maxf(far, held.shift.length())
+		tilt = maxf(tilt, held.turn.length())
+		var lens := held.find_child("Lens", true, false) as MeshInstance3D
+		var middle := lens.to_global(lens.mesh.get_aabb().get_center())
+		off = maxf(off, player._light.to_local(middle).slide(Vector3.BACK).length())
+	check(off < 0.006, "the beam leaves the middle of the lens in every pose", "%.1f mm off" % (off * 1000.0))
+	check(far < 0.085 and tilt < 0.2, "the torch stays in its corner of the view", "%.3f m, %.2f rad" % [far, tilt])
+	check(held.left.visible, "a hand goes to what is being pushed")
+	held.reach(Vector3(0.0, -0.4, -1.0))
+	held.move(0.05, 0.0, 0.0, 1.0, 0.0, false, 0.0, 1.0)
+	for i in 90:
+		held.move(1.0 / 60.0, 0.0, 0.0, 1.0, 0.0, false, 0.0, 1.0)
+	check(not held.left.visible, "and is put away afterwards")
 
 
 ## The corridor's ivy (src/world/hero_ivy.gd): cheap, out of the doorways, and alive to a draught.

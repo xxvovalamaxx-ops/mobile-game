@@ -46,7 +46,7 @@ SLANT = math.radians(37)        # how far the barrel runs from "across the palm"
 ROLL = math.radians(50)         # 0: palm faces left, 90: palm faces up
 OVER = (0.60, 0.80)             # which side of the barrel the thumb lies on
 SEAT = 0.006                    # how far the palm gives
-ELBOW = (0.63, -0.68, -0.33)    # where the forearm goes, seen by the player (right, ahead, up)
+ELBOW = (0.66, -0.69, -0.22)    # where the forearm goes, seen by the player (right, ahead, up)
 LENS = np.array([0.144, 0.365, -0.157])         # lens in front of the eye: right, ahead, up. Same numbers in player.gd
 TILT = (math.radians(-2), math.radians(4))      # the model alone leans a little, so more of the hand shows
 SWITCH_AT = (76.0, -52.0)       # the switch plate: mm behind the lens, degrees from the top towards the player
@@ -330,7 +330,7 @@ def build_torch(lean):
     select(plate, body)
     bpy.ops.object.join()
     body = bpy.context.view_layer.objects.active
-    bowl = lathe("Lens", [(3.4, 22.3), (6.5, 21.2), (11.0, 18.6), (16.0, 14.4), (20.0, 9.6), (22.5, 5.2), (22.8, 3.6), (19.5, 3.4), (18.8, 2.9), (17.2, 2.7), (15.4, 1.9), (14.8, 0.0)], 28, tm.BOWL, 1, 30)
+    bowl = lathe("Lens", [(3.4, 22.3), (6.5, 21.2), (11.0, 18.6), (16.0, 14.4), (20.0, 9.6), (22.5, 5.2), (22.8, 3.6), (19.5, 3.4), (18.8, 2.9), (17.2, 2.7), (15.4, 1.9), (14.8, 0.0)], 28, (tm.BOWL[0] + 0.01, tm.BOWL[1] + 0.004, tm.BOWL[2] - 0.02, tm.BOWL[3] - 0.008), 1, 30)
     bowl.data.name = "Lens"
     face_out(bowl, (0, 0.02, 0))
     glass = lathe("Glass", [(2.9, 22.5), (2.3, 15.0), (2.0, 7.0), (1.9, 0.0)], 28, (0, 0, 1, 1), 1, 60)
@@ -418,10 +418,17 @@ arm = (hand.co - WRIST) @ unit(hand.elbow - WRIST)
 pl = hand_skin.place(hand, hand.co)
 tips = step(pl["s"], 40, 12) * (pl["gap"] < 16)
 near = (0.25 + 0.75 * step(facing, 0.0, 0.6)) * (0.45 + 0.55 * tips) * step(arm, 0.10, 0.015) + 0.02
+# The page's seams must keep their shape, or the paint does not meet across them.
+where = np.round(pg["uv"].reshape(-1, 2) * 1e5).astype(np.int64)
+lo, hi = np.full((len(hand.co), 2), 1 << 40), np.full((len(hand.co), 2), -1)
+np.minimum.at(lo, hand.q.ravel(), where)
+np.maximum.at(hi, hand.q.ravel(), where)
+seam = np.where((hi - lo).max(1) > 20, 1.0, 0.0)
+near = np.maximum(near, seam * np.where(arm < 0.05, 1.0, 0.55))
 ob, take = thin(hand, high, pg["uv"], HAND_TRIS, near, "Hand")
 shape(ob, hand, take, poses, high)
 left_poses, mirrored = free_hand(hand)
-left, take_left = thin(hand, high, pg["uv"], LEFT_TRIS, 0.3 + 0.7 * tips, "Left")
+left, take_left = thin(hand, high, pg["uv"], LEFT_TRIS, np.maximum(0.3 + 0.7 * tips, seam * 0.8), "Left")
 shape(left, hand, take_left, left_poses, high, mirrored)
 
 torch, bowl, glass = build_torch(lean)
@@ -431,10 +438,11 @@ fine = hand_skin.bump(pg)
 n_, t_, b_, got = tangent_page(ob.data, A.size)
 nor = np.stack([(fine * t_).sum(-1), (fine * b_).sum(-1), (fine * n_).sum(-1)], -1)
 ok = pg["seen"] & got & (nor[..., 2] > 0.05)
-nor = bleed(np.where(ok[..., None], nor, 0).astype(F), ok)
+nor = bleed(np.where(ok[..., None], nor, 0).astype(F), ok, 26)
 nor = nor / np.maximum(np.linalg.norm(nor, axis=-1, keepdims=True), 1e-6)
 say("normal map")
 
+left.hide_render = glass.hide_render = True          # they are not there when the torch is held
 shade = occlusion(ob, torch, A.size // 2)
 shade = np.repeat(np.repeat(shade, 2, 0), 2, 1)
 for ax in (0, 1):
@@ -444,7 +452,7 @@ ao = np.clip(shade * (1 - 0.5 * step(hollow, 0.03, 0.22)), 0, 1)
 ao = np.where(pg["seen"], ao, 1)
 say("shade")
 # A little of the shade goes into the colour too, so the grip reads as contact under any light. Skin stays warm in the dark.
-skin = bleed(pg["colour"] * (np.array([0.62, 0.52, 0.48], F) + np.array([0.38, 0.48, 0.52], F) * ao[..., None]), pg["seen"])
+skin = bleed(pg["colour"] * (np.array([0.80, 0.72, 0.70], F) + np.array([0.20, 0.28, 0.30], F) * ao[..., None]), pg["seen"], 26)
 orm = bleed(np.stack([ao, pg["rough"], pg["thin"]], -1).astype(F), pg["seen"])
 
 os.makedirs(OUT, exist_ok=True)

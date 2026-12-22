@@ -129,8 +129,8 @@ def surface(rng):
             groove = np.maximum(groove, np.exp(-((t - run[i]) / 0.75) ** 2))
     packed = groove[:, None] * step(mid * 0.7 + broad * 0.5 + fine * 0.3, -0.55, 0.15)
     valley = Z * step(knurl, 0.42, 0.02) * step(broad + mid * 0.6, -0.7, 0.35)
-    film = step(n(16, 7, 5, 0.6) + 0.25 * fine, 0.02, 0.75) * 0.42 + step(n(3.0, 8, 4, 0.65), 0.30, 0.8) * 0.25
-    dirt = np.maximum(np.maximum(packed, valley * 0.85), film * (1 - bare * 0.7))
+    film = step(n(16, 7, 5, 0.6) + 0.25 * fine, 0.10, 0.85) * 0.20 + step(n(3.0, 8, 4, 0.65), 0.35, 0.8) * 0.20
+    dirt = np.maximum(np.maximum(packed, valley * 0.6), film * (1 - bare * 0.7))
     # grease: long smears that polish the coat
     grease = step(n(9, 9, 3, 0.5, (1, 0.35, 1)), 0.05, 0.5)
     # rust from the steel spring bleeds out of the tail thread, white bloom on bare metal
@@ -138,7 +138,7 @@ def surface(rng):
     rust = np.clip(bleed_[:, None], 0, 1) * step(n(5, 13, 4, 0.6) + 0.2 * fine, -0.05, 0.6)
     bloom = bare * step(n(2.2, 14, 3, 0.6), 0.15, 0.6)
 
-    col = tint((0.085, 0.087, 0.092), (0.150, 0.148, 0.145), step(broad + mid * 0.4, -0.6, 0.7))
+    col = tint((0.070, 0.074, 0.082), (0.118, 0.121, 0.127), step(broad + mid * 0.4, -0.6, 0.7))
     # the coat has gone brownish-grey and thin next to where it is lost
     rim = step(wear, -0.16, 0.0) * (1 - bare) * (1 - Z)
     col = tint(col, (0.100, 0.088, 0.074), rim * 0.7)

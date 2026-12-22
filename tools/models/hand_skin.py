@@ -50,7 +50,7 @@ def pack_uv(hand):
 
 def place(hand, p):
     """Which finger a point is on, how far from its tip (mm along the bones), and which way round (0 = nail side)."""
-    out = {"finger": np.zeros(len(p), np.int8), "gap": np.full(len(p), 99, F), "s": np.zeros(len(p), F), "turn": np.zeros(len(p), F), "w": np.zeros(len(p), F)}
+    out = {"finger": np.full(len(p), -1, np.int8), "gap": np.full(len(p), 9e3, F), "s": np.full(len(p), 200, F), "turn": np.zeros(len(p), F), "w": np.zeros(len(p), F)}
     for i, name in enumerate(NAMES):
         c = hand.chains[name]
         run = np.concatenate([[0], np.cumsum([np.linalg.norm(c[3 - k] - c[2 - k]) for k in range(3)])]) * 1000
@@ -204,9 +204,9 @@ def paint(hand, pg, bends, say=print):
         S_, T_, W_, Q = s[idx], turn[idx], w[idx], P[idx]
         got = np.zeros(len(idx), F)
         if n == "thumb":
-            got += folds(S_, T_ + 16, W_, L[1] - 0.5, 8, 1.75, 0.30, 78, 11, Q, 0.30)
-            got += folds(S_, T_ + 16, W_, L[1] - 1, 11, 1.25, 0.10, 95, 12, Q, 0.16)
-            got += folds(S_, T_ + 10, W_, L[2] + 1, 7, 2.6, 0.14, 70, 13, Q, 0.34)
+            got += folds(S_, T_ + 16, W_, L[1] - 0.5, 8, 1.75, 0.19, 74, 11, Q, 0.30)
+            got += folds(S_, T_ + 16, W_, L[1] - 1, 11, 1.25, 0.065, 95, 12, Q, 0.16)
+            got += folds(S_, T_ + 10, W_, L[2] + 1, 7, 2.6, 0.085, 70, 13, Q, 0.34)
             got += folds(S_, T_ + 16, W_, 15.2, 3, 1.2, 0.07, 62, 14, Q, 0.18)
             got += folds(S_, np.abs(T_) - 180, W_, L[1] + 1, 2, 2.4, 0.42, 105, 15, Q, 0.36, 0.2)
         else:
@@ -220,10 +220,21 @@ def paint(hand, pg, bends, say=print):
     # the wrist: long creases on the palm side, finer ones where it bends back
     around = noise(P, 16, 91, 2)
     ring = np.zeros(len(P), F)
-    for at, deep, side in ((1, 0.34, 1), (7.5, 0.26, 1), (12.5, 0.12, 1), (-5, 0.10, 0), (3, 0.13, 0), (9, 0.09, 0)):
+    for at, deep, side in ((1, 0.15, 1), (7.5, 0.13, 1), (12.5, 0.08, 1), (-5, 0.10, 0), (3, 0.13, 0), (9, 0.09, 0)):
         d = arm - at - around * 2.3 - 0.35 * n3
         ring += (np.exp(-(d / 0.34) ** 2) + 0.35 * np.exp(-((d - 0.9 - 0.4 * n2) / 0.2) ** 2)) * deep * (step(face, -0.35, 0.35) if side else step(face, 0.4, -0.3)) * step(noise(P, 9, 92 + int(at), 2) + 0.5 * n2 + deep, -0.25, 0.35)
     fold += ring * (gap > 12)
+
+    # long fine creases where the skin folds with the thumb and the wrist: two families that cross
+    ex, ey = hand.ahead * 0.55 + hand.radial * 0.83, hand.ahead * 0.80 - hand.radial * 0.60
+    crease = np.zeros(len(P), F)
+    bent = np.stack([n1, n2, n1 + n2], 1)
+    for d_, size_, seed_, power in ((ex, 3.6, 111, 1.0), (ey, 4.4, 112, 0.7), (hand.ahead * 0.97 + hand.radial * 0.25, 6.0, 113, 0.55)):
+        d_ = unit(d_).astype(F)
+        c_ = cells(P - np.outer(P @ d_, d_) * 0.84 + bent * 0.8, size_, seed_)
+        crease = np.maximum(crease, step(c_["edge"], 0.055, 0.005) * step(noise(P, 9, seed_ + 9, 3), -0.15, 0.45) * power * (0.4 + 0.6 * c_["id"]))
+    crease = crease * (1 - finger * 0.75) * step(gap, 6, 9)
+    fold += crease * 0.10
 
     # ---- the grain of the skin: little plates between fine lines, stretched across the joints
     say("folds")
@@ -254,16 +265,16 @@ def paint(hand, pg, bends, say=print):
 
     # ---- colour
     say("marks")
-    blood = 0.35 + 0.30 * n2 + 0.25 * n1
+    blood = 0.36 + 0.42 * n2 + 0.40 * n1
     tipred = finger * step(s, 20, 4) * 0.45
     knuckle = np.zeros(len(P), F)
     for i, n in enumerate(NAMES):
         for j, at in enumerate(chain[n][1:]):
             knuckle = np.maximum(knuckle, np.where(who == i, np.exp(-((s - at) / (5.0 + 2 * j)) ** 2) * step(np.abs(turn), 95, 40) * (0.8 if j < 2 else 0.5), 0))
     blood = np.clip(blood + tipred + knuckle * 0.45 + palmar * 0.18, 0, 1.3)
-    col = tint((0.385, 0.252, 0.168), (0.345, 0.158, 0.108), blood)
+    col = tint((0.392, 0.262, 0.165), (0.350, 0.168, 0.106), blood)
     col = tint(col, (0.262, 0.168, 0.115), back * 0.40 * (1 - finger * 0.4))               # weather
-    col = tint(col, (0.190, 0.172, 0.155), np.clip(vein * 0.60, 0, 0.5) * skin)
+    col = tint(col, (0.215, 0.180, 0.150), np.clip(vein * 0.40, 0, 0.4) * skin)
     col = tint(col, (0.400, 0.290, 0.215), step(-hollow, 0.10, 0.75) * 0.35 * skin)              # skin drawn over bone is paler
     spot = cells(P, 7.5, 12)
     col = tint(col, (0.17, 0.085, 0.05), step(spot["near"], 0.105, 0.05) * (spot["id"] > 0.62) * 0.55 * back * skin)
@@ -275,10 +286,11 @@ def paint(hand, pg, bends, say=print):
     col = tint(col, (0.42, 0.290, 0.235), scar * 0.75)
     col = tint(col, (0.30, 0.135, 0.10), np.clip(stitch * 0.65 + (scar > 0) * np.exp(-((scar - 0.45) / 0.25) ** 2) * 0.35, 0, 1))
     # nails: pink bed, pale moon, yellowed free edge
-    bed = tint((0.345, 0.225, 0.165), (0.262, 0.155, 0.112), np.clip(0.5 + 0.5 * n2 + 0.2 * ridge, 0, 1))
+    bed = tint((0.385, 0.268, 0.200), (0.290, 0.180, 0.132), np.clip(0.5 + 0.5 * n2 + 0.2 * ridge, 0, 1))
     bed = tint(bed, (0.43, 0.335, 0.275), moon * 0.6)
     bed = tint(bed, (0.40, 0.335, 0.245), edge * 0.85)
-    col = tint(col, bed, nail)
+    grey = (col * np.array([0.35, 0.50, 0.15], F)).sum(1, keepdims=True)
+    col = tint(grey + (col - grey) * 0.94, bed, nail)
 
     # ---- dirt: days of it. In every fold and round every nail, rubbed off where the hand works.
     worn = step(-hollow, 0.0, 0.5)
@@ -289,7 +301,7 @@ def paint(hand, pg, bends, say=print):
         smear * where * 0.62 * (1 - 0.4 * worn),
         crust * where * 0.40,
         lines * where * 0.75,
-        np.clip(deep * 1.05 + step(dent, 0.03, 0.20) * 0.6, 0, 1) * (0.35 + 0.60 * where),
+        np.clip(deep * 1.05 + crease * 0.8 + step(dent, 0.03, 0.20) * 0.6, 0, 1) * (0.35 + 0.60 * where),
         pit * back * where * 0.5]) * skin
     under = nail * step(edge + 0.3 * n2 + 0.2 * n3, 0.62, 1.05) * 0.55
     front = np.zeros(len(P), F)
@@ -303,7 +315,7 @@ def paint(hand, pg, bends, say=print):
 
     # ---- feel
     rough = 0.56 + 0.05 * n2 + 0.03 * n3 + lines * 0.07 - palmar * 0.04 - tipred * 0.06 - scar * 0.12
-    rough = rough + (0.41 + 0.05 * n3 + 0.03 * ridge - rough) * nail
+    rough = rough + (0.37 + 0.05 * n3 + 0.03 * ridge - rough) * nail
     rough = rough + (0.78 - rough) * np.clip(dirt * 0.85, 0, 1)
     thin = np.clip(0.16 + finger * 0.34 + finger * step(s, 26, 2) * 0.5 + nail * 0.1, 0, 1) * (1 - 0.8 * dirt)
     high = (vein * back * 0.9 - fold + grain - scar * 0.05 + scar * n4 * 0.02 - stitch * 0.10) * skin
@@ -326,7 +338,7 @@ def hairs(hand, pg, back, finger, arm, s, who):
     size, seen, rest = pg["size"], pg["seen"], pg["img"][..., :3] * 1000
     pu, pv = (np.roll(rest, -1, 1) - np.roll(rest, 1, 1)) / 2, (np.roll(rest, -1, 0) - np.roll(rest, 1, 0)) / 2
     rng = np.random.default_rng(3)
-    want = seen * back * np.clip(step(arm, -6, 40) * 1.0 + 0.05 * (arm > -60), 0, 1) * (1 - finger)
+    want = seen * back * np.clip(step(arm, -8, 30), 0, 1) * (1 - finger)
     first = 0.0
     for i, n in enumerate(NAMES[:4]):
         c = hand.chains[n]
@@ -334,29 +346,29 @@ def hairs(hand, pg, back, finger, arm, s, who):
         first = np.maximum(first, np.where(who == i, np.exp(-((s - l2 - 16) / 6) ** 2), 0))
     want = np.clip(want + first * back * seen * 0.5, 0, 1)
     prob = want.ravel() / want.sum()
-    at = rng.choice(size * size, 1500, p=prob)
+    at = rng.choice(size * size, 1300, p=prob)
     pos = np.stack([at % size, at // size], 1).astype(float) + rng.random((len(at), 2))
     down = -unit(hand.elbow - WRIST)
     across = np.cross(down, hand.facing)
     lean = rng.normal(0.5, 0.35, len(at))
     way = unit(down[None] + across[None] * lean[:, None])
-    long_ = rng.uniform(5, 13, len(at)) * np.where(finger.ravel()[at] > 0.5, 0.45, 1)
+    long_ = rng.uniform(8, 19, len(at)) * np.where(finger.ravel()[at] > 0.5, 0.45, 1)
     path, alive = [pos.copy()], np.ones(len(at), bool)
     curl = rng.normal(0, 0.13, len(at))
-    for k in range(9):
+    for k in range(14):
         x, y = np.clip(pos[:, 0].astype(int), 0, size - 1), np.clip(pos[:, 1].astype(int), 0, size - 1)
         alive &= seen[y, x]
         a, b = pu[y, x], pv[y, x]
         g = way + np.cross(way, hand.facing[None]) * (curl * k)[:, None]
         aa, ab, bb, ga, gb = (a * a).sum(1), (a * b).sum(1), (b * b).sum(1), (a * g).sum(1), (b * g).sum(1)
         det = np.maximum(aa * bb - ab * ab, 1e-9)
-        move = np.stack([ga * bb - gb * ab, gb * aa - ga * ab], 1) / det[:, None] * (long_ / 9)[:, None]
+        move = np.stack([ga * bb - gb * ab, gb * aa - ga * ab], 1) / det[:, None] * (long_ / 14)[:, None]
         big = np.linalg.norm(move, axis=1, keepdims=True)
         pos = pos + np.where(alive[:, None], move * np.minimum(1, 14 / np.maximum(big, 1e-6)), 0)
         path.append(pos.copy())
     path = np.stack(path, 1)
-    wide = np.linspace(1.0, 0.25, path.shape[1]) * 0.62
-    ink = strokes((size, size), [(p, wide, 0.35 + 0.4 * rng.random()) for p in path]) * seen
+    wide = np.linspace(1.0, 0.25, path.shape[1]) * 0.80
+    ink = strokes((size, size), [(p, wide, 0.45 + 0.5 * rng.random()) for p in path]) * seen
     pg["colour"] = tint(pg["colour"], (0.060, 0.036, 0.022), ink * 0.85)
     pg["high"] = pg["high"] + ink * 0.05
     pg["hair"] = ink
