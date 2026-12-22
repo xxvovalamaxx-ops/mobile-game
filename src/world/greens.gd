@@ -292,6 +292,12 @@ static func dress(b: Building) -> void:
 			else:
 				put(b, "mushroom_a" if off < 0.6 else "mushroom_b", Transform3D(Basis(Vector3.UP, off * TAU).scaled(Vector3.ONE * size), at + into * (0.055 + 0.03 * off)))
 
+	# Lichen wants stone, rain and daylight: under the skylight, nowhere else indoors.
+	b._zone = &"lobby"
+	for i in 9:
+		var at := Vector3(dice.randf_range(2.9, 6.6), 0.002, dice.randf_range(9.6, 13.2))
+		on(b, "lichen_" + ["a", "b", "a", "c"][i % 4], at, Vector3.UP, dice.randf() * TAU, dice.randf_range(0.7, 1.2))
+
 
 static func _by_a_door(b: Building, at: Vector3) -> bool:
 	for id: StringName in b.graph.portals:
