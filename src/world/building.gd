@@ -78,7 +78,7 @@ var _nav_region: NavigationRegion3D
 var _zone: StringName = &"lobby"      # which draw zone the builders are filling
 var _zones: Dictionary = {}           # zone -> Node3D holding what is only drawn when it can be seen
 var _leaves: Dictionary = {}          # zone -> Array of [Transform3D, Color tint, Color custom]
-var _plants: Dictionary = {}          # zone -> { [kind, cell] -> Array of Transform3D }, kept by greens.gd
+var _plants: Dictionary = {}          # zone -> { plot -> { kind -> Array of Transform3D } }, kept by greens.gd
 var _trims: Dictionary = {}           # [zone, material, layers] -> Array of [Transform3D, size]
 var _batches: Dictionary = {}         # [zone, material, layers] -> SurfaceTool
 var _lumps: Array[ArrayMesh] = []
@@ -669,7 +669,7 @@ func _plant(model: String, _only: String, pos: Vector3, scale: float, _outside: 
 func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int, scale_min: float, scale_max: float, outside: bool = false) -> void:
 	for i in count:
 		var p := Vector3(rect.position.x + _rng.randf() * rect.size.x, y, rect.position.y + _rng.randf() * rect.size.y)
-		_plant(model, variants[_rng.randi() % variants.size()], p, _rng.randf_range(scale_min, scale_max), outside)
+		_plant(model, variants[_rng.randi() % variants.size()], p if outside or model == "fern_02" else Greens.settle(self, p), _rng.randf_range(scale_min, scale_max), outside)
 
 
 func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door") -> Draggable:
@@ -895,8 +895,7 @@ func _build_shell() -> void:
 	# Upper storey walls.
 	_wall_x(4.6, 0.1, 6.0, UP, TOP, &"wall_ward", [Vector3(2.4, 3.6, 2.1)])
 	_zone = &"upper"
-	_frame_x(4.6, 2.4, 3.6, 2.1, UP)
-	_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")              # guard over the stair hole
+	_mesh_of(_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")).free()      # guard over the stair hole: its looks are in upper/stairs.glb
 	# The apartment: papered walls inside, clinic plaster on the hall side.
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_bedroom", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, -0.05)
@@ -905,17 +904,11 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
-	_frame_x(10.2, 6.2, 7.3, 2.1, UP, &"casing", 1, true)
 	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
 	_frame_x(4.6, 11.5, 12.6, 2.1, UP)
-	# Balcony rail over the lobby: see-through, so whatever walks up there shows.
+	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
-	_trim(Vector3(0.1, UP + 0.98, 7.96), Vector3(9.0, UP + 1.05, 8.04), &"wood")
-	_trim(Vector3(0.1, UP, 7.96), Vector3(9.0, UP + 0.06, 8.04), &"wood")
-	for i in 20:
-		_trim(Vector3(0.3 + i * 0.45, UP, 7.98), Vector3(0.34 + i * 0.45, UP + 1.0, 8.02), &"metal")
-
 	# Floor slabs between storeys.
 	_slab(&"upper_hall", 0.0, 4.5, 16.0, 8.1, COLLAPSE)     # corridor ceiling / upper hall floor
 	_slab(&"ward", 0.0, -0.9, 6.0, 4.5)            # exam ceiling / ward floor
@@ -937,7 +930,7 @@ func _build_shell() -> void:
 
 func _build_stairs() -> void:
 	_zone = &"stairs"
-	# One smooth ramp to walk on, visual steps on top.
+	# One smooth ramp to walk on; the steps you see are only a picture of it.
 	var rise := UP
 	var z_bottom := 4.5
 	var z_top := 0.25
@@ -957,18 +950,8 @@ func _build_stairs() -> void:
 	body.position = Vector3(7.0, rise * 0.5, (z_bottom + z_top) * 0.5) - normal * 0.1
 	body.add_to_group(&"nav")
 	add_child(body)
-	var steps := 16
-	for i in steps:
-		var z0 := z_bottom - run * float(i) / steps
-		var z1 := z_bottom - run * float(i + 1) / steps
-		_trim(Vector3(6.1, 0.0, z1), Vector3(7.9, rise * float(i + 1) / steps - 0.03, z0), &"concrete")
-	# A handrail on the open side.
-	_trim_at(Transform3D(Basis(Vector3.RIGHT, angle), Vector3(6.17, rise * 0.5 + 0.95, (z_bottom + z_top) * 0.5)), Vector3(0.05, 0.05, length), &"metal")
-	for i in 5:
-		var f := (float(i) + 0.5) / 5.0
-		_trim(Vector3(6.155, rise * f, z_bottom - run * f - 0.015), Vector3(6.185, rise * f + 0.95, z_bottom - run * f + 0.015), &"metal")
+	DressUpper.stairs(self)     # the worn flight, its rail, the walls it climbs between
 	_scatter("weed_plant_02", WEEDS, Rect2(8.2, 0.9, 1.6, 3.4), 0.0, 5, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(8.2, -0.6, 1.6, 5.0), 0.0, 6, 1.5, 2.4)
 
 
 func _build_doors() -> void:
@@ -1280,11 +1263,7 @@ func _build_upstairs() -> void:
 		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
 	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
 	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
-	for side: Rect2 in [Rect2(0.3, 4.8, 6.5, 3.0), Rect2(8.8, 4.8, 3.5, 3.0)]:
-		_scatter("weed_plant_02", WEEDS, side, UP, 7, 0.9, 1.5)
-		_scatter("shrub_sorrel_01", SORRELS, side, UP, 6, 1.5, 2.4)
-	for x in [1.5, 4.4, 6.5, 10.6, 13.9]:
-		_strand(Vector3(x, TOP, 5.8 + _rng.randf() * 1.9), _rng.randf_range(0.8, 2.0), false)
+	DressUpper.dress(self)      # the hall where the roof came down and went on through the floor
 	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
 	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
 
@@ -1467,6 +1446,8 @@ func _update_zones() -> void:
 			on = zone == &"entry" or (front_open and SEEN_FROM_YARD.has(zone))
 		elif SEEN_FROM.has(zone) and graph.rooms.has(room):
 			on = (SEEN_FROM[zone] as Array).has(room)
+			if zone == &"corridor":
+				on = on and DressUpper.corridor_from(self, room, Game.player.global_position)
 		_show(zone, on)
 
 
