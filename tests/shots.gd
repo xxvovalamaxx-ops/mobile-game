@@ -69,6 +69,20 @@ func _ready() -> void:
 	place_hunter(Vector3(4.5, Building.UP + 0.02, 7.3), PI, Hunter.State.WANDER)
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
 	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
+	# Water, from a crouch: the light has to rake across it.
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await low_view("x_water_corridor", Vector3(5.75, 0.05, 6.75), -PI * 0.5, -0.36)
+	await low_view("x_water_lobby", Vector3(4.6, 0.05, 12.75), 0.05, -0.34)
+	await view("x_water_run", Vector3(11.9, 0.05, 6.5), -2.36, -0.22, true, 1.0)
+	if wants("x_water_prints"):
+		# It came through the puddle and went on; so did you.
+		for i in 8:
+			Game.building.water.step(Vector3(7.4 + i * 0.72, 0.02, 6.6), Vector3.RIGHT, Water.BARE, 1.0)
+			Game.building.water.step(Vector3(7.2 - i * 0.6, 0.02, 7.0), Vector3.LEFT, Water.BOOT, 1.0)
+		await view("x_water_prints_yours", Vector3(3.7, 0.05, 6.9), -PI * 0.5, -0.42, true, 1.0)
+		await view("x_water_prints_its", Vector3(8.0, 0.05, 6.9), -PI * 0.5, -0.4, true, 1.0)
+	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
+	await low_view("x_water_it_mirrored", Vector3(5.3, 0.05, 6.8), -PI * 0.5, -0.08)
 
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
@@ -162,6 +176,20 @@ func view(shot: String, pos: Vector3, yaw: float, pitch: float, torch: bool, ins
 	player._rig_basis = player.cam.global_basis
 	main._inside_mix = inside
 	await snap(shot)
+
+
+## Down by the floor with the torch on, two rings already spreading in front.
+func low_view(shot: String, pos: Vector3, yaw: float, pitch: float) -> void:
+	if not wants(shot):
+		return
+	player.crouching = true
+	player._eye = 0.62
+	var ahead := pos + Vector3(-sin(yaw), 0.0, -cos(yaw)) * 1.5
+	Game.building.ripple_at(ahead + Vector3(0.12, 0.0, 0.2), 1.0)
+	await wait(18)
+	Game.building.ripple_at(ahead - Vector3(0.25, 0.0, 0.18), 1.2)
+	await view(shot, pos, yaw, pitch, true, 1.0)
+	player.crouching = false
 
 
 func snap(shot: String) -> void:
