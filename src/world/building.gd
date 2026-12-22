@@ -1449,7 +1449,7 @@ func _build_upstairs() -> void:
 	for i in 3:
 		var z := 0.05 + i * 1.6
 		var frame := _model("old_bed_frame", Vector3(4.85, UP, z), -PI * 0.5, false)
-		var scan := _mesh_of(frame.get_child(1))
+		var scan := _mesh_of(frame)
 		scan.lod_bias = 0.13      # most of the scan is wire springs, and there is a mattress on them
 		scan.visibility_range_end = DressWard.SIGHT
 		_blocker(Vector3(3.85, UP, z - 0.45), Vector3(5.85, UP + 0.5, z + 0.45))

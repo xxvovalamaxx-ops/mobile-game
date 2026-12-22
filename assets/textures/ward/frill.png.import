@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://isbgx6fguie"
-path.s3tc="res://.godot/imported/chart.png-c14e7d2361cf1836995252a5c6cfb6c7.s3tc.ctex"
-path.etc2="res://.godot/imported/chart.png-c14e7d2361cf1836995252a5c6cfb6c7.etc2.ctex"
+uid="uid://dcnnadsi8vmbf"
+path.s3tc="res://.godot/imported/frill.png-17d8a8de0d2dc3944ecce7b3dbfad2b0.s3tc.ctex"
+path.etc2="res://.godot/imported/frill.png-17d8a8de0d2dc3944ecce7b3dbfad2b0.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/ward/chart.png"
-dest_files=["res://.godot/imported/chart.png-c14e7d2361cf1836995252a5c6cfb6c7.s3tc.ctex", "res://.godot/imported/chart.png-c14e7d2361cf1836995252a5c6cfb6c7.etc2.ctex"]
+source_file="res://assets/textures/ward/frill.png"
+dest_files=["res://.godot/imported/frill.png-17d8a8de0d2dc3944ecce7b3dbfad2b0.s3tc.ctex", "res://.godot/imported/frill.png-17d8a8de0d2dc3944ecce7b3dbfad2b0.etc2.ctex"]
 
 [params]
 

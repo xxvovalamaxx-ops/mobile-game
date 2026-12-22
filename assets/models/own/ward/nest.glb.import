@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bkmfqrijoaht5"
-path="res://.godot/imported/ward_nest.glb-5935116543bd42867a980bafc4defcad.scn"
+uid="uid://bxk4cbl1rvca2"
+path="res://.godot/imported/nest.glb-588cf65339db5847193a7ccc50cb154c.scn"
 
 [deps]
 
-source_file="res://assets/models/own/ward_nest.glb"
-dest_files=["res://.godot/imported/ward_nest.glb-5935116543bd42867a980bafc4defcad.scn"]
+source_file="res://assets/models/own/ward/nest.glb"
+dest_files=["res://.godot/imported/nest.glb-588cf65339db5847193a7ccc50cb154c.scn"]
 
 [params]
 

@@ -1,10 +1,11 @@
-"""Pictures drawn by arithmetic for the ward and the exam room. Runs inside Blender for its numpy.
+"""Pictures drawn by arithmetic for the ward. Runs inside Blender for its numpy.
 
 blender -b --factory-startup -P tools/models/ward_marks.py -- assets/textures/ward
   marks.png      2 x 2 sheet of mud on plaster: a hand, a longer hand, a dragged hand, scratches
-  chart.png      a letter chart whose small letters have been worn away by touch
   photo.png      a family of four, faces rubbed through
   weave_nor.png, weave.png   plain cloth
+  frill.png      the shelves of flesh-coloured fungus: v from the root to the rim
+  spread.png     its threads, creeping over a wall
 """
 import math
 import os
@@ -132,55 +133,6 @@ pale = np.array([0.36, 0.33, 0.27])
 sheet[N:, N:] = np.dstack([mud * 0.6 * (1 - cut[..., None]) + pale * cut[..., None], np.clip(np.maximum(cut * 0.95, dirt * 0.8), 0, 1)])
 save_png(os.path.join(OUT, "marks.png"), sheet)
 
-# ---------------------------------------------------------------- the chart: letters on the classic five by five grid
-
-LETTERS = {
-    "E": ["11111", "10000", "11111", "10000", "11111"], "F": ["11111", "10000", "11111", "10000", "10000"], "T": ["11111", "00100", "00100", "00100", "00100"],
-    "L": ["10000", "10000", "10000", "10000", "11111"], "H": ["10001", "10001", "11111", "10001", "10001"], "U": ["10001", "10001", "10001", "10001", "11111"],
-    "P": ["11111", "10001", "11111", "10000", "10000"],
-}
-
-
-def letter(ch, s):
-    y, x = (np.mgrid[0:s, 0:s] + 0.5) / s
-    if ch in "OCD":
-        r = np.hypot(x - 0.5, y - 0.5)
-        ring = (r < 0.5) & (r > 0.3)
-        if ch == "C":
-            ring &= ~((x > 0.5) & (np.abs(y - 0.5) < 0.1))
-        if ch == "D":
-            box = (x < 0.5) & ((x < 0.2) | (y < 0.2) | (y > 0.8))
-            ring = np.where(x < 0.5, box, ring)
-        return ring.astype(float)
-    if ch == "Z":
-        return ((y < 0.2) | (y > 0.8) | (np.abs(x + y - 1.0) < 0.14)).astype(float)
-    g = np.array([[int(c) for c in row] for row in LETTERS[ch]], float)
-    return g[np.minimum((y * 5).astype(int), 4), np.minimum((x * 5).astype(int), 4)]
-
-
-W, HH = 512, 768
-ink = np.zeros((HH, W))
-y = 46
-for row, s in (("E", 120), ("FP", 86), ("TOZ", 64), ("LPED", 48), ("PECFD", 37), ("EDFCZP", 28), ("FELOPZD", 22), ("DEFPOTEC", 17)):
-    gap = min(s * 0.9, (W - 70 - s * len(row)) / max(len(row) - 1, 1))
-    x = (W - s * len(row) - gap * (len(row) - 1)) / 2
-    for ch in row:
-        ink[y:y + s, int(x):int(x) + s] = np.maximum(ink[y:y + s, int(x):int(x) + s], letter(ch, s))
-        x += s + gap
-    ink[y + s + int(s * 0.28) + 6:y + s + int(s * 0.28) + 8, 60:W - 60] = 0.55 * (len(row) in (6, 8))
-    y += s + int(s * 0.42) + 13
-cy, cx = np.mgrid[0:HH, 0:W] / float(W)
-big, small = cloud(HH, W, 3, 5), cloud(HH, W, 26, 4)
-touched = step(0.72, 1.1, cy + (big - 0.5) * 0.5) * step(0.62, 0.2, np.abs(cx - 0.5))
-ink *= (1.0 - 0.97 * touched) * (0.55 + 0.45 * step(0.25, 0.5, small))
-paper = np.stack([0.62 - 0.2 * big, 0.56 - 0.22 * big, 0.42 - 0.2 * big], -1) * (0.8 + 0.3 * small[..., None])
-paper = paper * (1 - touched[..., None] * 0.42) + np.array([0.2, 0.15, 0.09]) * touched[..., None] * 0.42 * (0.6 + small[..., None])
-edge = np.minimum(np.minimum(cx, 1 - cx), np.minimum(cy, HH / W - cy))
-paper *= (0.45 + 0.55 * step(0.0, 0.07, edge + (small - 0.5) * 0.05))[..., None]
-rgb = paper * (1 - ink[..., None] * 0.9)
-torn = step(0.0, 0.004, edge - 0.03 * np.maximum(small - 0.62, 0) * 6 - 0.2 * step(0.35, 0.0, np.hypot(cx - 1.0, cy - 1.5) + (small - 0.5) * 0.1))
-save_png(os.path.join(OUT, "chart.png"), np.dstack([rgb, torn]))
-
 # ---------------------------------------------------------------- the photograph
 
 P = 256
@@ -219,3 +171,50 @@ ln = np.sqrt(nx * nx + ny * ny + nz * nz)
 save_png(os.path.join(OUT, "weave_nor.png"), np.dstack([nx / ln * 0.5 + 0.5, ny / ln * 0.5 + 0.5, nz / ln * 0.5 + 0.5, np.ones_like(hgt)]))
 col = 0.6 + 0.16 * np.where(over > 0, warp, weft) * slub + 0.2 * (cloud(C, C, 6, 5) - 0.5)
 save_png(os.path.join(OUT, "weave.png"), np.dstack([col, col, col, np.ones_like(col)]))
+
+# ---------------------------------------------------------------- the frills: wet dark root, cream face, burnt rim, gills all the way
+
+FH, FW = 256, 512
+v = (np.arange(FH) + 0.5)[::-1, None] / FH * np.ones((1, FW))      # 1 at the rim, which is the top of the picture
+u = (np.arange(FW) + 0.5)[None, :] / FW * np.ones((FH, 1))
+warp = cloud(FH, FW, 6, 3) - 0.5
+gills = 0.5 + 0.5 * np.sin((u + warp * 0.012) * math.tau * 46.0)
+fork = 0.5 + 0.5 * np.sin((u + warp * 0.02) * math.tau * 92.0)
+gill = np.where(v > 0.45, 0.55 * gills + 0.45 * fork, gills)
+patch = cloud(FH, FW, 5, 4)
+at = np.clip(v + warp * 0.16, 0, 1)
+stops = [(0.0, (0.13, 0.035, 0.04)), (0.18, (0.3, 0.1, 0.085)), (0.42, (0.56, 0.36, 0.25)), (0.66, (0.7, 0.57, 0.41)), (0.84, (0.7, 0.47, 0.27)), (0.94, (0.58, 0.25, 0.09)), (1.0, (0.36, 0.13, 0.05))]
+rgb = np.dstack([np.interp(at, [s[0] for s in stops], [s[1][c] for s in stops]) for c in range(3)])
+rgb = rgb * (0.72 + 0.36 * gill * step(1.0, 0.55, v) + 0.2 * step(0.55, 1.0, v))[..., None] * (0.72 + 0.56 * patch)[..., None]
+spots = step(0.62, 0.7, cloud(FH, FW, 22, 2)) * step(0.3, 0.6, v)
+rgb = rgb * (1 - 0.14 * spots[..., None])
+save_png(os.path.join(OUT, "frill.png"), np.dstack([rgb, np.ones((FH, FW))]))
+
+# ---------------------------------------------------------------- its threads on a wall: a fan that forks and joins, thick at the foot
+
+M = 512
+felt = np.zeros((M, M))
+heads = [(M * 0.5 + rng.normal(0, 16), M - 4.0, rng.normal(0, 0.95), 2.3, 420) for _ in range(34)]
+steps = 0
+while heads and steps < 260000:
+    x, y, a, r, left = heads.pop()
+    while left > 0 and 2 < x < M - 3 and 2 < y < M - 3 and r > 0.32:
+        steps += 1
+        left -= 1
+        a = a * 0.996 + rng.normal(0, 0.075)
+        x, y = x + math.sin(a), y - math.cos(a)
+        r *= 0.9972
+        k = int(r + 1)
+        iy, ix = int(y), int(x)
+        sub = felt[iy - k:iy + k + 1, ix - k:ix + k + 1]
+        if sub.shape == (2 * k + 1, 2 * k + 1):
+            gy, gx = np.mgrid[-k:k + 1, -k:k + 1]
+            np.maximum(sub, np.clip(r + 0.6 - np.hypot(gx - (x - ix), gy - (y - iy)), 0, 1) * min(0.35 + r * 0.4, 1.0), out=sub)
+        if rng.random() < 0.028:
+            heads.append((x, y, a + rng.choice((-1, 1)) * rng.uniform(0.35, 1.0), r * rng.uniform(0.55, 0.85), int(left * 0.8)))
+soft = felt.copy()
+for _ in range(5):
+    soft = (soft + np.roll(soft, 1, 0) + np.roll(soft, -1, 0) + np.roll(soft, 1, 1) + np.roll(soft, -1, 1)) / 5
+alpha = np.clip(felt * 0.8 + soft * 0.45, 0, 1) * (0.42 + 0.6 * cloud(M, M, 9, 3))
+tone = 0.62 + 0.22 * cloud(M, M, 12, 3)
+save_png(os.path.join(OUT, "spread.png"), np.dstack([tone, tone * 0.88, tone * 0.72, np.clip(alpha, 0, 1)]))

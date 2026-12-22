@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://rdtsmp7uk5ks"
-path="res://.godot/imported/ward_rooms.glb-875ddd397fc76ba64c3fb6c5e86d49ee.scn"
+uid="uid://br47u4ngc5ssv"
+path="res://.godot/imported/things.glb-6dfae6f627958fe2b8e0cd9f547ab66e.scn"
 
 [deps]
 
-source_file="res://assets/models/own/ward_rooms.glb"
-dest_files=["res://.godot/imported/ward_rooms.glb-875ddd397fc76ba64c3fb6c5e86d49ee.scn"]
+source_file="res://assets/models/own/ward/things.glb"
+dest_files=["res://.godot/imported/things.glb-6dfae6f627958fe2b8e0cd9f547ab66e.scn"]
 
 [params]
 
