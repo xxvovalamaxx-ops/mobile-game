@@ -346,26 +346,7 @@ func _emit(loud: float, kind: StringName) -> void:
 		NoiseBus.emit_noise(global_position, loud, kind, self, true)
 
 
-# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
-
-func _init() -> void:
-	add_to_group(SaveGame.GROUP)
-
-
-func to_save() -> Dictionary:
-	return {
-		"item": item_id, "at": global_transform, "still": sleeping, "blame": _player_until if blamed() else -1.0,
-		"move": Vector3.ZERO if sleeping else linear_velocity, "turn": Vector3.ZERO if sleeping else angular_velocity,
-	}
-
-
-func from_save(d: Dictionary) -> void:
-	global_transform = SaveFile.field(d, "at", global_transform)
-	force_update_transform()      # now, or moving it would wake it later
-	linear_velocity = SaveFile.field(d, "move", Vector3.ZERO)
-	angular_velocity = SaveFile.field(d, "turn", Vector3.ZERO)
-	_prev_velocity = linear_velocity
-	_prev_spin = angular_velocity
-	_player_until = SaveFile.field(d, "blame", -1.0)
-	sleeping = SaveFile.field(d, "still", false)
-	set_physics_process(not sleeping)
+# Kept between sessions: src/core/save_game.gd knows how.
+func _init() -> void: add_to_group(SaveGame.GROUP)
+func to_save() -> Dictionary: return SaveGame.read_loose(self)
+func from_save(d: Dictionary) -> void: SaveGame.put_loose(self, d)

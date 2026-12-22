@@ -2,7 +2,7 @@ extends Node
 ## Renders a set of reference views to tests/shots/ so the look can be checked
 ## without a phone in hand.
 ##
-##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count]
+##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count] [--without=room,room]
 ##
 ## Each shot prints its triangle and draw-call counts. `--count` adds where
 ## the triangles are (per room, heaviest first) and which rooms each view draws.
@@ -41,8 +41,38 @@ func _ready() -> void:
 	hunter.set_physics_process(false)
 	Game.director.set_physics_process(false)
 
+	if OS.get_cmdline_user_args().has("--no-lamps"):
+		# Without a bake for this layout live lamps stand in, and each redraws the room for its
+		# shadows. This leaves only what a baked build would draw, so the counts mean something.
+		for lamp: Array in Game.building._day_lights:
+			(lamp[0] as Light3D).visible = false
+	# --hide=group leaves something out, to see what it costs.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hide="):
+			for n in get_tree().get_nodes_in_group(a.trim_prefix("--hide=")):
+				(n as Node3D).visible = false
+	if OS.get_cmdline_user_args().has("--void"):
+		# Whatever lies outside every wall turns pink: a pink dot indoors is a crack you can see through.
+		main._env.background_mode = Environment.BG_COLOR
+		main._env.background_color = Color(1.0, 0.0, 1.0)
+		main._env.background_energy_multiplier = 6.0
+		main._env.fog_enabled = false
+		main._env.glow_enabled = false
+		(main.get_node("Lens") as CanvasLayer).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+	# --without=corridor,lobby takes rooms out of the picture, to see what each one costs a view.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--without="):
+			for z in a.trim_prefix("--without=").split(","):
+				if Game.building._zones.has(StringName(z)):
+					(Game.building._zones[StringName(z)] as Node3D).position.y = -300.0
+	if Game.building.baked == null:
+		# No bake for this layout: the flat boxes are still drawn and would hide the sculpted walls.
+		for part: Dictionary in Game.building.shell:
+			if part.a.y < 2.9 and part.b.y > 0.1 and part.b.z > 4.4 and part.a.z < 8.2 and (part.mesh as MeshInstance3D).material_override.shader == Mats.WALL and Hero.kind_of(Vector3.BACK) == &"wall" and not Game.building.hero_meshes.is_empty():
+				if minf(absf(part.b.z - 4.7), absf(part.a.z - 7.9)) < 0.2 or part.a.x > 15.7 or part.b.x < 0.2:
+					(part.mesh as MeshInstance3D).visible = false
 	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, false, 0.0)
 	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, false, 0.0)
 	Game.building.entry_door.auto_close = 0.0
@@ -65,9 +95,27 @@ func _ready() -> void:
 	place_hunter(Vector3(6.3, 0.02, 6.5), -PI * 0.5 + 0.5, Hunter.State.WANDER)
 	await view("25_it_back", Vector3(4.9, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
-	await view("11_kitchen_fridge", Vector3(13.0, 0.05, 10.6), -1.2, -0.1, true, 1.0)
+	await view("11_kitchen_fridge", Vector3(13.95, 0.05, 11.1), -0.85, -0.1, true, 1.0)
 	await view("12_kitchen_wide", Vector3(10.0, 0.05, 8.8), -2.3, -0.08, true, 1.0)
 	await view("13_exam", Vector3(4.05, 0.05, 4.1), 0.35, -0.1, true, 1.0)
+	# The exam room from everywhere a player stands. Close to a wall the torch turns itself down, which takes a second.
+	for v: Array in [["x_exam_door", Vector3(3.55, 0.05, 5.6), 0.08, -0.05],
+			["x_exam_left", Vector3(4.0, 0.05, 3.2), 1.35, -0.12],
+			["x_exam_back", Vector3(1.6, 0.05, 1.75), -2.35, -0.08],
+			["x_exam_corner", Vector3(2.6, 0.05, 1.6), 0.85, 0.12],
+			["x_exam_right", Vector3(3.4, 0.05, 1.6), -0.75, -0.05],
+			["x_exam_desk", Vector3(1.75, 0.05, 2.6), 2.05, -0.42],
+			["x_exam_sink", Vector3(4.95, 0.05, 2.75), -2.2, -0.25],
+			["x_exam_heap", Vector3(1.9, 0.05, 1.9), 0.62, -0.38],
+			["x_exam_cabinet", Vector3(3.6, 0.05, 0.75), -0.2, -0.16],
+			["x_exam_scale", Vector3(4.75, 0.05, 0.6), -0.45, -0.1]]:
+		if wants(v[0]):
+			player.place(v[1], v[2])
+			player._head.rotation.x = v[3]
+			player._pitch = v[3]
+			player._set_flashlight(true, true)
+			await wait(80)
+			await view(v[0], v[1], v[2], v[3], true, 1.0)
 	await view("14_stairs", Vector3(7.15, 0.05, 5.6), 0.0, 0.2, true, 1.0)
 	await view("15_upper_hall", Vector3(9.6, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
 	await view("16_balcony_down", Vector3(4.5, Building.UP + 0.05, 7.4), PI, -0.6, false, 1.0)
@@ -101,6 +149,18 @@ func _ready() -> void:
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
 	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
 
+	# The corridor's ceiling, from a ladder and from the floor.
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
+	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	await ladder_view("x_walls_lintel", Vector3(2.9, 2.35, 7.2), -PI * 0.5 - 0.85, 0.05)
+	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
+	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)
+	await ladder_view("x_ceiling_lamp", Vector3(6.75, 2.05, 6.75), -PI * 0.5 + 0.45, 0.35)
+	await ladder_view("x_ceiling_pipe", Vector3(4.55, 2.30, 7.05), -PI * 0.5 - 0.75, 0.25)
+	await ladder_view("x_ceiling_door", Vector3(12.9, 1.65, 6.3), -PI * 0.5, -0.05)
+	await ladder_view("x_ceiling_roof", Vector3(6.4, 4.9, 6.3), -PI * 0.5, 0.45)
+
 	for id: StringName in [&"flat_front", &"flat_living", &"flat_bed"]:
 		Game.building.doors[id].value = 1.5
 		Game.building.doors[id]._apply()
@@ -111,7 +171,46 @@ func _ready() -> void:
 	await view("x_torch_down", Vector3(4.0, 0.05, 6.3), -PI * 0.5, -0.9, true, 1.0)
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
+	# The corridor's floor (src/world/hero_floor.gd), close to and by torchlight.
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await low_view("x_floor_square", Vector3(2.7, 0.05, 6.85), -PI * 0.5, -0.42)
+	await low_view("x_floor_bank", Vector3(4.3, 0.05, 6.75), -PI * 0.5 + 0.85, -0.55)
+	await low_view("x_floor_south", Vector3(4.6, 0.05, 6.7), -PI * 0.5 - 0.75, -0.5)
+	await view("x_floor_down", Vector3(3.2, 0.05, 6.8), -PI * 0.5, -0.8, true, 1.0)
+	await view("x_floor_sill", Vector3(3.9, 0.05, 6.6), PI - 0.25, -0.75, true, 1.0)
+	await view("x_floor_back", Vector3(9.5, 0.05, 6.8), PI * 0.5, -0.25, true, 1.0)
+
 	await _physics_views()
+	await _item_views()
+	await _door_views()
+
+	# Close by the corridor's walls, the torch raking along them, without the plants in front.
+	if wants("x_walls"):
+		for n in (Game.building._zones[&"corridor"] as Node3D).find_children("*", "MultiMeshInstance3D", true, false):
+			(n as Node3D).visible = false
+	await view("x_walls_near", Vector3(0.7, 0.05, 6.3), -PI * 0.5 + 0.5, -0.03, true, 1.0)
+	await view("x_walls_close", Vector3(2.75, 0.05, 5.35), -0.6, -0.1, true, 1.0)
+	await view("x_walls_pillar", Vector3(5.32, 0.05, 5.46), -PI * 0.25, -0.5, true, 1.0)
+	await view("x_walls_foot", Vector3(4.2, 0.05, 6.1), -0.8, -0.4, true, 1.0)
+	await view("x_walls_south", Vector3(0.7, 0.05, 6.3), -PI * 0.5 - 0.5, -0.03, true, 1.0)
+	await view("x_walls_solid", Vector3(7.6, 0.05, 6.1), -PI + 0.65, -0.05, true, 1.0)
+	await view("x_walls_far", Vector3(12.4, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+
+	# The ivy by torchlight, an arm away: the thick corner, a garland, and the two
+	# masses that frame the corridor.
+	await view("x_ivy_corner", Vector3(5.00, 0.05, 5.52), -0.55, 0.28, true, 1.0)
+	await view("x_ivy_garland", Vector3(5.12, 0.05, 5.50), -PI * 0.5, 0.30, true, 1.0)
+	await view("x_ivy_by_camera", Vector3(1.75, 0.05, 6.95), -2.48, 0.22, true, 1.0)
+	await view("x_ivy_under", Vector3(6.55, 0.05, 6.3), -PI * 0.5, 0.80, false, 1.0)
+	await view("x_ivy_far_end", Vector3(12.6, 0.05, 6.3), -PI * 0.5 + 0.30, 0.12, true, 1.0)
+
+	# What grows low down (src/world/greens.gd), from a crouch.
+	await low_view("x_green_roots", Vector3(5.1, 0.05, 5.7), -PI * 0.5 + 0.75, -0.35)
+	await low_view("x_green_lobby", Vector3(2.0, 0.05, 11.6), PI * 0.5 + 0.9, -0.3)
+	await low_view("x_green_lobby_mid", Vector3(5.6, 0.05, 11.6), 0.9, -0.22)
+	await low_view("x_green_exam", Vector3(2.3, 0.05, 1.2), 0.85, -0.35)
+	await low_view("x_green_upper", Vector3(2.4, Building.UP + 0.05, 6.0), 0.5, -0.3)
+	await low_view("x_green_stairs", Vector3(8.6, 0.05, 3.4), -0.75, -0.3)
 
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
 	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)
@@ -119,11 +218,66 @@ func _ready() -> void:
 	await view("x_street_right", Vector3(4.5, 0.05, 19.6), -0.95, 0.05, false, 0.0)
 	await view("x_street_up", Vector3(4.5, 0.05, 17.2), 0.35, 0.42, false, 0.0)
 
+	place_hunter(Vector3(12.0, 0.02, 6.8), PI * 0.5, Hunter.State.WANDER)      # out of the way
+	await view("x_ward_door", Vector3(2.75, Building.UP + 0.05, 4.25), 0.0, -0.1, true, 1.0)
+	await view("x_ward_nest", Vector3(2.75, Building.UP + 0.05, 1.85), 0.85, -0.32, true, 1.0)
+	await view("x_ward_beds", Vector3(2.2, Building.UP + 0.05, 3.8), -0.95, -0.16, true, 1.0)
+	await view("x_ward_floor", Vector3(2.35, Building.UP + 0.05, 3.3), -0.62, -0.62, true, 1.0)
+	await view("x_ward_hoard", Vector3(1.75, Building.UP + 0.05, 2.75), 1.45, -0.42, true, 1.0)
+	await view("x_ward_bed", Vector3(1.95, Building.UP + 0.05, 1.45), 0.68, -0.72, true, 1.0)
+	await view("x_ward_wall", Vector3(3.3, Building.UP + 0.05, 1.6), 0.12, -0.18, true, 1.0)
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_ward_asleep", Vector3(3.0, Building.UP + 0.05, 2.7), 0.62, -0.24, true, 1.0)
+	# The upper storey (src/world/dress_upper.gd): up through the hole, round it, over it.
+	await view("x_upper_through", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.88, true, 1.0)
+	await view("x_upper_through_dark", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.88, false, 1.0)
+	await view("x_upper_under", Vector3(7.5, 0.05, 6.3), -PI * 0.5, 1.2, false, 1.0)
+	await view("x_upper_west", Vector3(4.4, Building.UP + 0.05, 6.5), -PI * 0.5, -0.12, true, 1.0)
+	await view("x_upper_edge", Vector3(6.75, Building.UP + 0.05, 6.9), -PI * 0.5 + 0.45, -0.75, true, 1.0)
+	await view("x_upper_sky", Vector3(6.2, Building.UP + 0.05, 6.0), -PI * 0.5, 0.42, false, 1.0)
+	await view("x_upper_walkway", Vector3(9.0, Building.UP + 0.05, 1.2), PI, -0.1, true, 1.0)
+	await view("x_upper_landing", Vector3(7.0, Building.UP + 0.05, -0.3), PI, -0.5, true, 1.0)
+	await view("x_upper_steps", Vector3(7.0, 0.9, 3.6), 0.25, -0.35, true, 1.0)
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_lobby_wide", Vector3(4.15, 0.05, 13.5), -0.02, 0.2, false, 1.0)
+	await view("x_lobby_west", Vector3(4.6, 0.05, 12.0), 1.0, 0.03, true, 1.0)
+	await view("x_lobby_mound", Vector3(4.0, 0.05, 13.4), -0.32, -0.32, false, 1.0)
+	await view("x_lobby_heart", Vector3(4.15, 0.05, 12.6), -0.62, -0.62, true, 1.0)
+	await view("x_lobby_up", Vector3(3.6, 0.05, 13.0), -0.45, 0.85, false, 1.0)
+	await view("x_lobby_behind", Vector3(6.1, 0.05, 8.75), -PI * 0.5 - 0.1, -0.3, true, 1.0)
+	await view("x_lobby_south", Vector3(4.2, 0.05, 9.2), PI + 0.35, -0.12, true, 1.0)
+	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
+	kitchen_door.value = -1.72
+	kitchen_door._apply()
+	await view("x_kitchen_door", Vector3(11.0, 0.05, 6.6), PI + 0.34, -0.07, true, 1.0)      # the owner's picture 3
+	kitchen_door.force_closed()
+	await view("x_kitchen_shut", Vector3(11.0, 0.05, 6.6), PI + 0.34, -0.07, true, 1.0)      # what the corridor alone costs from there
+	await view("x_kitchen_units", Vector3(11.55, 0.05, 8.75), PI + 0.62, -0.14, true, 1.0)
+	await view("x_kitchen_tap", Vector3(12.55, 0.05, 9.42), -1.92, -0.72, true, 1.0)
+	await view("x_kitchen_far", Vector3(11.7, 0.05, 11.3), PI + 0.2, -0.05, true, 1.0)
+	await view("x_kitchen_table", Vector3(11.3, 0.05, 12.3), 0.95, -0.3, true, 1.0)
+	await view("x_kitchen_pantry", Vector3(13.8, 0.05, 12.9), -0.35, -0.08, true, 1.0)
+	for d in Game.building.draggables:
+		if d.name == "FridgeDoor":
+			d.value = -1.75
+			d._apply()
+			await view("x_kitchen_fridge_open", Vector3(14.0, 0.05, 9.95), -1.35, -0.18, true, 1.0)
+			d.force_closed()
+
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7
 		main.hud.wake()
 		await view("23_hud", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	# The hands at work: walking, running, low down, at a door, picking up, throwing.
+	await hands("x_hand_idle", 0.0, 0.0, 0.0, false, &"", 0.0)
+	await hands("x_hand_walk", 2.2, 0.5, 0.0, false, &"", 0.0)
+	await hands("x_hand_run", 3.9, 0.55, 0.0, false, &"", 0.0)
+	await hands("x_hand_crouch", 0.6, 0.3, 1.0, false, &"", 0.0)
+	await hands("x_hand_door", 0.0, 0.0, 0.0, true, &"", 0.0)
+	await hands("x_hand_pick", 0.0, 0.0, 0.0, false, &"pick", 0.24)
+	await hands("x_hand_throw", 0.0, 0.0, 0.0, false, &"throw", 0.20)
+
 	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
 	if wants("x_hud_pressed"):
 		player.inventory.append(&"bottle")
@@ -162,6 +316,47 @@ func _ready() -> void:
 		main.overlays._summary.visible = false
 		main.overlays.play_intro(true)
 		await snap("x_save_start")
+	# The hunter, state by state, then its face at an arm's length.
+	for v: Array in [["x_creature_face", Vector3(5.72, 0.02, 6.28), Hunter.State.LISTEN, 0.10], ["x_creature_face3", Vector3(5.72, 0.02, 6.28), Hunter.State.CATCHING, 0.02],
+			["x_creature_wander", Vector3(7.2, 0.02, 7.0), Hunter.State.WANDER, 0.0], ["x_creature_search", Vector3(6.9, 0.02, 6.3), Hunter.State.SEARCH, 0.0],
+			["x_creature_stunned", Vector3(6.8, 0.02, 6.3), Hunter.State.STUNNED, 0.0]]:
+		if wants(v[0]):
+			place_hunter(v[1], PI * 0.5, v[2])
+			await view(v[0], Vector3(4.9, 0.05, 6.3), -PI * 0.5, v[3], true, 1.0)
+	# The turnaround: front, his side, back.
+	var turn := 0
+	for yaw: float in [PI * 0.5, PI, -PI * 0.5]:
+		var shot: String = "x_creature_turn%d" % turn
+		turn += 1
+		if wants(shot):
+			place_hunter(Vector3(7.3, 0.02, 6.3), yaw, Hunter.State.LISTEN)
+			await view(shot, Vector3(4.9, 0.05, 6.3), -PI * 0.5, -0.24, true, 1.0)
+	if wants("x_creature_run"):
+		place_hunter(Vector3(6.9, 0.02, 5.9), PI, Hunter.State.HUNT)
+		await view("x_creature_run", Vector3(4.9, 0.05, 6.3), -PI * 0.5, -0.1, true, 1.0)
+	if wants("x_creature_asleep"):
+		place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+		await view("x_creature_asleep", Vector3(2.7, Building.UP + 0.05, 2.7), 0.83, -0.42, true, 1.0)
+	# Its parts, each alone, with a lamp raking from the side: name, joint, offset
+	# from it, where the lens stands from there (direction, metres), jaw or not.
+	# Its head, framed as in the owner's close-up (the whole picture is 0.97 m wide at
+	# the face), in that picture's light; from its right; and by the torch at 0.3 m.
+	for o: Array in [["x_head_pair", Vector3(0.0, -0.03, -1.0), 1.4, Vector3(0.15, 1.35, -0.15), 5.0, 1.6], ["x_head_side", Vector3(1.0, 0.05, -0.12), 1.4, Vector3(0.3, 1.35, -0.4), 5.0, 1.6],
+			["x_head_three", Vector3(-0.72, 0.15, -0.80), 1.2, Vector3(0.15, 1.35, -0.15), 5.0, 1.6], ["x_head_torch", Vector3(0.05, -0.12, -1.0), 0.46, Vector3.ZERO, 0.0, 2.2]]:
+		if wants(o[0]):
+			place_hunter(Vector3(7.3, 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+			await portrait(o[0], o[1], o[2], o[3], o[4], o[5])
+	if wants("obj_creature") or Array(only).any(func(x: String) -> bool: return x.begins_with("obj_creature")):
+		place_hunter(Vector3(7.3, 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+		for o: Array in [["frill", "head", Vector3(-0.10, 0.09, -0.14), Vector3(-0.15, 0.25, -1.0), 0.34], ["skull", "head", Vector3(0.0, 0.11, -0.15), Vector3(0.0, 0.35, -1.0), 0.36],
+				["mouth", "head", Vector3(0.0, -0.05, -0.14), Vector3(0.0, 0.02, -1.0), 0.28], ["chest", "chest", Vector3(0.0, 0.06, -0.12), Vector3(0.10, 0.05, -1.0), 0.52],
+				["hand", "hand_R", Vector3(0.0, -0.09, -0.03), Vector3(0.75, 0.10, -0.75), 0.36], ["foot", "foot_R", Vector3(0.0, -0.04, -0.09), Vector3(0.45, 0.75, -0.8), 0.40],
+				["tendril", "arm_L", Vector3(0.0, 0.14, 0.0), Vector3(-0.35, 0.25, -1.0), 0.42], ["shoulder", "arm_R", Vector3(0.03, 0.03, 0.0), Vector3(0.95, 0.22, -0.55), 0.42],
+				["jeans", "hips", Vector3(0.0, -0.18, -0.12), Vector3(0.12, 0.05, -1.0), 0.72], ["jeansback", "hips", Vector3(0.0, -0.12, 0.12), Vector3(0.0, 0.05, 1.0), 0.60],
+				["face", "head", Vector3(0.0, 0.03, -0.12), Vector3(0.0, 0.05, -1.0), 0.70]]:
+			if not wants("obj_creature_" + String(o[0])):
+				continue
+			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4], -0.12 if o[1] == "head" else 0.55)     # the torch is held lower than its face
 	get_tree().paused = false
 	print("all shots done")
 	get_tree().quit()
@@ -195,7 +390,108 @@ func _physics_views() -> void:
 			if d.mode == Draggable.Mode.SLIDE and d.position.z > 13.0:
 				d.value = d.max_value * 0.7
 				d._apply()
+	await _store_views()
 	await view("x_physics_drawer", Vector3(11.4, 0.05, 11.9), PI, -0.72, true, 1.0)
+
+
+## The storeroom, as in the owner's pictures: from its door, just inside, and with a face to the loaded shelf.
+func _store_views() -> void:
+	if not only.is_empty() and not Array(only).any(func(o: String) -> bool: return o.begins_with("x_store") or "x_store".contains(o)):
+		return
+	var door: Draggable = Game.building.doors[&"store"]
+	door.value = door.max_value
+	door._apply()
+	await wait(20)
+	await view("x_store_door", Vector3(13.2, 0.05, 5.5), 0.02, -0.08, true, 1.0)
+	await view("x_store_in", Vector3(13.0, 0.05, 4.0), 0.0, -0.1, true, 1.0)
+	await view("x_store_dark", Vector3(13.0, 0.05, 4.0), 0.0, -0.05, false, 1.0)
+	await view("x_store_west", Vector3(13.75, 0.05, 2.5), 0.95, -0.12, true, 1.0)
+	await view("x_store_back", Vector3(13.35, 0.05, 1.6), -0.35, -0.2, true, 1.0)
+	await view("x_store_up", Vector3(13.2, 0.05, 2.9), -0.15, 0.42, true, 1.0)
+	await view("x_store_floor", Vector3(13.45, 0.05, 3.2), -0.25, -0.6, true, 1.0)
+	await view("x_store_shelf", Vector3(14.05, 0.05, 2.15), -PI * 0.5, -0.62, true, 1.0)
+	door.value = 0.0
+	door._apply()
+	await view("x_store_pier", Vector3(12.95, 0.05, 2.9), 2.45, -0.1, true, 1.0)
+	door.force_closed()
+## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
+func _door_views() -> void:
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_doors_casing", Vector3(3.02, 0.05, 5.2), -0.75, -0.1, true, 1.0)
+	await view("x_doors_foot", Vector3(2.9, 0.05, 5.4), -0.72, -0.95, true, 1.0)
+	await view("x_doors_hinge", Vector3(4.0, 0.05, 5.0), -0.84, 0.06, true, 1.0)
+	await view("x_doors_leaf", Vector3(3.55, 0.05, 5.2), -0.78, -0.16, true, 1.0)
+	await view("x_doors_near", Vector3(1.9, 0.05, 6.3), -PI * 0.5 + 0.68, -0.08, true, 1.0)
+	await view("x_doors_blind", Vector3(6.3, 0.05, 6.0), -PI * 0.5 - 0.95, -0.1, true, 1.0)
+	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
+	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
+	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+	# The street face: from the gate, and up close.
+	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, false, 0.0)
+	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, false, 0.0)
+	await view("x_front_right", Vector3(6.0, 0.05, 17.6), -0.50, 0.10, false, 0.0)
+	await view("x_front_porch", Vector3(4.2, 0.05, 16.4), -0.12, 0.12, false, 0.0)
+	await view("x_front_wall", Vector3(6.75, 0.05, 15.1), 0.05, 0.12, false, 0.0)
+	await view("x_front_ivy", Vector3(8.6, 0.05, 15.7), -0.65, 0.05, false, 0.0)
+	await view("x_front_sill", Vector3(7.4, 0.05, 15.2), 0.1, -0.12, false, 0.0)
+	await view("x_front_ground", Vector3(4.4, 0.05, 18.0), 0.5, -0.75, false, 0.0)
+	await view("x_front_yard", Vector3(4.4, 0.05, 16.0), PI + 0.5, -0.08, false, 0.0)
+	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
+	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
+	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
+
+
+## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
+func _item_views() -> void:
+	# Wherever the storeroom put them: an arm's length off, from the middle of the room.
+	for id: StringName in [&"lamp_oil", &"first_aid", &"rope", &"battery", &"water_bottle"]:
+		for p in Game.building.find_children("*", "StaticBody3D", true, false):
+			if not p is Pickup or (p as Pickup).item_id != id or Game.graph.room_at((p as Pickup).global_position) != &"store":
+				continue
+			var at := (p as Pickup).global_position
+			var away := Vector3(13.0 - at.x, 0.0, 2.2 - at.z).normalized()
+			var from := at + away * 0.85
+			await view("x_items_store_" + String(id), Vector3(from.x, 0.05, from.z), atan2(away.x, away.z), -atan2(1.62 - at.y, 0.85), true, 1.0)
+			break
+	await view("x_items_note", Vector3(10.75, 0.05, 7.05), PI, -0.12, true, 1.0)
+	await view("x_items_desk", Vector3(6.75, 0.05, 10.75), 0.0, -0.62, true, 1.0)
+	await view("x_items_locker", Vector3(1.25, Building.UP + 0.05, 2.75), PI * 0.5, -0.72, true, 1.0)
+	var held := Node3D.new()
+	add_child(held)
+	for id: StringName in [&"bottle", &"jar_peaches", &"note_reception", &"first_aid"]:
+		if not wants("x_items_hand_" + String(id)):
+			continue
+		player.place(Vector3(3.2, 0.05, 6.3), -PI * 0.5)
+		var thing := Items.build_held(id)
+		held.add_child(thing)
+		player._pitch = -0.12
+		player._head.rotation.x = -0.12
+		await wait(3)
+		held.global_transform = player.cam.global_transform * Transform3D(Basis.from_euler(Vector3(1.1 if id == &"note_reception" else 0.25, 0.3, 0.12)), Vector3(-0.12, -0.17, -0.42))
+		await view("x_items_hand_" + String(id), Vector3(3.2, 0.05, 6.3), -PI * 0.5, -0.12, true, 1.0)
+		thing.queue_free()
+	held.queue_free()
+	if wants("x_items_shards"):
+		player.place(Vector3(1.0, 0.05, 6.3), -PI * 0.5)
+		for toss: Array in [[&"bottle", Vector3(3.2, 0.9, 6.05), Vector3(0.5, -5.5, 0.1)], [&"jar_peaches", Vector3(3.35, 0.9, 6.5), Vector3(0.3, -5.5, 0.0)]]:
+			var t := Thrown.create(toss[0])
+			Game.building.add_child(t)
+			t.global_position = toss[1]
+			t.linear_velocity = toss[2]
+		for i in 330:
+			await get_tree().physics_frame
+		await low_view("x_items_shards", Vector3(2.75, 0.05, 6.3), -PI * 0.5, -0.62)
+	if wants("x_items_flight"):
+		var flying: Array = []
+		for toss: Array in [[&"bottle", Vector3(4.5, 1.45, 6.1)], [&"jar_peaches", Vector3(4.7, 1.2, 6.65)], [&"can_beans", Vector3(4.6, 1.75, 6.5)]]:
+			var t := Thrown.create(toss[0])
+			Game.building.add_child(t)
+			t.freeze = true
+			t.global_transform = Transform3D(Basis.from_euler(Vector3(1.0, 0.4, 0.9) * (1.0 + flying.size())), toss[1])
+			flying.append(t)
+		await view("x_items_flight", Vector3(3.2, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+		for t: Thrown in flying:
+			t.queue_free()
 
 
 ## Where the triangles are: per room, the heaviest things in it.
@@ -218,6 +514,83 @@ func _stats() -> void:
 		rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 		var line := "%s: %d tris;" % [z, total]
 		for i in mini(6, rows.size()):
+			line += "  %s %d" % [rows[i][1], rows[i][0]]
+		print(line)
+
+
+## `--who`: what the camera's frustum holds in this view, dearest first (before levels of detail).
+func _who() -> void:
+	var frustum := get_viewport().get_camera_3d().get_frustum()
+	var rows: Dictionary = {}
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var box := g.global_transform * g.get_aabb()
+		var out := false
+		for p: Plane in frustum:
+			var near := box.position + Vector3(0.0 if p.normal.x > 0.0 else box.size.x, 0.0 if p.normal.y > 0.0 else box.size.y, 0.0 if p.normal.z > 0.0 else box.size.z)
+			out = out or p.distance_to(near) > 0.0
+		if out:
+			continue
+		var tris := 0
+		var surfaces := 1
+		if g is MeshInstance3D and (g as MeshInstance3D).mesh != null:
+			tris = _faces((g as MeshInstance3D).mesh)
+			surfaces = (g as MeshInstance3D).mesh.get_surface_count()
+		elif g is MultiMeshInstance3D:
+			tris = _faces((g as MultiMeshInstance3D).multimesh.mesh) * (g as MultiMeshInstance3D).multimesh.instance_count
+			surfaces = (g as MultiMeshInstance3D).multimesh.mesh.get_surface_count()
+		var top: Node = g
+		while top.get_parent() != null and not String(top.get_parent().name).begins_with("Zone_") and top.get_parent().get_parent() != null and top.get_parent() != Game.building:
+			top = top.get_parent()
+		var key := "%s/%s" % [top.get_parent().name if top.get_parent() else &"", top.name if not String(top.name).begins_with("@") else StringName(String(top.name).get_slice("@", 1))]
+		var row: Array = rows.get(key, [0, 0, 0])
+		rows[key] = [row[0] + tris, row[1] + surfaces, row[2] + (surfaces if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 0)]
+	var keys := rows.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return rows[a][0] + rows[a][1] * 800 > rows[b][0] + rows[b][1] * 800)
+	for k: String in keys.slice(0, 60):
+		print("   who %-46s tris %6d  draws %3d  cast %3d" % [k, rows[k][0], rows[k][1], rows[k][2]])
+## What this view asks for, before detail levels: triangles by kind of thing, for the
+## picture and for the torch's shadow, heaviest first.
+func _weigh() -> void:
+	var eye := player.cam.global_position
+	var seen := {}
+	var shadow := {}
+	var planes := player.cam.get_frustum()
+	for z: StringName in Game.building._zones:
+		var holder: Node3D = Game.building._zones[z]
+		if not holder.visible:
+			continue
+		for n: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+			if not n.is_visible_in_tree():
+				continue
+			var mesh: Mesh = (n as MultiMeshInstance3D).multimesh.mesh if n is MultiMeshInstance3D else ((n as MeshInstance3D).mesh if n is MeshInstance3D else null)
+			if mesh == null:
+				continue
+			var box := n.global_transform * n.get_aabb()
+			var far := eye.distance_to(box.get_center())
+			if (n.visibility_range_begin > 0.0 and far < n.visibility_range_begin) or (n.visibility_range_end > 0.0 and far > n.visibility_range_end):
+				continue
+			var out := false
+			for plane: Plane in planes:
+				out = out or plane.is_point_over(box.get_support(-plane.normal))
+			var tris := _faces(mesh) * ((n as MultiMeshInstance3D).multimesh.instance_count if n is MultiMeshInstance3D else 1)
+			var kind := "%s/%s" % [z, String(n.get_meta(&"hero")).get_file().get_basename() if n.has_meta(&"hero") else (mesh.resource_name if mesh.resource_name != "" else String(n.name))]
+			kind = kind.rstrip("0123456789_")
+			if not out and n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				seen[kind] = int(seen.get(kind, 0)) + tris
+			if n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and far < 20.0:
+				shadow[kind] = int(shadow.get(kind, 0)) + tris
+	for part: Array in [["picture", seen], ["shadow", shadow]]:
+		var rows: Array = []
+		var total := 0
+		for k: String in part[1]:
+			rows.append([part[1][k], k])
+			total += int(part[1][k])
+		rows.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+		var line := "  %s %d:" % [part[0], total]
+		for i in mini(16, rows.size()):
 			line += "  %s %d" % [rows[i][1], rows[i][0]]
 		print(line)
 
@@ -253,6 +626,13 @@ func place_hunter(pos: Vector3, yaw: float, state: int) -> void:
 	hunter.rotation.y = yaw
 	hunter.state = state
 	hunter.state_time = 1.3
+	# Stopped in the middle of a stride, facing whatever it last heard ahead of it.
+	var pace: float = {Hunter.State.WANDER: Hunter.SPEED_WANDER, Hunter.State.INVESTIGATE: Hunter.SPEED_INVESTIGATE,
+			Hunter.State.HUNT: Hunter.SPEED_HUNT, Hunter.State.SEARCH: Hunter.SPEED_SEARCH}.get(state, 0.0)
+	hunter.velocity = -hunter.global_basis.z * pace
+	hunter.last_heard_time = Game.now()
+	hunter.last_heard_pos = pos - hunter.global_basis.z * 3.0
+	hunter._gait = 0.62
 	for i in 40:
 		hunter._animate(0.05)
 
@@ -268,7 +648,45 @@ func view(shot: String, pos: Vector3, yaw: float, pitch: float, torch: bool, ins
 	await wait(3)
 	player._rig_basis = player.cam.global_basis
 	main._inside_mix = inside
+	await wait(2)
+	for i in 40:
+		player._update_bounce(1.0 / 30.0)      # the eye has got used to the light
 	await snap(shot)
+
+
+## With the eye at an exact place in the air, torch on.
+func ladder_view(shot: String, eye: Vector3, yaw: float, pitch: float) -> void:
+	if not wants(shot):
+		return
+	player.set_physics_process(false)
+	await view(shot, eye - Vector3(0.0, player._eye, 0.0), yaw, pitch, true, 1.0)
+	player.set_physics_process(true)
+
+
+## One moment of the hands, held still. The player is stopped so that nothing moves them on.
+func hands(shot: String, speed: float, phase: float, crouched: float, pushing: bool, task: StringName, after: float) -> void:
+	if not wants(shot):
+		return
+	player.place(Vector3(0.7, 0.05, 6.3), -PI * 0.5)
+	player._pitch = -0.05
+	player._head.rotation.x = -0.05
+	player._set_flashlight(true, true)
+	main._inside_mix = 1.0
+	await wait(3)
+	player.set_process(false)
+	var held := player._held
+	for i in 60:
+		held.move(1.0 / 60.0, speed, phase, 1.0, crouched, pushing, 0.0, 1.0)
+	if task == &"pick":
+		held.reach(Vector3(0.05, -0.35, -1.1))
+	elif task == &"throw":
+		held.fling()
+	for i in int(after * 60.0):
+		held.move(1.0 / 60.0, speed, phase, 1.0, crouched, pushing, 0.0, 1.0)
+	player._rig.position = Player.HAND_REST + held.shift
+	player._rig.global_basis = player.cam.global_basis * Basis.from_euler(held.turn)
+	await snap(shot)
+	player.set_process(true)
 
 
 ## Down by the floor with the torch on, two rings already spreading in front.
@@ -285,17 +703,86 @@ func low_view(shot: String, pos: Vector3, yaw: float, pitch: float) -> void:
 	player.crouching = false
 
 
+## One thing seen from close by, lit from the side by a lamp like the torch.
+## The hunter's head from `from` (in its own space), `far` metres off, lit by a lamp
+## `above` it and a weaker one beside the lens.
+func portrait(shot: String, from: Vector3, far: float, above: Vector3, high: float, low: float) -> void:
+	player.place(Vector3(4.0, 0.05, 6.3), -PI * 0.5)
+	player._set_flashlight(false, true)
+	main._inside_mix = 1.0
+	var xf := hunter._body._head.global_transform.orthonormalized()
+	var at := xf * Vector3(-0.007, 0.042 if far > 0.6 else -0.02, -0.157)
+	var cam := Camera3D.new()
+	cam.fov = 22.0 if far > 0.6 else 46.0
+	cam.near = 0.03
+	add_child(cam)
+	cam.global_position = at + xf.basis * from.normalized() * far
+	cam.look_at(at, xf.basis.y)
+	cam.current = true
+	var lamps: Array[SpotLight3D] = []
+	for l: Array in [[xf * above, high], [cam.global_position + cam.global_basis * Vector3(0.16, -0.14, 0.0), low]]:
+		if l[1] > 0.0:
+			var lamp := SpotLight3D.new()
+			lamp.light_energy = l[1]
+			lamp.light_color = Color(1.0, 0.95, 0.87)
+			lamp.spot_range = 5.0
+			lamp.spot_angle = 34.0
+			lamp.shadow_enabled = true
+			add_child(lamp)
+			lamp.global_position = l[0]
+			lamp.look_at(at + Vector3(0.001, 0.0, 0.0))
+			lamps.append(lamp)
+	await wait(4)
+	await snap(shot)
+	for lamp in lamps:
+		lamp.queue_free()
+	cam.queue_free()
+	player.cam.current = true
+
+
+func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -> void:
+	player.place(Vector3(4.0, 0.05, 6.3), -PI * 0.5)
+	player._set_flashlight(false, true)
+	main._inside_mix = 1.0
+	var cam := Camera3D.new()
+	cam.fov = 46.0
+	cam.near = 0.03
+	add_child(cam)
+	cam.global_position = at + from * far
+	cam.look_at(at)
+	cam.current = true
+	var lamp := SpotLight3D.new()
+	lamp.light_energy = 2.2
+	lamp.light_color = Color(1.0, 0.94, 0.84)
+	lamp.spot_range = 4.0
+	lamp.spot_angle = 40.0
+	lamp.shadow_enabled = true
+	add_child(lamp)
+	lamp.global_position = at + from * 0.75 + cam.global_basis.x * 0.65 + Vector3.UP * up
+	lamp.look_at(at)
+	await wait(4)
+	await snap(shot)
+	lamp.queue_free()
+	cam.queue_free()
+	player.cam.current = true
+
+
 func snap(shot: String) -> void:
+	for i in 8:
+		await get_tree().physics_frame      # which rooms are drawn is decided here, not by the picture's own clock
 	await wait(14)     # long enough for the still shadow maps to settle: the counts are steady-state
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(OUT + shot + ".png")
+	if OS.get_cmdline_user_args().has("--who"):
+		_who()
 	if OS.get_cmdline_user_args().has("--count"):
 		var line := " "
 		for z: StringName in Game.building._zones:
 			var holder: Node3D = Game.building._zones[z]
 			line += " %s=%s/%d" % [z, "on" if holder.visible else "off", holder.find_children("*", "GeometryInstance3D", true, false).size()]
 		print(line)
+		_weigh()
 	print("saved ", shot, "  tris ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"  draws ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"  objects ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)))

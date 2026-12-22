@@ -20,8 +20,11 @@ func run(tests: Node) -> void:
 	_wipe()
 	_files()
 	_wipe()
+	await _names_last()
 	await _everything()
 	await _cycles()
+	await _falling()
+	await _rebuilt()
 	await _hunted()
 	await _caught()
 	await _out_alive()
@@ -182,6 +185,21 @@ func _pickup(id: StringName, room: StringName) -> Pickup:
 	return null
 
 
+## What things are called must not depend on when or how they were made.
+func _names_last() -> void:
+	print("\n== save: names")
+	await _start()
+	t.check(saver.twins.is_empty(), "no two things in the building share a name", ", ".join(saver.twins))
+	var before: Array = saver._built.keys()
+	var plan := saver._plan()
+	await _start()
+	t.check(saver._built.keys() == before and saver._plan() == plan, "they are the same in every session", "%d things" % before.size())
+	var auto := 0
+	for id: String in before:
+		auto += 1 if id.contains("@") or id.contains("/") else 0
+	t.check(auto == 0, "and none is a node's own")
+
+
 func _everything() -> void:
 	print("\n== save: everything comes back")
 	await _start()
@@ -226,11 +244,24 @@ func _everything() -> void:
 	player._collect(_pickup(&"note_reception", &"lobby"))
 	m.overlays._note.visible = false
 	m.overlays._set_modal(false)
-	var chair := _loose_at(Vector3(7.45, 0.4, 8.85), 0.5)
+	var chair: Loose = null
+	for l in b.loose:
+		if chair == null and not l.small and t.g.room_at(l.global_position) == &"lobby" and absf(l.global_basis.y.y) > 0.9:
+			chair = l
 	chair.global_transform = Transform3D(Basis(Vector3.UP, 1.1) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(5.0, 0.5, 9.0))
 	chair.wake()
-	var alarm := _loose_at(Vector3(11.9, 0.15, 8.56), 0.1)
+	var alarm := _loose_at(Vector3(11.2, 0.15, 8.56), 0.1)
 	player._collect_loose(alarm)
+	# A spoon knocked off its nail in the ward; the other three still hang. A cupboard opened.
+	var nails: Array = b.find_children("*", "Hung", true, false)
+	var spoon: Loose = nails[0]._thing
+	nails[0]._brushed(player)
+	var cupboard: Draggable = null
+	for d in b.draggables:
+		if d.portal == null and d.mode == Draggable.Mode.HINGE and d != fridge:
+			cupboard = d
+	cupboard.value = 0.5 * (cupboard.min_value + cupboard.max_value)
+	cupboard._apply()
 	for spot: Vector3 in [Vector3(4.0, 1.3, 6.8), Vector3(2.0, Building.UP + 1.3, 6.6)]:
 		var bottle := Loose.from_item(&"bottle")
 		b.add_child(bottle)
@@ -252,6 +283,7 @@ func _everything() -> void:
 	while guard < 600 and (guard < 60 or not t.awake().is_empty()):
 		await t.frames(1)
 		guard += 1
+	t.check(spoon.global_position.y < Building.UP + 0.2 and not spoon.freeze, "a spoon brushed against falls off its nail", "%.2f" % spoon.global_position.y)
 	t.check(t.b.find_children("*", "Shatter", true, false).size() == 2 and b.surfaces.size() == glass_before + 1, "two bottles are broken, one of them upstairs", "%d patches, after %.1f s" % [b.surfaces.size() - glass_before, guard / 60.0])
 	# And in the middle of things: a bottle in the air, a tin rolling, the front door swinging.
 	player.throw_item()
@@ -309,6 +341,7 @@ func _everything() -> void:
 	t.check(Game.notes_read.size() == 1 and t.player.crouching and t.player.flashlight_on and t.player._capsule.height < 1.2, "notes read, crouched, torch on")
 	await t.frames(3)
 	var again := _piles()
+	t.check(t.b.find_children("*", "Hung", true, false).size() == nails.size() - 1, "the other spoons still hang")
 	t.check(piles.size() == 2 and _piles_match(piles, again), "every shard lies where it lay", "%s, was %s" % [again, piles])
 	t.check(t.b.surface_at(Vector3(4.3, 0.0, 6.8)) == &"glass", "and still crunches")
 	await t.sim(0.7)
@@ -386,6 +419,63 @@ func _cycles() -> void:
 		saver.save(true)
 	t.check(worst.is_empty(), "closed and opened %d times, not a hair out of place" % CYCLES, " | ".join(worst.slice(0, 5)))
 	print("     %.1f s a round" % ((Time.get_ticks_msec() - took) / 1000.0 / CYCLES))
+
+
+## Through the hole in the upper floor, and the phone rings half way down.
+func _falling() -> void:
+	print("\n== save: falling")
+	m.overlays.close_pause()
+	t.hunter.set_physics_process(false)
+	t.player.place(Vector3(7.85, 2.2, 6.3), 0.0)
+	await t.frames(3)
+	saver.save(true)
+	var high: float = t.player.global_position.y
+	await _start()
+	_continue()
+	t.hunter.set_physics_process(false)
+	t.check(high > 1.5 and is_equal_approx(t.player.global_position.y, high), "caught in the air", "%.2f m" % high)
+	m.overlays.close_pause()
+	await t.sim(1.5)
+	t.check(t.player.is_on_floor() and t.player.global_position.y < 0.3 and t.g.room_at(t.player.global_position) == &"corridor", "you land in the corridor", str(t.player.global_position))
+
+
+## A later version of the building: the same run, though rooms were rebuilt and things stand elsewhere.
+func _rebuilt() -> void:
+	print("\n== save: the building has changed")
+	saver.save(true)
+	saver._finish()
+	var old := SaveFile.read(FILE)
+	var shifted := old.duplicate(true)
+	shifted.plan = 1
+	var gone: Array[String] = []
+	for id: String in old.gone:
+		gone.append(_shift(id, Vector3(-20, 3, 11)))
+	shifted.gone = gone
+	shifted.changed = {}
+	for id: String in old.changed:
+		shifted.changed[_shift(id, Vector3(-20, 3, 11))] = old.changed[id]
+	SaveFile.write(shifted, FILE)
+	await _start()
+	_continue()
+	t.check(t.player.has_item(&"keys") and _pickup(&"keys", &"lobby") == null, "what was taken is not there twice")
+	t.check(not (t.b.doors[&"store"] as Draggable).locked and (t.b.doors[&"kitchen"] as Draggable).value == old.changed[_key("door_corridor_kitchen", old.changed)].value, "doors stand as they were")
+	var now := saver.capture()
+	var right := 0
+	for id: String in old.changed:
+		right += 1 if now.changed.has(id) and _differ(old.changed[id], now.changed[id]).is_empty() else 0
+	t.check(right >= old.changed.size() * 0.9 and now.gone.size() == old.gone.size(), "and nearly every thing is found again, twenty centimetres off", "%d of %d" % [right, old.changed.size()])
+
+
+func _shift(id: String, by: Vector3) -> String:
+	var at := SaveGame._place_of(id) * 100.0 + by
+	return "%s %d %d %d" % [id.rsplit(" ", true, 3)[0], roundi(at.x), roundi(at.y), roundi(at.z)]
+
+
+func _key(kind: String, of: Dictionary) -> String:
+	for id: String in of:
+		if id.begins_with(kind + " "):
+			return id
+	return ""
 
 
 # ------------------------------------------------------------ hunted, caught, out
@@ -548,6 +638,7 @@ func _bad_files() -> void:
 	saver.save(true)
 	saver._kept_at = []
 	saver.save(true)
+	await t.sim(0.3)
 	_put("xx".to_utf8_buffer(), FILE + ".trying")
 	await _start()
 	t.check(FileAccess.file_exists(FILE + ".damaged") and m.overlays._continue.visible and not FileAccess.file_exists(FILE + ".trying"), "a run that twice stopped the game is not tried again", str(_names()))

@@ -14,11 +14,12 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec2 p = vec2(wpos.x + wpos.z, wpos.y * 2.2);
 	float n = texture(noise_tex, p * 0.021 + vec2(TIME * 0.0016, 0.0)).r * 0.65 + texture(noise_tex, p * 0.057 - vec2(TIME * 0.003, 0.1)).r * 0.35;
 	float up = 1.0 - UV.y;
 	float body = smoothstep(0.0, 0.2, up) * smoothstep(1.0, 0.25, up + (n - 0.5) * 0.7);
 	float ends = smoothstep(0.0, 0.22, UV.x) * smoothstep(1.0, 0.78, UV.x);
-	ALBEDO = color * COLOR.rgb;
-	ALPHA = strength * COLOR.a * body * ends * smoothstep(0.3, 0.62, n) * smoothstep(1.5, 5.0, length(VERTEX));
+	ALBEDO = color * vcol.rgb;
+	ALPHA = strength * vcol.a * body * ends * smoothstep(0.3, 0.62, n) * smoothstep(1.5, 5.0, length(VERTEX));
 }

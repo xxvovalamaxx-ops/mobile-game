@@ -15,6 +15,8 @@ const EVERY := 18.0                 # s of play: with the writing itself, never 
 const SPACING := 2.0                # s: standing in a doorway does not write a file at every step
 const AWAY := 8.0                   # m: how near it may be when you come back
 const GRACE := 3.0                  # s it then stands still and hears nothing
+const NUDGE := 0.01                 # m: what is built settles by this much on its own, and counts as untouched
+const MOVED := 0.5                  # m: a later version of the building may have shifted a thing this far
 
 var path := ""                      # empty: this run is not kept (tests, screenshots)
 var kept: Dictionary = {}           # the run there is to go back to, if any
@@ -24,10 +26,12 @@ var took := 0.0                     # ms the game was held up by the last one
 var _main: Node3D
 var _building: Building
 var _built: Dictionary = {}         # name -> [node, what it was like when it was built]
+var twins: PackedStringArray = []   # names that two things would have had (tests want none)
 var _since := 0.0
 var _room: StringName = &""
 var _kept_at: Array = []            # game time and state of the last one: a paused world does not change
 var _task := -1
+var _landing := false               # taken up again only just now
 
 
 func _init(main: Node3D, where: String) -> void:
@@ -49,6 +53,7 @@ func _tries() -> int:
 
 
 func _survived() -> void:
+	_landing = false
 	if FileAccess.file_exists(path + ".trying"):
 		DirAccess.remove_absolute(path + ".trying")
 
@@ -61,24 +66,66 @@ func know(building: Building) -> void:
 	things.append_array(get_tree().get_nodes_in_group(GROUP))
 	for node in things:
 		var id := _name_of(node as Node3D)
-		var n := 2
-		while _built.has(id):
-			id = "%s #%d" % [_name_of(node as Node3D), n]
-			n += 1
+		if _built.has(id):
+			twins.append(id)
+			id = "%d_%s" % [twins.size(), id]
 		_built[id] = [node, node.call(&"to_save")]
 
 
 ## What a thing is called in the file: what it is and where it was built, to the
-## centimetre. So a later version of the building may add things, and an older
-## run still finds all the others.
+## centimetre. Nothing about nodes or the order things are made in, so rooms can
+## be rebuilt and an older run still finds what is left of them (`_find`).
 static func _name_of(node: Node3D) -> String:
-	var kind: StringName = &"door"
+	var kind := ""
 	if node is Pickup:
 		kind = (node as Pickup).item_id
 	elif node is Loose:
-		kind = (node as Loose).item_id if (node as Loose).item_id != &"" else (node as Loose).material
+		kind = (node as Loose).item_id if (node as Loose).item_id != &"" else (node as Loose).material + ("_small" if (node as Loose).small else "_big")
+	elif node is Draggable:
+		var d := node as Draggable
+		kind = "door_" + d.portal.id if d.portal != null else ("lid" if d.mode == Draggable.Mode.HINGE else "drawer")
 	var at := (node.global_position * 100.0).round()
 	return "%s %d %d %d" % [kind, at.x, at.y, at.z]
+
+
+## Saved name -> the name of the same thing in this building. Most are the same.
+## In a building that has changed since, the only one of its kind is still that
+## one wherever it is now; of several, the nearest one not spoken for.
+func _find(names: Array) -> Dictionary:
+	var out := {}
+	var lost: Array[String] = []
+	for id: Variant in names:
+		if not id is String:
+			continue
+		if _built.has(id):
+			out[id] = id
+		else:
+			lost.append(id)
+	var taken := {}
+	for id: String in out:
+		taken[id] = true
+	for id in lost:
+		var kind := id.rsplit(" ", true, 3)[0]
+		var best := ""
+		var least := INF
+		var count := 0
+		for other: String in _built:
+			if other.rsplit(" ", true, 3)[0] != kind:
+				continue
+			count += 1
+			var off := _place_of(other).distance_to(_place_of(id))
+			if off < least and not taken.has(other):
+				least = off
+				best = other
+		if best != "" and (count == 1 or least <= MOVED):
+			out[id] = best
+			taken[best] = true
+	return out
+
+
+static func _place_of(id: String) -> Vector3:
+	var words := id.rsplit(" ", true, 3)
+	return Vector3(words[1].to_float(), words[2].to_float(), words[3].to_float()) * 0.01 if words.size() == 4 else Vector3.INF
 
 
 # ------------------------------------------------------------ when
@@ -102,6 +149,8 @@ func _notification(what: int) -> void:
 			Game.hunter.grace = GRACE
 	elif what == NOTIFICATION_EXIT_TREE:
 		_finish()
+		if _landing:
+			_survived()      # leaving in good order is not a crash
 
 
 ## Gathering is quick and done here; the disk is slow, and gets a thread of its
@@ -162,7 +211,7 @@ func capture() -> Dictionary:
 			continue
 		known[node] = true
 		var now: Dictionary = node.to_save()
-		if now != _built[id][1]:
+		if not _untouched(_built[id][1], now):
 			changed[id] = now
 	var made: Array[Dictionary] = []
 	for node in get_tree().get_nodes_in_group(GROUP):
@@ -186,6 +235,17 @@ func capture() -> Dictionary:
 	}
 
 
+static func _untouched(was: Dictionary, now: Dictionary) -> bool:
+	if was == now:
+		return true
+	if not now.has("still"):
+		return false
+	var a: Transform3D = was.at
+	var b: Transform3D = now.at
+	return was.hangs == now.hangs and now.blame < 0.0 and (now.move as Vector3).length() < 0.3 and a.origin.distance_to(b.origin) < NUDGE \
+			and a.basis.x.distance_to(b.basis.x) < 0.03 and a.basis.y.distance_to(b.basis.y) < 0.03
+
+
 static func _there(node: Variant) -> bool:
 	return is_instance_valid(node) and not (node as Node).is_queued_for_deletion()
 
@@ -203,7 +263,9 @@ static func _is(node: Node, kind: String) -> bool:
 
 ## Tells one building from another: a saved run may be older than the game.
 func _plan() -> int:
-	return hash(_built.keys())
+	var names := _built.keys()
+	names.sort()
+	return hash(names)
 
 
 ## The seeds the building has to be built from, for the run there is to go back to.
@@ -224,16 +286,21 @@ func restore(data: Dictionary) -> void:
 		if tries != null:
 			tries.store_string("x".repeat(tried + 1))
 			tries.close()
+		_landing = true
 		get_tree().create_timer(0.5).timeout.connect(_survived)
 	Game.from_save(SaveFile.field(data, "game", {}))      # first: everything else counts by its clock
 	_building.from_save(SaveFile.field(data, "building", {}))
-	for id: Variant in SaveFile.field(data, "gone", []):
-		if _built.has(id) and _there(_built[id][0]):
-			(_built[id][0] as Node).queue_free()
+	var gone: Array = SaveFile.field(data, "gone", [])
 	var changed: Dictionary = SaveFile.field(data, "changed", {})
-	for id: Variant in changed:
-		if _built.has(id) and _there(_built[id][0]):
-			_built[id][0].from_save(SaveFile.field(changed, id, {}))
+	var here := _find(gone + changed.keys())
+	for id: String in here:
+		var node: Variant = _built[here[id]][0]
+		if not _there(node):
+			continue
+		if gone.has(id):
+			(node as Node).queue_free()
+		else:
+			node.from_save(SaveFile.field(changed, id, {}))
 	for entry: Variant in SaveFile.field(data, "made", []):
 		if entry is Dictionary:
 			_make(SaveFile.field(entry, "kind", ""), SaveFile.field(entry, "is", {}))
@@ -271,6 +338,33 @@ func _make(kind: String, d: Dictionary) -> void:
 			var s := Shatter.new()
 			s.from_save(d)
 			_building.add_child(s, true)
+
+
+# Loose things. They are here and not in loose.gd to keep that file to what it is about.
+
+static func read_loose(l: Loose) -> Dictionary:
+	var rests := l.sleeping or l.freeze
+	return {
+		"item": l.item_id, "at": l.global_transform, "still": rests, "hangs": l.freeze, "blame": l._player_until if l.blamed() else -1.0,
+		"move": Vector3.ZERO if rests else l.linear_velocity, "turn": Vector3.ZERO if rests else l.angular_velocity,
+	}
+
+
+static func put_loose(l: Loose, d: Dictionary) -> void:
+	if l.freeze and not SaveFile.field(d, "hangs", false):      # it came off its nail
+		for c in l.get_children():
+			if c is Hung:
+				c.queue_free()
+		l.freeze = false
+	l.global_transform = SaveFile.field(d, "at", l.global_transform)
+	l.force_update_transform()      # now, or moving it would wake it later
+	l.linear_velocity = SaveFile.field(d, "move", Vector3.ZERO)
+	l.angular_velocity = SaveFile.field(d, "turn", Vector3.ZERO)
+	l._prev_velocity = l.linear_velocity
+	l._prev_spin = l.angular_velocity
+	l._player_until = SaveFile.field(d, "blame", -1.0)
+	l.sleeping = SaveFile.field(d, "still", false)
+	l.set_physics_process(not l.sleeping)
 
 
 ## What somebody carried, less anything the game no longer has.

@@ -7,6 +7,12 @@ You, from today, are put down a hundred years from now. It all ended fifty years
 anything since. You walk into ONE overgrown building and get shivers.
 No scripted scares: a living thing that hears, objects that make noise, and your own thumbs.
 
+## AS IS: the rule for the whole world (owner, 22 December)
+"It is literally like you took a random building from a real-life apocalyptic world, as is, and put it into a game.
+This is the reference for the whole world." The owner's 15 pictures are that reference, for every room and every place after it.
+So nothing looks designed: things lie where fifty years left them, no surface is clean or flat or of one material, every bit of
+decay has a cause, sizes and construction are real. In short: it must look like a scan of a real ruin. Full rules: docs/swarm/WAVE4.md.
+
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.

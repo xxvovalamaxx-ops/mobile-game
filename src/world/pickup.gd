@@ -31,22 +31,7 @@ static func create_pack(items: Array[StringName]) -> Pickup:
 	p.pack_items = items.duplicate()
 	p.collision_layer = LAYER
 	p.collision_mask = 0
-	var body := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.34, 0.42, 0.2)
-	body.mesh = mesh
-	body.material_override = Mats.get_mat(&"cloth")
-	body.position = Vector3(0, 0.21, 0)
-	body.rotation = Vector3(0.25, 0.4, 0.1)
-	p.add_child(body)
-	var flap := MeshInstance3D.new()
-	var flap_mesh := BoxMesh.new()
-	flap_mesh.size = Vector3(0.36, 0.08, 0.22)
-	flap.mesh = flap_mesh
-	flap.material_override = Mats.flat(Color(0.2, 0.17, 0.12), 0.9)
-	flap.position = Vector3(0, 0.4, 0.02)
-	flap.rotation = Vector3(0.25, 0.4, 0.1)
-	p.add_child(flap)
+	p.add_child(Items.build_visual(&"pack"))
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.45, 0.5, 0.35)
