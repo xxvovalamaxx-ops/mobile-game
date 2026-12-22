@@ -5,6 +5,10 @@ Every texture and model in `assets/textures` and `assets/models` is from
 They are photo scans or artist-made models. Nothing here came out of an
 image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 
+`assets/textures/street` (the street's foliage atlas, birch bark and the clinic's
+sign) is made by the scripts in `tools/models`: Blender renders and painted noise,
+using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships with Blender).
+
 | Asset | Kind | Authors |
 | --- | --- | --- |
 | [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | texture | Rob Tuytel |

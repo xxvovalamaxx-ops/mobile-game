@@ -41,8 +41,10 @@ const SEEN_FROM := {
 	&"stairs": [&"stairs", &"corridor", &"lobby", &"exam", &"upper_hall", &"kitchen", &"store"],
 	&"upper": [&"upper_hall", &"ward", &"lobby", &"stairs"],
 	&"ward": [&"ward", &"upper_hall", &"lobby"],
+	&"entry": [&"lobby", &"corridor", &"upper_hall"],
 }
-## What shows through the front door from the yard.
+## What shows through the front door from the yard. The door's own frame
+## (zone "entry") shows even when it is shut.
 const SEEN_FROM_YARD: Array[StringName] = [&"lobby", &"corridor"]
 
 const LIVE_CELLS := [0, 1, 2, 3, 6, 7]
@@ -61,7 +63,7 @@ var entry_door: Draggable
 var surfaces: Array[Dictionary] = []  # { rect: Rect2 (x, z), type }
 var floors: Dictionary = {}           # room id -> ShaderMaterial of that room's floor
 var loose: Array[Loose] = []          # everything that can be knocked about
-var spawn_pos := Vector3(4.5, 0.05, 19.6)
+var spawn_pos := Vector3(4.3, 0.05, 22.0)      # just inside the gate, the whole front in view
 var spawn_yaw := 0.0
 var nest_pos := Vector3(1.5, UP + 0.05, 1.6)
 var exit_line_z := 17.4
@@ -874,7 +876,7 @@ func _build_shell() -> void:
 	_frame_x(5.5, 2.4, 3.6, 2.1)
 	_frame_x(5.5, 6.2, 9.8, 2.6)
 	_frame_x(5.5, 12.5, 13.6, 2.1)
-	_zone = &"lobby"
+	_zone = &"entry"
 	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
 	# Room dividers.
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
@@ -1418,81 +1420,25 @@ func _build_outside() -> void:
 	for wall in [[Vector3(-6.5, 0, 14), Vector3(-6, 4, 27)], [Vector3(22, 0, 14), Vector3(22.5, 4, 27)], [Vector3(-6.5, 0, 26.5), Vector3(22.5, 4, 27)],
 			[Vector3(-6.5, 0, 14.0), Vector3(-0.1, 4, 14.1)], [Vector3(16.1, 0, 14.0), Vector3(22.5, 4, 14.1)]]:
 		_blocker(wall[0], wall[1], false)
-	# Steps and a cracked path up to the door.
-	_box(Vector3(3.5, -0.02, 14.1), Vector3(5.5, 0.0, 15.0), &"concrete", true, SUN_LAYERS, false)
-	for i in 5:
-		_trim_at(Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.12, 0.12)), Vector3(4.5 + _rng.randf_range(-0.15, 0.15), -0.014, 15.6 + i * 0.95)),
-			Vector3(1.1, 0.05, 0.8), &"concrete", SUN_LAYERS)
-	# Boarded windows on the facade.
-	for w in [[1.95, 1.65, 1.3], [7.75, 1.65, 1.3], [11.35, 1.8, 1.1], [14.35, 1.8, 1.1],
-			[1.95, 4.65, 1.3], [4.75, 4.65, 1.3], [7.75, 4.65, 1.3], [11.35, 4.65, 1.3], [14.35, 4.65, 1.3]]:
-		var wx: float = w[0]
-		var wy: float = w[1]
-		var wh: float = w[2]
-		_trim(Vector3(wx - 0.75, wy - wh * 0.5, 14.1), Vector3(wx + 0.75, wy + wh * 0.5, 14.13), &"black", SUN_LAYERS)
-		_trim(Vector3(wx - 0.85, wy - wh * 0.5 - 0.1, 14.1), Vector3(wx + 0.85, wy - wh * 0.5, 14.2), &"concrete", SUN_LAYERS)
-		if wy < 3.0:
-			for k in 4:
-				_trim_at(Transform3D(Basis(Vector3.BACK, _rng.randf_range(-0.06, 0.06)), Vector3(wx + _rng.randf_range(-0.05, 0.05), wy - wh * 0.5 + 0.16 + k * (wh - 0.3) / 3.0, 14.15)),
-					Vector3(1.72, 0.2, 0.03), &"wood", SUN_LAYERS)
-	var sign_label := Label3D.new()
-	sign_label.text = "DIS RICT  CLIN C  4"
-	sign_label.font_size = 96
-	sign_label.pixel_size = 0.004
-	sign_label.modulate = Color(0.13, 0.15, 0.12)
-	sign_label.outline_size = 0
-	sign_label.shaded = true
-	sign_label.layers = SUN_LAYERS
-	sign_label.position = Vector3(4.5, 2.78, 14.12)
-	add_child(sign_label)
-	_trim(Vector3(3.3, 2.5, 14.1), Vector3(5.7, 2.56, 14.5), &"concrete", SUN_LAYERS)   # what is left of the porch
-
-	for t in [[Vector3(-2.2, 0, 17.6), 7.5], [Vector3(10.2, 0, 21.9), 8.5], [Vector3(14.9, 0, 16.4), 6.5], [Vector3(0.4, 0, 24.2), 9.0], [Vector3(18.6, 0, 22.0), 8.0], [Vector3(-4.6, 0, 22.0), 8.0],
-			[Vector3(-1.7, 0, 14.9), 9.5], [Vector3(17.6, 0, 15.2), 9.0], [Vector3(-5.2, 0, 16.2), 10.0], [Vector3(20.6, 0, 17.6), 10.0]]:
-		_tree(t[0], t[1], 0.22 if float(t[1]) < 9.0 else 0.34, true)
-	# Undergrowth crowding the corners of the building and the edges of the yard.
-	for bush in [[Vector3(-1.2, 0, 15.6), 1.5], [Vector3(-3.6, 0, 15.4), 2.1], [Vector3(-5.4, 0, 18.6), 2.4], [Vector3(-5.6, 0, 23.0), 2.6],
-			[Vector3(17.2, 0, 16.4), 1.7], [Vector3(19.8, 0, 15.2), 2.2], [Vector3(21.2, 0, 19.6), 2.5], [Vector3(21.0, 0, 24.0), 2.6],
-			[Vector3(3.0, 0, 26.2), 2.4], [Vector3(9.0, 0, 26.4), 2.6], [Vector3(15.0, 0, 26.2), 2.4], [Vector3(0.7, 0, 14.6), 0.7], [Vector3(15.3, 0, 14.6), 0.8]]:
-		_bush(bush[0], bush[1])
+	_box(Vector3(3.5, -0.02, 14.1), Vector3(5.5, 0.0, 15.0), &"concrete", true, SUN_LAYERS, false)      # the step
+	# The front door stands in the street's light as well as the lobby's.
+	for g in entry_door.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).layers = SUN_LAYERS
+	DressStreet.dress(self)
 	# A car that never left, under what is left of its cover.
-	_model("covered_car", Vector3(12.7, 0, 18.7), 0.35, true, "", 0.0, false, SUN_LAYERS)
-	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(10.9, 0.0, 17.3)))
-	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(10.95, 0.16, 17.36)))
-	_scatter("fern_02", FERNS, Rect2(10.6, 16.6, 4.0, 4.4), 0.0, 6, 0.9, 1.5, true)
-	_scatter("nettle_plant", NETTLES, Rect2(11.0, 16.8, 3.4, 4.0), 0.0, 5, 3.0, 4.5, true)
-	# The yard itself: knee-high everywhere but the path.
-	for i in 46:
-		var p := Vector3(_rng.randf_range(-5.5, 21.5), 0.0, _rng.randf_range(14.5, 26.0))
-		if absf(p.x - 4.5) < 1.1 and p.z < 21.0:
-			continue
-		var kind := _rng.randi() % 4
-		if kind == 0:
-			_plant("fern_02", FERNS[_rng.randi() % FERNS.size()], p, _rng.randf_range(0.8, 1.5), true)
-		elif kind == 1:
-			_plant("nettle_plant", NETTLES[_rng.randi() % NETTLES.size()], p, _rng.randf_range(2.8, 4.4), true)
-		elif kind == 2:
-			_plant("shrub_03", SHRUBS[_rng.randi() % SHRUBS.size()], p, _rng.randf_range(1.4, 2.6), true)
-		else:
-			_plant("weed_plant_02", WEEDS[_rng.randi() % WEEDS.size()], p, _rng.randf_range(1.4, 2.4), true)
-	_scatter("weed_plant_02", WEEDS, Rect2(3.3, 15.0, 2.4, 6.0), 0.0, 8, 0.8, 1.3, true)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(2.6, 14.4, 3.8, 7.0), 0.0, 16, 1.6, 2.6, true)
-	_scatter("nettle_plant", NETTLES, Rect2(0.1, 14.2, 3.3, 0.7), 0.0, 5, 3.0, 4.4, true)
-	_scatter("nettle_plant", NETTLES, Rect2(5.7, 14.2, 10.2, 0.7), 0.0, 9, 3.0, 4.4, true)
-	# The forest beyond: dark shapes that close off the horizon.
-	for i in 34:
-		var ang := float(i) / 34.0 * TAU
-		var far := Vector3(8.0 + cos(ang) * 30.0, 0.0, 14.0 + sin(ang) * 30.0)
-		if far.x > -5.0 and far.x < 21.0 and far.z < 14.0:
-			continue
-		_far_tree(far, _rng.randf_range(11.0, 17.0))
-	_litter(Rect2(-5.5, 14.2, 27.0, 12.0), 700, true)
+	_model("covered_car", Vector3(12.1, 0, 16.9), PI * 0.5 + 0.06, true, "", 0.0, false, SUN_LAYERS)
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(9.9, 0.0, 17.9)))
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(9.95, 0.16, 17.96)))
+	_scatter("shrub_sorrel_01", SORRELS.slice(0, 2), Rect2(2.6, 15.0, 3.8, 7.0), 0.0, 18, 1.4, 2.4, true)
+	_litter(Rect2(-3.5, 14.2, 18.0, 9.0), 520, true)
+	_drift(Rect2(-0.1, 14.15, 3.8, 0.8), 130, 0.1, Vector3.FORWARD)
+	_drift(Rect2(5.3, 14.15, 6.5, 0.8), 150, 0.1, Vector3.FORWARD)
 	_surface(-6.0, 14.1, 22.0, 27.0, &"leaves")
-	_ivy(Vector3(-0.1, 0.1, 14.21), Vector3(16.2, 0, 0), Vector3(0, 6.0, 0), Vector3.BACK, 1000, true)
-	for i in 14:
-		_strand(Vector3(0.3 + i * 1.15 + _rng.randf() * 0.4, 6.4, 14.22), _rng.randf_range(1.0, 3.4), true)
-	for i in 4:
-		_strand(Vector3(3.95 + i * 0.36, 2.1, 14.16), _rng.randf_range(0.2, 0.6), true)
+	# Loose leaves round the edges of the ivy's masses.
+	_ivy(Vector3(6.4, 0.1, 14.17), Vector3(3.0, 0, 0), Vector3(0, 5.6, 0), Vector3.BACK, 130, true)
+	_ivy(Vector3(-0.1, 0.1, 14.17), Vector3(3.7, 0, 0), Vector3(0, 5.6, 0), Vector3.BACK, 110, true)
+	for i in 5:
+		_strand(Vector3(3.5 + i * 0.45, 2.56, 15.45), _rng.randf_range(0.2, 0.55), true)
 
 
 func _build_lights() -> void:
@@ -1593,7 +1539,7 @@ func _update_zones() -> void:
 		elif zone == &"kitchen" or zone == &"store":
 			on = room == zone or (inside and _door_open(zone))
 		elif not inside:
-			on = front_open and SEEN_FROM_YARD.has(zone)
+			on = zone == &"entry" or (front_open and SEEN_FROM_YARD.has(zone))
 		elif SEEN_FROM.has(zone) and graph.rooms.has(room):
 			on = (SEEN_FROM[zone] as Array).has(room)
 		_show(zone, on)
@@ -1780,8 +1726,9 @@ func _limb(from: Vector3, to: Vector3, r0: float, r1: float, layers: int) -> voi
 	_batch(cyl, Transform3D(Basis(side, up, side.cross(up)), (from + to) * 0.5), &"bark", layers)
 
 
+## A trunk to walk into. The street's trees get their looks from DressStreet;
+## the one indoors is a sapling, built here.
 func _tree(base: Vector3, height: float, radius: float, outside: bool) -> void:
-	var layers := SUN_LAYERS if outside else 1
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -1795,84 +1742,24 @@ func _tree(base: Vector3, height: float, radius: float, outside: bool) -> void:
 	if not outside:
 		body.add_to_group(&"nav")
 	add_child(body)
-	var lean := Vector3(_rng.randf_range(-0.3, 0.3), 0, _rng.randf_range(-0.3, 0.3)) * (1.0 if outside else 0.4)
-	var top := base + Vector3(0, height, 0) + lean
-	_limb(base, top, radius, radius * 0.45, layers)
 	if outside:
-		# Root flare, boughs, and foliage hung on them.
-		_limb(base - Vector3(0, 0.1, 0), base + Vector3(0, 0.7, 0), radius * 1.7, radius * 0.95, layers)
-		for i in 5:
-			var ang := float(i) / 5.0 * TAU + _rng.randf() * 0.8
-			var start := base.lerp(top, _rng.randf_range(0.5, 0.92))
-			var reach := _rng.randf_range(1.6, 3.0)
-			var tip := start + Vector3(cos(ang) * reach, _rng.randf_range(0.5, 1.6), sin(ang) * reach)
-			_limb(start, tip, radius * 0.4, radius * 0.12, layers)
-			_foliage(tip, _rng.randf_range(1.5, 2.3))
-		_foliage(top + Vector3(0, 0.4, 0), 2.4)
-	else:
-		# The indoor sapling reaches for the skylight: thin boughs, leaves near the top.
-		for i in 6:
-			var ang := float(i) / 6.0 * TAU + _rng.randf()
-			var start := base.lerp(top, _rng.randf_range(0.55, 0.95))
-			var reach := _rng.randf_range(0.35, 0.8)
-			var tip := start + Vector3(cos(ang) * reach, _rng.randf_range(0.2, 0.6), sin(ang) * reach)
-			_limb(start, tip, radius * 0.3, 0.006, layers)
-			var phase := _rng.randf() * TAU
-			for k in 26:
-				var p := start.lerp(tip, _rng.randf_range(0.3, 1.1)) + Vector3(_rng.randfn(0.0, 0.1), _rng.randfn(0.0, 0.1), _rng.randfn(0.0, 0.1))
-				var s := _rng.randf_range(0.09, 0.15)
-				var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(0.6, 2.2))
-				_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p, _leaf_color(false), _cell(LIVE_CELLS), 0.5, phase)
-
-
-## A mass of leaves for a tree crown: a dark core so the sky does not show
-## through, and a ragged shell of leaf cards that moves in the wind.
-func _foliage(center: Vector3, size: float) -> void:
-	_batch(_lump(), Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(size * 0.5, size * 0.4, size * 0.5)), center), &"canopy", SUN_LAYERS)
-	var phase := _rng.randf() * TAU
-	for i in int(105 * size):
-		var dir := Vector3(_rng.randfn(0.0, 1.0), _rng.randfn(0.0, 0.7), _rng.randfn(0.0, 1.0)).normalized()
-		var p := center + dir * size * _rng.randf_range(0.45, 0.92) * Vector3(1.0, 0.75, 1.0)
-		var s := _rng.randf_range(0.27, 0.5)
-		var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(0.9, 2.5))
-		_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p, _leaf_color(_rng.randf() < 0.04) * 0.8, _cell(LIVE_CELLS), 1.2, phase + _rng.randf())
-
-
-## Undergrowth: big ferns, nettles gone to head height, something dark behind.
-func _bush(center: Vector3, size: float) -> void:
-	_batch(_lump(), Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(size * 0.6, size * 0.4, size * 0.6)), center + Vector3(0, size * 0.2, 0)), &"canopy", SUN_LAYERS)
-	for i in 5:
-		var p := center + Vector3(_rng.randf_range(-0.6, 0.6) * size, 0.0, _rng.randf_range(-0.6, 0.6) * size)
-		var kind := i % 3
-		if kind == 0:
-			_plant("fern_02", FERNS[_rng.randi() % FERNS.size()], p, size * _rng.randf_range(0.7, 1.0), true)
-		elif kind == 1:
-			_plant("shrub_03", SHRUBS[_rng.randi() % SHRUBS.size()], p, size * _rng.randf_range(2.2, 3.2), true)
-		else:
-			_plant("nettle_plant", NETTLES[_rng.randi() % 2], p, size * _rng.randf_range(2.4, 3.4), true)
-
-
-## Distant trees: no collision, no detail, just the wall of the forest.
-func _far_tree(base: Vector3, height: float) -> void:
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.22
-	cyl.bottom_radius = 0.5
-	cyl.height = height
-	cyl.radial_segments = 6
-	cyl.rings = 1
-	var lean := Basis(Vector3.RIGHT, _rng.randf_range(-0.07, 0.07)) * Basis(Vector3.BACK, _rng.randf_range(-0.07, 0.07))
-	_batch(cyl, Transform3D(lean, base + Vector3(0, height * 0.5, 0)), &"bark", SUN_LAYERS)
-	for i in 5:
-		var r := _rng.randf_range(2.4, 4.6)
-		var at := base + Vector3(_rng.randf_range(-3.2, 3.2), height * _rng.randf_range(0.5, 1.05), _rng.randf_range(-3.2, 3.2))
-		var turn := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.4, 0.4))
-		_batch(_lump(), Transform3D(turn.scaled(Vector3(r, r * _rng.randf_range(0.6, 0.85), r)), at), &"canopy", SUN_LAYERS)
-		# Sprays of leaf at the edge, so the outline is not a drawn one.
-		for k in 9:
-			var dir := Vector3(_rng.randfn(0.0, 1.0), _rng.randfn(0.0, 0.6), _rng.randfn(0.0, 1.0)).normalized()
-			var s := _rng.randf_range(0.9, 1.7)
-			var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(0.9, 2.4))
-			_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), at + dir * r * Vector3(0.95, 0.7, 0.95), _leaf_color(false) * 0.55, _cell(LIVE_CELLS), 1.6, _rng.randf() * TAU)
+		return
+	var lean := Vector3(_rng.randf_range(-0.3, 0.3), 0, _rng.randf_range(-0.3, 0.3)) * 0.4
+	var top := base + Vector3(0, height, 0) + lean
+	_limb(base, top, radius, radius * 0.45, 1)
+	# It reaches for the skylight: thin boughs, leaves near the top.
+	for i in 6:
+		var ang := float(i) / 6.0 * TAU + _rng.randf()
+		var start := base.lerp(top, _rng.randf_range(0.55, 0.95))
+		var reach := _rng.randf_range(0.35, 0.8)
+		var tip := start + Vector3(cos(ang) * reach, _rng.randf_range(0.2, 0.6), sin(ang) * reach)
+		_limb(start, tip, radius * 0.3, 0.006, 1)
+		var phase := _rng.randf() * TAU
+		for k in 26:
+			var p := start.lerp(tip, _rng.randf_range(0.3, 1.1)) + Vector3(_rng.randfn(0.0, 0.1), _rng.randfn(0.0, 0.1), _rng.randfn(0.0, 0.1))
+			var s := _rng.randf_range(0.09, 0.15)
+			var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(0.6, 2.2))
+			_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p, _leaf_color(false), _cell(LIVE_CELLS), 0.5, phase)
 
 
 func _flush_leaves() -> void:
