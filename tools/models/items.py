@@ -1588,4 +1588,47 @@ def finish():
         page.pack()
         trees = {}
         for item in {p[0] for p in pieces if p[2] is page}:
-        
+            tree = K.tree_of([p[3] for p in pieces if p[0] == item and p[1] == "solid"])
+            for _i, kind, _pg, m in [p for p in pieces if p[0] == item]:
+                for c, _u, _v in m.uv:
+                    if kind == "solid":
+                        trees[c.name] = tree
+        cache = os.path.join(A.cache, "items_%s.npz" % page.name) if A.cache else None
+        diff, nor, arm = page.render(only, trees, cache)
+        K.save(K.to_srgb(diff), os.path.join(OUT, "items_%s_diff.jpg" % page.name))
+        K.save(nor, os.path.join(OUT, "items_%s_nor.jpg" % page.name), 95)
+        K.save(arm, os.path.join(OUT, "items_%s_arm.jpg" % page.name))
+        print("painted %s in %.0f s" % (page.name, time.time() - t0))
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    mats = {}
+    total = {}
+    for item, kind, page, m in pieces:
+        key = "%s_%s" % (page.name, kind)
+        if key not in mats:
+            mats[key] = bpy.data.materials.new(key)
+        m.to_blender(mats[key], lambda q, page=page: page.uv(*q))
+        total.setdefault(item, []).append("%s %d" % (kind, m.tris()))
+    for item in total:
+        print("tris", item, ", ".join(total[item]))
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "items.glb"), export_format="GLB", export_yup=True, export_apply=False, export_normals=True,
+                              export_tangents=False, export_materials="EXPORT", export_vertex_color="ACTIVE", export_all_vertex_colors=False,
+                              export_active_vertex_color_when_no_material=True, export_animations=False)
+
+
+if __name__ == "__main__":
+    make_bottle()
+    make_jar()
+    make_antiseptic()
+    make_water()
+    make_antibiotics()
+    make_first_aid()
+    make_lamp_oil()
+    make_battery()
+    make_keys()
+    make_bandage()
+    make_rope()
+    make_reception()
+    make_kitchen_note()
+    make_polaroid()
+    finish()

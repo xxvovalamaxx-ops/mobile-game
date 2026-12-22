@@ -87,7 +87,7 @@ func _show(id: StringName) -> void:
 	add_child(thing)
 	var size := Loose.bounds(thing)
 	if id == &"note_kitchen":
-		thing.rotation = Vector3(-PI * 0.5, PI, 0)
+		thing.rotation = Vector3(PI * 0.5, 0, 0)
 		thing.position = Vector3(0, size.z * 0.5 + 0.03, -0.27)
 	else:
 		thing.rotation.y = 0.35
@@ -100,9 +100,10 @@ func _show(id: StringName) -> void:
 		var far: float = maxf(v[1], big * (1.12 if v[0] != "b" else 0.75))
 		var dir := Vector3(sin(v[2]) * cos(low), sin(low), cos(v[2]) * cos(low))
 		cam.look_at_from_position(mid + dir * far, mid)
-		cam.fov = 40.0
+		cam.fov = 40.0 if v[0] != "b" or big > 0.16 else 26.0
 		var right := cam.global_basis.x
 		var lamp := cam.global_position + (Vector3(-0.45, 0.25, 0.0) if v[0] == "a" else right * 0.16 - cam.global_basis.y * 0.16)
+		lamp.y = maxf(lamp.y, 0.06)      # never under the shelf
 		torch.look_at_from_position(lamp, mid)
 		day.look_at_from_position(mid + Vector3(-0.5, 1.5, 0.9), mid)
 		fill.position = mid + Vector3(0.8, 0.7, 1.2)
