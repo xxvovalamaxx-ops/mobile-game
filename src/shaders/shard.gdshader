@@ -7,6 +7,9 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 #include "res://src/shaders/baked.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+const float SHINE = 1.6;
+#include "res://src/shaders/item_light.gdshaderinc"
+
 uniform vec3 color : source_color = vec3(0.2, 0.32, 0.2);
 
 varying vec3 wpos;

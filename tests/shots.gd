@@ -330,7 +330,7 @@ func _item_views() -> void:
 		if not wants("x_items_hand_" + String(id)):
 			continue
 		player.place(Vector3(3.2, 0.05, 6.3), -PI * 0.5)
-		var thing := Items.build_visual(id)
+		var thing := Items.build_held(id)
 		held.add_child(thing)
 		player._pitch = -0.12
 		player._head.rotation.x = -0.12
@@ -339,6 +339,16 @@ func _item_views() -> void:
 		await view("x_items_hand_" + String(id), Vector3(3.2, 0.05, 6.3), -PI * 0.5, -0.12, true, 1.0)
 		thing.queue_free()
 	held.queue_free()
+	if wants("x_items_shards"):
+		player.place(Vector3(1.0, 0.05, 6.3), -PI * 0.5)
+		for toss: Array in [[&"bottle", Vector3(3.2, 0.9, 6.05), Vector3(0.5, -5.5, 0.1)], [&"jar_peaches", Vector3(3.35, 0.9, 6.5), Vector3(0.3, -5.5, 0.0)]]:
+			var t := Thrown.create(toss[0])
+			Game.building.add_child(t)
+			t.global_position = toss[1]
+			t.linear_velocity = toss[2]
+		for i in 330:
+			await get_tree().physics_frame
+		await low_view("x_items_shards", Vector3(2.75, 0.05, 6.3), -PI * 0.5, -0.62)
 	if wants("x_items_flight"):
 		var flying: Array = []
 		for toss: Array in [[&"bottle", Vector3(4.5, 1.45, 6.1)], [&"jar_peaches", Vector3(4.7, 1.2, 6.65)], [&"can_beans", Vector3(4.6, 1.75, 6.5)]]:

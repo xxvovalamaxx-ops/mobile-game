@@ -45,7 +45,7 @@ def piece(item, kind, page, crease=38):
 
 
 # Real albedo, linear. Old paper is far darker than it looks in the hand.
-PAPER = rgb(0.37, 0.305, 0.195)
+PAPER = rgb(0.315, 0.255, 0.158)
 INK = rgb(0.035, 0.03, 0.03)
 DIRT = rgb(0.115, 0.088, 0.058)
 DUST = rgb(0.26, 0.235, 0.19)
@@ -1543,7 +1543,7 @@ def make_polaroid():
         return img
 
     def front(c):
-        old_paper(c, rgb(0.37, 0.325, 0.225), damp=0.55, fox=0.5, seed=91)
+        old_paper(c, rgb(0.275, 0.235, 0.158), damp=0.55, fox=0.5, seed=91)
         c.rough *= 0.62
         px, py = (c.x - x0) / side, (c.y - y0) / side
         on = smooth(-0.004, 0.004, px) * smooth(1.004, 0.996, px) * smooth(-0.004, 0.004, py) * smooth(1.004, 0.996, py)
@@ -1552,9 +1552,9 @@ def make_polaroid():
         img = img * vig[..., None]
         # Fifty years in the light: the blacks went to rust, the whites to cream, the blue went altogether.
         img = lerp(img, (img @ rgb(0.35, 0.5, 0.15))[..., None] * rgb(1.12, 0.96, 0.70), 0.55)
-        img = 0.085 * rgb(1.15, 0.90, 0.62) + np.clip((img - 0.20) * 1.25 + 0.20, 0.01, 1) * 0.66
+        img = 0.050 * rgb(1.15, 0.90, 0.62) + np.clip((img - 0.20) * 1.35 + 0.20, 0.01, 1) * 0.50
         burn = smooth(0.95, 0.25, py + 0.35 * (1 - px) + c.n1 * 0.06)
-        img = lerp(rgb(0.42, 0.36, 0.24), img, (0.66 + 0.34 * burn)[..., None])
+        img = lerp(rgb(0.29, 0.245, 0.155), img, (0.72 + 0.28 * burn)[..., None])
         c.layer(on, img, 0.24, 0.0, -0.00010)
         # The gelatine cracked, and lifted where thumbs held it.
         d1, d2, _w = cells(c.P + 0.0006 * np.stack([c.n2, c.n2 * 0, c.n1], -1), 330, 4)
@@ -1563,7 +1563,7 @@ def make_polaroid():
         # Down by the marks it has been touched so often that the picture is worn through to the paper.
         tx, ty = x0 + 0.405 * side, y0 + 0.640 * side
         e = np.hypot((c.x - tx) / 0.0050, (c.y - ty) / 0.0060) + c.n2 * 0.30 + c.n3 * 0.12
-        c.layer(smooth(1.0, 0.62, e) * 0.80, rgb(0.47, 0.42, 0.31), 0.9, 0, -0.00008)
+        c.layer(smooth(1.0, 0.62, e) * 0.80, rgb(0.30, 0.255, 0.17), 0.9, 0, -0.00008)
         c.stain(smooth(1.6, 1.0, e) * smooth(0.6, 1.0, e) * 0.5, (0.6, 0.45, 0.3))
         c.layer(c.scratches(40, 0.03, 0.00018, 6) * on * 0.5, rgb(0.44, 0.38, 0.27), 0.7)
         for fx, fy, s in ((0.016, 0.0125, 1.0), (0.070, 0.0185, 1.1)):

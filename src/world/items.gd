@@ -131,6 +131,16 @@ static func build_visual(id: StringName) -> Node3D:
 	return root
 
 
+## The same thing for the player's own hand: lit by the light that is there for
+## the hand, and never a hole in the beam. Its base is the origin still.
+static func build_held(id: StringName) -> Node3D:
+	var held := build_visual(id)
+	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
+		mi.layers = Building.MOVING_LAYER | HeldTorch.LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return held
+
+
 ## The tins belong to the storeroom's set. Until that is here a scanned one stands in.
 static func _tin() -> Node3D:
 	const STORE := "res://src/world/dress_store.gd"

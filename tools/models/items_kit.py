@@ -252,7 +252,7 @@ class Chart:
         self.h += m * (crust * flakes * (0.35 + who) * 1.5 + fine * flakes * 1.1 - pit * flakes * 1.6) - m * flakes * 0.4
         return m
 
-    def dust(self, amount=1.0, col=(0.235, 0.21, 0.17), seed=0):
+    def dust(self, amount=1.0, col=(0.172, 0.152, 0.120), seed=0):
         """What settled: thick on what faces up, a film on the rest."""
         k = np.clip(smooth(0.15, 0.95, self.up) * 0.85 + 0.1 + self.n2 * 0.16 + self.n3 * 0.14, 0, 1) * amount
         self.layer(k, np.asarray(col, F) * (1 + self.n3[..., None] * 0.18), 0.98, 0.0, 0.00006)
