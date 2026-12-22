@@ -121,6 +121,10 @@ func assemble() -> void:
 	if not for_baking:
 		baked = BakedLight.load_for(shell_layout())
 	if baked != null:
+		# The windows were built before anyone knew there was a bake: their stand-in lamps go.
+		for entry: Array in _day_lights:
+			(entry[0] as Light3D).free()
+		_day_lights.clear()
 		baked.publish()
 		_dress_shell()
 		Hero.light(self)
@@ -847,7 +851,7 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 		shaft.transform = Transform3D(Basis(side, up, face), center + normal * 0.06 + dir * length * 0.5)
 		_put(shaft)
 	window_spots.append({"center": center, "normal": normal, "size": Vector2(width, height), "dir": dir, "power": light_energy, "color": Color(0.86, 0.94, 0.86), "boards": boards})
-	if light_energy > 0.0 and baked == null and not for_baking:
+	if light_energy > 0.0 and not for_baking:      # a stand-in, thrown out again if there is a bake
 		var lamp := SpotLight3D.new()
 		lamp.position = center + normal * 0.1
 		lamp.basis = Basis.looking_at(dir, Vector3.UP)
@@ -877,7 +881,7 @@ func _build_shell() -> void:
 	_floor_piece(&"exam", -0.1, -1.0, 6.0, 4.6, &"floor")
 	_floor_piece(&"stairs", 6.0, -1.0, 10.0, 4.6, &"floor")
 	_floor_piece(&"store", 10.0, -1.0, 16.1, 4.6, &"floor")
-	_floor_piece(&"kitchen", 9.0, 8.0, 16.1, 14.1, &"floor_kitchen")
+	_floor_piece(&"kitchen", 9.0, 8.0, 16.1, 14.1, &"floor")
 
 	# Outer walls: facade outside, plaster inside.
 	var entry := [Vector3(3.95, 5.05, 2.1)]
@@ -904,19 +908,13 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, -0.05)
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall_kitchen", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 0.1, 15.9, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1), Vector3(6.6, 7.7, 2.1), Vector3(8.5, 9.6, 2.1), Vector3(12.5, 13.6, 2.1)])
-	_zone = &"corridor"
-	_frame_x(8.0, 3.5, 4.6, 2.1)
-	_frame_x(8.0, 11.0, 12.1, 2.1)
-	_frame_x(4.6, 3.5, 4.6, 2.1)
-	_frame_x(4.6, 6.6, 7.7, 2.1)
-	_frame_x(4.6, 8.5, 9.6, 2.1)
-	_frame_x(4.6, 12.5, 13.6, 2.1)
 	_zone = &"entry"
 	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
 	# Room dividers.
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
 	_wall_z(9.0, 8.1, 13.9, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, 0.05)
 	_wall_z(9.0, 8.1, 13.9, 3.1, 6.4, &"wall_living", [], 1, 0.1, 0.05)
+	_wall_z(13.4, 8.1, 13.9, 0.0, H, &"wall_kitchen", [Vector3(12.3, 13.4, 2.1)], 1, 0.1)      # kitchen | pantry
 	_wall_z(6.0, -0.8, 4.5, 0.0, UP, &"wall")
 	_wall_z(6.0, -0.8, 4.5, UP, TOP, &"wall_ward", [], 1, 0.1, -0.05)
 	_wall_z(6.0, -0.8, 4.5, UP, TOP, &"wall", [], 1, 0.1, 0.05)
@@ -1013,7 +1011,10 @@ func _build_doors() -> void:
 	flat._apply()
 	_door(&"flat_living", Vector3(12.1, UP, 8.0), PI, 1.1, &"flat_living", &"door_pale").display_name = "Living room door"
 	_door(&"flat_bed", Vector3(11.5, UP, 4.6), 0.0, 1.1, &"flat_bed", &"door_pale").display_name = "Bedroom door"
-	var kitchen := _door(&"kitchen", Vector3(12.1, 0.0, 8.0), PI, 1.1, &"corridor_kitchen", &"door_pale")
+	# Hung on its west jamb: open, it stands clear of the units (owner picture 3).
+	var kitchen := _door(&"kitchen", Vector3(11.0, 0.0, 8.0), 0.0, 1.1, &"corridor_kitchen", &"door_pale")
+	kitchen.min_value = -1.75
+	kitchen.max_value = 0.0
 	kitchen.display_name = "Kitchen door"
 	var store := _door(&"store", Vector3(12.5, 0.0, 4.6), 0.0, 1.1, &"corridor_store")
 	store.display_name = "Storeroom door"
@@ -1095,6 +1096,9 @@ func _build_flat() -> void:
 
 func _build_corridor() -> void:
 	_zone = &"corridor"
+	HeroFloor.build(self)
+	HeroRoots.build(self)       # out of the cracks at the pillars' feet, over the tiles
+	HeroDoors.build(self)     # casings, frames and the doors nobody shuts any more
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
 	chair.display_name = "Wheelchair"
@@ -1102,49 +1106,22 @@ func _build_corridor() -> void:
 	_model("wooden_crate_01", Vector3(0.6, 0.35, 7.52), -0.25, true, "", 0.0, false)
 	_item(&"bottle", Vector3(0.7, 0.7, 7.5), 0.4)
 	_model("utility_box_01", Vector3(14.75, 0.85, 4.915), 0.0)
-	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(10.5, 1.45, 4.706)))
-	var ext := _loose("korean_fire_extinguisher_01", Vector3(10.5, 0, 4.94), 0.2, &"metal", 5.0, true)
+	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(15.4, 1.45, 4.706)))
+	var ext := _loose("korean_fire_extinguisher_01", Vector3(9.72, 0, 3.9), 0.2, &"metal", 5.0, true)
 	ext.display_name = "Extinguisher"
 	ext.loud_scale = 1.3
 	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(14.6, 0, 4.88)))
 	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
-	_loose("can_rusted", Vector3(6.1, 0, 7.5), 0.0, &"metal", 0.15, true, true)
+	_loose("can_rusted", Vector3(5.1, 0, 7.05), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(12.0, 0, 5.1), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
 	# The bones of the building: pillars against the walls carrying beams.
 	for x: float in [1.6, 6.0, 10.0, 14.15]:
 		_box(Vector3(x - 0.16, 0.0, 4.7), Vector3(x + 0.16, H, 4.86), &"wall")
 		_box(Vector3(x - 0.16, 0.0, 7.74), Vector3(x + 0.16, H, 7.9), &"wall")
 		_box(Vector3(x - 0.16, 2.7, 4.86), Vector3(x + 0.16, H, 7.74), &"ceiling", true, 1, false)
-		_drape(Vector3(x - 0.17, 2.72, 4.86), Vector3(x - 0.17, 2.72, 5.7), 9, 1.1)
-		_drape(Vector3(x - 0.17, 2.72, 6.9), Vector3(x - 0.17, 2.72, 7.74), 9, 1.3)
-		_ivy(Vector3(x - 0.16, 0.05, 4.87), Vector3(0.32, 0, 0), Vector3(0, 2.9, 0), Vector3.BACK, 26, false)
-		_ivy(Vector3(x - 0.16, 0.05, 7.73), Vector3(0.32, 0, 0), Vector3(0, 2.9, 0), Vector3.FORWARD, 30, false)
-	for run: Array in [[0.1, 1.44], [1.76, 3.36], [4.74, 5.84], [6.16, 6.46], [7.84, 8.36], [9.74, 9.84], [10.16, 12.36], [13.74, 13.99], [14.31, 15.9]]:
-		_skirting(Vector3(run[0], 0, 4.7), Vector3(run[1], 0, 4.7), Vector3.BACK)
-	for run: Array in [[0.1, 1.44], [1.76, 3.36], [4.74, 5.84], [6.16, 6.46], [7.84, 9.84], [10.16, 10.86], [12.24, 13.99], [14.31, 15.9]]:
-		_skirting(Vector3(run[0], 0, 7.9), Vector3(run[1], 0, 7.9), Vector3.FORWARD)
-	# Over the doorways the ivy has come through from the lobby.
-	_drape(Vector3(3.4, 2.26, 7.86), Vector3(4.7, 2.26, 7.86), 20, 0.8)
-	_drape(Vector3(3.4, 2.26, 4.76), Vector3(4.7, 2.26, 4.76), 14, 0.7)
-	_drift(Rect2(0.15, 7.2, 3.2, 0.68), 300, 0.1, Vector3.BACK)
-	_drift(Rect2(4.8, 7.15, 5.4, 0.73), 420, 0.12, Vector3.BACK)
-	_drift(Rect2(4.7, 4.72, 1.8, 0.6), 200, 0.1, Vector3.FORWARD)
-	_drift(Rect2(9.7, 4.72, 2.7, 0.6), 230, 0.1, Vector3.FORWARD)
-	for d: Array in [[Vector3(5.15, 0.02, 7.45), 0.3], [Vector3(6.9, 0.03, 7.6), 2.0], [Vector3(10.1, 0.02, 5.15), 1.1], [Vector3(1.9, 0.02, 7.5), 2.7]]:
-		_deco(Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][_rng.randi() % 3]), Transform3D(Basis(Vector3.UP, d[1]), d[0]))
-	# What is left of the lighting, and the pipes that fed the radiators.
-	var fittings := ["lights_a", "lights_c", "lights_e", "lights_f"]
-	for i in 4:
-		var fx: float = [3.5, 9.2, 11.6, 15.0][i]
-		var vis := Props.build("mounted_fluorescent_lights", fittings[i])
-		if i == 2:
-			# One end has let go of the ceiling.
-			_deco(vis, Transform3D(Basis(Vector3.UP, 0.15) * Basis(Vector3.BACK, -0.5), Vector3(fx, H - 0.28, 6.3)))
-		else:
-			_deco(vis, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.04, 0.04)), Vector3(fx, H - 0.045, 6.3)))
-	for i in 5:
-		var pipe := Props.build("modular_industrial_pipes_01", "pipe02")
-		_deco(pipe, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(4.7 + i * 1.95, 2.72, 7.77)))
+	HeroWalls.build(self)       # sculpted walls and their skirting, in place of the flat faces
+	HeroCeiling.build(self)     # the ceiling, the beams, both torn slabs, pipes, fittings, the doorway at the far end
+	HeroIvy.build(self)         # up the pillars, over the beams, down through the hole
 
 	# Broken glass in front of the kitchen door; a quiet lane runs along the far wall.
 	_surface(10.2, 5.95, 12.9, 7.9, &"glass")
@@ -1154,35 +1131,22 @@ func _build_corridor() -> void:
 	_surface(13.0, 6.5, 14.5, 7.4, &"water")
 	_puddle(&"corridor", Vector2(13.75, 6.95), Vector2(0.8, 0.5))
 	_surface(0.2, 4.8, 2.4, 6.0, &"leaves")
-	_litter(Rect2(0.2, 4.8, 2.4, 1.2), 150, false)
-	_litter(Rect2(0.2, 4.7, 15.6, 3.2), 230, false)
-	for x in [1.2, 5.0, 9.4, 13.3, 15.2]:
-		_strand(Vector3(x, H, 5.0 + _rng.randf() * 2.7), _rng.randf_range(0.5, 1.5), false)
-	_ivy(Vector3(7.9, 0.1, 7.89), Vector3(2.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 300, false)
-	_ivy(Vector3(4.8, 0.1, 4.71), Vector3(1.0, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 110, false)
-	_ivy(Vector3(14.0, 0.1, 4.71), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 4.75, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 7.45, 15.6, 0.4), 0.0, 9, 0.9, 1.5)
-	_scatter("fern_02", FERNS, Rect2(0.3, 4.9, 1.6, 0.9), 0.0, 2, 0.6, 0.9)
-	_scatter("fern_02", FERNS, Rect2(15.0, 7.2, 0.7, 0.6), 0.0, 1, 0.7, 0.9)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 4.8, 15.4, 3.0), 0.0, 16, 1.5, 2.4)
 	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
 	# Two floors of the building have fallen in here: open sky, and what comes in with it.
 	var middle := COLLAPSE_ROOF.get_center()
-	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 3.0, "color": Color(0.8, 0.92, 1.0)})
-	for yaw in [0.0, PI * 0.5]:
+	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 11.0, "color": Color(0.86, 0.94, 1.0)})
+	# The daylight hangs in the wet air under it: a few thin sheets, wider towards the floor.
+	for k in 3:
 		var shaft := MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(1.5, H + 0.2)
-		shaft.mesh = quad
-		shaft.material_override = Mats.get_mat(&"shaft")
-		shaft.position = Vector3(COLLAPSE.get_center().x, quad.size.y * 0.5, COLLAPSE.get_center().y)
-		shaft.rotation.y = yaw
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2(1.25 + 0.3 * k, UP + 0.6)
+		shaft.mesh = sheet
+		shaft.material_override = Mats.get_mat(&"hole_shaft")
+		shaft.position = Vector3(COLLAPSE.position.x + 0.2 + 0.45 * k, sheet.size.y * 0.5, COLLAPSE.get_center().y)
+		shaft.rotation = Vector3(0.0, PI * 0.5, 0.0)
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_put(shaft)
 	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
-	_window(Vector3(15.895, 1.7, 6.3), Vector3.LEFT, 1.2, 1.3, 2.6)     # the far end
-	_window(Vector3(0.105, 1.7, 6.3), Vector3.RIGHT, 1.2, 1.3, 1.5)
 
 
 func _build_exam() -> void:
@@ -1228,13 +1192,7 @@ func _build_kitchen() -> void:
 	var fx1 := 15.85
 	var fz0 := 9.2
 	var fz1 := 10.0
-	_box(Vector3(fx1 - 0.04, 0.0, fz0), Vector3(fx1, 1.8, fz1), &"enamel")
-	_box(Vector3(fx0, 0.0, fz0), Vector3(fx1, 0.05, fz1), &"enamel")
-	_box(Vector3(fx0, 1.75, fz0), Vector3(fx1, 1.8, fz1), &"enamel")
-	_box(Vector3(fx0, 0.0, fz0), Vector3(fx1, 1.8, fz0 + 0.04), &"enamel")
-	_box(Vector3(fx0, 0.0, fz1 - 0.04), Vector3(fx1, 1.8, fz1), &"enamel")
-	_trim(Vector3(fx0 + 0.05, 0.9, fz0 + 0.04), Vector3(fx1 - 0.04, 0.92, fz1 - 0.04), &"metal")
-	_trim(Vector3(fx0 + 0.02, 1.8, fz0 + 0.06), Vector3(fx1 - 0.02, 1.86, fz1 - 0.06), &"metal")   # compressor housing
+	DressKitchen.fridge(self, Vector3(fx0, 0.0, fz0), Vector3(fx1, 1.8, fz1))
 	var fridge := Draggable.new()
 	fridge.name = "FridgeDoor"
 	fridge.mode = Draggable.Mode.HINGE
@@ -1254,78 +1212,40 @@ func _build_kitchen() -> void:
 	fridge.loop_clip = &"screech_loop"
 	fridge.coast = 0.0          # rust holds it wherever it is left
 	_prop(fridge, &"metal", [&"container", &"sealed", &"heavy", &"loud"], &"rusted")
-	_leaf_mesh(fridge, fridge.leaf_size, &"enamel")
-	# Outside of the door (local +Z): the split between freezer and fridge,
-	# two handles, the maker's badge, and something a child drew.
-	var fw := fridge.leaf_size.x
-	for part in [[Vector3(fw + 0.004, 0.014, 0.064), Vector3(fw * 0.5, 1.27, 0.0), &"black", 0.0],
-			[Vector3(0.028, 0.44, 0.028), Vector3(fw * 0.9, 0.98, 0.078), &"metal", 0.0],
-			[Vector3(0.028, 0.028, 0.05), Vector3(fw * 0.9, 0.79, 0.052), &"metal", 0.0],
-			[Vector3(0.028, 0.028, 0.05), Vector3(fw * 0.9, 1.17, 0.052), &"metal", 0.0],
-			[Vector3(0.028, 0.2, 0.028), Vector3(fw * 0.9, 1.5, 0.078), &"metal", 0.0],
-			[Vector3(0.028, 0.028, 0.05), Vector3(fw * 0.9, 1.42, 0.052), &"metal", 0.0],
-			[Vector3(0.028, 0.028, 0.05), Vector3(fw * 0.9, 1.58, 0.052), &"metal", 0.0],
-			[Vector3(0.17, 0.036, 0.006), Vector3(fw * 0.26, 1.63, 0.032), &"metal", 0.0],
-			[Vector3(fw - 0.02, 1.72, 0.014), Vector3(fw * 0.5, 0.87, -0.036), &"black", 0.0],
-			[Vector3(0.13, 0.17, 0.002), Vector3(fw * 0.4, 1.0, 0.0315), &"paper", 0.09],
-			[Vector3(0.026, 0.026, 0.008), Vector3(fw * 0.41, 1.07, 0.035), &"black", 0.0]]:
-		var pm := MeshInstance3D.new()
-		var pmesh := BoxMesh.new()
-		pmesh.size = part[0]
-		pm.mesh = pmesh
-		pm.material_override = Mats.get_mat(part[2])
-		pm.position = part[1]
-		pm.rotation.z = part[3]
-		fridge.add_child(pm)
+	DressKitchen.fridge_door(fridge)
 	add_child(fridge)
 	draggables.append(fridge)
 	_item(&"tin_antibiotics", Vector3(15.45, 0.92, 9.6), 0.3)
 	_item(&"water_bottle", Vector3(15.5, 0.92, 9.85), 0.0)
-	_item(&"jar_peaches", Vector3(15.4, 0.05, 9.45), 0.0)
-	_item(&"jar_peaches", Vector3(15.55, 0.05, 9.75), 1.0)
+	_item(&"jar_peaches", Vector3(15.4, 0.532, 9.5), 0.0)
+	_item(&"jar_peaches", Vector3(15.5, 0.532, 9.75), 1.0)
 
-	# Counter along the south wall with one drawer, a table and two chairs.
-	_box(Vector3(9.6, 0.0, 13.3), Vector3(10.95, 0.86, 13.9), &"wood_pale")
-	_box(Vector3(11.85, 0.0, 13.3), Vector3(14.0, 0.86, 13.9), &"wood_pale")
-	_box(Vector3(10.95, 0.0, 13.3), Vector3(11.85, 0.5, 13.9), &"wood_pale")
-	_box(Vector3(9.6, 0.86, 13.25), Vector3(14.0, 0.92, 13.9), &"enamel")
-	for cx in [9.66, 10.3, 11.9, 12.6, 13.3]:
-		_trim(Vector3(cx, 0.1, 13.288), Vector3(cx + 0.58, 0.8, 13.3), &"door_pale")
-	_drawer(Vector3(11.4, 0.52, 13.3), PI, 0.82, 0.5, 0.3, [&"can_beans"])
-	_item(&"bottle", Vector3(10.1, 0.92, 13.6), 0.0)
-	_item(&"bottle", Vector3(12.6, 0.92, 13.55), 0.8)
-	_item(&"can_beans", Vector3(13.4, 0.92, 13.6), 0.0)
-	_deco(Props.build("russian_food_cans_01"), Transform3D(Basis(Vector3.UP, 0.3), Vector3(10.6, 0.92, 13.62)))
-	_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 0.8), Vector3(9.45, 0.86, 9.32)))
-	_model("electric_stove", Vector3(9.43, 0, 9.4), PI * 0.5)
-	_box(Vector3(11.5, 0.7, 10.7), Vector3(13.0, 0.76, 11.6), &"wood")
-	for p in [Vector3(11.6, 0, 10.8), Vector3(12.9, 0, 10.8), Vector3(11.6, 0, 11.5), Vector3(12.9, 0, 11.5)]:
-		_trim(p - Vector3(0.04, 0, 0.04), p + Vector3(0.04, 0.7, 0.04), &"wood")
-	_blocker(Vector3(11.5, 0.0, 10.7), Vector3(13.0, 0.7, 11.6))
-	_item(&"can_beans", Vector3(12.2, 0.76, 11.1), 0.0)
-	_loose("plastic_monobloc_chair_01", Vector3(12.15, 0, 12.15), PI + 0.2, &"plastic", 2.5, false)
-	_loose("plastic_monobloc_chair_01", Vector3(13.7, 0, 10.5), 0.9, &"plastic", 2.5, false, false, "", 0.0, true)
+	# Units, sink, tiles, cooker, plaster; the table and the pantry's dresser.
+	DressKitchen.dress(self)
+	DressKitchen.drawer_front(_drawer(Vector3(12.79, 0.703, 8.43), -PI * 0.5, 0.41, 0.46, 0.14, [&"can_beans"]), "drawer_1")
+	DressKitchen.drawer_front(_drawer(Vector3(12.79, 0.703, 8.942), -PI * 0.5, 0.51, 0.46, 0.14, []), "drawer_2")
+	_item(&"bottle", Vector3(13.06, 0.925, 8.42), 0.0)
+	_item(&"bottle", Vector3(14.55, 0.905, 8.4), 0.8)
+	_item(&"can_beans", Vector3(13.12, 0.925, 10.86), 0.0)
+	_item(&"can_beans", Vector3(10.05, 0.76, 11.0), 0.0)
+	_deco(Props.build("russian_food_cans_01"), Transform3D(Basis(Vector3.UP, 0.3), Vector3(13.8, 1.225, 8.3)))
+	DressKitchen.coarse(DressKitchen.grime(_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 2.3), Vector3(12.93, 0.9, 11.44))), Color(0.3, 0.27, 0.24)))
 	# What nobody carried away.
-	_loose("can_rusted", Vector3(10.2, 0, 10.6), 0.0, &"metal", 0.15, true, true)
-	_loose("can_rusted", Vector3(14.3, 0, 12.4), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
-	_loose("can_rusted", Vector3(10.9, 0, 12.7), 0.0, &"metal", 0.15, true, true)
-	_loose("bleach_bottle", Vector3(9.5, 0, 12.6), 0.5, &"plastic", 0.2, true)
-	_loose("multi_cleaner_bottle", Vector3(9.75, 0, 12.25), 1.5, &"plastic", 0.2, true, true)
-	_loose("plastic_bottle_gallon", Vector3(15.5, 0, 11.4), 0.2, &"plastic", 0.35, true)
+	DressKitchen.coarse(_loose("can_rusted", Vector3(10.2, 0, 10.6), 0.0, &"metal", 0.15, true, true))
+	DressKitchen.coarse(_loose("can_rusted", Vector3(14.3, 0, 12.4), 0.0, &"metal", 0.15, true, true, "", 0.0, true))
+	DressKitchen.coarse(_loose("can_rusted", Vector3(10.9, 0, 12.7), 0.0, &"metal", 0.15, true, true))
+	DressKitchen.coarse(_loose("bleach_bottle", Vector3(9.5, 0, 12.6), 0.5, &"plastic", 0.2, true))
+	DressKitchen.coarse(_loose("multi_cleaner_bottle", Vector3(9.75, 0, 12.25), 1.5, &"plastic", 0.2, true, true))
+	DressKitchen.coarse(_loose("plastic_bottle_gallon", Vector3(15.5, 0, 11.4), 0.2, &"plastic", 0.35, true))
 	_model("trashbag", Vector3(15.4, 0, 13.35), 0.0)
 	_model("trashbag", Vector3(14.75, 0, 13.5), 1.9)
 	# Two bottles stood behind the door: open it wide and they go over.
-	_alarm_bottle(Vector3(11.9, 0, 8.56))
-	_alarm_bottle(Vector3(11.78, 0, 8.9))
-	_litter(Rect2(9.2, 8.2, 6.6, 5.6), 160, false)
-	_ivy(Vector3(9.4, 1.0, 13.89), Vector3(6.2, 0, 0), Vector3(0, 1.9, 0), Vector3.FORWARD, 80, false)
-	_strand(Vector3(14.6, H, 12.6), 1.3, false)
-	_strand(Vector3(10.2, H, 9.0), 0.9, false)
-	_scatter("weed_plant_02", WEEDS, Rect2(9.2, 8.2, 6.6, 5.0), 0.0, 9, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(9.2, 8.2, 6.6, 5.0), 0.0, 9, 1.5, 2.4)
-	_scatter("fern_02", FERNS, Rect2(14.3, 11.8, 1.4, 1.2), 0.0, 2, 0.6, 0.9)
+	_alarm_bottle(Vector3(11.2, 0, 8.56))
+	_alarm_bottle(Vector3(11.32, 0, 8.9))
 	_window(Vector3(14.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1, 2.0)
 	_window(Vector3(11.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1)
+	DressKitchen.strip_frames(self)
+	_rng.state = 3132300584279179150      # the rooms after this one keep the luck they had before it was rebuilt
 
 
 func _build_store() -> void:

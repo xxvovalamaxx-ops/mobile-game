@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
+const TORCH := 15.0            # the torch at full strength, a few metres off
 const AIM_DOWN := -0.13
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
@@ -113,7 +114,7 @@ func _ready() -> void:
 	_light.spot_angle = 40.0
 	_light.spot_angle_attenuation = 0.9
 	_light.spot_attenuation = 0.85
-	_light.light_energy = 15.0
+	_light.light_energy = TORCH
 	_light.light_color = Color(1.0, 0.97, 0.9)
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.06
@@ -123,11 +124,11 @@ func _ready() -> void:
 	_spill = SpotLight3D.new()
 	_spill.position.z = -0.012
 	_spill.spot_range = 9.0
-	_spill.rotation.x = AIM_DOWN
+	_spill.rotation = Vector3(AIM_DOWN, 0.13, 0.0)     # the hand is on the right: turned in, both walls get their share
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
-	_spill.light_energy = 2.6
+	_spill.light_energy = 1.65
 	_spill.light_color = Color(1.0, 0.97, 0.9)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
@@ -249,11 +250,15 @@ func _update_bounce(delta: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var at := from + dir * 6.0
 	var energy := 0.5
+	var glare := 1.0
 	if not hit.is_empty():
 		var far := from.distance_to(hit.position)
+		# The eye stops down for a wall in its face: without this everything within a metre burns white.
+		glare = clampf(remap(far, 0.35, 2.6, 0.16, 1.0), 0.16, 1.0)
 		at = (hit.position as Vector3) + (hit.normal as Vector3) * minf(0.7, far * 0.4)
 		energy = 3.2 / (1.0 + far * far * 0.07)
 	var k := 1.0 - exp(-delta * 14.0)
+	_light.light_energy = lerpf(_light.light_energy, TORCH * glare, 1.0 - exp(-delta * 7.0))
 	_bounce.global_position = _bounce.global_position.lerp(at, k) if _bounce.global_position.distance_to(at) < 6.0 else at
 	_bounce.light_energy = lerpf(_bounce.light_energy, energy, k)
 

@@ -48,6 +48,13 @@ TEXTURES = {
     "plywood": (512, ["diff", "nor_gl", "arm"]),
 }
 
+# The sculpted corridor is looked at from a hand away: these come at 2k, kept as <name>_2k.
+HERO_TEXTURES = {
+    "blue_plaster_weathered": ["diff", "nor_gl"],
+    "plastered_wall": ["diff", "nor_gl"],
+    "plastered_stone_wall": ["diff", "nor_gl"],
+}
+
 # Plants keep their cut-out in a separate alpha map; the plant shader reads it.
 ALPHA_MODELS = ["fern_02", "weed_plant_02", "shrub_03", "shrub_sorrel_01", "nettle_plant"]
 
@@ -143,6 +150,15 @@ def fetch_texture(name: str, size: int, maps: list, force: bool) -> None:
         print("texture", name, m)
 
 
+def fetch_hero_texture(name: str, maps: list, force: bool) -> None:
+    for m in maps:
+        out = os.path.join(TEX_DIR, f"{name}_2k", f"{name}_2k_{m}.jpg")
+        if os.path.exists(out) and not force:
+            continue
+        save_image(get(f"{DL}/Textures/jpg/2k/{name}/{name}_{m}_2k.jpg"), out, 2048)
+        print("texture", name, m, "2k")
+
+
 def fetch_model(name: str, size: int, force: bool) -> None:
     folder = os.path.join(MODEL_DIR, name)
     marker = os.path.join(folder, f"{name}_1k.gltf")
@@ -232,7 +248,7 @@ def write_credits() -> None:
         "| Asset | Kind | Authors |",
         "| --- | --- | --- |",
     ]
-    for kind, names, query in (("texture", TEXTURES, "textures"), ("model", MODELS, "models")):
+    for kind, names, query in (("texture", {**TEXTURES, **HERO_TEXTURES}, "textures"), ("model", MODELS, "models")):
         info = json.loads(get(f"{API}/assets?t={query}"))
         for name in sorted(names, key=str.lower):
             authors = ", ".join(sorted(info.get(name, {}).get("authors", {}).keys()))
@@ -245,6 +261,8 @@ def main() -> None:
     force = "--force" in sys.argv
     for name, (size, maps) in TEXTURES.items():
         fetch_texture(name, size, maps, force)
+    for name, maps in HERO_TEXTURES.items():
+        fetch_hero_texture(name, maps, force)
     for name, size in MODELS.items():
         fetch_model(name, size, force)
     build_leaf_atlas()

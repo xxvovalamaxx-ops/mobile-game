@@ -24,7 +24,9 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
 ## Now (2026-12-22, afternoon)
-Goal: the first corridor at the level of the owner's 15 pictures (`look_targets/owner_01..15`, git-ignored), then the creature, kitchen and storeroom, then every other room.
+**18:20: the corridor's walls, ceiling, floor, doors and ivy are joined on this branch (a19a5fd, 252 checks, 0 failed).** Running again, each with its list of faults: walls, doors, floor, roots, creature. Everyone else is stopped,
+unmerged, in their worktrees (do not clean them up); restart at most about 6 at a time, 24 at once used a 5-hour allowance in 40 minutes. Next in line: kitchen, store, hand, iron, then the other rooms, then the systems.
+Known in the joined corridor: 2.1 million triangles in view 07_ (budget 350k), old red extinguisher and wheelchair look too new, far doorway is a flat blue, light not baked for the new parts yet.
 - The building was rebuilt to the picture's proportions (corridor 3.2 m wide, doors in pairs, hole through roof and upper floor, FOV 62). Briefs: `docs/swarm/CORRIDOR.md` + `CORRIDOR_2.md` (numbers), `OBJECTS.md`
   (every object judged alone, makers do not pass their own work), `CREATURE.md` (look decided by the owner: exactly the picture), `ROOMS.md` (kitchen, storeroom).
 - Specialists at work in `.claude/worktrees/agent-*`, one branch each (`worktree-agent-<id>`): walls a62537e74ab3c558a, floor a63ca1c305e1c061a, ceiling a913fb7a9d7e881c8, doors a3013eeeaee7b5667, ivy a4ca966fdb5295359,
