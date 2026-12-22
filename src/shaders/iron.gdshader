@@ -29,23 +29,30 @@ void fragment() {
 
 	// Coat that has gone since: brown first, with a ragged edge.
 	float gone = smoothstep(-0.05, 0.05, COLOR.r * 1.15 - paint.a - (fine - 0.5) * 0.35) * step(0.012, paint.a) * step(0.01, COLOR.r);
-	vec3 rust = mix(vec3(0.021, 0.0135, 0.0105), vec3(0.078, 0.043, 0.027), smoothstep(0.34, 0.74, broad * 0.4 + fine * 0.6));
+	vec3 rust = mix(vec3(0.026, 0.0172, 0.0132), vec3(0.060, 0.0365, 0.0245), smoothstep(0.30, 0.76, broad * 0.5 + fine * 0.5));
 	vec3 col = mix(paint.rgb, rust, gone);
 	float metal = orm.b * (1.0 - gone);
 	float rough = mix(orm.g, 0.9, gone);
 	// Brass: where palms went it is yellow still.
-	float bright = metal * clamp(COLOR.b * 1.6 - 0.8 + broad * 0.7, 0.0, 1.0);
+	float bright = metal * clamp(COLOR.b * 0.95 - 0.25 + broad * 0.42, 0.0, 1.0);
 	col = mix(col, vec3(0.33, 0.225, 0.105), bright * 0.75);
 	rough = mix(rough, 0.30, bright * 0.8);
 
 	ALBEDO = col * (0.35 + 1.3 * COLOR.g) * (0.86 + 0.28 * broad);
 	METALLIC = metal * 0.7;
 	ROUGHNESS = rough;
-	SPECULAR = mix(0.35, 0.5, metal);
+	SPECULAR = 0.5;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.55;
 	vec2 rg = texture(normal_tex, UV).rg * 2.0 - 1.0;
 	rg += (vec2(texture(noise_tex, at * 7.0 + vec2(0.02, 0.0)).r, fine) - vec2(fine, texture(noise_tex, at * 7.0 + vec2(0.0, 0.02)).r)) * gone * 1.6;
+	rg *= mix(1.45, 1.0, metal);       // the sheet is a quarter of a millimetre to the texel: what it lost in crispness
+	rg = rg / max(1.0, length(rg) * 1.03);
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL * sqrt(max(1.0 - dot(rg, rg), 0.04)));
 	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (metal > 0.15) {
+		// Brass by day is what it mirrors: the light that comes from over there, darker the duller it is.
+		vec4 there = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
+		RADIANCE = vec4(there.rgb * mix(1.5, 0.8, rough), there.a);
+	}
 }

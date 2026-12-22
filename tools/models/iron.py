@@ -349,7 +349,7 @@ def disc_mesh(name, c, z, sides=8):
     return pc.build()
 
 
-def moss_mesh(name, c, box, thick, seed, tufts=16, points=20):
+def moss_mesh(name, c, box, thick, seed, tufts=12, points=14):
     """A cushion in the corner between leaf and barrel: x runs out from the pin, box = (x0, x1, y0, y1)."""
     pc = Piece(name)
     x0, x1, y0, y1 = box
@@ -413,7 +413,7 @@ def hinge(c):
     # Three cushions; the longest is for the foot of the barrel.
     moss_mesh("moss_0", c["moss"], (5.6, 17.5, 72, 107), 3.0, 21)
     moss_mesh("moss_1", c["moss"], (5.6, 17.0, 3, 40), 3.3, 22)
-    moss_mesh("moss_2", c["moss"], (5.6, 11.5, 48, 70), 2.6, 23, 12, 10)
+    moss_mesh("moss_2", c["moss"], (5.6, 11.5, 48, 70), 2.6, 23, 9, 7)
 
 
 # ---------------------------------------------------------------- the other pieces

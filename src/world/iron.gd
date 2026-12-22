@@ -99,7 +99,7 @@ static func hinge_heaps(state: int, seed: int, fold: float, door_side: float, al
 		heap.put("leaf_%s_%s" % [side, kind], xf, tone)
 		for n in 3:
 			var at: Vector2 = SCREWS[side][n]
-			var pose := Transform3D(Basis(Vector3.BACK, rng.randf() * PI), Vector3(at.x, at.y, rng.randf_range(-0.35, 0.05)) * MM)
+			var pose := Transform3D(Basis(Vector3.BACK, rng.randf() * PI), Vector3(at.x, at.y, rng.randf_range(0.50, 0.95)) * MM)
 			if state == FAILING and k == 1 and n == 2:
 				heap.put("hole", xf * Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, -0.2) * MM), tone)
 				continue
@@ -191,7 +191,7 @@ static func knob_heaps(state: int, seed: int, on: StringName, hand: float = 1.0,
 		fixed.put("tongue", body * Transform3D(Basis.IDENTITY, Vector3(70.0 - (0.0 if state == FAILING else 6.0), at.y, -10) * MM), tone)
 		# The snib that held the latch back, under the case.
 		fixed.put("tongue", body * Transform3D(Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK) * Basis.from_scale(Vector3(0.5, 0.75, 0.7)), Vector3(-34, -47, -10) * MM), Color(0.0, 0.62, 0.0, 0.7), "")
-	var shine := Color(0.0, [0.52, 0.38, 0.28][state] + rng.randf_range(-0.05, 0.05), [0.60, 0.38, 0.20][state] + rng.randf_range(-0.05, 0.05), rng.randf())
+	var shine := Color(0.0, [0.52, 0.45, 0.39][state] + rng.randf_range(-0.05, 0.05), [0.60, 0.38, 0.20][state] + rng.randf_range(-0.05, 0.05), rng.randf())
 	var seat := Transform3D(Basis(Vector3.BACK, rng.randf() * TAU), Vector3(0, 0, face) * MM)
 	if state == FAILING:
 		# The grub screw is gone: it droops on its spindle.
@@ -306,7 +306,7 @@ static func _set_in(at: Vector2, turn: float, lean: float, z: float) -> Transfor
 
 
 static func _screw(heap: Heap, body: Transform3D, at: Vector2, rng: RandomNumberGenerator, tone: Color, size: float = 1.0, out: float = 0.0) -> void:
-	var pose := _set_in(at, rng.randf() * PI, 0.05 * out, rng.randf_range(-0.3, 0.05) + out) * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
+	var pose := _set_in(at, rng.randf() * PI, 0.05 * out, rng.randf_range(0.35, 0.65) + out) * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
 	heap.put("screw_%d" % (rng.randi() % 6), body * pose, Color(tone.r, tone.g + rng.randf_range(-0.10, 0.10), 0.0, rng.randf()), "screw_0_far")
 
 
@@ -318,7 +318,9 @@ const KNOB_IN := 0.062               # from the free edge
 const STAIN_LIFT := 0.0009
 const BUTT := Vector2(-22.5, 18.0)   # the middle of a hinge's plate and half its width, as its door side sees it
 ## How far a doorway's lining stands into the opening where the door meets it: 0.014 as Building._frame_x builds it.
-const JAMBS := {&"Door_entry": 0.0, &"Door_kitchen": 0.0035, &"Door_store": 0.0035}
+## and as corridor_doors.py does. On the free side of the front door the porch has a board of its own.
+const JAMBS := {&"Door_kitchen": 0.0035, &"Door_store": 0.0035, &"Door_flat_front": 0.0262}
+const CATCHES := {&"Door_kitchen": 0.0035, &"Door_store": 0.0035, &"Door_flat_front": 0.0262, &"Door_entry": 0.0225}
 const THIN := {&"Door_entry": 0.046}                                           # its leaf is the street's own (HeroFront)
 const NO_CASE: Array[StringName] = [&"Door_entry"]                            # no rail behind the knob to screw a lock case to
 const BOLTED: Array[StringName] = [&"Door_flat_front", &"Door_store", &"Door_entry"]          # somebody wanted to be left alone
@@ -415,13 +417,15 @@ static func on_frame(d: Draggable, wear: Array, swing: float = 1.0) -> Node3D:
 		hang_hinge(null, iron, [], marks, _hinge_pose(d, half, HINGES_AT[k], swing), state_of(d, wear, [0.12, 0.0][k]), seed + k * 7, PI * 0.5, -swing)
 	var state := state_of(d, wear)
 	var catch_z := -swing * (0.0 if d.name in NO_CASE else half + 0.010)
-	var at := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(d.leaf_size.x - float(JAMBS.get(d.name, 0.014)), KNOB_HEIGHT, catch_z))
+	var at := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(d.leaf_size.x - float(CATCHES.get(d.name, 0.014)), KNOB_HEIGHT, catch_z))
 	_pour(strike_heap(state, seed + 3), iron, at)
 	marks.append(_mark(Vector2.ZERO, Vector2(15, 67), state, 0.8, at))
 	var root := Node3D.new()
 	root.name = "Frame_" + String(d.name)
 	root.transform = Transform3D(Basis(Vector3.UP, d.base_yaw), d.position)
-	root.add_child(_still("Iron", iron))
+	var plates := _still("Iron", iron)
+	plates.visibility_range_end = 8.0           # two plates and a strike are ten pixels from there
+	root.add_child(plates)
 	root.add_child(stains(marks, seed + 1))
 	return root
 
@@ -435,7 +439,7 @@ static func _hinge_pose(d: Draggable, half: float, y: float, swing: float) -> Tr
 static func _still(label: String, heap: Heap) -> MeshInstance3D:
 	var mi := _node(label, heap)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 14.0
+	mi.visibility_range_end = 12.0
 	return mi
 
 
@@ -548,7 +552,7 @@ static func stains(list: Array, seed: int = 0) -> MeshInstance3D:
 			st.add_vertex(xf * (Vector3(at.x + c.x, at.y + c.y, 0.0) * MM))
 	var mi := MeshInstance3D.new()
 	mi.name = "Stains"
-	mi.visibility_range_end = 9.0
+	mi.visibility_range_end = 6.0
 	mi.mesh = st.commit()
 	mi.material_override = stain_material()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -87,6 +87,7 @@ Modelled, painted and baked by scripts in this repository, with nothing scanned 
 | `models/own/fridge` | `tools/models/build_fridge.py` |
 | `models/own/kitchenware` | `tools/models/build_kitchenware.py` |
 | `models/own/front` (the street face, porch, windows, carport, yard, trees, their maps) | `tools/models/front_*.py`; its wall and ground are painted from the Poly Haven scans `worn_mossy_plasterwall`, `red_brick_plaster_patch_02` (Rob Tuytel), `cracked_concrete_02`, `concrete_floor_damaged_01`, `concrete_moss`, `leaves_forest_ground`, `mud_forest`, `plastered_wall` and `plastered_stone_wall`; its ivy is the corridor's |
+| `models/own/iron` (hinges, knobs, locks, strikes, bolts, hooks) | `tools/models/iron.py`, `iron_maps.py`: worked out texel by texel, no scans |
 | `models/own/items` (everything the player can pick up) | `tools/models/items.py`, `items_kit.py`: painted noise only, handwriting included |
 | `models/own/kitchen` (sink, tap, worktop, tiles, units, cooker, floor, walls, ceiling) | `tools/models/kitchen_*.py`; two of the Poly Haven scans above, `cracked_concrete_wall` and `grey_plaster_02`, are baked into the worktop and the floor |
 

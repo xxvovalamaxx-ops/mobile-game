@@ -446,7 +446,7 @@ func _iron_views() -> void:
 			["x_iron_kitchen_hinge", Vector3(11.22, 1.62, 8.45), Vector3(11.03, 1.78, 8.03)], ["x_iron_kitchen_lock", Vector3(11.80, 1.15, 8.42), Vector3(11.98, 0.99, 8.03)],
 			["x_iron_store_knob", Vector3(13.30, 1.18, 5.08), Vector3(13.53, 0.98, 4.63)], ["x_iron_kitchen_open", Vector3(11.75, 1.30, 7.45), Vector3(12.08, 1.0, 8.02), &"kitchen", -1.2],
 			["x_iron_front_out", Vector3(4.75, 1.20, 14.5), Vector3(4.98, 1.0, 14.03)], ["x_iron_front_in", Vector3(4.25, 1.62, 13.5), Vector3(4.0, 1.78, 13.97)], ["x_iron_front_bolt", Vector3(4.75, 1.40, 13.42), Vector3(4.92, 1.25, 13.97)],
-			["x_iron_flat_hinge", Vector3(9.75, 4.90, 7.02), Vector3(10.17, 4.98, 7.27), &"flat_front", 0.0], ["x_iron_bed_hook", Vector3(11.85, 4.85, 4.05), Vector3(12.05, 4.82, 4.57)], ["x_iron_lobby_knob", Vector3(7.45, 1.18, 8.55), Vector3(7.63, 0.98, 8.12)]]:
+			["x_iron_flat_hinge", Vector3(9.75, 4.90, 7.02), Vector3(10.17, 4.98, 7.25), &"flat_front", 0.0], ["x_iron_bed_hook", Vector3(11.85, 4.85, 4.05), Vector3(12.05, 4.82, 4.57), &"flat_bed", 0.0], ["x_iron_lobby_knob", Vector3(7.45, 1.18, 8.55), Vector3(7.63, 0.98, 8.12)]]:
 		if not wants(v[0]):
 			continue
 		var d: Draggable = Game.building.doors[v[3]] if v.size() > 3 else null

@@ -15,12 +15,12 @@ FINE = 3            # worked out this many times finer than the sheet
 # Linear colours, from the light meter on the owner's pictures. Old rust is brown, nearly black where it is
 # thick; its red is under twice its green. Orange is only where something broke or ran lately.
 BLACKIRON = np.array([0.0125, 0.0092, 0.0080])
-DARK = np.array([0.0260, 0.0162, 0.0122])
-RUST = np.array([0.0610, 0.0375, 0.0262])
-ORANGE = np.array([0.0940, 0.0530, 0.0325])
+DARK = np.array([0.0200, 0.0134, 0.0106])
+RUST = np.array([0.0500, 0.0315, 0.0228])
+ORANGE = np.array([0.0880, 0.0480, 0.0290])
 FRESH = np.array([0.1750, 0.0700, 0.0300])
-OCHRE = np.array([0.1300, 0.0800, 0.0420])
-PRIMER = np.array([0.0480, 0.0540, 0.0540])
+OCHRE = np.array([0.1050, 0.0650, 0.0350])
+PRIMER = np.array([0.0420, 0.0490, 0.0510])
 PAINT = np.array([0.1850, 0.1900, 0.1500])        # the door's own, slapped over the iron with the same brush
 MOSS_LOW = np.array([0.0090, 0.0110, 0.0045])
 MOSS_TIP = np.array([0.0780, 0.0880, 0.0290])
@@ -182,7 +182,7 @@ class Chart:
         spread = np.clip(1.0 - np.linalg.norm(n, axis=-1), 0, 1)
         n /= np.linalg.norm(n, axis=-1, keepdims=True)
         # Dirt sits where the light does not reach.
-        s.albedo = down(s.col * (0.50 + 0.50 * ao ** 1.3)[..., None])
+        s.albedo = down(s.col * (0.30 + 0.70 * ao ** 1.5)[..., None])
         s.normal = n
         s.orm = np.stack([down(ao), np.clip(down(s.rough) + spread * 0.5, 0, 1), down(s.metal)], -1)
         s.coat = down(s.order)
@@ -265,7 +265,7 @@ def rust(c, cover, seed, scale=1.0, blisters=8, fresh=1.0, primer=PRIMER, runs=N
     proud = np.clip((H - blur(H, 0.55 * f)) / 0.10, -1.5, 1.5)
     broad = fbm(x, y, 13.0, seed + 81, 5)
     fine = fbm(x, y, 1.4, seed + 83, 4)
-    t = 0.50 + 0.46 * broad + 0.10 * fine + 0.15 * proud
+    t = 0.50 + 0.46 * broad + 0.10 * fine + 0.24 * proud
     col = mix(mix(DARK, RUST, step(0.16, 0.86, t)), ORANGE, step(0.80, 1.35, t) * 0.7)
     col = mix(col, BLACKIRON * 1.7, step(0.10, 0.75, fbm(wx, wy, 15.0, seed + 82, 4) + 0.12 * fine) * 0.72)           # purple black, where scale is thick and sound
     col = mix(col, FRESH * (0.75 + 0.35 * fine[..., None]), np.clip(fresh_at * fresh, 0, 1) * 0.7)

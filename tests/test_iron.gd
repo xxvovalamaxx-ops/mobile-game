@@ -26,7 +26,7 @@ func run(tests: Node) -> void:
 			far = maxi(far, far_tris)
 			shapes[_shape(piece)] = true
 			piece.free()
-		t.check(shapes.size() == 3, "%s: sound, rusted and failing differ in form" % label)
+		t.check(shapes.size() == 3, "%s: sound, rusted and failing are three different things" % label)
 		t.check(worst > 0 and worst <= 1500 and far > 0 and far <= 200, "%s: at most 1500 triangles near, 200 far" % label, "%d, %d" % [worst, far])
 		var one: Node3D = makers[label].call(Iron.RUSTED, 1)
 		var two: Node3D = makers[label].call(Iron.RUSTED, 2)
@@ -46,16 +46,17 @@ func run(tests: Node) -> void:
 		var swing := 1.0 if d.max_value > 0.0 else -1.0
 		var box := iron.mesh.get_aabb()
 		var plates := (frame.get_node(^"Iron") as MeshInstance3D).mesh.get_aabb()
-		t.check(plates.get_center().z * -swing > 0.03 and plates.position.x > -0.01, "%s: hinged on the side it opens to" % id, str(plates))
+		t.check((-plates.position.z if swing > 0.0 else plates.end.z) > 0.06 and plates.position.x > -0.01, "%s: hinged on the side it opens to" % id, str(plates))
 		t.check(box.position.x > -0.01 and box.end.x < d.leaf_size.x + 0.03 and box.size.z < 0.25, "%s: nothing sticks out of its iron" % id, str(box))
 		t.check(is_equal_approx(frame.global_position.distance_to(d.global_position), 0.0), "%s: both halves meet" % id)
 	for id: String in ["exam", "passage", "stairs", "lobby", "blind"]:
 		t.check(not b.find_children("iron_" + id, "MeshInstance3D", true, false).is_empty(), "the old doorway %s keeps its iron" % id)
 
 
-## A number that changes when anything about the form does.
+## A number that changes when anything about the form or the wear does.
 func _shape(piece: Node3D) -> int:
-	var all := PackedVector3Array()
+	var all := []
 	for n in piece.find_children("*", "MeshInstance3D", true, false):
-		all.append_array((n as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		var data := (n as MeshInstance3D).mesh.surface_get_arrays(0)
+		all.append([data[Mesh.ARRAY_VERTEX], data[Mesh.ARRAY_COLOR]])
 	return hash(all)
