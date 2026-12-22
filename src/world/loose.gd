@@ -277,8 +277,6 @@ func _update_roll(delta: float, touching: bool) -> void:
 		rolled += rim * delta
 		var k := clampf(rim / 2.2, 0.0, 1.0)
 		if _roll == null:
-			if Sfx.stream(&"roll_loop") == null:
-				Sfx._load_clip(&"roll_loop")
 			_roll = Sfx.make_loop(self, &"roll_loop", 2.6)
 		if _roll.stream != null and Game.now() >= _quiet_until:
 			if not _roll.playing:

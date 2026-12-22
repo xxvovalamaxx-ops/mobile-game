@@ -715,6 +715,12 @@ func _run() -> void:
 			worst_room = String(id)
 	check(worst <= 8, "no room is reached by more than eight spotlights", "%d in %s" % [worst, worst_room])
 
+	# The sections above leave the run wherever they finished. Say what was left, then start clean.
+	print("     left behind: state %s, paused %s, locked %s" % [Game.state, get_tree().paused, player.input_locked])
+	get_tree().paused = false
+	Game.state = Game.State.PLAYING
+	player.input_locked = false
+	await frames(5)
 	print("\n== water")
 	var w := b.water
 	check(w.depth_at(Vector3(7.6, 0.0, 6.8)) > 0.9 and w.depth_at(Vector3(3.0, 0.0, 6.8)) == 0.0 and w.depth_at(Vector3(7.6, Building.UP, 6.8)) == 0.0,

@@ -11,6 +11,7 @@ extends Node
 
 const AUDIO_DIR := "res://assets/audio/"
 const CLIPS: Array[StringName] = [
+	&"roll_loop",
 	&"step_tile", &"step_leaves", &"step_glass", &"step_water", &"hunter_step",
 	&"creak_loop", &"thud", &"latch", &"rattle", &"unlock",
 	&"screech_loop", &"pop", &"slide_loop",
