@@ -164,7 +164,7 @@ func _build_graph() -> void:
 	_room(&"corridor", [_aabb(0, -0.5, 4.6, 16, 3.1, 8)], [Vector3(3, 0, 6.3), Vector3(8, 0, 6.5), Vector3(12.6, 0, 5.6), Vector3(14.6, 0, 7.2)])
 	_room(&"exam", [_aabb(0, -0.5, -0.9, 6, 3.1, 4.6)], [Vector3(3.1, 0, 2.7), Vector3(4.6, 0, 1.1), Vector3(2.0, 0, 3.8)])
 	_room(&"kitchen", [_aabb(9, -0.5, 8, 16, 3.1, 14)], [Vector3(11.5, 0, 9.2), Vector3(14.0, 0, 11.9), Vector3(10.4, 0, 12.4)])
-	_room(&"store", [_aabb(10, -0.5, -0.9, 16, 3.1, 4.6)], [Vector3(13.0, 0, 2.5), Vector3(11.6, 0, 0.9)])
+	_room(&"store", [_aabb(10, -0.5, -0.9, 16, 3.1, 4.6)], [Vector3(13.4, 0, 2.5), Vector3(13.4, 0, 0.7)])
 	_room(&"stairs", [_aabb(6, -0.5, -0.9, 10, 3.1, 4.6), _aabb(6, 3.1, 0.25, 8, TOP, 4.6)], [Vector3(9.0, 0, 2.3), Vector3(8.8, 0, 0.8)])
 	_room(&"upper_hall", [_aabb(0, 3.1, 4.6, 10.2, TOP, 8), _aabb(6, 3.1, -0.9, 10, TOP, 0.25), _aabb(8, 3.1, 0.25, 10, TOP, 4.6)],
 		[Vector3(3.0, UP, 6.3), Vector3(6.4, UP, 6.4), Vector3(9.4, UP, 6.4), Vector3(9.0, UP, 2.3), Vector3(8.6, UP, -0.3)], true)
@@ -1271,38 +1271,11 @@ func _build_kitchen() -> void:
 
 func _build_store() -> void:
 	_zone = &"store"
-	# Shelving on two walls. Locked: the keys are on the reception desk.
-	for i in 5:
-		_model("steel_frame_shelves_01", Vector3(10.75 + i * 1.1, 0, -0.52), 0.0, false, "", 2.141)
-	for i in 4:
-		_model("steel_frame_shelves_01", Vector3(15.62, 0, 0.4 + i * 1.1), -PI * 0.5, false, "", 2.141)
-	_blocker(Vector3(10.15, 0.0, -0.8), Vector3(15.85, 1.9, -0.24))
-	_blocker(Vector3(15.35, 0.0, -0.3), Vector3(15.85, 1.9, 4.3))
-	_item(&"lamp_oil", Vector3(11.0, 1.15, -0.52), 0.2)
-	_item(&"first_aid", Vector3(12.9, 1.15, -0.52), -0.3)
-	_item(&"can_beans", Vector3(13.6, 0.65, -0.5), 0.0)
-	_item(&"can_beans", Vector3(13.85, 0.65, -0.54), 0.0)
-	_item(&"battery", Vector3(14.6, 1.15, -0.5), 0.9)
-	_item(&"battery", Vector3(15.6, 1.15, 1.3), 0.4)
-	_item(&"rope", Vector3(15.6, 0.65, 2.7), 0.0)
-	_item(&"water_bottle", Vector3(15.62, 1.15, 3.5), 0.0)
-	_item(&"bottle", Vector3(11.8, 0.65, -0.5), 0.0)
-	# Stock that was worth nothing to anybody.
-	for d in [["cleaner_tin_01", Vector3(10.5, 0.645, -0.5)], ["cleaner_tin_01", Vector3(10.65, 0.645, -0.57)], ["oil_tin", Vector3(12.2, 0.645, -0.52)],
-			["bleach_bottle", Vector3(14.1, 1.145, -0.54)], ["multi_cleaner_bottle", Vector3(15.6, 1.145, 0.4)], ["plastic_bottle_gallon", Vector3(15.62, 0.645, 1.7)],
-			["can_rusted", Vector3(15.6, 0.645, 3.8)], ["medical_tape", Vector3(12.5, 1.145, -0.5)], ["plastic_bottle_gallon", Vector3(11.4, 0.135, -0.52)],
-			["oil_tin", Vector3(15.6, 0.135, 2.2)], ["cleaner_tin_01", Vector3(13.2, 1.655, -0.5)], ["can_rusted", Vector3(14.9, 0.645, -0.48)]]:
-		_deco(Props.build(d[0]), Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), d[1]))
-	_model("wooden_crate_01", Vector3(10.6, 0, 3.85), 0.05)
-	_model("wooden_crate_01", Vector3(10.65, 0.35, 3.8), -0.2, true, "", 0.0, false)
-	_model("wooden_crate_01", Vector3(10.62, 0, 3.0), 1.45)
-	_loose("oil_tin", Vector3(11.7, 0, 2.0), 0.7, &"metal", 0.4, true)
-	_loose("can_rusted", Vector3(14.6, 0, 0.5), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
+	# Shelving, desk, fallen ceiling (src/world/dress_store.gd). Locked: the keys are on the reception desk.
+	DressStore.dress(self)
 	# Whoever locked this room wanted to hear anyone who came in after.
-	_alarm_bottle(Vector3(12.55, 0, 3.3))
-	_alarm_bottle(Vector3(13.1, 0, 3.36))
-	_alarm_bottle(Vector3(13.66, 0, 3.4))
-	_litter(Rect2(10.2, -0.7, 5.6, 5.1), 40, false)
+	for x: float in [12.55, 13.1, 13.66]:
+		DressStore.dim(_alarm_bottle(Vector3(x, 0, 3.3 + (x - 12.55) * 0.09)))
 
 
 func _build_upstairs() -> void:

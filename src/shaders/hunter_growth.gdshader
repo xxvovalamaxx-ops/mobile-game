@@ -9,7 +9,7 @@ render_mode cull_disabled;
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.60, 0.585, 0.55);
+uniform vec3 tint = vec3(0.50, 0.495, 0.47);
 uniform float relief = 1.2;
 uniform float quiver = 1.0;
 
@@ -40,7 +40,7 @@ void light() {
 	lamp /= 1.0 + 0.12 * max(lamp.r, max(lamp.g, lamp.b));
 	// Flesh this thin is lit all through: softly past the shadow edge, and
 	// orange from behind.
-	vec3 soft = vec3(0.45, 0.22, 0.10) * thin;
+	vec3 soft = vec3(0.36, 0.21, 0.11) * thin;
 	vec3 lit = max((vec3(d) + soft) / (1.0 + soft), vec3(0.0));
 	vec3 through = vec3(1.0, 0.42, 0.14) * thin * (0.10 + 0.55 * max(-d, 0.0));
 	DIFFUSE_LIGHT += lamp * (lit + through) / PI;

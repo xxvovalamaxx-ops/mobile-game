@@ -5,8 +5,15 @@ extends Node3D
 ##
 ## Nothing here casts a shadow: the lamp sits in the lens, and a hand-shaped
 ## hole in the beam would give it away.
+##
+## `move` works out how the hands carry themselves: the player moves the whole
+## rig by `shift` and `turn`, so lens, beam and light stay one thing, and the
+## fingers follow through blend shapes made from the same skeleton as the grip.
 
-const MODEL := preload("res://assets/models/own/hand_torch/hand_torch.glb")
+const DIR := "res://assets/models/own/hand_torch/"
+const MODEL := preload(DIR + "hand_torch.glb")
+const SKIN := preload("res://src/shaders/skin.gdshader")
+const METAL := preload("res://src/shaders/held_metal.gdshader")
 const LAYER := 1 << 11          # only what is held: `_fill` lights this and nothing else
 const WARM := Color(1.0, 0.95, 0.85)
 
@@ -18,6 +25,23 @@ var lit := false:
 		_fill.visible = on
 var lens := StandardMaterial3D.new()
 var glare := MeshInstance3D.new()
+var hand: MeshInstance3D
+var left := Node3D.new()        # the free hand; the player hangs it on the camera
+var shift := Vector3.ZERO       # metres, from where the torch is held at rest
+var turn := Vector3.ZERO        # radians: down/up, left/right, roll
+
+var _left_hand: MeshInstance3D
+var _shapes := {}               # blend shape name -> [mesh, index]
+var _clock := 0.0
+var _run := 0.0
+var _going := 0.0
+var _low := 0.0
+var _push := 0.0
+var _press := 0.0
+var _regrip := 0.0
+var _task := &""                # what the free hand is busy with: pick, throw
+var _task_time := 0.0
+var _task_at := Vector3.ZERO
 
 var _fill := OmniLight3D.new()
 
@@ -26,28 +50,190 @@ var _fill := OmniLight3D.new()
 func build(flare: Mesh) -> void:
 	var held := MODEL.instantiate() as Node3D
 	add_child(held)
-	lens.albedo_color = Color(0.5, 0.52, 0.5)
-	lens.roughness = 0.15
+	lens.albedo_texture = load(DIR + "torch_albedo.png")
+	lens.roughness = 0.2
+	lens.metallic = 0.85
 	lens.emission = WARM
 	lens.emission_energy_multiplier = 6.0
 	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.layers = Building.MOVING_LAYER | LAYER
-		for i in mi.mesh.get_surface_count():
-			var from := mi.mesh.surface_get_material(i) as BaseMaterial3D
-			mi.set_surface_override_material(i, lens if String(mi.name).begins_with("Lens") else Mats.model(from, Color.WHITE))
+		match String(mi.name):
+			"Hand":
+				hand = mi
+				mi.material_override = skin(1.0)
+			"Left":
+				_left_hand = mi
+				mi.material_override = skin(0.0)
+				mi.layers = LAYER       # not in the beam: held up to the lens it would burn white
+				left.visible = false
+			"Torch":
+				mi.material_override = metal(1.0)
+			"Lens":
+				mi.material_override = lens
+			"Glass":
+				mi.material_override = _glass()
+	for mi: MeshInstance3D in [hand, _left_hand]:
+		for i in mi.mesh.get_blend_shape_count():
+			_shapes[mi.mesh.get_blend_shape_name(i)] = [mi, i]
+	_left_hand.reparent(left, false)
 	_add_glare(flare)
 	# What the lit room gives back to the hand. The real bounce lamp sits out at
 	# the wall, too far to pick knuckles and knurling out of the dark.
-	_fill.position = Vector3(-0.22, 0.3, -0.25)
-	_fill.omni_range = 1.2
+	_fill.position = Vector3(-0.28, 0.42, -0.16)
+	_fill.omni_range = 1.5
 	_fill.omni_attenuation = 1.0
-	_fill.light_energy = 0.26
-	_fill.light_color = Color(1.0, 0.95, 0.86)
+	_fill.light_energy = 0.27
+	_fill.light_color = Color(1.0, 0.94, 0.85)
 	_fill.light_cull_mask = LAYER
 	_fill.shadow_enabled = false
 	add_child(_fill)
 	lit = false
+
+
+## Thumb down on the switch.
+func click() -> void:
+	_press = 1.0
+
+
+## The free hand goes out for something. `at` is where it lies, seen from the camera.
+func reach(at: Vector3) -> void:
+	_start(&"pick", at)
+
+
+func fling() -> void:
+	_start(&"throw", Vector3.ZERO)
+
+
+func _start(task: StringName, at: Vector3) -> void:
+	_task = task
+	_task_time = 0.0
+	_task_at = at
+
+
+## One frame of carrying. `phase` runs 0..1 through a step, `side` is the foot it lands on,
+## `sway` is 1 with camera motion on and small with it off.
+func move(delta: float, speed: float, phase: float, side: float, crouched: float, pushing: bool, fear: float, sway: float) -> void:
+	delta = minf(delta, 0.05)
+	_clock += delta
+	var soft := 1.0 - exp(-delta * 7.0)
+	_going = lerpf(_going, clampf(speed / 2.4, 0.0, 1.0), soft)
+	_run = lerpf(_run, smoothstep(2.7, 3.7, speed), soft)
+	_low = lerpf(_low, crouched, soft)
+	_push = lerpf(_push, 1.0 if pushing else 0.0, 1.0 - exp(-delta * 11.0))
+	_press = move_toward(_press, 0.0, delta * 5.0)
+	# Every so often the fingers settle on the grip again.
+	var again := fmod(_clock, 11.3)
+	_regrip = sin(PI * again / 0.7) if again < 0.7 and _going < 0.3 else 0.0
+
+	# A hand on the end of an arm is never still; walking swings it, running throws it.
+	var tremor := Vector3(sin(_clock * 1.13) + 0.5 * sin(_clock * 2.71 + 1.0), sin(_clock * 0.87 + 2.0) + 0.5 * sin(_clock * 2.23), 0.0)
+	var step := sin(PI * phase) * side
+	var fall := -cos(TAU * (phase - 0.18))
+	var busy := _free_hand(delta)
+	shift = Vector3(tremor.x * 0.0008, tremor.y * 0.0009, 0.0) * (1.0 + fear)
+	shift += Vector3(-step * lerpf(0.0055, 0.015, _run), -fall * lerpf(0.0035, 0.011, _run), step * _run * 0.012) * _going * sway
+	shift += Vector3(-0.012, 0.002, 0.026) * _run + Vector3(-0.006, 0.010, 0.018) * _low * (1.0 - _run)
+	shift += Vector3(0.026, -0.020, 0.030) * _push + Vector3(0.016, -0.012, 0.022) * busy
+	turn = Vector3(tremor.y * 0.0016, tremor.x * 0.0018, tremor.x * 0.002) * (1.0 + fear)
+	turn += Vector3(fall * lerpf(0.004, 0.026, _run), step * lerpf(0.005, 0.022, _run), -step * lerpf(0.010, 0.035, _run)) * _going * sway
+	turn += Vector3(-0.055, 0.045, 0.02) * _run + Vector3(0.02, 0.0, 0.035) * _low
+	turn += Vector3(-0.015, -0.055, -0.05) * _push + Vector3(-0.02, 0.03, -0.03) * busy
+	# It turns about the wrist, not about the lens.
+	var about := Vector3(0.075, -0.015, 0.165)
+	shift += about - Basis.from_euler(turn) * about
+
+	var tight := clampf(_run * 0.75 + _low * 0.25 + fear * 0.5 + _regrip * 0.8, 0.0, 1.0)
+	_shape(&"squeeze", tight)
+	_shape(&"loose", (0.22 + 0.16 * sin(_clock * 0.61)) * (1.0 - tight) * (1.0 - _press))
+	_shape(&"press", sin(PI * clampf(_press, 0.0, 1.0)))
+
+
+## Where the other hand is. It comes from below, does its one thing, and is gone. Returns how busy it is, 0..1.
+func _free_hand(delta: float) -> float:
+	const AWAY := Vector3(-0.20, -0.40, -0.12)
+	var at := AWAY
+	var way := Vector3(0.5, -0.15, 0.0)
+	var busy := 0.0
+	var grab := 0.25
+	var flat := 0.0
+	var open := 0.0
+	if _task != &"":
+		_task_time += delta
+		var t := _task_time / (0.62 if _task == &"pick" else 0.52)
+		if t >= 1.0:
+			_task = &""
+		elif _task == &"pick":
+			# Out quickly, closed at the far point, back slower with it.
+			busy = smoothstep(0.0, 0.32, t) * smoothstep(1.0, 0.48, t)
+			var goal := Vector3(clampf(_task_at.x * 0.35 - 0.07, -0.16, 0.0), clampf(_task_at.y * 0.35 - 0.10, -0.21, -0.13), -0.42)
+			at = AWAY.lerp(goal, busy)
+			way = Vector3(0.5, -0.15, 0.0).lerp(Vector3(0.36, -0.16, -0.45), busy)
+			grab = lerpf(0.05, 1.0, smoothstep(0.24, 0.42, t))
+		else:
+			busy = smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.62, t)
+			var swing := smoothstep(0.10, 0.42, t)
+			at = AWAY.lerp(Vector3(-0.22, -0.10, -0.26).lerp(Vector3(-0.07, -0.205, -0.42), swing), busy)
+			way = Vector3(1.30, -0.1, 0.2).lerp(Vector3(0.38, -0.22, -0.25), swing)
+			grab = 1.0 - smoothstep(0.24, 0.36, t)
+			open = smoothstep(0.24, 0.40, t)
+	if _push > 0.01 and _push > busy:
+		var lean := sin(_clock * 9.0) * 0.0015
+		at = AWAY.lerp(Vector3(-0.125, -0.205, -0.385 + lean), _push)
+		way = Vector3(0.5, -0.15, 0.0).lerp(Vector3(0.95, -0.28, -0.12), _push)
+		flat = _push
+		grab = 0.0
+	left.visible = busy > 0.01 or _push > 0.01
+	if left.visible:
+		left.transform = Transform3D(Basis.from_euler(way), at)
+		_shape(&"grab", grab)
+		_shape(&"push", flat)
+		_shape(&"fling", open)
+	return busy
+
+
+func _shape(key: StringName, amount: float) -> void:
+	if _shapes.has(key):
+		(_shapes[key][0] as MeshInstance3D).set_blend_shape_value(_shapes[key][1], amount)
+
+
+## Skin and metal with their own maps. `shade` is how much of the grip's baked shade to keep.
+static func skin(shade: float) -> ShaderMaterial:
+	return _surface(SKIN, "skin", shade)
+
+
+static func metal(shade: float) -> ShaderMaterial:
+	return _surface(METAL, "torch", shade)
+
+
+static func _surface(shader: Shader, maps: String, shade: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter(&"albedo_tex", load(DIR + maps + "_albedo.png"))
+	m.set_shader_parameter(&"normal_tex", load(DIR + maps + "_normal.png"))
+	m.set_shader_parameter(&"orm_tex", load(DIR + maps + "_orm.png"))
+	m.set_shader_parameter(&"shade_amount", shade)
+	return m
+
+
+## The pane in front of the bowl: clear in the middle, dirt packed round the rim.
+func _glass() -> StandardMaterial3D:
+	var dirt := Gradient.new()
+	dirt.colors = PackedColorArray([Color(0.42, 0.40, 0.34, 0.10), Color(0.36, 0.33, 0.27, 0.16), Color(0.20, 0.17, 0.12, 0.62)])
+	dirt.offsets = PackedFloat32Array([0.0, 0.74, 0.96])
+	var page := GradientTexture2D.new()
+	page.gradient = dirt
+	page.fill = GradientTexture2D.FILL_RADIAL
+	page.fill_from = Vector2(0.5, 0.5)
+	page.fill_to = Vector2(1.0, 0.5)
+	page.width = 64
+	page.height = 64
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = page
+	m.roughness = 0.08
+	m.metallic_specular = 0.6
+	return m
 
 
 ## The lens itself faces away from the player, so its glow is shown by the damp
