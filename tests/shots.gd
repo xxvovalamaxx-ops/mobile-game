@@ -81,6 +81,17 @@ func _ready() -> void:
 			Game.building.water.step(Vector3(7.2 - i * 0.6, 0.02, 7.0), Vector3.LEFT, Water.BOOT, 1.0)
 		await view("x_water_prints_yours", Vector3(3.7, 0.05, 6.9), -PI * 0.5, -0.42, true, 1.0)
 		await view("x_water_prints_its", Vector3(8.0, 0.05, 6.9), -PI * 0.5, -0.4, true, 1.0)
+	if wants("x_water_splash"):
+		# A drop's crown, held still at its tallest and a moment later.
+		Game.building.set_physics_process(false)
+		for held: Array in [[0.07, Vector3(6.55, 0.004, 6.72)], [0.14, Vector3(6.5, 0.004, 6.95)]]:
+			Game.building.water.splash(held[1], 1.2)
+			for i in Game.building.water._splash_age.size():
+				if Game.building.water._splash_age[i] == 0.0:
+					Game.building.water._splash_pool[i].set_instance_shader_parameter(&"age", held[0])
+					Game.building.water._splash_age[i] = held[0]
+		await low_view("x_water_splash", Vector3(5.95, 0.05, 6.8), -PI * 0.5, -0.75)
+		Game.building.set_physics_process(true)
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
 	await low_view("x_water_it_mirrored", Vector3(5.3, 0.05, 6.8), -PI * 0.5, -0.08)
 

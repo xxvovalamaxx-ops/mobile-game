@@ -27,19 +27,21 @@ void vertex() {
 void fragment() {
 	float y = UV.y * span.y;
 	float left = TIME - (sqrt(0.16 + 19.6 * y) - 0.4) / 9.8;
-	float beads = texture(noise_tex, vec2(left * 1.9, 0.31)).r;
+	float beads = texture(noise_tex, vec2(left * 8.0, 0.31)).r;
 	float flow = texture(noise_tex, vec2(left * 0.13, 0.77)).r;    // it comes and goes
-	float x = side - sin(left * 7.0) * 0.004 * smoothstep(0.0, 2.0, y);
+	// Each drop leaves the lip from its own spot and keeps to its own line.
+	float stray = texture(noise_tex, vec2(left * 2.6, 0.55)).r - 0.5;
+	float x = side - stray * 0.09 * smoothstep(0.1, 2.5, y);
 	float thin = mix(0.0045, 0.0026, smoothstep(0.0, 1.2, y));
 	float whole = 1.0 - smoothstep(0.25, 1.1, y);
-	float drop = smoothstep(0.5, 0.56, beads + flow * 0.35 - 0.16);
+	float drop = smoothstep(0.56, 0.62, beads + (flow - 0.5) * 0.5);
 	float width = thin * mix(0.6 + drop * 1.1, 1.0, whole);
 	// Never thinner than about a pixel, only fainter.
 	float px = fwidth(side);
 	float body = smoothstep(max(width, px) , max(width, px) * 0.4, abs(x)) * min(1.0, width / px);
 	NORMAL = normalize(NORMAL + normalize(TANGENT) * clamp(x / width, -1.0, 1.0) * 0.9);
-	ALBEDO = vec3(0.5, 0.54, 0.52);
-	ALPHA = body * mix(drop, 0.45 + 0.55 * drop, whole) * 0.5;
+	ALBEDO = vec3(0.34, 0.37, 0.36);
+	ALPHA = body * mix(drop, 0.45 + 0.55 * drop, whole) * mix(0.42, 0.26, smoothstep(0.5, 4.0, y));
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.9;
 	IRRADIANCE = air_light_at(wpos, vec3(0.0, 1.0, 0.0));
