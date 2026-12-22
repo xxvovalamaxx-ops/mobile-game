@@ -22,6 +22,11 @@ static func place(b: Building, set_name: String, file: String, mats: Dictionary,
 		push_warning("Missing hero model: %s/%s" % [set_name, file])
 		return out
 	var root := scene.instantiate() as Node3D
+	# One holder per model: two makers may both call a piece "n6_far", and a clash renames it.
+	var holder := Node3D.new()
+	holder.name = "%s_%s" % [set_name, file]
+	b._zone = room
+	b._put(holder)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var from := n as MeshInstance3D
 		var xf := from.transform
@@ -44,8 +49,7 @@ static func place(b: Building, set_name: String, file: String, mats: Dictionary,
 			mi.set_meta(&"hero", "%s_%s_%s" % [set_name, file, mi.name])
 			mi.set_meta(&"hero_room", room)
 			b.hero_meshes.append(mi)
-		b._zone = room
-		b._put(mi)
+		holder.add_child(mi)
 		out.append(mi)
 	root.free()
 	for kind in replaces:
