@@ -17,8 +17,8 @@ void vertex() {
 void fragment() {
 	vec3 order = texture(order_tex, UV * 7.0).rgb;
 	vec3 fine = texture(order_tex, UV * vec2(19.0, 6.0)).rgb;
-	float gone = COLOR.g * 0.8 - 0.36;
-	float worn = 1.0 - smoothstep(gone - 0.03, gone + 0.03, order.r * 0.7 + fine.r * 0.3);
+	float gone = COLOR.g * 1.25 - 0.67;       // edges bare from end to end, the flats only scratched
+	float worn = 1.0 - smoothstep(gone - 0.09, gone + 0.09, order.r * 0.7 + fine.r * 0.3);
 	vec2 bump = vec2(0.0);
 	float pit = 0.0;
 	if (COLOR.a > 0.5) {

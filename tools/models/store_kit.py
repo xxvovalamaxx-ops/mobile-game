@@ -254,7 +254,8 @@ class Shape:
                 q = []
                 for i, src in ((b, b), (a, a), (a, under[a]), (b, under[b])):
                     k = self.c[i][2] if edge_kind is None else edge_kind
-                    q.append(self.p(self.v[src], self.uv[i], rim_wear, 0.0, k))
+                    w = 0.0 if src == i else 0.003
+                    q.append(self.p(self.v[src], (self.uv[i][0] + w * 0.6, self.uv[i][1] + w), rim_wear, 0.0, k))
                 self.face(*q)
         return faces
 
@@ -320,9 +321,10 @@ class Shape:
                 quad.append(self.p(p0, (self.uv[ids[i]][0], self.uv[ids[i]][1] + d), rim_wear, self.c[ids[i]][1], self.c[ids[i]][2]))
             self.face(*quad)
 
-    def punched(self, us, vs, slots, place, thick, wear, uv=None, slot=(0.0045, 0.0085, 0.0045), dust=0.0, segs=2, ends=True):
+    def punched(self, us, vs, slots, place, thick, wear, uv=None, slot=(0.0045, 0.0085, 0.0045), dust=0.0, segs=2, ends=True, skin=False):
         """Steel strip on the grid `us` x `vs` (metres). `slots`: {(i, j)} cells with a slot through them, tall in v
-        (`slot` = half width, half height, corner radius). `place(u, v, d)` puts a point `d` below the face."""
+        (`slot` = half width, half height, corner radius). `place(u, v, d)` puts a point `d` below the face.
+        `skin`: the face alone, for looking at from across the room."""
         uv = uv or (lambda u, v: (u, v))
         memo = {}
 
@@ -349,7 +351,7 @@ class Shape:
         for i in range(len(us) - 1):
             for j in range(len(vs) - 1):
                 u0, u1, v0, v1 = us[i], us[i + 1], vs[j], vs[j + 1]
-                for side in (0, 1):
+                for side in (0,) if skin else (0, 1):
                     q = [pt(u, v, side, wear(u, v)) for u, v in ((u1, v1), (u0, v1), (u0, v0), (u1, v0))]
                     if (i, j) not in slots:
                         self.face(*(q if side == 0 else reversed(q)))
@@ -364,13 +366,13 @@ class Shape:
                             tri.append((h[(k + 1) % n], q[near], q[nxt]))
                         for t in tri:
                             self.face(*(t if side == 0 else reversed(t)))
-                if (i, j) in slots:
+                if (i, j) in slots and not skin:
                     a = [self.p(place(cu + x, cv + y, 0), uv(cu + x, cv + y), 1.0) for x, y in ring]
                     b = [self.p(place(cu + x, cv + y, thick), uv(cu + x, cv + y + thick), 1.0) for x, y in ring]
                     for k in range(len(ring)):
                         n = (k + 1) % len(ring)
                         self.face(a[k], a[n], b[n], b[k])
-        if ends:
+        if ends and not skin:
             rim = [(u, vs[0]) for u in us] + [(us[-1], v) for v in vs[1:]] + [(u, vs[-1]) for u in reversed(us[:-1])] + [(us[0], v) for v in reversed(vs[1:-1])]
             a = [self.p(place(u, v, 0), uv(u, v), 1.0, dust) for u, v in rim]
             b = [self.p(place(u, v, thick), uv(u, v + thick), 1.0) for u, v in rim]

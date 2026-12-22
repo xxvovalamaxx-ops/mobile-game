@@ -131,9 +131,9 @@ def walls():
 
         def damp(u, y):
             return smooth(0.75, 0.0, y) * 0.55 + 0.75 * smooth(0.25, 0.9, wobble((u * 0.9, y * 0.22, seed), 1.0, seed + 8))
-        s.torn(hold, 0.0042, 0.002, bed, 0.017, lambda u, y: (u + seed * 1.7, y), lambda u, y: (0.12 + 0.6 * smooth(0.03, 0.0, hold(u, y)), damp(u, y), 0.0), 0.2, ((0.03, 3),), 1.0, seed)
+        s.torn(hold, 0.005, 0.004, bed, 0.017, lambda u, y: (u + seed * 1.7, y), lambda u, y: (0.12 + 0.6 * smooth(0.03, 0.0, hold(u, y)), damp(u, y), 0.0), 0.2, ((0.03, 3),), 1.0, seed)
         if name != "north":           # the back wall was papered on the bare plaster
-            s.torn(coat, 0.0042, 0.003, skin, 0.0022, lambda u, y: (u + seed * 1.7, y), lambda u, y: (0.0, damp(u, y), 1.0), 0.22, ((0.022, 3),), 1.0, seed + 40)
+            s.torn(coat, 0.0052, 0.006, skin, 0.0022, lambda u, y: (u + seed * 1.7, y), lambda u, y: (0.0, damp(u, y), 1.0), 0.22, ((0.022, 3),), 1.0, seed + 40)
         s.use("mortar")
         for cu, cy, ru, ry in spots:       # the mortar bed behind the bricks
             s.face(*[s.p(start + along * (cu + a * (ru + 0.25)) + UP * max(0.0, min(3.0, cy + b * (ry + 0.25))) + out * 0.0015, (cu + a * ru, cy + b * ry), 0.3, 0.2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
@@ -385,7 +385,7 @@ def ceiling():
             pic = 0 if wet < 0.5 else 1
 
             def at(u, v, a=a, b=b, c=c, d=d, belly=belly, drop=drop, corner=corner, sd=sd, left=left):
-                px, pz = lerp(a, b, u), lerp(d, c, v)
+                px, pz = lerp(a, b, u), lerp(c, d, v)      # this way round it faces the floor and is thick upwards
                 y = DROP + 0.0035 + hung(px, pz) - belly * 16 * u * (1 - u) * v * (1 - v) * (1 + 0.4 * wobble((u * 2, v * 2, sd), 1.0, sd))
                 y -= drop * ((u if corner[0] else 1 - u) * (v if corner[1] else 1 - v)) ** 1.5
                 if left:
@@ -405,10 +405,7 @@ def ceiling():
                     u, v = v, 1 - u
                 return atlas(pic * 1024 + 6, 6, pic * 1024 + 1018, 1018, u, v)
             fine = 9 if left else (6 if belly > 0.025 or wet > 0.45 else 2)
-            mark = len(boards.f)
             boards.sheet(fine, fine, whole, at, 0.013, skin, lambda u, v: (0.1, 0.0, 0.0), True if left or drop > 0.03 else "rim", 0.8, None, 0.2 if left else 0.0, i * 20 + j, 0.0 if left else 0.05)
-            # Seen from below: turn it over.
-            boards.f[mark:] = [tuple(reversed(f)) for f in boards.f[mark:]]
     # Above it: dark, joists, a slab with a hole, wool hanging down.
     rest.box((X0, 2.955, Z0), (X1, 2.985, Z1), 0.1, 0.0, 0.0, 0.7)
     for k in range(9):
@@ -496,14 +493,14 @@ def debris():
         tip = 0.05 if k in (1, 11) else 0.0
         s.add(q, move(x, 0.002 + (0.018 if k in (1, 11, 9) else 0), z, turn) @ Matrix.Rotation(tip, 4, 'X'))
     s.use("fallen")
-    for _ in range(300):
+    for _ in range(440):
         at_hole = r.random() < 0.6
         x, z = (r.gauss(HOLE[0] + 0.3, 0.75), r.gauss(HOLE[1] + 0.45, 0.8)) if at_hole else (r.uniform(X0 + 0.1, X1 - 0.1), r.uniform(Z0 + 0.1, Z1 - 0.2))
         if not (X0 + 0.06 < x < X1 - 0.06 and Z0 + 0.06 < z < Z1 - 0.1) or (12.45 < x < 13.6 and z > 2.9):
             continue
         q = Shape("q").use("fallen")
-        size = min(0.012 + r.expovariate(1 / 0.022), 0.12)
-        plate_of(q, (0, 0, 0), size, r, 0.012 if size > 0.03 else 0.006, 0.0, (5, 9), 0.3, 0.6, 0.12, sharp=False, dust=0.8)
+        size = min(0.012 + r.expovariate(1 / 0.026), 0.14)
+        plate_of(q, (0, 0, 0), size, r, r.uniform(0.012, 0.024) if size > 0.03 else 0.007, 0.0, (5, 9), r.uniform(0.1, 0.6), 0.75, 0.2, sharp=False, dust=0.4)
         ox, oy = r.uniform(150, 850), r.uniform(150, 850)
         q.uv = [((ox + v.x * 1700) / 2048, 1 - (oy + v.z * 1700) / 2048) for v in q.v]
         s.add(q, move(x, 0.001, z))

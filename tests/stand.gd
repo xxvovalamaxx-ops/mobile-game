@@ -72,11 +72,12 @@ func views() -> Array:
 		["shelf_wide", _loaded.bind("shelf_c"), Vector3(-0.55, 1.35, 1.75), Vector3(0.02, 1.0, 0.0), 55.0, Vector3(-1.1, 1.75, 1.3), 5.0],
 		["shelf_loaded", _loaded.bind("shelf_c"), Vector3(-0.27, 1.32, 0.66), Vector3(-0.01, 1.09, 0.02), 47.0, Vector3(-0.75, 1.62, 0.95), 2.4],
 		["upright", _loaded.bind("shelf_c"), Vector3(-0.62, 1.12, 0.5), Vector3(-0.42, 1.08, 0.2), 45.0, Vector3(-1.1, 1.5, 0.6), 1.6],
+		["glass", _loaded.bind("shelf_c"), Vector3(-0.2, 1.24, 0.5), Vector3(-0.22, 1.02, 0.13), 40.0, Vector3(-0.5, 1.5, 0.75), 1.6],
 		["plate", _loaded.bind("shelf_c"), Vector3(0.36, 1.28, 0.56), Vector3(0.28, 1.0, 0.14), 45.0, Vector3(-0.4, 1.35, 0.7), 2.0],
 		["tins", _row, Vector3(0.0, 0.2, 0.5), Vector3(0.0, 0.05, 0.0), 50.0, Vector3(-0.55, 0.42, 0.35), 1.2],
 		["tin_near", _row, Vector3(-0.1, 0.13, 0.26), Vector3(-0.1, 0.055, 0.0), 50.0, Vector3(-0.5, 0.36, 0.3), 1.0],
 		["tin_right", _row, Vector3(0.18, 0.14, 0.27), Vector3(0.17, 0.05, 0.0), 50.0, Vector3(-0.3, 0.36, 0.35), 1.0],
-		["box_shut", _one.bind("boxes", "box_shut", 0.62), Vector3(0.0, 0.33, 0.52), Vector3(0.0, 0.1, 0.0), 50.0, Vector3(-0.6, 0.55, 0.5), 1.8],
+		["box_shut", _one.bind("boxes", "box_shut", -0.6), Vector3(0.0, 0.36, 0.52), Vector3(0.0, 0.1, 0.0), 50.0, Vector3(-0.6, 0.55, 0.5), 1.8],
 		["box_open", _one.bind("boxes", "box_open", 0.5), Vector3(0.0, 0.4, 0.58), Vector3(0.0, 0.1, 0.0), 50.0, Vector3(-0.6, 0.6, 0.5), 1.8],
 		["box_low", _one.bind("boxes", "box_low", -0.5), Vector3(0.0, 0.33, 0.52), Vector3(0.0, 0.06, 0.0), 50.0, Vector3(-0.6, 0.5, 0.5), 1.8],
 		["desk", _one.bind("desk", "", 0.0), Vector3(-0.75, 1.35, 1.15), Vector3(0.0, 0.5, 0.0), 55.0, Vector3(-1.3, 1.6, 1.0), 4.0],
@@ -86,7 +87,7 @@ func views() -> Array:
 		["ceiling_near", _place.bind("ceiling", ""), Vector3(13.4, 1.75, 2.6), Vector3(13.7, 2.65, 1.5), 55.0, Vector3(12.6, 1.7, 2.6), 3.4],
 		["tee", _place.bind("ceiling", ""), Vector3(13.1, 2.25, 2.0), Vector3(13.45, 2.6, 1.45), 50.0, Vector3(12.6, 2.0, 2.0), 1.8],
 		["fallen", _place.bind("debris", ""), Vector3(14.3, 0.62, 2.5), Vector3(14.35, 0.0, 1.85), 50.0, Vector3(13.6, 0.6, 2.4), 1.8],
-		["torch_dead", _dead, Vector3(0.1, 0.17, 0.27), Vector3(0.0, 0.02, 0.0), 45.0, Vector3(-0.3, 0.4, 0.35), 1.2],
+		["torch_dead", _dead, Vector3(-0.04, 0.17, 0.27), Vector3(0.0, 0.02, 0.0), 45.0, Vector3(-0.3, 0.4, 0.35), 1.2],
 	]
 
 
@@ -152,7 +153,7 @@ func _dead() -> Node3D:
 	var root := Node3D.new()
 	_floor(root)
 	var n := DressStore.dead_torch()
-	n.rotation.y = 0.5
+	n.rotation.y = -2.5
 	root.add_child(n)
 	return root
 

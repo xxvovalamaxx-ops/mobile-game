@@ -29,7 +29,7 @@ void fragment() {
 	col = mix(col, dust_color * (0.6 + lum), up * smoothstep(0.35, 0.05, abs(rg.x) + lum * 0.4) * 0.5);
 	if (soil > 0.0) {
 		float mud = texture(soil_tex, wpos.xz * 0.83).r * 0.55 + texture(soil_tex, wpos.zx * 3.7 + 0.3).r * 0.45;
-		col *= mix(vec3(1.0), vec3(0.3, 0.26, 0.2), smoothstep(0.42, 0.6, mud) * soil);
+		col *= mix(vec3(1.0), vec3(0.3, 0.26, 0.2), smoothstep(0.34, 0.72, mud) * soil);
 	}
 	ALBEDO = col * mix(0.32, 1.0, smoothstep(0.08, 0.85, COLOR.r));
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL);

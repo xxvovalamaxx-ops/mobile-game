@@ -5,6 +5,7 @@ extends RefCounted
 
 const DIR := "res://assets/models/own/store/"
 const HOLE := Vector3(13.75, 2.9, 1.05)      # where the slab above is through (tools/models/store_room.py has it too)
+const NEAR := 2.0            # metres from the middle of a unit at which its fine mesh takes over
 const TIN_KG := {"tin_text": 0.42, "tin_band": 0.36, "tin_oval": 0.45, "tin_round": 0.4, "tin_open": 0.07}
 const BOX_KG := {"box_shut": 2.6, "box_open": 0.9, "box_low": 0.6}
 
@@ -38,6 +39,9 @@ static func mat(id: String) -> Material:
 	match id:
 		"steel":
 			m = _steel("store_steel", {"coat": Color(0.31, 0.315, 0.308)})
+		"steel_far":
+			m = (mat("steel") as ShaderMaterial).duplicate()
+			(m as ShaderMaterial).shader = _both_sides((m as ShaderMaterial).shader)
 		"card":
 			m = _goods({})
 		"tin":
@@ -67,7 +71,7 @@ static func mat(id: String) -> Material:
 		"board":
 			m = _sheet({"core": Color(0.5, 0.45, 0.36), "core_from": 0.62})
 		"fallen":
-			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.68, 0.66, 0.62), "soil": 0.9, "soil_tex": Mats.noise()})
+			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.68, 0.66, 0.62), "soil": 0.8, "soil_tex": Mats.noise()})
 		"page":
 			m = _solid({"low": Color(0.3, 0.26, 0.19), "mid": Color(0.5, 0.46, 0.37), "high": Color(0.6, 0.56, 0.47), "tile": 0.9, "relief": 0.5})
 			(m as ShaderMaterial).shader = _both_sides((m as ShaderMaterial).shader)
@@ -88,7 +92,7 @@ static func mat(id: String) -> Material:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.roughness = 0.12
 		"paper":
-			m = _sheet({"core": Color(0.55, 0.5, 0.4), "core_from": 1.2})
+			m = _sheet({"core": Color(0.55, 0.5, 0.4), "core_from": 1.2, "tint": Color(0.83, 0.79, 0.74)})
 			m.shader = _both_sides(m.shader)
 		"veneer":
 			m = _sheet({"core": Color(0.33, 0.27, 0.2), "core_from": 0.95, "relief": 1.2, "tint": Color(0.7, 0.68, 0.66)})
@@ -180,6 +184,12 @@ static func piece(file: String, only: String = "") -> Node3D:
 			var own := mi.mesh.surface_get_material(s)
 			var id := own.resource_name if own != null else "steel"
 			mi.set_surface_override_material(s, mat(id))
+			# Every hole and bolt up close; from across the room only the skin of it.
+			if key == "steel_far":
+				mi.visibility_range_begin = NEAR
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif key == "steel":
+				mi.visibility_range_end = NEAR
 			if id == "glass" or id == "crumb":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(mi)
@@ -393,27 +403,16 @@ static func fallen_cabinet(pos: Vector3) -> Node3D:
 
 
 ## Daylight has found its way down through the floor above. The path tracer gets a patch
-## of sky; until the bake (and for a glint on the water after it) there is a weak lamp.
+## of sky; until a bake has seen this room's walls a weak lamp stands in for it.
 static func _grey_light(b: Building) -> void:
 	b.bake_lights.append({"at": HOLE + Vector3(0, 0.04, 0), "facing": Vector3.DOWN, "size": Vector2(0.72, 0.55), "level": 2.0, "color": Color(0.8, 0.9, 1.0)})
 	if b.for_baking:
 		return
-	var lamp := SpotLight3D.new()
-	lamp.position = HOLE + Vector3(0, 0.02, 0)
-	lamp.basis = Basis.looking_at(Vector3(-0.12, -1.0, 0.1).normalized(), Vector3.FORWARD)
-	lamp.spot_range = 3.4
-	lamp.spot_angle = 38.0
-	lamp.spot_angle_attenuation = 0.8
-	lamp.spot_attenuation = 0.6
-	lamp.light_color = Color(0.76, 0.87, 0.92)
-	lamp.light_energy = 1.3
-	lamp.light_specular = 0.12              # or every wet joint in the floor becomes a wire of light
-	lamp.shadow_enabled = false
-	b._put(lamp)
-	b._day_lights.append([lamp, lamp.light_energy])
+	if not ResourceLoader.exists(Hero.LIT % "store_walls_wall_north"):
+		_stand_in_lamp(b)
 	# The damp in it: wide and faint, a paleness rather than a beam.
 	var haze := (Mats.get_mat(&"shaft") as ShaderMaterial).duplicate() as ShaderMaterial
-	haze.set_shader_parameter(&"strength", 0.026)
+	haze.set_shader_parameter(&"strength", 0.015)
 	haze.set_shader_parameter(&"color", Color(0.66, 0.72, 0.72))
 	for roll: float in [0.2, 1.2, 2.3]:
 		var shaft := MeshInstance3D.new()
@@ -485,3 +484,18 @@ static func _creeper(b: Building, floats: PackedFloat32Array, top: Vector3, out:
 			floats.append_array([stalk.x, stalk.y, stalk.z, rng.randf_range(0.55, 1.0), float(rng.randi() % 5) + clampf(young * young, 0.0, 0.95), (depth + seg) * (1.0 if swing > 0.0 else 0.25), phase, rng.randf()])
 		p = next
 		depth += seg
+
+
+static func _stand_in_lamp(b: Building) -> void:
+	var lamp := SpotLight3D.new()
+	lamp.position = HOLE + Vector3(0, 0.02, 0)
+	lamp.basis = Basis.looking_at(Vector3(-0.12, -1.0, 0.1).normalized(), Vector3.FORWARD)
+	lamp.spot_range = 3.5
+	lamp.spot_angle = 38.0
+	lamp.spot_angle_attenuation = 0.8
+	lamp.spot_attenuation = 0.6
+	lamp.light_color = Color(0.76, 0.87, 0.92)
+	lamp.light_energy = 5.0
+	lamp.light_specular = 0.12              # or every wet joint in the floor becomes a wire of light
+	lamp.shadow_enabled = false
+	b._put(lamp)

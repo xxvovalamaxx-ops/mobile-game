@@ -28,6 +28,7 @@ void old_steel(vec2 uv_m, vec4 paint, vec3 world_up_n, out vec3 albedo, out vec3
 	float lip = smoothstep(gone - 0.05, gone, data.r) * (1.0 - smoothstep(gone + 0.01, gone + 0.06, data.r));
 	vec2 rust_n = texture(rust_normal, uv).rg * 2.0 - 1.0;
 	vec3 rust = texture(rust_tex, uv).rgb;
+	rust = mix(rust, vec3(dot(rust, vec3(0.36, 0.5, 0.14))), 0.13) * 0.95;      // old rust is browner than it is red
 	// Rust weeps into the paint round every hole in it.
 	float weep = 1.0 - smoothstep(gone, gone + 0.4, data.r);
 	vec3 skin = coat * (0.42 + 1.05 * data.b);

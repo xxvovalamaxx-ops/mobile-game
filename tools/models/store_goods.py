@@ -233,9 +233,9 @@ def torch():
     prev = None
     for q in line:
         if prev and prev[3] != q[3]:          # the knurling starts at a line, it does not fade in
-            s.strip([ring(prev[0], prev[1], prev[2], q[3]), ring(q[0], q[1], q[2], q[3])], flip=True)
+            s.strip([ring(prev[0], prev[1], prev[2], q[3]), ring(q[0], q[1], q[2], q[3])])
         elif prev:
-            s.strip([ring(*prev), ring(*q)], flip=True)
+            s.strip([ring(*prev), ring(*q)])
         prev = q
     # Rubber button in its seat, on the side that ended up on top.
     s.use("rubber")

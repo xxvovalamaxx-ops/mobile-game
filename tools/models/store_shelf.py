@@ -80,9 +80,16 @@ def plate_of(s, at, size, r, thick, curl=0.0, sides=(5, 9), wear=0.3, edge=1.0, 
         s.face(*[s.p(at + co(x, z, d), (at.x + x + d, at.z + z), edge, 0, k) for x, z, d in ((xb, zb, thick), (xb, zb, 0), (xa, za, 0), (xa, za, thick))][::-1])
 
 
-def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0.0, bent=(), missing=(), brace=False, segs=1, goods=(), litter=(0,) * 5, glass=(0,) * 5):
+def unit(name, **how):
+    """Twice over: once to put your face to, once as bare skins for the far side of the room."""
+    build(name, False, **how)
+    build(name, True, **how)
+    kit.export("shelf_" + name)
+
+
+def build(name, far, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0.0, bent=(), missing=(), brace=False, segs=1, goods=(), litter=(0,) * 5, glass=(0,) * 5):
     r = random.Random(seed)
-    steel, crumbs, shards = Shape("steel").use("steel"), Shape("crumbs").use("crumb"), Shape("glass").use("glass")
+    steel, crumbs, shards = Shape("steel_far" if far else "steel").use("steel_far" if far else "steel"), Shape("crumbs").use("crumb"), Shape("glass").use("glass")
 
     def stand(p):
         """Where a point of the straight unit has ended up: racked over sideways and back, and no upright quite straight."""
@@ -119,7 +126,7 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
                 patch = 0.24 * wobble((sx * 3 + u * 9, v * 2.6, sz * 3), 1.0, seed)
                 return 0.48 + edge + patch + 0.45 * smooth(0.28, 0.0, v)
             off = r.random()
-            steel.punched(us, rows, slots, place, STEEL, wear, lambda u, v, off=off: (u + off, v + off * 3), (0.0047, 0.0092, 0.0047), segs=segs)
+            steel.punched(us, rows, slots, place, STEEL, wear, lambda u, v, off=off: (u + off, v + off * 3), (0.0047, 0.0092, 0.0047), segs=1 if far else segs, skin=far)
 
     xs = [-0.4475, -0.436, -0.398, -0.36, -0.31, -0.26, -0.205, -0.15, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15, 0.205, 0.26, 0.31, 0.36, 0.398, 0.436, 0.4475]
     zs = [-0.2225, -0.2165, -0.18, -0.142, -0.1, -0.05, 0.0, 0.05, 0.1, 0.142, 0.18, 0.2165, 0.2225]
@@ -139,7 +146,7 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
         ins = 0.0032 + 0.006 - math.pi * 0.0032 * 0.25
         dx = [max(-hw + ins, min(hw - ins, x)) for x in xs]
         dz = [max(-hd + ins, min(hd - ins, z)) for z in zs]
-        steel.punched(dx, [-z for z in reversed(dz)], (), lambda u, v, d: on(u, -v, d), 0.0016, lambda u, v: worn(u, -v), lambda u, v, off=off: (u + off, v + off), dust=1.0, ends=False)
+        steel.punched(dx, [-z for z in reversed(dz)], (), lambda u, v, d: on(u, -v, d), 0.0016, lambda u, v: worn(u, -v), lambda u, v, off=off: (u + off, v + off), dust=1.0, ends=False, skin=far)
         for sz in (1, -1):
             slots = {(k, 1) for k in (1, 2, len(xs) - 4, len(xs) - 3)}
 
@@ -149,7 +156,7 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
 
             def fw(u, v, sz=sz, i=i):
                 return 0.5 + 0.3 * wobble((u * sz, i * 5.0 + v, sz), 4.0, seed + 2) + 0.3 * smooth(-0.008, 0.0, v) + 0.25 * smooth(-FACE + 0.006, -FACE, v)
-            steel.punched(xs, prof, slots, face, 0.0016, fw, lambda u, v, off=off, sz=sz: (u + off + sz, v + off), (0.0088, 0.0046, 0.0046), dust=0.4)
+            steel.punched(xs, prof, slots, face, 0.0016, fw, lambda u, v, off=off, sz=sz: (u + off + sz, v + off), (0.0088, 0.0046, 0.0046), dust=0.4, skin=far)
         for sx in (1, -1):
             slots = {(k, 1) for k in (1, len(zs) - 3)}
 
@@ -157,7 +164,9 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
                 a, b = fold(v, 0.0032, d)
                 return on(sx * (hw - a), -u * sx, b)
             steel.punched(zs, prof, slots, face, 0.0016, lambda u, v, sx=sx, i=i: 0.45 + 0.3 * wobble((sx, i * 5.0 + v, u), 4.0, seed + 3) + 0.25 * smooth(-0.008, 0.0, v),
-                          lambda u, v, off=off, sx=sx: (u + off + sx * 2, v + off), (0.0088, 0.0046, 0.0046), dust=0.4)
+                          lambda u, v, off=off, sx=sx: (u + off + sx * 2, v + off), (0.0088, 0.0046, 0.0046), dust=0.4, skin=far)
+        if far:
+            continue
         # Bolts, two through each corner; now and then one has gone.
         for sx in (-1, 1):
             for sz in (-1, 1):
@@ -200,12 +209,13 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
         up = (on_normal(deck, i, x, z) if i not in missing else Vector((0, 1, 0)))
         here = stand(Vector((x, deck(i, x, z), z)))
         m = Matrix.Translation(here) @ Vector((0, 1, 0)).rotation_difference(up).to_matrix().to_4x4() @ Matrix.Rotation(yaw, 4, 'Y')
-        kit.spot("spot_%s_%02d" % (kind, n), m)
+        if not far:
+            kit.spot("spot_%s_%02d" % (kind, n), m)
         q = Shape("q").use("steel")
         q.box((-size[0], 0.002, -size[2]), (size[0], size[1], size[2]))
         blocks.add(q, m)
     for i in range(5):
-        if i not in missing:
+        if i not in missing and not far:
             a, b = stand(Vector((-W, deck(i, -W, 0), 0))), stand(Vector((W, deck(i, W, 0), 0)))
             c = stand(Vector((0, deck(i, 0, 0), 0)))
             x = (b - a).normalized()
@@ -216,7 +226,6 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
         crumbs.finish(angle=20, shade=0.03, rays=14, among=(steel,))
     if shards.f:
         shards.finish(angle=10, shade=0.03, rays=8)
-    kit.export("shelf_" + name)
 
 
 def on_normal(deck, i, x, z):

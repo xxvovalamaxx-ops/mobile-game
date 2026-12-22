@@ -188,12 +188,12 @@ def stamp(ink, y, x, art, ky, kx, strength=1.0):
         ink[y:y + h, x:x + w] = np.maximum(ink[y:y + h, x:x + w], a[:h, :w] * strength)
 
 
-def stained(col, h, w, seed, dark, levels=3, strength=1.0, beta=1.55):
+def stained(col, h, w, seed, dark, levels=3, strength=1.0, beta=1.55, soft=0.05):
     """Water that came, dried and came again: each time a wash of brown with a hard dark rim."""
     for i in range(levels):
         s = fbm(h, w, beta, seed + i, 1.2, 260)
         t = 0.38 + 0.17 * i
-        wash = step(t - 0.012, t + 0.05, s)
+        wash = step(t - 0.012, t + soft, s)
         rim = np.exp(-((s - t) / 0.009) ** 2) + 0.4 * np.exp(-((s - t - 0.03) / 0.02) ** 2)
         col = col * (1 - (wash * 0.24 * strength)[..., None] * np.array([0.86, 1.02, 1.12], F))
         col = mix(col, np.array(dark, F), np.clip(rim * 0.42 * strength, 0, 0.85))
@@ -211,7 +211,7 @@ def card(size, seed, torn):
     pulp = fbm(n, n, 1.2, seed + 3, 2, 200)
     col = ramp(np.clip(0.5 + (fibre - 0.5) * 0.75 + (pulp - 0.5) * 0.35, 0, 1), [(0, (0.13, 0.082, 0.05)), (0.5, (0.2, 0.13, 0.081)), (1, (0.27, 0.185, 0.12))])
     col *= (0.84 + 0.22 * ribs)[..., None]
-    col = stained(col, n, n, seed + 5, (0.028, 0.018, 0.011), 2, 1.75, 2.1)
+    col = stained(col, n, n, seed + 5, (0.03, 0.019, 0.012), 3, 1.5, 1.75, 0.3)
     # The outer paper has let go in places and shows the flutes.
     off = fbm(n, n, 1.5, seed + 9, 1.5, 300) + (fbm(n, n, 0.8, seed + 10, 20, 300) - 0.5) * 0.12
     bare = step(1.0 - torn, 1.0 - torn + 0.015, off)
