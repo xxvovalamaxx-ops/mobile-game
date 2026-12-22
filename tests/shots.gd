@@ -113,6 +113,14 @@ func _ready() -> void:
 
 	await _physics_views()
 
+	# Close by the corridor's walls, the torch raking along them.
+	await view("x_walls_near", Vector3(0.62, 0.05, 6.95), -PI * 0.5 + 0.62, -0.02, true, 1.0)
+	await view("x_walls_close", Vector3(1.78, 0.05, 6.2), -0.42, -0.06, true, 1.0)
+	await view("x_walls_rake", Vector3(4.05, 0.05, 6.05), -PI * 0.5 + 0.3, -0.05, true, 1.0)
+	await view("x_walls_south", Vector3(6.1, 0.05, 6.9), -PI * 0.5 - 0.55, -0.05, true, 1.0)
+	await view("x_walls_low", Vector3(7.0, 0.05, 7.25), PI - 0.45, -0.5, true, 1.0)
+	await view("x_walls_far", Vector3(12.2, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
 	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)
 	await view("x_street_left", Vector3(4.5, 0.05, 19.6), 0.75, 0.05, false, 0.0)
