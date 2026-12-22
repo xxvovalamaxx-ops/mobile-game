@@ -237,6 +237,12 @@ static func plant(model: String, tint: Color = Color(1.35, 1.4, 1.15), sway: flo
 	return m
 
 
+## Let the draught move a material that has a `sway`.
+static func sways(m: ShaderMaterial, sway: float) -> void:
+	m.set_shader_parameter(&"sway", sway)
+	_plants.append([m, sway])
+
+
 ## A draught moving through: 0 is still air, 1 is the height of a gust.
 static func set_wind(amount: float) -> void:
 	(get_mat(&"leaf") as ShaderMaterial).set_shader_parameter("wind", 0.05 + amount * 0.11)
