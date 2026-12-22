@@ -58,9 +58,12 @@ func _survived() -> void:
 		DirAccess.remove_absolute(path + ".trying")
 
 
-## Remember the building as it stands before anybody has touched it.
+## Remember the building as it stands before anybody has touched it. Again, if
+## the seeds change something in it after it was built.
 func know(building: Building) -> void:
 	_building = building
+	_built.clear()
+	twins.clear()
 	var things: Array[Node] = []
 	things.assign(building.draggables)
 	things.append_array(get_tree().get_nodes_in_group(GROUP))
@@ -179,6 +182,7 @@ func save(at_once: bool = false) -> void:
 func _write(data: Dictionary) -> void:
 	var failed := SaveFile.write(data, path)
 	if failed != OK:
+		_kept_at = []      # so it is not taken for saved
 		push_warning("Run not saved: %s" % error_string(failed))
 
 
@@ -246,6 +250,13 @@ static func _untouched(was: Dictionary, now: Dictionary) -> bool:
 			and a.basis.x.distance_to(b.basis.x) < 0.03 and a.basis.y.distance_to(b.basis.y) < 0.03
 
 
+## Soft and stacked things sink a little where they are built. In a building that
+## has changed they are better left to do that where they stand now.
+static func _only_settled(id: String, d: Variant) -> bool:
+	return d is Dictionary and SaveFile.field(d, "still", false) \
+			and (SaveFile.field(d, "at", Transform3D.IDENTITY) as Transform3D).origin.distance_to(_place_of(id)) < 0.25
+
+
 static func _there(node: Variant) -> bool:
 	return is_instance_valid(node) and not (node as Node).is_queued_for_deletion()
 
@@ -293,9 +304,10 @@ func restore(data: Dictionary) -> void:
 	var gone: Array = SaveFile.field(data, "gone", [])
 	var changed: Dictionary = SaveFile.field(data, "changed", {})
 	var here := _find(gone + changed.keys())
+	var same: bool = data.get("plan") == _plan()
 	for id: String in here:
 		var node: Variant = _built[here[id]][0]
-		if not _there(node):
+		if not _there(node) or (not same and _only_settled(id, changed.get(id))):
 			continue
 		if gone.has(id):
 			(node as Node).queue_free()
@@ -305,7 +317,7 @@ func restore(data: Dictionary) -> void:
 		if entry is Dictionary:
 			_make(SaveFile.field(entry, "kind", ""), SaveFile.field(entry, "is", {}))
 	Game.player.from_save(SaveFile.field(data, "player", {}))
-	if data.get("plan") != _plan():
+	if not same:
 		_on_firm_ground()
 	Game.hunter.from_save(SaveFile.field(data, "hunter", {}))
 	Game.director.from_save(SaveFile.field(data, "director", {}))
@@ -338,6 +350,18 @@ func _make(kind: String, d: Dictionary) -> void:
 			var s := Shatter.new()
 			s.from_save(d)
 			_building.add_child(s, true)
+
+
+## A door may stand open there now, or a chair lie across it.
+func _room_to_stand(at: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = 0.36
+	body.height = 1.6
+	q.shape = body
+	q.transform.origin = at + Vector3.UP * 0.95
+	q.collision_mask = Hunter.MASK | Loose.BIG
+	return _building.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 # Loose things. They are here and not in loose.gd to keep that file to what it is about.
@@ -379,10 +403,11 @@ static func items(d: Dictionary) -> Array[StringName]:
 ## The building has changed since: do not come back inside a wall.
 func _on_firm_ground() -> void:
 	var p := Game.player
-	if _building.nav_ready():
-		var near := _building.snap_to_nav(p.global_position)
-		if near.distance_to(p.global_position) > 0.4:
-			p.global_position = near + Vector3.UP * 0.05
+	if not _building.nav_ready() or not Game.graph.is_inside(p.global_position):
+		return
+	var near := _building.snap_to_nav(p.global_position)
+	if Vector2(near.x - p.global_position.x, near.z - p.global_position.z).length() > 0.2:
+		p.global_position = near + Vector3.UP * 0.05
 
 
 ## It is never right behind you when you come back. Asleep in its nest it is no
@@ -401,7 +426,7 @@ func _keep_away() -> void:
 			continue
 		for spot in room.wander_points:
 			var moved := spot.distance_to(h.global_position)
-			if moved < least and spot.distance_to(you) >= AWAY:
+			if moved < least and spot.distance_to(you) >= AWAY and _room_to_stand(spot):
 				least = moved
 				best = spot
 	h.global_position = best + Vector3.UP * 0.05

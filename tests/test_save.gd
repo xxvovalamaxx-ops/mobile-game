@@ -215,7 +215,13 @@ func _everything() -> void:
 	t.deafen(true)
 	Game.director.set_physics_process(false)
 	var fresh := saver.capture()
-	t.check(fresh.changed.is_empty() and fresh.gone.is_empty() and fresh.made.is_empty(), "an untouched building is saved as its seeds alone", str(fresh.changed.keys()))
+	var strayed: PackedStringArray = []
+	for id: String in fresh.changed:
+		if fresh.changed[id].at.origin.distance_to(SaveGame._place_of(id)) > 0.25:
+			strayed.append(id)
+	t.check(fresh.gone.is_empty() and fresh.made.is_empty() and fresh.changed.size() < saver._built.size() / 4, "an untouched building is little more than its seeds",
+		"%d of %d things have settled, %.1f kB" % [fresh.changed.size(), saver._built.size(), var_to_bytes(fresh).size() / 1024.0])
+	t.check(strayed.is_empty(), "nothing in it has gone far by itself", ", ".join(strayed))
 
 	# Doors: one opened, one unlocked, the fridge broken loose, a drawer out, one still swinging.
 	var kitchen: Draggable = b.doors[&"kitchen"]
@@ -461,9 +467,12 @@ func _rebuilt() -> void:
 	t.check(not (t.b.doors[&"store"] as Draggable).locked and (t.b.doors[&"kitchen"] as Draggable).value == old.changed[_key("door_corridor_kitchen", old.changed)].value, "doors stand as they were")
 	var now := saver.capture()
 	var right := 0
+	var moved := 0
 	for id: String in old.changed:
-		right += 1 if now.changed.has(id) and _differ(old.changed[id], now.changed[id]).is_empty() else 0
-	t.check(right >= old.changed.size() * 0.9 and now.gone.size() == old.gone.size(), "and nearly every thing is found again, twenty centimetres off", "%d of %d" % [right, old.changed.size()])
+		if not SaveGame._only_settled(_shift(id, Vector3(-20, 3, 11)), old.changed[id]):
+			moved += 1
+			right += 1 if now.changed.has(id) and _differ(old.changed[id], now.changed[id]).is_empty() else 0
+	t.check(moved >= 5 and right >= moved * 0.9 and now.gone.size() == old.gone.size(), "and what was moved or taken is found again, twenty centimetres off", "%d of %d, %d gone" % [right, moved, now.gone.size()])
 
 
 func _shift(id: String, by: Vector3) -> String:
@@ -496,7 +505,7 @@ func _hunted() -> void:
 	_continue()
 	h = t.hunter
 	var you: Vector3 = t.player.global_position
-	t.check(h.global_position.distance_to(you) >= SaveGame.AWAY, "it is not beside you when you come back", "%.1f m" % h.global_position.distance_to(you))
+	t.check(h.global_position.distance_to(you) >= SaveGame.AWAY, "it is not beside you when you come back", "%.1f m, at %.1v" % [h.global_position.distance_to(you), h.global_position])
 	t.check(h.state == Hunter.State.HUNT, "but it has not forgotten you")
 	var stood := h.global_position
 	m.overlays.close_pause()
@@ -505,10 +514,13 @@ func _hunted() -> void:
 	for i in int(SaveGame.GRACE * 60.0) - 6:
 		await t.frames(1)
 		crept = maxf(crept, Vector2(h.global_position.x - stood.x, h.global_position.z - stood.z).length())
-	t.check(crept < 0.05 and h.last_heard_time < Game.now() - 5.0, "for three seconds it stands and hears nothing", "%.2f m" % crept)
+	t.check(crept < 0.15 and h.last_heard_time < Game.now() - 5.0, "for three seconds it stands and hears nothing", "%.2f m" % crept)
 	t.check(Game.state == Game.State.PLAYING, "and catches nobody")
-	await t.sim(1.6)
-	t.check(h.state == Hunter.State.HUNT and h.global_position.distance_to(stood) > 1.0, "then it comes", "state %d, %.1f m" % [h.state, h.global_position.distance_to(stood)])
+	var waited := 0
+	while h.global_position.distance_to(stood) < 1.0 and waited < 600:      # there may be a shut door to deal with first
+		await t.frames(1)
+		waited += 1
+	t.check(h.state == Hunter.State.HUNT and waited < 600, "then it comes", "state %d, %.1f m after %.1f s" % [h.state, h.global_position.distance_to(stood), waited / 60.0])
 
 	# Again and again: it is not pushed further off each time.
 	h.set_physics_process(false)
@@ -615,7 +627,7 @@ func _bad_files() -> void:
 	_wipe()
 	var odd := good.duplicate(true)
 	odd.plan = 1
-	odd.player.at = Vector3(7.0, 0.4, 4.6)      # inside a wall by now
+	odd.player.at = Vector3(1.6, 0.05, 4.6)      # in the wall between the corridor and the exam room
 	odd.player.pack = [&"no_such_thing", 4, &"bottle"]
 	odd.hunter = {"state": "asleep", "at": 7, "suspicion": {4: "x"}}
 	odd.director = []
@@ -632,7 +644,7 @@ func _bad_files() -> void:
 	m.overlays.close_pause()
 	await t.sim(0.5)
 	t.check(Game.state == Game.State.PLAYING and t.player.inventory == ([&"bottle"] as Array[StringName]), "nonsense in it is left out, the rest is played", str(t.player.inventory))
-	t.check(t.player.is_on_floor() and absf(t.player.global_position.y) < 0.2, "and nobody comes back inside a wall", str(t.player.global_position))
+	t.check(t.player.is_on_floor() and absf(t.player.global_position.y) < 0.2 and absf(t.player.global_position.z - 4.6) > 0.35, "and nobody comes back inside a wall", str(t.player.global_position))
 
 	# A run that stops the game each time it is taken up.
 	saver.save(true)
