@@ -96,6 +96,7 @@ static func at(spot: Array) -> Transform3D:
 static func _stand(b: Building, file: String, spot: Array, id: String = "") -> MeshInstance3D:
 	var mi := piece(file, id)
 	mi.transform = at(spot)
+	mi.lod_bias = 0.7
 	b._put(mi)
 	if file in PLAIN:       # a plain body throws its shadow
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -183,7 +184,7 @@ static func _floor(b: Building) -> void:
 	tile.set_shader_parameter("wall_tone", Vector3(0.17, 0.165, 0.135))      # what the water mirrors: dirt, more than paint
 	b.floors[&"exam"] = tile
 	for mi in Hero.place(b, "exam", "floor", {"": tile}, &"exam", [&"floor"]):
-		mi.lod_bias = 0.6
+		mi.lod_bias = 0.45
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mats := {
 		"soil": Mats._shader_mat(HeroFloor.SOIL, {"soil_albedo": Mats.tex("mud_forest", "diff"), "litter_albedo": Mats.tex("leaves_forest_ground", "diff"),
@@ -209,11 +210,12 @@ static func _floor(b: Building) -> void:
 				HeroFloor._show(b, HeroFloor._leaves(mi.mesh, far), leaf, NEAR, 0.0, false)
 				mi.queue_free()
 			"crumbs":
-				HeroFloor._show(b, HeroFloor._crumbs(mi.mesh, bit), crumb, 0.0, HeroFloor.CRUMBS_TO, false)
+				HeroFloor._show(b, HeroFloor._crumbs(mi.mesh, bit), crumb, 0.0, 3.4, false)
 				mi.queue_free()
 	# What broke off the ceiling, the walls and the cabinet, where it landed.
 	var fell := piece("fallen")
 	fell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fell.lod_bias = 0.6
 	b._put(fell)
 
 
