@@ -23,12 +23,12 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
-## Now (2026-12-22, 21:00)
+## Now (2026-12-22, night)
 - The owner's rule for everything: AS IS, like a scan of a real ruin (`docs/DESIGN.md`, `docs/swarm/WAVE4.md`). "Much more photorealistic, all in."
 - Joined on this branch, baked, 361 checks, 0 failed: ward with the nest, street and front door, lobby, corridor, kitchen, storeroom, exam room, stairs and upper hall, all pickup items, plants, creature round 2, hand and torch round 2 (with a free hand).
 - Look: grade in `lens.gdshader` measured on all 15 pictures; big surfaces use anisotropic samplers; the torch eases off near walls (five rays, `_update_bounce`); MSAA 4x (cost on a phone not measured).
-- Running, one worktree each (`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`):
-  creature's head a6e18b41b0883d174 (last one running). Next: weight with portal_cull.gd, iron aea2a17d29bf811c4 (hinges done, rust too orange), living room, bedroom, then systems (save, matter, comfort, light size, speed).
+- No specialist is running. Merged and done: front, lobby, exam, upper, plants, items, ward, creature round 3 (its cheeks and neck still read as bark and roots).
+  Next: weight with portal_cull.gd, iron aea2a17d29bf811c4 (hinges done, rust too orange), living room, bedroom, then systems (save, matter, comfort, light size, speed).
 - On each report: look at the pictures, check the diff, `git checkout HEAD --` the noisy .import files, merge, import, bake in steps, tests and pictures together, show the owner.
 - Tools: `tests/shots.tscn -- --void` paints the outside pink to find cracks; the bake's ageing step keeps its rain simulation while the building stays the same.
 - Known weak: creature's frills look like petals head-on; gouge beside the near left door looks like crumpled paper; kitchen ceiling crumples, worktop edge has facets, laths too regular; store's back wall too bright in the torch;
