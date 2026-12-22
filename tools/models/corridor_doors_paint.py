@@ -114,7 +114,7 @@ def main():
     open_ = step(1.15, 2.1, noise(130, 7, 8) + (hashes - 0.5) * 3.4)
     check = np.exp(-(away / (0.22 + 0.55 * open_ * hashes)) ** 2) * open_
     check = np.maximum(check, knot * step(0.7, 1.4, noise(12, 0.6, 9)))
-    relief = 0.34 * late + 0.1 * fibre + 0.1 * noise(70, 9, 10) - 1.1 * check - 0.25 * knot * (1 - late)
+    relief = 0.34 * late + 0.15 * fibre + 0.1 * noise(70, 9, 10) + 0.13 * np.abs(noise(16, 1.1, 38)) - 1.1 * check - 0.25 * knot * (1 - late)
 
     # ------------------------------------------------------------ its colour (linear)
     silver = np.array([0.182, 0.18, 0.15], F4)
@@ -125,7 +125,7 @@ def main():
     col = silver * (1 - k) + brown * k
     fresh = (0.45 * step(0.7, 1.9, fade + 0.5 * noise(45, 8, 13)))[..., None]     # lost its paint last, still warm
     col = col * (1 - fresh) + tan * (0.45 + 0.75 * (1 - k)) * fresh
-    col *= (1 + 0.21 * fibre + 0.09 * noise(24, 4, 14))[..., None]
+    col *= (1 + 0.24 * fibre + 0.17 * noise(20, 2.2, 14))[..., None]
     col *= (1 - 0.8 * check)[..., None]
     stain = step(0.9, 2.2, noise(90, 26, 15))[..., None]
     col *= 1 - stain * np.array([0.42, 0.42, 0.46], F4)
@@ -133,7 +133,7 @@ def main():
     # ------------------------------------------------------------ the paint
     # Cracks follow the grain; short jagged ones join them. Between them sit the slivers.
     py = V + bend * 0.92 + 0.8 * noise(26, 2.2, 20) + 0.4 * noise(6, 1.1, 21) + 0.13 * noise(1.6, 0.6, 33)
-    cuts = lines(rng, 6.4, 0.75, WIDE)
+    cuts = lines(rng, 9.5, 0.8, WIDE)
     pw = np.mod(py, WIDE).astype(np.float64)
     strip = np.clip(np.searchsorted(cuts, pw, "right") - 1, 0, len(cuts) - 2)
     wide = (cuts[1:] - cuts[:-1])
@@ -141,7 +141,7 @@ def main():
     jag = np.mod(U + 0.7 * noise(1.3, 0.7, 22) + 1.5 * noise(3.2, 1.6, 32) + 4.5 * noise(9, 3, 23), LONG).astype(np.float64)
     ends, owner = [], []
     for s, w in enumerate(wide):
-        at = lines(rng, 74 * (w / 6) ** 0.6, 0.8, LONG)
+        at = lines(rng, 66 * (w / 8) ** 0.5, 0.75, LONG)
         ends.append(s * (LONG + 1) + at)
     ends = np.concatenate(ends)
     key = strip * (LONG + 1) + jag
@@ -150,18 +150,18 @@ def main():
     luck = rng.standard_normal(len(ends)).astype(F4)[cell]
     luck += 0.8 * rng.standard_normal(len(wide)).astype(F4)[strip]
     grain = np.convolve(rng.standard_normal(len(ring_at) + 8), np.ones(5) / 5 ** 0.5, "same").astype(F4)[ring]
-    hold = 0.8 * noise(120, 27, 24) + 0.5 * noise(44, 9, 25) + 0.4 * luck + 0.3 * grain + 0.12 * noise(5, 0.8, 26) + 0.05 * noise(1.4, 0.4, 34)
+    hold = 0.8 * noise(110, 27, 24) + 0.62 * noise(26, 10, 25) + 0.2 * noise(7, 3.2, 36) + 0.36 * luck + 0.3 * grain + 0.12 * noise(5, 0.8, 26) + 0.05 * noise(1.4, 0.4, 34)
     hold -= 0.85 * np.exp(-across / 0.55) + 0.55 * np.exp(-along / 1.6)       # edges go first
-    hold -= 0.8 * check + 0.5 * knot
+    hold -= 0.34 * check + 0.5 * knot
     order = np.argsort(hold, axis=None)
     rank = np.empty(N * N, F4)
     rank[order] = np.linspace(0, 1, N * N, dtype=F4)
     rank = rank.reshape(N, N)
 
-    crack = np.exp(-(across / 0.45) ** 2) * step(-0.6, 0.5, noise(90, 6, 27)) + 0.7 * np.exp(-(along / 0.9) ** 2)
+    crack = np.exp(-(across / 0.34) ** 2) * step(0.0, 1.0, noise(70, 6, 27)) + 0.7 * np.exp(-(along / 0.9) ** 2)
     crack = np.clip(crack, 0, 1)
     curl = np.exp(-across / 1.7) * step(-0.5, 1.5, luck)
-    coat = 0.06 * noise(45, 0.9, 28) + 0.03 * noise(150, 2.5, 29) + 0.018 * noise(1.1, 0.8, 30) + 0.13 * noise(24, 7, 31) + 0.022 * noise(5.0, 2.6, 35)
+    coat = 0.06 * noise(45, 0.9, 28) + 0.03 * noise(150, 2.5, 29) + 0.03 * noise(0.9, 0.7, 30) + 0.05 * np.maximum(noise(2.4, 1.8, 37) - 1.1, 0) + 0.13 * noise(24, 7, 31) + 0.022 * noise(5.0, 2.6, 35)
     coat += 0.3 * curl - 0.42 * crack + 0.05 * late
 
     os.makedirs(OUT, exist_ok=True)

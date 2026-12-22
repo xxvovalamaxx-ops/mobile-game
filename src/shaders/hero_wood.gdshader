@@ -10,10 +10,10 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D plank_tex : source_color, repeat_enable, filter_linear_mipmap;      // rgb bare wood, a hold of the paint
 uniform sampler2D plank_normal : hint_normal, repeat_enable, filter_linear_mipmap;    // relief of the wood
 uniform sampler2D coat_tex : repeat_enable, filter_linear_mipmap;                     // rg relief of the paint, b its cracks
-uniform vec3 casing_paint = vec3(0.4, 0.412, 0.345);     // linear: grey-white gone green
-uniform vec3 door_paint = vec3(0.265, 0.292, 0.262);
-uniform vec3 casing_under = vec3(0.125, 0.14, 0.115);      // the coat before the last one
-uniform vec3 door_under = vec3(0.2, 0.185, 0.13);
+uniform vec3 casing_paint = vec3(0.235, 0.246, 0.208);     // linear: grey-white gone green
+uniform vec3 door_paint = vec3(0.158, 0.178, 0.163);
+uniform vec3 casing_under = vec3(0.062, 0.071, 0.061);      // the coat before the last one
+uniform vec3 door_under = vec3(0.085, 0.082, 0.06);
 uniform float thick = 0.0011;         // metres of paint: many coats
 uniform float patchy = 0.12;          // wear that comes and goes over a hand's breadth
 uniform bool planar = false;          // for the working doors (door_leaf.gd), which have no uv of their own
@@ -47,16 +47,17 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 told_ = clamp(told, 0.0, 1.0);     // smoothed edges read a little beyond the triangle
 	vec4 wood = texture(plank_tex, UV, -0.7);
 	float broad = texture(noise_tex, UV * vec2(0.65, 0.55) + board.x).r;
 	float runs = texture(noise_tex, UV * vec2(0.16, 3.5) + board.x * 3.0).r;     // what water drew down the board
 
 	// Is there paint here? Far off, where one pixel covers many slivers, a share of it.
-	float wear = told.r + (broad - 0.5) * patchy * step(0.001, told.r);
+	float wear = told_.r + (broad - 0.5) * patchy * step(0.001, told_.r);
 	vec2 foot = fwidth(UV) * TEXELS;
 	float far = log2(max(max(foot.x, foot.y), 1.0));
 	float close = clamp(1.0 - far * 0.4, 0.0, 1.0);
-	float soft = 0.018 + 0.02 * far;
+	float soft = 0.028 + 0.02 * far;
 	wear = (wear - 0.5) / (1.0 + 0.09 * far) + 0.5;                     // averaging has drawn the map towards its middle
 	float paint = smoothstep(-soft, soft, wood.a - wear);
 
@@ -85,7 +86,7 @@ void fragment() {
 	float paint_u = smoothstep(-soft, soft, texture(plank_tex, UV + vec2(px.x * 1.5, 0.0), -0.7).a - wear);
 	float paint_v = smoothstep(-soft, soft, texture(plank_tex, UV + vec2(0.0, px.y * 2.5), -0.7).a - wear);
 	float around = smoothstep(-0.16, 0.16, texture(plank_tex, UV, 2.6).a - wear);
-	vec2 lip = vec2(paint - paint_u, paint_v - paint) * (1.5 / (1.0 + far));
+	vec2 lip = vec2(paint - paint_u, paint_v - paint) * (1.1 / (1.0 + far));
 
 	vec3 coat = texture(coat_tex, UV).rgb;
 	vec2 bump = mix(texture(plank_normal, at).rg * 2.0 - 1.0 + fibre * 0.55, (coat.rg * 2.0 - 1.0) * 1.25 + fibre * 0.13, paint) + lip;
@@ -96,15 +97,16 @@ void fragment() {
 	// The top coat, and the one before it where only the last has flaked.
 	vec3 top = mix(casing_paint, door_paint, board.y) * (0.86 + 0.2 * board.x);
 	vec3 under = mix(casing_under, door_under, board.y);
-	float second = (1.0 - smoothstep(0.045, 0.06 + soft, wood.a - wear)) * smoothstep(0.42, 0.6, broad);
+	// Older coats show in a band round every bare place, and some boards kept little else.
+	float second = 1.0 - smoothstep(0.0, 0.03 + soft, wood.a - wear - 0.22 * smoothstep(0.4, 0.62, broad) * smoothstep(0.0, 0.12, wear) - 0.3 * smoothstep(0.78, 0.95, board.x));
 	vec3 skin = mix(top, under, second);
-	skin *= mix(1.0, 0.3, coat.b * 0.9);                                 // dirt sits in its cracks
-	skin *= 0.86 + 0.28 * specks;     // and dulls it in specks
+	skin *= mix(1.0, 0.38, coat.b * 0.85);                                 // dirt sits in its cracks
+	skin *= 0.74 + 0.5 * specks;                                         // and dulls it in specks
 	skin = mix(skin, skin * vec3(0.8, 0.73, 0.56), smoothstep(0.45, 0.75, broad));      // yellowed in patches
-	float iron = clamp(told.a * (0.45 + 1.1 * runs), 0.0, 1.0);
+	float iron = clamp(told_.a * (0.45 + 1.1 * runs), 0.0, 1.0);
 	skin *= 1.0 + 0.3 * (1.0 - around) * close;                          // the broken edge is clean
 	vec3 bare = wood.rgb * (0.82 + 0.3 * board.x);
-	bare = mix(bare, bare * vec3(0.95, 0.68, 0.46), clamp(told.a * 1.5, 0.0, 0.75));      // brown under the hinges
+	bare = mix(bare, bare * vec3(0.95, 0.68, 0.46), clamp(told_.a * 1.5, 0.0, 0.75));      // brown under the hinges
 	bare *= 1.0 - 0.72 * around * (1.0 - paint);                         // in the shadow of the lip
 	bare = mix(bare, mix(under, top, 0.35) * 0.5, side);                 // the coats, end on
 	vec3 col = mix(bare, skin, paint);
@@ -112,17 +114,17 @@ void fragment() {
 	// Fifty years: dirt that ran down, dirt nobody reached, rust from nails, damp from the floor.
 	float grime = smoothstep(0.42, 0.74, runs) * 0.5 + 0.12;
 	col *= 1.0 - grime * vec3(0.8, 0.85, 0.95);
-	col *= 1.0 - told.g * vec3(0.72, 0.76, 0.8);
+	col *= 1.0 - told_.g * vec3(0.72, 0.76, 0.8);
 	col = mix(col, vec3(0.13, 0.046, 0.014) * (0.35 + 1.1 * broad), iron * smoothstep(0.38, 0.62, runs) * 0.85);
-	float wet = told.b;
+	float wet = told_.b;
 	float moss = smoothstep(0.56, 0.8, wet * (0.18 + 0.75 * broad + 0.55 * runs) + (1.0 - paint) * 0.08 * wet);
 	col *= 1.0 - 0.45 * wet * (0.4 + 0.6 * broad);
-	col = mix(col, vec3(0.036, 0.043, 0.016) * (0.35 + 1.3 * runs), moss * 0.7);
+	col = mix(col, vec3(0.036, 0.043, 0.016) * (0.35 + 1.3 * runs), moss * mix(0.7, 0.4, board.y));
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(0.88, mix(0.46, 0.68, max(grime, coat.b)), paint) + told.g * 0.15 + moss * 0.2 - wet * 0.1 * (1.0 - moss), 0.3, 1.0);
+	ROUGHNESS = clamp(mix(0.88, mix(0.46, 0.68, max(grime, coat.b)), paint) + told_.g * 0.15 + moss * 0.2 - wet * 0.1 * (1.0 - moss), 0.3, 1.0);
 	SPECULAR = mix(0.3, 0.45, paint);
-	AO = (1.0 - told.g * 0.7) * (1.0 - 0.4 * around * (1.0 - paint));
+	AO = (1.0 - told_.g * 0.7) * (1.0 - 0.4 * around * (1.0 - paint));
 	AO_LIGHT_AFFECT = 0.45;
 	IRRADIANCE = hero_light(vec2(0.0), wpos, (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 }

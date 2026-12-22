@@ -307,11 +307,11 @@ func _run() -> void:
 	var ask := PhysicsShapeQueryParameters3D.new()
 	ask.shape = room_for
 	ask.collision_mask = 1 | (1 << 6)
-	var clear := true
+	var door_clear := true
 	for at: Vector3 in [Vector3(3.99, 1.0, 5.1), Vector3(3.99, 1.0, 4.6), Vector3(3.95, 1.0, 4.3), Vector3(3.86, 1.0, 4.0), Vector3(3.7, 1.0, 3.6)]:
 		ask.transform = Transform3D(Basis.IDENTITY, at)
-		clear = clear and b.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
-	check(clear, "ninety centimetres to walk past the open exam room door")
+		door_clear = door_clear and b.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
+	check(door_clear, "ninety centimetres to walk past the open exam room door")
 	for leaf: Array in HeroDoors.LEAVES:
 		var mid: Vector3 = leaf[1]
 		var across := (leaf[4] as Vector3) * 0.3
@@ -710,7 +710,7 @@ func _run() -> void:
 	body.height = 1.6
 	lane.shape = body
 	lane.collision_mask = 1 | (1 << 6)
-	var clear := true
+	var passable := true
 	for i in 29:
 		lane.transform.origin = b.spawn_pos.lerp(Vector3(4.5, 0.05, 14.9), i / 28.0) + Vector3(0, 0.95, 0)
 		clear = clear and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
