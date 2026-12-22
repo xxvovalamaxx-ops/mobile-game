@@ -317,9 +317,30 @@ func _physics_views() -> void:
 			if d.mode == Draggable.Mode.SLIDE and d.position.z > 13.0:
 				d.value = d.max_value * 0.7
 				d._apply()
+	await _store_views()
 	await view("x_physics_drawer", Vector3(11.4, 0.05, 11.9), PI, -0.72, true, 1.0)
 
 
+## The storeroom, as in the owner's pictures: from its door, just inside, and with a face to the loaded shelf.
+func _store_views() -> void:
+	if not only.is_empty() and not Array(only).any(func(o: String) -> bool: return o.begins_with("x_store") or "x_store".contains(o)):
+		return
+	var door: Draggable = Game.building.doors[&"store"]
+	door.value = door.max_value
+	door._apply()
+	await wait(20)
+	await view("x_store_door", Vector3(13.2, 0.05, 5.5), 0.02, -0.08, true, 1.0)
+	await view("x_store_in", Vector3(13.0, 0.05, 4.0), 0.0, -0.1, true, 1.0)
+	await view("x_store_dark", Vector3(13.0, 0.05, 4.0), 0.0, -0.05, false, 1.0)
+	await view("x_store_west", Vector3(13.75, 0.05, 2.5), 0.95, -0.12, true, 1.0)
+	await view("x_store_back", Vector3(13.35, 0.05, 1.6), -0.35, -0.2, true, 1.0)
+	await view("x_store_up", Vector3(13.2, 0.05, 2.9), -0.15, 0.42, true, 1.0)
+	await view("x_store_floor", Vector3(13.45, 0.05, 3.2), -0.25, -0.6, true, 1.0)
+	await view("x_store_shelf", Vector3(14.05, 0.05, 2.15), -PI * 0.5, -0.62, true, 1.0)
+	door.value = 0.0
+	door._apply()
+	await view("x_store_pier", Vector3(12.95, 0.05, 2.9), 2.45, -0.1, true, 1.0)
+	door.force_closed()
 ## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
 func _door_views() -> void:
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
