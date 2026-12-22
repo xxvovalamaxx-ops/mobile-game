@@ -50,7 +50,7 @@ on_path = (np.abs(mx - mid_line(mz)) < half_at(mz) + (r1 - 0.5) * 0.7) & (mz > 1
 apron = (mz < 14.98 + (r2 - 0.5) * 0.25) & (mx > -0.3) & (np.abs(mx - 4.5) > 1.65)
 there = (on_path & (v1 < 0.955)) | (apron & (v1 < 0.80))
 broken = r3 > 0.52                                # these are in pieces
-ragged = 0.0035 * S.noise(0.10, 0.006, 6, slope=0.5)          # a broken edge crumbles
+ragged = 0.0026 * S.noise(0.14, 0.02, 6, slope=0.7)          # a broken edge crumbles
 e = np.where(broken, np.minimum(e1, e2), e1) + ragged
 gap = 0.0030 + 0.009 * smooth(slow, -0.2, 1.8) + 0.007 * smooth(spots, 0.4, 1.6)
 P = np.where(there, e - gap, -np.maximum(gap - e, 0.004)).astype(np.float32)
@@ -101,7 +101,7 @@ def colour():
     stone = mix(stone, v(0.30, 0.30, 0.235), 0.45 * lichen)
     film = smooth(0.5 * moss_n + 0.35 * spots + 0.6 * (1 - worn) + 0.6 * np.exp(-np.maximum(P, 0) / 0.05), 0.25, 1.35)
     stone = mix(stone, stone * v(0.46, 0.49, 0.25) + v(0.008, 0.010, 0.002), 0.8 * film)
-    stone = stone * (1 - 0.5 * np.exp(-np.maximum(P, 0) / 0.007))[..., None]
+    stone = stone * (1 - 0.35 * np.exp(-np.maximum(P, 0) / 0.007))[..., None]
     # Off them: black soil, and the leaves of many autumns pressed into it.
     leaf = S.tile(leaf_c, 2.3, (0, 0))
     leaf2 = S.tile(leaf_c, 1.9, (0.77, 0.31), True)
@@ -122,7 +122,7 @@ def colour():
     # A rim of fine silt and dead stuff where each pool shrinks.
     rim = smooth(LEVEL - h, -0.0045, -0.0008) * smooth(LEVEL - h, 0.003, 0.0) * (dip > 0.002)
     col = mix(col, v(0.050, 0.040, 0.026), 0.55 * rim)
-    a = np.clip((blur(h, 5) - h) / 0.010, 0, 1) * 0.55 + np.clip((blur(h, 16) - h) / 0.020, 0, 1) * 0.35
+    a = np.clip((blur(h, 5) - h) / 0.010, 0, 1) * 0.32 + np.clip((blur(h, 16) - h) / 0.020, 0, 1) * 0.28
     col = col * (1 - a * (1 - water))[..., None]
     return col, damp
 
