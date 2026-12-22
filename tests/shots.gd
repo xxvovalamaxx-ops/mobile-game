@@ -77,6 +77,8 @@ func _ready() -> void:
 	await view("31_flat_hall", Vector3(10.6, Building.UP + 0.05, 7.2), -PI * 0.5 + 0.12, -0.05, false, 1.0)
 	await view("32_flat_living", Vector3(11.5, Building.UP + 0.05, 8.5), PI + 0.35, -0.06, false, 1.0)
 	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 5.1), -0.2, -0.06, false, 1.0)
+	await view("x_torch_down", Vector3(4.0, 0.05, 6.8), -PI * 0.5, -0.9, true, 1.0)
+	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)

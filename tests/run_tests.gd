@@ -29,6 +29,29 @@ func _ready() -> void:
 	get_tree().quit(1 if fails > 0 else 0)
 
 
+## The torch and hand the player sees all the time: no shadows in the beam, cheap, lens follows the switch.
+func _check_held_torch() -> void:
+	var tris := {}
+	var shadows := 0
+	for mi: MeshInstance3D in player._rig.find_children("*", "MeshInstance3D", true, false):
+		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			shadows += 1
+		var count := 0
+		for i in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(i)
+			var index: Variant = arrays[Mesh.ARRAY_INDEX]
+			count += ((index as PackedInt32Array).size() if index != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+		tris[String(mi.name)] = count
+	check(tris.get("Hand", 99999) < 6000 and tris.get("Torch", 99999) < 3000, "held hand and torch are within budget", str(tris))
+	check(shadows == 0, "nothing held casts a shadow into the beam", "%d do" % shadows)
+	var was := player.flashlight_on
+	player._set_flashlight(true, true)
+	var lit := player._held.lens.emission_enabled and player._light.visible and player._held.glare.visible
+	player._set_flashlight(false, true)
+	check(lit and not player._held.lens.emission_enabled and not player._held.glare.visible, "the lens glows only while the torch is on")
+	player._set_flashlight(was, true)
+
+
 func check(ok: bool, what: String, detail: String = "") -> void:
 	checks += 1
 	if not ok:
@@ -79,6 +102,7 @@ func _run() -> void:
 	check(player.is_on_floor() and absf(player.global_position.y) < 0.2, "player stands on the street", str(player.global_position))
 	check(absf(hunter.global_position.y - Building.UP) < 0.25, "hunter rests on the ward floor", str(hunter.global_position))
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
+	_check_held_torch()
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 
 	print("\n== rooms")
