@@ -2,18 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cb3i8pullfawg"
-path.s3tc="res://.godot/imported/birch_bark_nor_gl.jpg-58509d323f816de49d524071d52858af.s3tc.ctex"
-path.etc2="res://.godot/imported/birch_bark_nor_gl.jpg-58509d323f816de49d524071d52858af.etc2.ctex"
+uid="uid://b2uj1v8fkhon"
+path.s3tc="res://.godot/imported/hand_torch_torch_normal.png-ccc08b2ddcde8f5916e9d9e8f70aa242.s3tc.ctex"
+path.etc2="res://.godot/imported/hand_torch_torch_normal.png-ccc08b2ddcde8f5916e9d9e8f70aa242.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
+generator_parameters={
+"md5": "7cc129b86cd4196acadffd5a2c979a12"
+}
 
 [deps]
 
-source_file="res://assets/textures/birch_bark/birch_bark_nor_gl.jpg"
-dest_files=["res://.godot/imported/birch_bark_nor_gl.jpg-58509d323f816de49d524071d52858af.s3tc.ctex", "res://.godot/imported/birch_bark_nor_gl.jpg-58509d323f816de49d524071d52858af.etc2.ctex"]
+source_file="res://assets/models/own/hand_torch/hand_torch_torch_normal.png"
+dest_files=["res://.godot/imported/hand_torch_torch_normal.png-ccc08b2ddcde8f5916e9d9e8f70aa242.s3tc.ctex", "res://.godot/imported/hand_torch_torch_normal.png-ccc08b2ddcde8f5916e9d9e8f70aa242.etc2.ctex"]
 
 [params]
 

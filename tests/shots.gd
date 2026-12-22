@@ -22,6 +22,12 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=").split(",")
+	# --debug=paint shows surfaces without light, --debug=light shows light without surfaces.
+	for a in OS.get_cmdline_user_args():
+		if a == "--debug=paint":
+			get_viewport().debug_draw = Viewport.DEBUG_DRAW_UNSHADED
+		elif a == "--debug=light":
+			get_viewport().debug_draw = Viewport.DEBUG_DRAW_LIGHTING
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	# Keep the editor from importing the screenshots as game textures.
 	var ignore := FileAccess.open(OUT + ".gdignore", FileAccess.WRITE)
@@ -47,28 +53,71 @@ func _ready() -> void:
 	await view("04_lobby_dark", Vector3(4.5, 0.05, 13.2), 0.0, 0.05, false, 1.0)
 	await view("05_lobby_torch", Vector3(4.5, 0.05, 13.2), 0.0, 0.05, true, 1.0)
 	await view("06_lobby_desk", Vector3(5.6, 0.05, 11.6), -0.5, -0.25, true, 1.0)
-	await view("07_corridor_east", Vector3(1.2, 0.05, 6.8), -PI * 0.5, -0.03, true, 1.0)
-	place_hunter(Vector3(11.5, 0.02, 6.8), PI * 0.5, Hunter.State.WANDER)
-	await view("08_corridor_it_wanders", Vector3(4.0, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
-	place_hunter(Vector3(8.0, 0.02, 6.8), PI * 0.5, Hunter.State.LISTEN)
-	await view("09_corridor_it_listens", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
-	place_hunter(Vector3(6.4, 0.02, 6.8), PI * 0.5, Hunter.State.HUNT)
-	await view("10_corridor_it_hunts", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+	await view("07_corridor_east", Vector3(0.7, 0.05, 6.3), -PI * 0.5, -0.03, true, 1.0)
+	place_hunter(Vector3(11.5, 0.02, 6.3), PI * 0.5, Hunter.State.WANDER)
+	await view("08_corridor_it_wanders", Vector3(4.0, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	place_hunter(Vector3(8.0, 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+	await view("09_corridor_it_listens", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	place_hunter(Vector3(6.4, 0.02, 6.3), PI * 0.5, Hunter.State.HUNT)
+	await view("10_corridor_it_hunts", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 	place_hunter(Vector3(6.6, 0.02, 6.9), PI * 0.5, Hunter.State.LISTEN)
-	await view("24_it_close", Vector3(4.9, 0.05, 6.8), -PI * 0.5, 0.06, true, 1.0)
+	await view("24_it_close", Vector3(4.9, 0.05, 6.3), -PI * 0.5, 0.06, true, 1.0)
 	place_hunter(Vector3(6.3, 0.02, 6.5), -PI * 0.5 + 0.5, Hunter.State.WANDER)
-	await view("25_it_back", Vector3(4.9, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+	await view("25_it_back", Vector3(4.9, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("11_kitchen_fridge", Vector3(13.0, 0.05, 10.6), -1.2, -0.1, true, 1.0)
 	await view("12_kitchen_wide", Vector3(10.0, 0.05, 8.8), -2.3, -0.08, true, 1.0)
-	await view("13_exam", Vector3(3.0, 0.05, 5.0), 0.2, -0.1, true, 1.0)
-	await view("14_stairs", Vector3(9.0, 0.05, 4.8), 0.0, 0.25, true, 1.0)
-	await view("15_upper_hall", Vector3(11.0, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
+	await view("13_exam", Vector3(4.05, 0.05, 4.1), 0.35, -0.1, true, 1.0)
+	await view("14_stairs", Vector3(7.15, 0.05, 5.6), 0.0, 0.2, true, 1.0)
+	await view("15_upper_hall", Vector3(9.6, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
 	await view("16_balcony_down", Vector3(4.5, Building.UP + 0.05, 7.4), PI, -0.6, false, 1.0)
-	await view("17_ward_nest", Vector3(4.2, Building.UP + 0.05, 3.9), 0.85, -0.2, true, 1.0)
+	await view("17_ward_nest", Vector3(4.2, Building.UP + 0.05, 3.0), 0.85, -0.2, true, 1.0)
 	place_hunter(Vector3(4.5, Building.UP + 0.02, 7.3), PI, Hunter.State.WANDER)
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
-	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
+	await view("19_store", Vector3(13.0, 0.05, 3.7), 0.0, -0.1, true, 1.0)
+	# Water, from a crouch: the light has to rake across it.
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await low_view("x_water_corridor", Vector3(5.75, 0.05, 6.75), -PI * 0.5, -0.36)
+	await low_view("x_water_lobby", Vector3(4.6, 0.05, 12.75), 0.05, -0.34)
+	await view("x_water_run", Vector3(11.9, 0.05, 6.5), -2.36, -0.22, true, 1.0)
+	if wants("x_water_prints"):
+		# It came through the puddle and went on; so did you.
+		for i in 8:
+			Game.building.water.step(Vector3(7.65 + i * 0.72, 0.02, 6.1), Vector3.RIGHT, Water.BARE, 1.0)
+			Game.building.water.step(Vector3(7.2 - i * 0.6, 0.02, 7.0), Vector3.LEFT, Water.BOOT, 1.0)
+		await view("x_water_prints_yours", Vector3(3.7, 0.05, 6.9), -PI * 0.5, -0.42, true, 1.0)
+		await view("x_water_prints_its", Vector3(8.0, 0.05, 6.9), -PI * 0.5, -0.4, true, 1.0)
+	if wants("x_water_splash"):
+		# A drop's crown, held still at its tallest and a moment later.
+		Game.building.set_physics_process(false)
+		for held: Array in [[0.07, Vector3(6.8, 0.004, 6.22)], [0.14, Vector3(6.75, 0.004, 6.45)]]:
+			Game.building.water.splash(held[1], 1.2)
+			for i in Game.building.water._splash_age.size():
+				if Game.building.water._splash_age[i] == 0.0:
+					Game.building.water._splash_pool[i].set_instance_shader_parameter(&"age", held[0])
+					Game.building.water._splash_age[i] = held[0]
+		await low_view("x_water_splash", Vector3(6.2, 0.05, 6.3), -PI * 0.5, -0.75)
+		Game.building.set_physics_process(true)
+	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
+	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
+
+	for id: StringName in [&"flat_front", &"flat_living", &"flat_bed"]:
+		Game.building.doors[id].value = 1.5
+		Game.building.doors[id]._apply()
+	await view("30_flat_door", Vector3(8.6, Building.UP + 0.05, 6.8), -PI * 0.5, -0.03, true, 1.0)
+	await view("31_flat_hall", Vector3(10.6, Building.UP + 0.05, 7.2), -PI * 0.5 + 0.12, -0.05, false, 1.0)
+	await view("32_flat_living", Vector3(11.5, Building.UP + 0.05, 8.5), PI + 0.35, -0.06, false, 1.0)
+	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.06, false, 1.0)
+	await view("x_torch_down", Vector3(4.0, 0.05, 6.3), -PI * 0.5, -0.9, true, 1.0)
+	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
+
+	await _physics_views()
+
+	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
+	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)
+	await view("x_street_left", Vector3(4.5, 0.05, 19.6), 0.75, 0.05, false, 0.0)
+	await view("x_street_right", Vector3(4.5, 0.05, 19.6), -0.95, 0.05, false, 0.0)
+	await view("x_street_up", Vector3(4.5, 0.05, 17.2), 0.35, 0.42, false, 0.0)
 
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_lobby_wide", Vector3(4.15, 0.05, 13.5), -0.02, 0.2, false, 1.0)
@@ -80,7 +129,30 @@ func _ready() -> void:
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7
-		await view("23_hud", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+		main.hud.wake()
+		await view("23_hud", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
+	if wants("x_hud_pressed"):
+		player.inventory.append(&"bottle")
+		player.crouching = true
+		Game.tension = 1.0
+		main.hud.wake()
+		main.hud._fingers[7] = {"role": &"button", "id": &"throw"}
+		main.hud._stick_id = 8
+		main.hud._stick_origin = main.hud._stick_home + Vector2(20, -14)
+		main.hud._stick_vec = Vector2(0.45, -0.8)
+		await wait(90)
+		await view("x_hud_pressed", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+		main.hud._release_all()
+		player.crouching = false
+	if wants("x_hud_idle"):
+		Game.tension = 0.0
+		main.hud._awake_left = 0.0
+		await wait(200)
+		await view("x_hud_idle", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	await view("x_hud_cue_door", Vector3(4.6, 0.05, 15.4), 0.0, -0.1, false, 0.0)
+	await view("x_hud_cue_store", Vector3(13.0, 0.05, 6.9), 0.0, -0.1, true, 1.0)
+	await view("x_hud_cue_note", Vector3(5.6, 0.05, 11.6), -0.5, -0.25, true, 1.0)
 	if wants("20_note"):
 		Game.note_opened.emit("Card pinned by the door", Items.def(&"note_kitchen").text)
 		await snap("20_note")
@@ -96,6 +168,37 @@ func _ready() -> void:
 	get_tree().paused = false
 	print("all shots done")
 	get_tree().quit()
+
+
+## Things that have been broken, thrown and pushed (src/world/shatter.gd, door_leaf.gd).
+func _physics_views() -> void:
+	if wants("x_physics_smash"):
+		player.place(Vector3(1.0, 0.05, 6.8), -PI * 0.5)
+		for toss: Array in [[&"bottle", Vector3(2.5, 1.3, 6.9), Vector3(2.4, -5.5, -0.3)], [&"jar_peaches", Vector3(3.2, 1.3, 7.3), Vector3(0.6, -6.0, 0.2)],
+				[&"can_beans", Vector3(2.3, 0.9, 7.3), Vector3(1.0, -3.0, 0.1)]]:
+			var t := Thrown.create(toss[0])
+			Game.building.add_child(t)
+			t.global_position = toss[1]
+			t.linear_velocity = toss[2]
+		for i in 330:
+			await get_tree().physics_frame
+		await view("x_physics_smash", Vector3(2.35, 0.05, 6.95), -PI * 0.5, -0.98, true, 1.0)
+	var kitchen: Draggable = Game.building.doors[&"kitchen"]
+	kitchen.value = 0.95
+	kitchen._apply()
+	await view("x_physics_door", Vector3(10.95, 0.05, 6.0), PI + 0.42, -0.14, true, 1.0)
+	await view("x_physics_handle", Vector3(10.9, 0.05, 7.6), PI + 0.75, -0.42, true, 1.0)
+	kitchen.force_closed()
+	await view("x_physics_store", Vector3(12.9, 0.05, 7.4), 0.0, -0.12, true, 1.0)
+	if wants("x_physics_slam"):
+		Game.building.doors[&"store"]._on_shut(3.0)
+	await view("x_physics_slam", Vector3(12.7, 0.05, 6.9), 0.0, 0.1, true, 1.0)
+	if wants("x_physics_drawer"):
+		for d in Game.building.draggables:
+			if d.mode == Draggable.Mode.SLIDE and d.position.z > 13.0:
+				d.value = d.max_value * 0.7
+				d._apply()
+	await view("x_physics_drawer", Vector3(11.4, 0.05, 11.9), PI, -0.72, true, 1.0)
 
 
 ## Where the triangles are: per room, the heaviest things in it.
@@ -169,6 +272,20 @@ func view(shot: String, pos: Vector3, yaw: float, pitch: float, torch: bool, ins
 	player._rig_basis = player.cam.global_basis
 	main._inside_mix = inside
 	await snap(shot)
+
+
+## Down by the floor with the torch on, two rings already spreading in front.
+func low_view(shot: String, pos: Vector3, yaw: float, pitch: float) -> void:
+	if not wants(shot):
+		return
+	player.crouching = true
+	player._eye = 0.62
+	var ahead := pos + Vector3(-sin(yaw), 0.0, -cos(yaw)) * 1.5
+	Game.building.ripple_at(ahead + Vector3(0.12, 0.0, 0.2), 1.0)
+	await wait(18)
+	Game.building.ripple_at(ahead - Vector3(0.25, 0.0, 0.18), 1.2)
+	await view(shot, pos, yaw, pitch, true, 1.0)
+	player.crouching = false
 
 
 func snap(shot: String) -> void:

@@ -4,6 +4,9 @@ extends Node3D
 
 const OUTSIDE_AMBIENT := 0.9
 const INSIDE_AMBIENT := 0.07
+const STREET_FOG := Color(0.79, 0.83, 0.74)      # the mist, and the sky where the two meet (foliage and bark shaders have it too)
+const STREET_FOG_DENSITY := 0.012
+const STREET_FOG_ON_SKY := 0.35
 const WAKE_SPOT := Vector3(4.5, 0.05, 16.3)
 
 var building: Building
@@ -121,12 +124,14 @@ func _ambience(clip: StringName, bus: StringName, db: float) -> AudioStreamPlaye
 func _build_environment() -> void:
 	_env = Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.4, 0.48, 0.48)
-	sky_mat.sky_horizon_color = Color(0.6, 0.66, 0.6)
-	sky_mat.ground_horizon_color = Color(0.3, 0.36, 0.28)
+	# Overcast, and thinnest where the sun stands: no disc, only a glow.
+	sky_mat.sky_top_color = Color(0.74, 0.8, 0.76)
+	sky_mat.sky_horizon_color = STREET_FOG
+	sky_mat.ground_horizon_color = STREET_FOG
 	sky_mat.ground_bottom_color = Color(0.1, 0.13, 0.09)
-	sky_mat.sun_angle_max = 0.0
-	sky_mat.sky_curve = 0.2
+	sky_mat.sun_angle_max = 46.0
+	sky_mat.sun_curve = 0.09
+	sky_mat.sky_curve = 0.3
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	_env.sky = sky
@@ -138,11 +143,10 @@ func _build_environment() -> void:
 	_env.ambient_light_energy = OUTSIDE_AMBIENT
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_env.tonemap_white = 8.0
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.62, 0.68, 0.62)
-	_env.fog_density = 0.012
-	_env.fog_sky_affect = 0.25
+	_env.fog_light_color = STREET_FOG
+	_env.fog_density = STREET_FOG_DENSITY
+	_env.fog_sky_affect = STREET_FOG_ON_SKY
 	_env.fog_sun_scatter = 0.0
 	# Bloom around anything brighter than the room: the gaps in the boards,
 	# the torch on wet tile.
@@ -162,19 +166,23 @@ func _build_environment() -> void:
 	# The sun and its fill only touch the street side (render layer 2), so no
 	# daylight ever leaks through a wall. Inside, the only shadow is your torch.
 	_sun = DirectionalLight3D.new()
-	_sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(148.0), 0.0)
-	_sun.light_color = Color(1.0, 0.95, 0.84)
-	_sun.light_energy = 1.25
+	# Low, through the trees behind you: it rakes the front of the clinic in patches.
+	_sun.basis = Basis.looking_at(-DressStreet.TO_SUN)
+	_sun.light_color = Color(1.0, 0.93, 0.76)
+	_sun.light_energy = 2.9
 	_sun.light_cull_mask = 2
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.directional_shadow_max_distance = 42.0
 	_sun.shadow_bias = 0.06
+	_sun.shadow_blur = 2.2
 	add_child(_sun)
 	_fill = DirectionalLight3D.new()
-	_fill.rotation = Vector3(deg_to_rad(-30.0), deg_to_rad(-40.0), 0.0)
-	_fill.light_color = Color(0.6, 0.72, 0.78)
-	_fill.light_energy = 0.3
+	# The sky itself, from overhead and a little to the right.
+	_fill.basis = Basis.looking_at(Vector3(-0.35, -0.85, -0.4))
+	_fill.light_color = Color(0.62, 0.76, 0.72)
+	_fill.light_energy = 1.2
+	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_fill.light_cull_mask = 2
 	_fill.shadow_enabled = false
 	add_child(_fill)
@@ -191,9 +199,9 @@ func _update_mix(delta: float) -> void:
 	var m := smoothstep(0.0, 1.0, _inside_mix)
 	var door := building.entry_door.open_fraction() if building.entry_door != null else 0.0
 	_env.ambient_light_energy = lerpf(OUTSIDE_AMBIENT, INSIDE_AMBIENT, m)
-	_env.fog_light_color = Color(0.62, 0.68, 0.62).lerp(Color(0.012, 0.018, 0.016), m)
-	_env.fog_density = lerpf(0.012, 0.05, m)
-	_env.fog_sky_affect = lerpf(0.25, 0.0, m)
+	_env.fog_light_color = STREET_FOG.lerp(Color(0.024, 0.034, 0.035), m)
+	_env.fog_density = lerpf(STREET_FOG_DENSITY, 0.05, m)
+	_env.fog_sky_affect = lerpf(STREET_FOG_ON_SKY, 0.0, m)
 	# The street is only drawn (and shadowed) while it can be seen.
 	var street_visible := m < 0.98 or door > 0.01
 	_sun.visible = street_visible

@@ -225,6 +225,14 @@ func _build_pause() -> void:
 		Game.haptics_enabled = on
 		Game.save_settings())
 	box.add_child(haptics)
+	var sway := CheckButton.new()
+	sway.text = "Camera motion (steps and breath)"
+	sway.button_pressed = Game.camera_motion
+	sway.custom_minimum_size.y = 52
+	sway.toggled.connect(func(on: bool) -> void:
+		Game.camera_motion = on
+		Game.save_settings())
+	box.add_child(sway)
 	_slider(box, "Look sensitivity", 0.4, 2.4, Game.look_sensitivity, func(v: float) -> void:
 		Game.look_sensitivity = v
 		Game.save_settings())
@@ -236,6 +244,7 @@ func _build_pause() -> void:
 		Game.save_settings())
 	_button(box, "Start over", func() -> void: restart_requested.emit())
 	if not Game.is_mobile():
+		box.add_theme_constant_override(&"separation", 5)     # one more line to fit
 		_label(box, "WASD move · mouse look · hold left button and drag to move a door · F light · C crouch · G throw", 15, 0.5)
 
 

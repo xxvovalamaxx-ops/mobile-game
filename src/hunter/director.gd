@@ -8,11 +8,23 @@ extends Node
 const WAKE_AFTER := 26.0        # seconds inside before it stirs, if nothing woke it sooner
 const BREATHER := 24.0          # seconds it is steered away after losing you
 const PRESSURE_AFTER := 38.0    # seconds of calm before it drifts toward your side of the building
+const QUIET := 4.0              # seconds without a real sound from you before it may lose the thread
+const LONGEST := 75.0           # seconds of being hunted in one go, at the very most
+const REST := 35.0              # and how long it then stays away
 
 var breather := 0.0
 var calm := 0.0
 var menace := 0.0               # 0..1 how hard the last half minute has been
 var woke_staged := false
+var pressed := 0.0              # seconds this hunt has lasted
+var _retreat := false           # its next walk is to the far end of the building
+var _heard_you := -100.0        # when you last made a sound worth hearing
+
+
+func _ready() -> void:
+	NoiseBus.noise_emitted.connect(func(ev: Dictionary) -> void:
+		if ev.by_player and ev.loudness > 15.0:
+			_heard_you = Game.now())
 
 
 func _physics_process(delta: float) -> void:
@@ -28,7 +40,19 @@ func _physics_process(delta: float) -> void:
 			h.wake(true)
 		return
 	var hot := h.state == Hunter.State.HUNT or h.state == Hunter.State.SEARCH or h.state == Hunter.State.INVESTIGATE
-	menace = clampf(menace + (delta / 12.0 if hot else -delta / 30.0), 0.0, 1.0)
+	# Knowing it is in the next room wears on you too, even when it is not after you.
+	var apart := h.global_position - Game.player.global_position
+	var close := inside and absf(apart.y) < 1.5 and Vector2(apart.x, apart.z).length() < 6.0
+	menace = clampf(menace + (delta / 12.0 if hot else (delta / 25.0 if close else -delta / 30.0)), 0.0, 1.0)
+	pressed = pressed + delta if hot else 0.0
+	if hot and apart.length() > 3.0 and Game.now() - _heard_you > QUIET:
+		# Fear that never lets up turns into routine: at its height, it lets go.
+		if (h.state == Hunter.State.SEARCH and h.state_time > 6.0 and menace >= 1.0) or pressed > LONGEST:
+			h.give_up()
+			breather = REST
+			calm = 0.0
+			_retreat = true
+			return
 	breather = maxf(0.0, breather - delta)
 	if hot or not inside:
 		calm = 0.0
@@ -66,6 +90,11 @@ func pick_wander_point(hunter: Hunter) -> Vector3:
 		candidates.append(id)
 	if candidates.is_empty():
 		return hunter.global_position
+	if _retreat:
+		_retreat = false
+		var from := Game.player.global_position
+		candidates.sort_custom(func(x: StringName, y: StringName) -> bool: return _far(x, from) > _far(y, from))
+		return _point_in(candidates[0], hunter)
 	var near := g.neighbors(player_room, false)
 	var weights: Array[float] = []
 	var total := 0.0
@@ -93,6 +122,11 @@ func pick_wander_point(hunter: Hunter) -> Vector3:
 	if calm > PRESSURE_AFTER and near.has(choice):
 		calm = PRESSURE_AFTER * 0.4
 	return _point_in(choice, hunter)
+
+
+func _far(room_id: StringName, from: Vector3) -> float:
+	var p: Vector3 = (Game.graph.rooms[room_id] as RoomGraph.Room).wander_points[0]
+	return Vector3(p.x - from.x, (p.y - from.y) * 3.0, p.z - from.z).length()
 
 
 func _point_in(room_id: StringName, hunter: Hunter) -> Vector3:

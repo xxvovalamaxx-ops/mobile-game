@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxos7dkl4jysd"
-path.s3tc="res://.godot/imported/birch_bark_diff.jpg-8ffc7715ceecd382b7b076228c80d7ef.s3tc.ctex"
-path.etc2="res://.godot/imported/birch_bark_diff.jpg-8ffc7715ceecd382b7b076228c80d7ef.etc2.ctex"
+uid="uid://b00iq8yo64mgb"
+path.s3tc="res://.godot/imported/birch_diff.jpg-43894661b44e8557012da18c64a75318.s3tc.ctex"
+path.etc2="res://.godot/imported/birch_diff.jpg-43894661b44e8557012da18c64a75318.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/birch_bark/birch_bark_diff.jpg"
-dest_files=["res://.godot/imported/birch_bark_diff.jpg-8ffc7715ceecd382b7b076228c80d7ef.s3tc.ctex", "res://.godot/imported/birch_bark_diff.jpg-8ffc7715ceecd382b7b076228c80d7ef.etc2.ctex"]
+source_file="res://assets/textures/street/birch_diff.jpg"
+dest_files=["res://.godot/imported/birch_diff.jpg-43894661b44e8557012da18c64a75318.s3tc.ctex", "res://.godot/imported/birch_diff.jpg-43894661b44e8557012da18c64a75318.etc2.ctex"]
 
 [params]
 

@@ -1,12 +1,15 @@
 # Asset credits
 
-Almost every texture and model in `assets/textures` and `assets/models` is from
+Every texture and model in `assets/textures` and `assets/models` (except
+`assets/models/own`, see the end) is from
 [Poly Haven](https://polyhaven.com), released under CC0 (public domain).
 They are photo scans or artist-made models. Nothing here came out of an
 image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 
-Two sets are our own, drawn with plain maths by scripts in this repository:
-`birch_bark` (`tools/models/birch_bark.py`) and `papers` (`tools/models/papers.py`).
+`assets/textures/papers` (the lobby's forms, letters and photographs) is drawn with plain maths by `tools/models/papers.py`.
+`assets/textures/street` (the street's foliage atlas, birch bark and the clinic's
+sign) is made by the scripts in `tools/models`: Blender renders and painted noise,
+using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships with Blender).
 
 | Asset | Kind | Authors |
 | --- | --- | --- |
@@ -69,3 +72,11 @@ Two sets are our own, drawn with plain maths by scripts in this repository:
 | [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01) | model | James Ray Cock |
 | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | model | James Ray Cock |
 | [worn_metal_rack](https://polyhaven.com/a/worn_metal_rack) | model | Luca B |
+
+## Made for this game
+
+Modelled, posed and baked in Blender by the scripts in `tools/models`.
+
+| Asset | Script | Starts from |
+| --- | --- | --- |
+| hand_torch | `build_hand_torch.py` | The arm of `GEO-body_male_realistic` in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle v1.4.1 (Dan Ulrich, Blender Studio; marked CC0 in the file itself). The torch, the pose, the skin and all maps are our own. |

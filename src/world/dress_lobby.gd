@@ -17,7 +17,30 @@ const EAST := 8.9
 const WEST := 0.1
 const DESK_TOP := 1.035
 
-static var _chair: ArrayMesh
+const KIT := "res://assets/models/own/lobby/%s.glb"      # tools/models/lobby_kit.py
+## What each piece of the kit is made of, in the order of SLOTS there. Colours in linear light.
+## [coat, grain shows] [undercoat, edges go first] [bare, how far gone] [rough coat, rough bare, metal, rusts]
+const KIT_MATTER := {
+	"steel": [Color(0.3, 0.31, 0.28, 0.0), Color(0.13, 0.115, 0.095, 0.12), Color(0.1, 0.05, 0.027, 0.02), Vector4(0.36, 0.95, 0.55, 1.0)],
+	"ply": [Color(0.2, 0.112, 0.052, 1.0), Color(0.25, 0.175, 0.1, 0.2), Color(0.19, 0.165, 0.13, 0.0), Vector4(0.36, 0.9, 0.0, 0.0)],
+	"core": [Color(0.2, 0.14, 0.08, 1.0), Color(0.15, 0.115, 0.075, 0.1), Color(0.12, 0.1, 0.075, 0.03), Vector4(0.92, 0.95, 0.0, 0.0)],
+	"varnish": [Color(0.135, 0.07, 0.034, 1.0), Color(0.21, 0.14, 0.078, 0.22), Color(0.16, 0.14, 0.112, 0.01), Vector4(0.4, 0.9, 0.0, 0.0)],
+	"laminate": [Color(0.17, 0.2, 0.165, 0.0), Color(0.11, 0.074, 0.05, 0.12), Color(0.18, 0.125, 0.07, -0.03), Vector4(0.4, 0.8, 0.0, 0.0)],
+	"bakelite": [Color(0.013, 0.012, 0.011, 0.0), Color(0.045, 0.04, 0.034, 0.1), Color(0.05, 0.042, 0.033, -0.03), Vector4(0.27, 0.75, 0.0, 0.0)],
+	"brass": [Color(0.17, 0.11, 0.04, 0.0), Color(0.05, 0.045, 0.026, -0.1), Color(0.045, 0.06, 0.04, 0.04), Vector4(0.42, 0.85, 0.7, 0.0)],
+	"rubber": [Color(0.022, 0.021, 0.02, 0.0), Color(0.045, 0.042, 0.038, 0.1), Color(0.06, 0.055, 0.05, 0.0), Vector4(0.85, 0.95, 0.0, 0.0)],
+	"iron": [Color(0.33, 0.325, 0.265, 0.0), Color(0.15, 0.06, 0.035, 0.14), Color(0.095, 0.046, 0.025, 0.02), Vector4(0.5, 0.95, 0.0, 1.0)],
+	"enamel": [Color(0.05, 0.075, 0.056, 0.0), Color(0.2, 0.2, 0.18, 0.14), Color(0.085, 0.04, 0.022, 0.0), Vector4(0.28, 0.95, 0.0, 1.0)],
+	"cloth": [Color(0.05, 0.06, 0.07, 0.0), Color(0.2, 0.17, 0.12, 0.2), Color(0.22, 0.17, 0.11, 0.0), Vector4(0.92, 0.95, 0.0, 0.0)],
+	"page": [Color(0.38, 0.33, 0.225, 0.0), Color(0.25, 0.19, 0.11, 0.1), Color(0.13, 0.092, 0.05, 0.02), Vector4(0.95, 0.95, 0.0, 0.0)],
+	"glass": [Color(0.2, 0.24, 0.21, 0.0), Color(0.15, 0.15, 0.13, 0.0), Color(0.12, 0.12, 0.1, -0.05), Vector4(0.1, 0.5, 0.0, 0.0)],
+	"dark": [Color(0.014, 0.0135, 0.0125, 0.0), Color(0.04, 0.036, 0.03, 0.12), Color(0.07, 0.06, 0.047, 0.0), Vector4(0.7, 0.9, 0.0, 0.0)],
+	"card": [Color(0.17, 0.115, 0.06, 0.0), Color(0.12, 0.08, 0.045, 0.1), Color(0.075, 0.053, 0.032, 0.02), Vector4(0.95, 0.95, 0.0, 0.0)],
+	"cork": [Color(0.16, 0.098, 0.05, 0.0), Color(0.11, 0.067, 0.035, 0.1), Color(0.07, 0.045, 0.026, 0.03), Vector4(0.97, 0.97, 0.0, 0.0)],
+	"rail": [Color(0.29, 0.3, 0.245, 0.0), Color(0.12, 0.125, 0.115, 0.13), Color(0.1, 0.05, 0.027, 0.035), Vector4(0.48, 0.95, 0.0, 1.0)],
+}
+
+static var _kit: Dictionary = {}       # name -> Mesh, dressed
 
 
 ## Loose triangles, gathered by material and drawn as one mesh each.
@@ -193,6 +216,7 @@ static func dress(b: Building) -> void:
 	_desk(b, st, rng)
 	_behind_the_desk(b, st, rng)
 	_waiting(b, st, rng)
+	_dead_door(b, rng)
 	_fittings(b, st)
 	_who_stayed(b, st, rng)
 	_air(b, rng)
@@ -209,12 +233,12 @@ static func _materials() -> void:
 		&"lobby_plaster": Mats._prop("damaged_plaster", {"tint": Color(0.72, 0.73, 0.67), "tex_size": 1.7, "grime": 0.45}),
 		&"lobby_rust": Mats._prop("rusty_metal_sheet", {"tint": Color(0.5, 0.42, 0.36), "tex_size": 0.7, "metallic": 0.3, "grime": 0.4}),
 		&"lobby_steel": Mats._prop("rusty_metal_sheet", {"tint": Color(0.78, 0.8, 0.74), "tex_size": 0.9, "metallic": 0.35, "roughness_scale": 0.7, "grime": 0.35, "fade": 0.55}),
-		&"lobby_varnish": Mats._prop("plywood", {"tint": Color(0.47, 0.35, 0.25), "tex_size": 0.55, "roughness_scale": 0.75, "grime": 0.8, "upright_grain": true}),
 		&"lobby_ply": Mats._prop("plywood", {"tint": Color(0.52, 0.44, 0.34), "tex_size": 0.5, "roughness_scale": 0.8, "grime": 0.7}),
-		&"lobby_laminate": Mats._prop("grey_plaster_02", {"tint": Color(0.5, 0.56, 0.48), "tex_size": 1.3, "roughness_scale": 0.55, "grime": 0.75, "normal_strength": 0.35}),
 		&"lobby_cork": Mats._prop("grey_plaster_02", {"tint": Color(0.4, 0.33, 0.25), "tex_size": 0.3, "grime": 0.6}),
-		&"lobby_birch": Mats._organic("birch_bark", {"tint": Color(0.86, 0.85, 0.8), "tex_size": 0.36, "moss_amount": 0.12, "moss_tint": Color(0.5, 0.55, 0.32), "roughness": 0.8}),
-		&"lobby_moss": Mats._organic("bark_brown_02", {"tint": Color(0.34, 0.29, 0.22), "tex_size": 0.3, "moss_amount": 0.8, "moss_tint": Color(0.47, 0.52, 0.27), "roughness": 1.0}),
+		&"lobby_birch": Mats._shader_mat(Mats.ORGANIC, {"albedo_tex": load("res://assets/textures/street/birch_diff.jpg"),
+			"normal_tex": load("res://assets/textures/street/birch_nor_gl.jpg"), "moss_albedo": Mats.tex("concrete_moss", "diff"),
+			"tint": Color(0.86, 0.85, 0.8), "tex_size": 0.4, "moss_amount": 0.12, "moss_tint": Color(0.5, 0.55, 0.32), "roughness": 0.8}),
+		&"lobby_moss": Mats._organic("bark_brown_02", {"tint": Color(0.34, 0.29, 0.22), "tex_size": 0.3, "moss_amount": 0.8, "moss_tint": Color(0.36, 0.4, 0.22), "roughness": 1.0}),
 		&"lobby_glass": Mats.flat(Color(0.17, 0.22, 0.2), 0.06),
 		&"lobby_dark": Mats.flat(Color(0.02, 0.021, 0.02), 0.32),
 		&"lobby_wax": Mats.flat(Color(0.6, 0.54, 0.4), 0.5),
@@ -231,6 +255,14 @@ static func _materials() -> void:
 	sheets.albedo_texture = load("res://assets/textures/papers/papers_diff.png")
 	sheets.cull_mode = BaseMaterial3D.CULL_DISABLED
 	own[&"lobby_paper"] = Mats.model(sheets, Color(0.62, 0.6, 0.54))
+	var kit := Mats._shader_mat(load("res://src/shaders/lobby_kit.gdshader") as Shader, {"wood_tex": Mats.tex("plywood", "diff"), "rust_tex": Mats.tex("rusty_metal_sheet", "diff")})
+	for i in 4:
+		var row := PackedVector4Array()
+		for key: String in KIT_MATTER:
+			var v: Variant = KIT_MATTER[key][i]
+			row.append(Vector4(v.r, v.g, v.b, v.a) if v is Color else v)
+		kit.set_shader_parameter(["coat", "under", "bare", "matter"][i], row)
+	own[&"lobby_kit"] = kit
 	own[&"lobby_sky"] = Mats._shader_mat(load("res://src/shaders/skyhole.gdshader") as Shader, {})
 	own[&"lobby_shaft"] = Mats._shader_mat(load("res://src/shaders/skyshaft.gdshader") as Shader, {})
 	Mats._cache.merge(own)
@@ -312,6 +344,53 @@ static func _cut(outline: PackedVector2Array, at: Vector2, n: Vector2) -> Packed
 		if (dp >= 0.0) != (dq >= 0.0):
 			out.append(p.lerp(q, dp / (dp - dq)))
 	return out
+
+
+## A model from the kit, its two materials on it.
+static func _model(kind: String) -> Mesh:
+	if not _kit.has(kind):
+		var scene := load(KIT % kind) as PackedScene
+		if scene == null:
+			push_warning("Missing lobby model: " + kind)
+			return null
+		var root := scene.instantiate()
+		var mesh := (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			mesh.surface_set_material(i, Mats.get_mat(&"lobby_paper" if mesh.surface_get_material(i).resource_name.begins_with("sheet") else &"lobby_kit"))
+		root.free()
+		_kit[kind] = mesh
+	return _kit[kind]
+
+
+## `seed` moves the wear about, so two of a kind have not aged alike; `dust` is
+## how much has settled, `damp` how near it stood to the hole in the roof.
+static func _piece(kind: String, seed: float, dust: float = 0.8, damp: float = 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = kind
+	mi.mesh = _model(kind)
+	mi.set_instance_shader_parameter(&"seed", seed)
+	mi.set_instance_shader_parameter(&"dust", dust)
+	mi.set_instance_shader_parameter(&"damp", damp)
+	return mi
+
+
+static func _fixed(b: Building, kind: String, at: Transform3D, seed: float, dust: float = 0.8, damp: float = 0.0) -> MeshInstance3D:
+	var mi := _piece(kind, seed, dust, damp)
+	mi.transform = at
+	b._put(mi)
+	return mi
+
+
+## Anything a hand could lift is a real thing with a weight.
+static func _lifted(b: Building, kind: String, pos: Vector3, yaw: float, mat: StringName, mass: float, small: bool, label: String, seed: float, lying: bool = false, damp: float = 0.0) -> Loose:
+	var vis := Node3D.new()
+	var mi := _piece(kind, seed, 0.8, damp)
+	var box := mi.mesh.get_aabb()
+	mi.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z)      # it turns about its own middle
+	vis.add_child(mi)
+	var l := b._add_loose(vis, box.size, pos, yaw, mat, mass, small, false, lying)
+	l.display_name = label
+	return l
 
 
 # ---------------------------------------------------------------- the roof
@@ -512,7 +591,7 @@ static func _ferns(b: Building, beds: Dictionary) -> void:
 			mm.set_instance_transform(i, (spots[i] as Transform3D) * (piece.xform as Transform3D))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = Mats.plant("fern_02", Color(0.86, 0.94, 0.66))
+		mmi.material_override = Mats.plant("fern_02", Color(0.56, 0.6, 0.46))
 		mmi.layers = Building.PLANT_LAYER
 		b._put(mmi)
 
@@ -584,7 +663,7 @@ static func _bough(b: Building, st: Stock, rng: RandomNumberGenerator, from: Vec
 		for k in 4:
 			var tip := (out if k == 3 else (out * 0.7 + out.cross(Vector3.UP) * (1.0 if k % 2 == 0 else -1.0))) + Vector3.DOWN * rng.randf_range(0.15, 0.9)
 			_leaf(b, p + out * reach * (0.35 + 0.22 * k), tip, Vector3.UP + _wild(rng, 0.35), rng.randf_range(0.045, 0.082),
-				b._leaf_color(rng.randf() < 0.03) * Color(1.25, 1.2, 0.75), Building.IVY_CELLS, 0.35, phase + rng.randf() * 0.4)
+				b._leaf_color(rng.randf() < 0.03) * Color(0.85, 0.84, 0.62), Building.IVY_CELLS, 0.35, phase + rng.randf() * 0.4)
 	st.tube(&"bark", pts, _taper(pts.size(), radius, 0.002), 4)
 
 
@@ -595,7 +674,7 @@ static func _bough(b: Building, st: Stock, rng: RandomNumberGenerator, from: Vec
 static func _ivy_curtain(b: Building, st: Stock, rng: RandomNumberGenerator) -> void:
 	const TOP_Y := 6.17
 	const FLOOR_Y := 0.35
-	var mid := 5.3
+	var mid := 5.62
 	# How wide the hanging part is at a height, 0 at the ceiling and 1 at its foot.
 	var half := func(t: float) -> float:
 		return lerpf(0.76, 0.32, pow(t, 1.35)) + 0.07 * st.noise.get_noise_1d(t * 6.0 + 30.0)
@@ -608,7 +687,7 @@ static func _ivy_curtain(b: Building, st: Stock, rng: RandomNumberGenerator) -> 
 		return Vector3(mid + sag.call(t * 0.8) + u * half.call(t * 0.8) * 0.72, y, 8.2 + 0.1 * (1.0 - u * u) + 0.05 * st.noise.get_noise_2d(u * 2.0, y * 1.6)))
 	st.sheet(&"canopy", 6, 6, func(s: float, t: float) -> Vector3:
 		var u := s * 2.0 - 1.0
-		return Vector3(lerpf(5.0, mid, t) + u * lerpf(0.85, 0.45, t) * 0.75, TOP_Y - 0.02 - 0.09 * (1.0 - u * u), lerpf(10.02, 8.26, t)))
+		return Vector3(lerpf(5.1, mid, t) + u * lerpf(0.85, 0.45, t) * 0.75, TOP_Y - 0.02 - 0.09 * (1.0 - u * u), lerpf(10.02, 8.26, t)))
 	for i in 4400:
 		var t := rng.randf()
 		var y := lerpf(TOP_Y + 0.02, FLOOR_Y, t)
@@ -623,17 +702,17 @@ static func _ivy_curtain(b: Building, st: Stock, rng: RandomNumberGenerator) -> 
 			z += 0.05                 # out over the slab and the rail
 		var out := Vector3(u * 0.7, 0.45, 1.0)
 		_leaf(b, Vector3(x, y, z), Vector3(rng.randfn(u * 0.35, 0.35), -1.0, rng.randf_range(0.05, 0.6)), out + _wild(rng, 0.3), rng.randf_range(0.055, 0.098),
-			b._leaf_color(rng.randf() < 0.025) * lerpf(0.55, 1.9, deep) * Color(0.85, 1.05, 0.85), Building.IVY_CELLS, 0.1 + 0.25 * t, x * 2.0)
+			b._leaf_color(rng.randf() < 0.025) * lerpf(0.45, 1.25, deep) * Color(0.86, 1.0, 0.92), Building.IVY_CELLS, 0.1 + 0.25 * t, x * 2.0)
 	for i in 900:
 		var t := rng.randf()
 		var u := clampf(rng.randfn(0.0, 0.5), -1.3, 1.3)
-		var at := Vector3(lerpf(5.0, mid, t) + u * lerpf(0.9, 0.55, t), TOP_Y - rng.randf_range(0.0, 0.13) * (1.2 - minf(u * u, 1.0)), lerpf(10.08, 8.2, t))
+		var at := Vector3(lerpf(5.1, mid, t) + u * lerpf(0.9, 0.55, t), TOP_Y - rng.randf_range(0.0, 0.13) * (1.2 - minf(u * u, 1.0)), lerpf(10.08, 8.2, t))
 		_leaf(b, at, Vector3(rng.randfn(u * 0.5, 0.5), rng.randf_range(-0.9, -0.1), rng.randf_range(-1.0, 0.3)), Vector3.DOWN + _wild(rng, 0.3), rng.randf_range(0.055, 0.095),
-			b._leaf_color(rng.randf() < 0.03) * 1.7, Building.IVY_CELLS, 0.08, at.x)
+			b._leaf_color(rng.randf() < 0.03) * Color(1.0, 1.15, 1.05), Building.IVY_CELLS, 0.08, at.x)
 	# The old stems that carry it.
 	for i in 5:
 		var u := -0.8 + i * 0.4
-		var stem := _path([Vector3(4.95 + u * 0.8, 6.5, 10.15), Vector3(4.97 + u * 0.8, 6.14, 9.95), Vector3(mid + u * 0.5, 6.1, 8.5), Vector3(mid + u * 0.5, 5.8, 8.24), Vector3(mid + u * 0.42 + 0.05, 4.3, 8.26),
+		var stem := _path([Vector3(5.05 + u * 0.8, 6.5, 10.15), Vector3(5.07 + u * 0.8, 6.14, 9.95), Vector3(mid + u * 0.5, 6.1, 8.5), Vector3(mid + u * 0.5, 5.8, 8.24), Vector3(mid + u * 0.42 + 0.05, 4.3, 8.26),
 			Vector3(mid + u * 0.34, 3.2, 8.27), Vector3(mid + u * 0.3 - 0.06, 2.0, 8.16), Vector3(mid + u * 0.3 + rng.randf_range(-0.1, 0.1), 0.0, 8.14)], 0.2)
 		for k in range(1, stem.size() - 1):
 			stem[k] += _wild(rng, 0.014)
@@ -652,21 +731,11 @@ static func _ivy_curtain(b: Building, st: Stock, rng: RandomNumberGenerator) -> 
 
 
 ## Painted steel, the sort every public building was given.
-static func _balcony(b: Building, st: Stock) -> void:
+static func _balcony(b: Building, _st: Stock) -> void:
 	var up := Building.UP
-	b._trim(Vector3(0.1, up - 0.21, 8.1), Vector3(8.9, up + 0.015, 8.17), &"concrete")
-	b._trim(Vector3(0.1, up - 0.03, 8.1), Vector3(8.9, up + 0.03, 8.2), &"concrete")
-	for bar: Array in [[up + 1.02, 0.024, 7], [up + 0.86, 0.011, 5], [up + 0.12, 0.013, 5]]:
-		st.tube(&"lobby_steel", PackedVector3Array([Vector3(0.1, bar[0], 8.0), Vector3(3.0, bar[0], 8.0), Vector3(6.0, bar[0], 8.0), Vector3(8.9, bar[0], 8.0)]), _taper(4, bar[1], bar[1]), bar[2])
-	for i in 7:
-		var x := 0.18 + i * 1.44
-		st.tube(&"lobby_steel", PackedVector3Array([Vector3(x, up, 8.0), Vector3(x, up + 1.02, 8.0)]), _taper(2, 0.019, 0.019), 6)
-	for i in 66:
-		var x := 0.18 + i * 0.1309
-		if i % 11 == 0:
-			continue
-		var bent := 0.05 if i == 23 or i == 24 else 0.0
-		st.tube(&"lobby_steel", PackedVector3Array([Vector3(x, up + 0.12, 8.0), Vector3(x + bent, up + 0.5, 8.0 + bent), Vector3(x, up + 0.86, 8.0)]), _taper(3, 0.0065, 0.0065), 4)
+	b._trim(Vector3(0.1, up - 0.21, 8.1), Vector3(8.9, up + 0.012, 8.165), &"concrete")
+	b._trim(Vector3(0.1, up - 0.03, 8.1), Vector3(8.9, up + 0.026, 8.19), &"concrete")
+	_fixed(b, "railing", Transform3D(Basis.IDENTITY, Vector3(0.1, up, 8.0)), 3.0, 0.7, 0.4)
 
 
 # ---------------------------------------------------------------- the desk
@@ -676,84 +745,11 @@ static func _desk(b: Building, st: Stock, rng: RandomNumberGenerator) -> void:
 	_solid(b, Vector3(5.8, 0.0, 10.02), Vector3(EAST, 0.98, 10.11))
 	_solid(b, Vector3(5.8, 0.0, 9.4), Vector3(5.88, 0.98, 10.04))
 	_solid(b, Vector3(6.1, 0.0, 9.42), Vector3(7.0, 0.6, 10.0))
-	# Laminate on chipboard, a steel edge that has sprung at the corner.
-	b._trim(Vector3(5.72, 1.0, 9.34), Vector3(EAST, DESK_TOP, 10.17), &"lobby_laminate")
-	b._trim(Vector3(5.75, 0.985, 9.36), Vector3(EAST, 1.0, 10.15), &"wood")
-	b._trim(Vector3(6.05, 0.992, 10.168), Vector3(EAST, DESK_TOP + 0.003, 10.176), &"lobby_steel")
-	b._trim_at(Transform3D(Basis(Vector3.UP, 0.09) * Basis(Vector3.BACK, 0.03), Vector3(5.89, 1.012, 10.187)), Vector3(0.33, 0.044, 0.005), &"lobby_steel")
-	b._trim(Vector3(5.712, 0.992, 9.34), Vector3(5.721, DESK_TOP + 0.003, 10.17), &"lobby_steel")
-	# Upright boards, tongue and groove; two have gone at the wet end.
-	b._trim(Vector3(5.84, 0.0, 10.02), Vector3(EAST, 0.1, 10.085), &"lobby_dark")
-	b._trim(Vector3(6.4, 0.0, 10.02), Vector3(EAST, 0.985, 10.084), &"wood")
-	b._trim(Vector3(5.83, 0.1, 10.0), Vector3(6.4, 0.985, 10.03), &"lobby_dark")
-	var x := 5.8
-	var n := 0
-	while x < EAST - 0.02:
-		var w := minf(0.0935, EAST - x)
-		if n == 4:
-			b._trim(Vector3(x, 0.62, 10.086), Vector3(x + w, 0.985, 10.1), &"lobby_varnish")
-		elif n == 5:
-			b._trim_at(Transform3D(Basis(Vector3.BACK, 0.07) * Basis(Vector3.RIGHT, -0.05), Vector3(x + w * 0.5 + 0.02, 0.53, 10.115)), Vector3(w, 0.84, 0.014), &"lobby_varnish")
-		else:
-			b._trim(Vector3(x, 0.1, 10.086), Vector3(x + w, 0.985, 10.1 + rng.randf_range(0.0, 0.004)), &"lobby_varnish")
-		x += 0.1
-		n += 1
-	for i in 7:
-		b._trim(Vector3(5.796 + rng.randf_range(0.0, 0.003), 0.1, 9.4 + i * 0.1), Vector3(5.812, 0.985, 9.4 + i * 0.1 + 0.0935), &"lobby_varnish")
-	b._trim(Vector3(5.81, 0.1, 9.4), Vector3(5.83, 0.985, 10.09), &"lobby_dark")
-	b._trim(Vector3(5.79, 0.1, 10.088), Vector3(5.815, 0.985, 10.108), &"lobby_varnish")
-	# Staff side: a cupboard under the drawer, and shelves that have sagged.
-	b._trim(Vector3(6.1, 0.08, 9.45), Vector3(7.0, 0.6, 10.02), &"wood")
-	for px: float in [6.08, 7.0]:
-		b._trim(Vector3(px, 0.0, 9.42), Vector3(px + 0.02, 0.985, 10.03), &"lobby_varnish")
-	for px: float in [6.11, 6.555]:
-		b._trim(Vector3(px, 0.1, 9.42), Vector3(px + 0.435, 0.59, 9.45), &"lobby_varnish")
-	b._trim_at(Transform3D(Basis(Vector3.BACK, -0.02), Vector3(7.95, 0.5, 9.75)), Vector3(1.84, 0.02, 0.55), &"wood")
-	for i in 15:
-		var tall := rng.randf_range(0.22, 0.3)
-		b._trim_at(Transform3D(Basis(Vector3.BACK, 0.015 * (i % 5)), Vector3(7.09 + i * 0.072, 0.53 + tall * 0.5 - i * 0.0015, 9.8)), Vector3(rng.randf_range(0.03, 0.065), tall, 0.23), [&"lobby_dark", &"cloth", &"lobby_cork"][i % 3])
-
+	_fixed(b, "counter", Transform3D(Basis.IDENTITY, Vector3(5.8, 0.0, 10.086)), 5.0, 0.85, 0.5)
 	# On it: a lamp, a telephone off its hook, and the book everyone signed.
-	var foot := Vector3(7.98, DESK_TOP, 9.62)
-	_lathe(st, &"lobby_dark", foot, [Vector2(0.09, 0.0), Vector2(0.09, 0.012), Vector2(0.075, 0.022), Vector2(0.02, 0.03), Vector2(0.012, 0.05), Vector2(0.0, 0.052)], 14)
-	var neck := _path([foot + Vector3(0, 0.03, 0), foot + Vector3(0.015, 0.2, 0.0), foot + Vector3(0.0, 0.36, 0.01), foot + Vector3(-0.09, 0.455, 0.03), foot + Vector3(-0.2, 0.435, 0.05)], 0.045)
-	st.tube(&"lobby_dark", neck, _taper(neck.size(), 0.0075, 0.0065), 6)
-	var nod := (Vector3(-0.42, -0.86, 0.12)).normalized()
-	var cap := foot + Vector3(-0.19, 0.45, 0.05)
-	var shade := PackedVector3Array()
-	for h: float in [0.0, 0.004, 0.03, 0.06, 0.075, 0.13]:
-		shade.append(cap + nod * h)
-	st.tube(&"lobby_steel", shade, PackedFloat32Array([0.0, 0.026, 0.032, 0.05, 0.078, 0.1]), 14)
-	var across := nod.cross(Vector3.BACK).normalized()
-	var dish := PackedVector3Array()
-	for k in 14:
-		var a := -TAU * k / 14.0
-		dish.append(cap + nod * 0.115 + (across * cos(a) + nod.cross(across) * sin(a)) * 0.094)
-	st.face(&"lobby_dark", dish)
-	dish.reverse()
-	st.face(&"lobby_dark", dish)
-
-	var phone := Transform3D(Basis(Vector3.UP, 0.35), Vector3(8.42, DESK_TOP, 9.86))
-	var low := [Vector3(-0.1, 0, 0.1), Vector3(0.1, 0, 0.1), Vector3(0.1, 0, -0.1), Vector3(-0.1, 0, -0.1)]
-	var high := [Vector3(-0.075, 0.06, 0.05), Vector3(0.075, 0.06, 0.05), Vector3(0.075, 0.105, -0.07), Vector3(-0.075, 0.105, -0.07)]
-	for i in 4:
-		var j := (i + 1) % 4
-		st.face(&"lobby_dark", [phone * (low[i] as Vector3), phone * (high[i] as Vector3), phone * (high[j] as Vector3), phone * (low[j] as Vector3)])
-	st.face(&"lobby_dark", [phone * (high[0] as Vector3), phone * (high[3] as Vector3), phone * (high[2] as Vector3), phone * (high[1] as Vector3)])
-	_lathe(st, &"lobby_steel", phone * Vector3(0, 0.072, 0.0), [Vector2(0.044, 0.0), Vector2(0.044, 0.016), Vector2(0.016, 0.02), Vector2(0.0, 0.021)], 12)
-	var lie := Transform3D(Basis(Vector3.UP, 1.1), Vector3(8.13, DESK_TOP + 0.027, 9.98))
-	st.tube(&"lobby_dark", PackedVector3Array([lie * Vector3(-0.115, 0, 0), lie * Vector3(-0.11, 0, 0), lie * Vector3(-0.075, 0.002, 0), lie * Vector3(-0.05, 0.016, 0), lie * Vector3(0.0, 0.02, 0), lie * Vector3(0.05, 0.016, 0), lie * Vector3(0.075, 0.002, 0), lie * Vector3(0.11, 0, 0), lie * Vector3(0.115, 0, 0)]),
-		PackedFloat32Array([0.0, 0.026, 0.026, 0.013, 0.011, 0.013, 0.026, 0.026, 0.0]), 8)
-	var cord := _path([phone * Vector3(-0.1, 0.02, 0.03), Vector3(8.27, DESK_TOP + 0.006, 9.99), Vector3(8.23, DESK_TOP + 0.006, 10.07), lie * Vector3(0.12, -0.01, 0)], 0.018)
-	st.tube(&"lobby_dark", cord, _taper(cord.size(), 0.004, 0.004), 4)
-
-	# The entries stop part way down the page.
-	var book := Transform3D(Basis(Vector3.UP, 0.16), Vector3(6.98, DESK_TOP, 9.68))
-	b._trim_at(book * Transform3D(Basis.IDENTITY, Vector3(0, 0.004, 0)), Vector3(0.47, 0.008, 0.32), &"lobby_dark")
-	for side: float in [-1.0, 1.0]:
-		st.sheet(&"lobby_paper", 6, 1, func(s: float, t: float) -> Vector3:
-			var u := s if side > 0.0 else 1.0 - s
-			return book * Vector3(side * u * 0.225, 0.01 + 0.03 * sin(minf(u * 1.5 + 0.12, 1.0) * PI) * (1.0 - u * 0.45) + 0.008 * (1.0 - u), (t - 0.5) * 0.3), 6)
+	_lifted(b, "lamp", Vector3(8.02, DESK_TOP, 9.66), -0.5, &"metal", 2.6, true, "Desk lamp", 9.0)
+	_lifted(b, "phone", Vector3(8.45, DESK_TOP, 9.84), 0.5, &"plastic", 1.9, true, "Telephone", 13.0)
+	_lifted(b, "ledger", Vector3(6.95, DESK_TOP, 9.68), 0.14, &"cloth", 1.4, true, "Visitors' book", 17.0)
 	for i in 5:
 		st.paper(Transform3D(Basis(Vector3.UP, 0.2 + rng.randf_range(-0.12, 0.12)), Vector3(6.02, DESK_TOP + 0.002 + i * 0.006, 9.72)), Vector2(0.21, 0.29), [0, 5, 0, 1, 0][i], 0.02)
 	for p: Array in [[Vector3(6.6, 0, 9.96), 2.2, 5], [Vector3(7.36, 0, 9.98), 0.5, 0], [Vector3(7.45, 0, 9.5), -0.3, 1]]:
@@ -764,98 +760,47 @@ static func _desk(b: Building, st: Stock, rng: RandomNumberGenerator) -> void:
 
 ## The wall behind reception: an open cupboard, and somebody's count of days.
 static func _behind_the_desk(b: Building, st: Stock, rng: RandomNumberGenerator) -> void:
-	var x0 := 7.86
-	var x1 := 8.78
-	var deep := NORTH + 0.32
-	_solid(b, Vector3(x0, 0.0, NORTH), Vector3(x1, 1.95, deep))
-	b._trim(Vector3(x0, 0.0, NORTH), Vector3(x1, 1.92, NORTH + 0.015), &"wood")
-	for x: float in [x0, x0 + 0.45, x1 - 0.022]:
-		b._trim(Vector3(x, 0.0, NORTH), Vector3(x + 0.022, 1.92, deep), &"lobby_varnish")
-	b._trim(Vector3(x0 - 0.02, 1.92, NORTH), Vector3(x1 + 0.02, 1.95, deep + 0.02), &"lobby_varnish")
-	b._trim(Vector3(x0, 0.0, NORTH), Vector3(x1, 0.08, deep - 0.02), &"lobby_varnish")
-	for i in 5:
-		var y := 0.08 + i * 0.37
-		b._trim(Vector3(x0, y, NORTH), Vector3(x0 + 0.46, y + 0.02, deep - 0.01), &"wood")
-		if i != 3:
-			b._trim(Vector3(x0 + 0.46, y, NORTH), Vector3(x1, y + 0.02, deep - 0.01), &"wood")
-	b._trim_at(Transform3D(Basis(Vector3.BACK, -0.42), Vector3(x0 + 0.68, 1.08, NORTH + 0.16)), Vector3(0.46, 0.02, 0.28), &"wood")
-	for shelf in 5:
-		for bay in 2:
-			var from := x0 + 0.04 + bay * 0.45
-			var y := 0.1 + shelf * 0.37
-			var x := from
-			while x < from + rng.randf_range(0.0, 0.36):
-				# Files, leaning on each other where some were taken out.
-				var w := rng.randf_range(0.025, 0.06)
-				var tall := rng.randf_range(0.22, 0.31)
-				b._trim_at(Transform3D(Basis(Vector3.BACK, rng.randf_range(-0.02, 0.09)), Vector3(x + w * 0.5, y + tall * 0.5, NORTH + 0.17)), Vector3(w, tall, 0.22), [&"lobby_dark", &"cloth", &"lobby_cork", &"cloth"][rng.randi() % 4])
-				x += w + 0.004
+	var mid := Vector3(8.39, 0.0, NORTH)
+	_solid(b, mid + Vector3(-0.45, 0.0, 0.0), mid + Vector3(0.45, 1.95, 0.33))
+	_fixed(b, "cupboard", Transform3D(Basis.IDENTITY, mid), 21.0)
+	# Files where somebody left off reading them. Each run is one thing to lift.
+	for run: Array in [["files_b", -0.42, 3, 0.0], ["files_a", 0.03, 2, 1.0], ["files_c", -0.4, 2, 2.0], ["files_a", -0.42, 1, 3.0], ["files_c", 0.05, 1, 4.0]]:
+		var mi := _model(run[0]).get_aabb()
+		_lifted(b, run[0], mid + Vector3(float(run[1]) + mi.size.x * 0.5, 0.109 + int(run[2]) * 0.37, 0.18), 0.0, &"cloth", 3.0, true, "Files", 31.0 + float(run[3]) * 7.0)
 	# Fives, scratched in rows with a key. They get shorter, then they stop.
+	var wall := EAST - 0.003
 	for row in 7:
-		var x := 6.55 + rng.randf_range(-0.05, 0.07)
-		for group in ([8, 7, 8, 8, 6, 5, 2][row] as int):
+		var z := 9.3 + rng.randf_range(-0.06, 0.04)
+		for group in ([7, 6, 7, 7, 5, 4, 2][row] as int):
 			var tall := lerpf(0.075, 0.05, row / 7.0)
 			for k in (5 if row < 6 or group == 0 else 3):
-				var from := Vector3(x + k * 0.019, 1.78 - row * 0.105 - rng.randf_range(0.0, 0.008), NORTH + 0.003)
-				var to := from + Vector3(rng.randf_range(-0.004, 0.004), tall * rng.randf_range(0.9, 1.1), 0)
+				var from := Vector3(wall, 1.72 - row * 0.105 - rng.randf_range(0.0, 0.008), z - k * 0.019)
+				var to := from + Vector3(0, tall * rng.randf_range(0.9, 1.1), rng.randf_range(-0.004, 0.004))
 				if k == 4:
-					from = Vector3(x - 0.012, 1.785 - row * 0.105, NORTH + 0.003)
-					to = from + Vector3(0.088, tall * 0.85, 0)
-				var fat := Vector3(0.0022, -0.0018, 0)
-				st.face(&"lobby_scratch", [from - fat, to - fat, to + fat, from + fat])
-			x += rng.randf_range(0.115, 0.145)
+					from = Vector3(wall, 1.725 - row * 0.105, z + 0.012)
+					to = from + Vector3(0, tall * 0.85, -0.088)
+				var fat := Vector3(0, 0.0018, 0.0022)
+				st.face(&"lobby_scratch", [from + fat, to + fat, to - fat, from - fat])
+			z -= rng.randf_range(0.115, 0.145)
 
 
 # ---------------------------------------------------------------- the waiting room
 
 ## A stacking chair: bent steel tube, two pieces of moulded plywood.
-static func _chair_mesh() -> ArrayMesh:
-	if _chair == null:
-		var st := Stock.new(RandomNumberGenerator.new())
-		for s: float in [-1.0, 1.0]:
-			var side := _path([Vector3(0.205 * s, 0.0, 0.23), Vector3(0.19 * s, 0.22, 0.2), Vector3(0.18 * s, 0.4, 0.17), Vector3(0.178 * s, 0.43, 0.12), Vector3(0.178 * s, 0.425, -0.1)], 0.09)
-			st.tube(&"lobby_steel", side, _taper(side.size(), 0.0115, 0.0115), 6)
-			var back := _path([Vector3(0.205 * s, 0.0, -0.25), Vector3(0.19 * s, 0.25, -0.19), Vector3(0.18 * s, 0.44, -0.17), Vector3(0.178 * s, 0.62, -0.19), Vector3(0.176 * s, 0.82, -0.25)], 0.11)
-			st.tube(&"lobby_steel", back, _taper(back.size(), 0.0115, 0.0115), 6)
-		for bar: Array in [[0.2, 0.2], [0.24, -0.192], [0.425, -0.1], [0.42, 0.13]]:
-			st.tube(&"lobby_steel", PackedVector3Array([Vector3(-0.19, bar[0], bar[1]), Vector3(0.19, bar[0], bar[1])]), _taper(2, 0.008, 0.008), 5)
-		# The seat dips and rolls over at the front; the back rest is a shallow curve.
-		st.plate(&"lobby_ply", 5, 6, func(s: float, t: float) -> Vector3:
-			var u := s * 2.0 - 1.0
-			var v := t * 2.0 - 1.0
-			var wide := 0.205 * (1.0 - 0.1 * pow(absf(v), 6.0))
-			return Vector3(u * wide, 0.452 - 0.012 * (1.0 - u * u) - 0.03 * pow(maxf(v - 0.45, 0.0) / 0.55, 2.0) + 0.012 * maxf(-v, 0.0), v * 0.205 * (1.0 - 0.07 * pow(absf(u), 6.0)) + 0.01), 0.011)
-		st.plate(&"lobby_ply", 5, 3, func(s: float, t: float) -> Vector3:
-			var u := s * 2.0 - 1.0
-			var y := lerpf(0.84, 0.64, t)
-			var tall := 1.0 - 0.09 * pow(absf(u), 5.0)
-			return Vector3(u * 0.21, 0.74 + (y - 0.74) * tall, -0.182 - (y - 0.64) * 0.3 - 0.028 * (1.0 - u * u) + 0.012), 0.01)
-		_chair = st.mesh()
-	return _chair
-
-
-static func _seat(b: Building, pos: Vector3, yaw: float, lying: bool = false) -> Loose:
-	var vis := Node3D.new()
-	var mi := MeshInstance3D.new()
-	mi.mesh = _chair_mesh()
-	vis.add_child(mi)
-	var l := b._add_loose(vis, Vector3(0.43, 0.84, 0.5), pos, yaw, &"wood", 4.0, false, false, lying)
-	l.display_name = "Chair"
-	return l
+static func _seat(b: Building, pos: Vector3, yaw: float, which: int = 0, lying: bool = false, damp: float = 0.0) -> Loose:
+	return _lifted(b, ["chair_a", "chair_b", "chair_c"][which % 3], pos, yaw, &"wood", 4.2, false, "Chair", 3.0 + b.loose.size() * 5.3, lying, damp)
 
 
 static func _waiting(b: Building, st: Stock, rng: RandomNumberGenerator) -> void:
 	for i in 5:
-		_seat(b, Vector3(0.47 + rng.randf_range(0.0, 0.03), 0.0, 8.8 + i * 0.56), PI * 0.5 + rng.randf_range(-0.06, 0.06))
-	_seat(b, Vector3(1.2, 0.0, 10.35), 0.7, true)
+		_seat(b, Vector3(0.47 + rng.randf_range(0.0, 0.03), 0.0, 8.8 + i * 0.56), PI * 0.5 + rng.randf_range(-0.06, 0.06), [0, 2, 0, 1, 0][i])
+	_seat(b, Vector3(1.2, 0.0, 10.35), 0.7, 1, true, 0.4)
 	# The rail that kept their backs off the paint.
 	b._trim(Vector3(WEST, 0.7, 8.3), Vector3(WEST + 0.022, 0.84, 11.6), &"lobby_ply")
 
 	# The notice board: where people put up the faces of whoever had not come.
 	var board := Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.02), Vector3(WEST, 1.66, 9.0))
-	b._trim_at(board * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012)), Vector3(1.2, 0.86, 0.02), &"lobby_cork")
-	for e: Array in [[Vector3(0, 0.44, 0.018), Vector3(1.26, 0.04, 0.036)], [Vector3(0, -0.44, 0.018), Vector3(1.26, 0.04, 0.036)], [Vector3(0.61, 0, 0.018), Vector3(0.04, 0.86, 0.036)], [Vector3(-0.61, 0, 0.018), Vector3(0.04, 0.86, 0.036)]]:
-		b._trim_at(board * Transform3D(Basis.IDENTITY, e[0]), e[1], &"lobby_varnish")
+	_fixed(b, "board", board, 41.0, 0.5)
 	var upright := Basis(Vector3.RIGHT, PI * 0.5)
 	for card: Array in [
 			[-0.45, 0.2, 0.17, 0.23, 3, 0.06], [-0.22, 0.24, 0.14, 0.18, 4, -0.08], [-0.02, 0.16, 0.21, 0.29, 0, 0.03], [0.22, 0.25, 0.15, 0.2, 3, 0.1], [0.44, 0.15, 0.22, 0.3, 1, -0.05],
@@ -870,32 +815,55 @@ static func _waiting(b: Building, st: Stock, rng: RandomNumberGenerator) -> void
 
 	# The front door lets the leaves in; the draught takes them to this wall.
 	b._drift(Rect2(0.12, 8.3, 0.85, 3.5), 560, 0.13, Vector3.LEFT)
-	b._drift(Rect2(0.15, 8.14, 2.0, 0.4), 90, 0.06, Vector3.FORWARD)
+	b._drift(Rect2(0.15, 8.14, 3.0, 0.4), 130, 0.06, Vector3.FORWARD)
 	b._drift(Rect2(0.2, 13.35, 3.4, 0.5), 150, 0.08, Vector3.BACK)
 	b._drift(Rect2(5.3, 13.4, 1.6, 0.46), 80, 0.07, Vector3.BACK)
 
 
+## The second way through to the corridor. They shut it from this side and
+## nailed two boards across, and nobody has had a reason to take them off.
+static func _dead_door(b: Building, rng: RandomNumberGenerator) -> void:
+	const X0 := 6.6
+	const X1 := 7.7
+	const H := 2.1
+	var tones := [0.35, 0.6, 0.2, 0.8, 0.5]
+	var leaf := MeshInstance3D.new()
+	leaf.name = "DeadDoor"
+	leaf.mesh = DoorLeaf._leaf(Vector3(X1 - X0, H, 0.04), tones)
+	leaf.material_override = DoorLeaf.paint(&"door")
+	leaf.set_instance_shader_parameter(&"seed", 17.0)
+	leaf.position = Vector3(X0, 0.0, NORTH - 0.008)
+	b._put(leaf)
+	# TODO: the corridor's own casings (DOORS) when their model is in.
+	for part: Array in [[-0.008, 0.125, 0.034], [-0.012, 0.02, 0.046], [0.1, 0.132, 0.05]]:
+		var out := NORTH + float(part[2])
+		b._trim(Vector3(X0 - part[1], 0.0, NORTH), Vector3(X0 - part[0], H + part[1], out), &"casing")
+		b._trim(Vector3(X1 + part[0], 0.0, NORTH), Vector3(X1 + part[1], H + part[1], out), &"casing")
+		b._trim(Vector3(X0 - part[0], H + part[0], NORTH), Vector3(X1 + part[0], H + part[1], out), &"casing")
+	b._trim(Vector3(X0 - 0.17, H + 0.132, NORTH), Vector3(X1 + 0.17, H + 0.158, NORTH + 0.062), &"casing")
+	for plank: Array in [[0.98, 0.05, 0.15], [1.62, -0.07, 0.135]]:
+		var tip := Basis(Vector3.BACK, plank[1])
+		var mid := Vector3((X0 + X1) * 0.5 + rng.randf_range(-0.03, 0.03), plank[0], NORTH + 0.062)
+		b._trim_at(Transform3D(tip, mid), Vector3(1.42, plank[2], 0.024), &"wood")
+		for x: float in [-0.65, -0.61, 0.6, 0.655]:
+			b._trim_at(Transform3D(tip, mid + tip * Vector3(x, rng.randf_range(-0.045, 0.045), 0.013)), Vector3(0.008, 0.008, 0.006), &"lobby_rust")
+
+
 ## The parts of a building nobody looks at until they stop working.
 static func _fittings(b: Building, st: Stock) -> void:
-	b._skirting(Vector3(0.1, 0, NORTH), Vector3(2.36, 0, NORTH), Vector3.BACK)
-	b._skirting(Vector3(4.64, 0, NORTH), Vector3(7.86, 0, NORTH), Vector3.BACK)
+	b._skirting(Vector3(0.1, 0, NORTH), Vector3(3.33, 0, NORTH), Vector3.BACK)
+	b._skirting(Vector3(4.77, 0, NORTH), Vector3(6.43, 0, NORTH), Vector3.BACK)
 	b._skirting(Vector3(WEST, 0, 8.1), Vector3(WEST, 0, 13.9), Vector3.RIGHT)
 	b._skirting(Vector3(EAST, 0, 10.18), Vector3(EAST, 0, 13.9), Vector3.LEFT)
 	b._skirting(Vector3(0.1, 0, 13.9), Vector3(3.8, 0, 13.9), Vector3.FORWARD)
 	b._skirting(Vector3(5.2, 0, 13.9), Vector3(8.9, 0, 13.9), Vector3.FORWARD)
 	# Radiators under the windows, on the pipes that fed them.
 	for x: float in [1.95, 7.75]:
-		for i in 14:
-			var at := x - 0.52 + i * 0.08
-			b._trim(Vector3(at - 0.03, 0.14, 13.76), Vector3(at + 0.03, 0.74, 13.86), &"lobby_steel")
-			b._trim(Vector3(at - 0.018, 0.17, 13.735), Vector3(at + 0.018, 0.71, 13.76), &"lobby_steel")
-		for y: float in [0.19, 0.69]:
-			st.tube(&"lobby_steel", PackedVector3Array([Vector3(x - 0.75, y, 13.81), Vector3(x + 0.6, y, 13.81)]), _taper(2, 0.017, 0.017), 6)
-		st.tube(&"lobby_steel", PackedVector3Array([Vector3(x - 0.72, 0.0, 13.81), Vector3(x - 0.72, 0.7, 13.81)]), _taper(2, 0.014, 0.014), 6)
+		_fixed(b, "radiator", Transform3D(Basis(Vector3.UP, PI), Vector3(x, 0.0, 13.9)), x * 3.0, 0.9)
 	# A switch by the corridor door, and the conduit it hangs on.
-	st.tube(&"lobby_steel", PackedVector3Array([Vector3(4.86, 1.38, 8.112), Vector3(4.86, 2.98, 8.112)]), _taper(2, 0.01, 0.01), 5)
-	b._trim(Vector3(4.815, 1.27, NORTH), Vector3(4.905, 1.4, NORTH + 0.03), &"lobby_steel")
-	b._trim(Vector3(4.85, 1.32, NORTH + 0.03), Vector3(4.87, 1.355, NORTH + 0.042), &"lobby_dark")
+	st.tube(&"lobby_steel", PackedVector3Array([Vector3(4.95, 1.38, 8.112), Vector3(4.95, 2.98, 8.112)]), _taper(2, 0.01, 0.01), 5)
+	b._trim(Vector3(4.905, 1.27, NORTH), Vector3(4.995, 1.4, NORTH + 0.03), &"lobby_steel")
+	b._trim(Vector3(4.94, 1.32, NORTH + 0.03), Vector3(4.96, 1.355, NORTH + 0.042), &"lobby_dark")
 	# A mat inside the front door.
 	b._trim(Vector3(3.98, 0.0, 13.25), Vector3(5.0, 0.012, 13.82), &"lobby_cork")
 
@@ -909,7 +877,7 @@ static func _candle(st: Stock, rng: RandomNumberGenerator, at: Vector3) -> void:
 ## They took turns: one at the window, looking out between the boards; one
 ## asleep behind the desk, where the door cannot see.
 static func _who_stayed(b: Building, st: Stock, rng: RandomNumberGenerator) -> void:
-	var watch := _seat(b, Vector3(1.72, 0.0, 13.18), 0.15)
+	var watch := _seat(b, Vector3(1.72, 0.0, 13.18), 0.15, 2)
 	var blanket := Stock.new(rng)
 	blanket.plate(&"cloth", 4, 7, func(s: float, t: float) -> Vector3:
 		# Thrown over the back of the chair, one side longer than the other.

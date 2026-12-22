@@ -24,6 +24,7 @@ var rng := RandomNumberGenerator.new()
 var look_sensitivity := 1.0
 var hold_still_enabled := true
 var haptics_enabled := true
+var camera_motion := true
 var render_scale := 1.0
 var brightness := 1.0
 
@@ -44,13 +45,19 @@ var _clock := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	rng.randomize()
-	render_scale = 0.8 if is_mobile() else 1.0
+	render_scale = phone_scale(DisplayServer.screen_get_size()) if is_mobile() else 1.0
 	var args := OS.get_cmdline_user_args()
 	touch_ui = is_mobile() or args.has("--touch")
 	show_debug = args.has("--debug-hud")
 	if touch_ui and not is_mobile():
 		Input.emulate_touch_from_mouse = true
 	load_settings()
+
+
+## A phone's screen has far more pixels than its chip can light: the 3D picture is
+## 720 lines whatever the screen, and the interface over it stays sharp.
+static func phone_scale(screen: Vector2i) -> float:
+	return clampf(720.0 / maxf(mini(screen.x, screen.y), 1.0), 0.5, 1.0)
 
 
 func is_mobile() -> bool:
@@ -109,6 +116,7 @@ func load_settings() -> void:
 	look_sensitivity = cfg.get_value("controls", "look_sensitivity", look_sensitivity)
 	hold_still_enabled = cfg.get_value("controls", "hold_still", hold_still_enabled)
 	haptics_enabled = cfg.get_value("controls", "haptics", haptics_enabled)
+	camera_motion = cfg.get_value("controls", "camera_motion", camera_motion)
 	render_scale = cfg.get_value("video", "render_scale", render_scale)
 	brightness = cfg.get_value("video", "brightness", brightness)
 
@@ -118,6 +126,7 @@ func save_settings() -> void:
 	cfg.set_value("controls", "look_sensitivity", look_sensitivity)
 	cfg.set_value("controls", "hold_still", hold_still_enabled)
 	cfg.set_value("controls", "haptics", haptics_enabled)
+	cfg.set_value("controls", "camera_motion", camera_motion)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "brightness", brightness)
 	cfg.save(SETTINGS_PATH)

@@ -1,73 +1,87 @@
-"""Draw birch bark that repeats without a seam: colour and normal map.
-
-Paper-white skin in bands, dark breathing pores that run round the trunk, a few
-strips where it has peeled back to orange. Plain maths, Blender's own numpy.
+"""Paint tiling birch bark: papery white, dashed with lenticels, split black where the trunk outgrew it.
 
     blender -b --factory-startup -P tools/models/birch_bark.py
+
+Worked out from noise, no photo behind it. U runs round the trunk, V along it.
+Writes birch_diff.jpg and birch_nor_gl.jpg to assets/textures/street.
 """
 import os
 
 import bpy
 import numpy as np
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DIR = os.path.join(ROOT, "assets", "textures", "street")
 N = 512
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures", "birch_bark")
-rng = np.random.default_rng(23)
-FY = np.fft.fftfreq(N)[:, None]
-FX = np.fft.fftfreq(N)[None, :]
+rng = np.random.default_rng(12)
+yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
 
 
-def noise(sx, sy):
-    """Seamless noise, -1..1, smooth over sx by sy pixels."""
-    out = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((N, N))) * np.exp(-((FX * sx) ** 2 + (FY * sy) ** 2) * 3)))
-    return out / np.abs(out).max()
+def smooth(lo, hi, x):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def pore(img, cx, cy, rx, ry, depth):
-    """A lens-shaped slit, wrapped round the edges of the picture."""
-    xs = np.arange(int(cx - rx) - 1, int(cx + rx) + 2)
-    ys = np.arange(int(cy - ry) - 2, int(cy + ry) + 3)
-    u = (xs - cx) / rx
-    v = (ys - cy) / ry
-    m = np.clip((1 - np.hypot(u[None, :] ** 2 * np.sign(u[None, :]), v[:, None])) * 1.8, 0, 1) * depth
-    at = np.ix_(ys % N, xs % N)
-    img[at] = np.maximum(img[at], m)
+def noise(across, along, octaves=4):
+    """Tiling value noise with that many cells across and along the tile."""
+    out, amp, total = np.zeros((N, N), np.float32), 1.0, 0.0
+    for _ in range(octaves):
+        g = rng.random((along, across)).astype(np.float32)
+        fy, fx = yy / N * along, xx / N * across
+        iy, ix = fy.astype(int), fx.astype(int)
+        ty, tx = smooth(0, 1, fy - iy), smooth(0, 1, fx - ix)
+        a, b = g[iy % along, ix % across], g[iy % along, (ix + 1) % across]
+        c, d = g[(iy + 1) % along, ix % across], g[(iy + 1) % along, (ix + 1) % across]
+        out += amp * ((a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty)
+        total += amp
+        amp *= 0.55
+        across, along = min(across * 2, N), min(along * 2, N)
+    return out / total
 
 
-def save(name, rgb):
-    img = bpy.data.images.new(name, N, N, alpha=False)
-    img.pixels.foreach_set(np.dstack([np.clip(rgb, 0, 1)[::-1], np.ones((N, N))]).astype(np.float32).ravel())
+def wrapped(cx, cy):
+    dx, dy = np.abs(xx - cx), np.abs(yy - cy)
+    return np.minimum(dx, N - dx), np.minimum(dy, N - dy)
+
+
+wobble = (noise(6, 6) - 0.5) * 14
+dash = np.zeros((N, N), np.float32)
+for _ in range(210):
+    dx, dy = wrapped(rng.random() * N, rng.random() * N)
+    w, h = rng.uniform(5, 42) * (1.5 if rng.random() < 0.15 else 1.0), rng.uniform(0.9, 2.4)
+    dash = np.maximum(dash, 1 - smooth(0.7, 1.1, np.hypot(dx / w, (dy + wobble * 0.12) / h)))
+split = np.zeros((N, N), np.float32)
+ragged = noise(16, 24, 4)
+for _ in range(9):
+    # Black diamonds, wider than tall, rough at the rim.
+    dx, dy = wrapped(rng.random() * N, rng.random() * N)
+    w, h = rng.uniform(30, 90), rng.uniform(10, 34)
+    split = np.maximum(split, 1 - smooth(0.75, 0.95, dx / w + dy / h + (ragged - 0.5) * 0.9))
+curl = smooth(0.6, 0.66, noise(3, 14, 4))           # where a sheet of bark has peeled
+band = noise(2, 40, 3)
+col = np.array([0.74, 0.72, 0.65]) * (0.78 + 0.34 * noise(5, 9, 5))[..., None]
+col = col * (1 - 0.35 * curl[..., None]) + np.array([0.62, 0.45, 0.31]) * 0.35 * curl[..., None]
+col *= (0.86 + 0.24 * band)[..., None]
+col = col * (1 - 0.8 * dash[..., None]) + np.array([0.13, 0.11, 0.095]) * 0.8 * dash[..., None]
+black = np.array([0.075, 0.068, 0.06]) * (0.6 + 1.1 * noise(30, 20, 3))[..., None]
+col = col * (1 - split[..., None]) + black * split[..., None]
+height = -0.55 * dash - 1.6 * split * (0.6 + 0.8 * ragged) + 0.45 * curl + 0.35 * band
+gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 1.5
+gy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 1.5
+nor = np.stack([-gx, gy, np.ones_like(gx)], axis=-1)
+nor /= np.linalg.norm(nor, axis=-1, keepdims=True)
+
+
+def save(a, name):
+    img = bpy.data.images.new(name, N, N)
+    full = np.ones((N, N, 4), np.float32)
+    full[..., :3] = np.clip(a, 0, 1)
+    img.pixels.foreach_set(full[::-1].ravel())
     bpy.context.scene.render.image_settings.quality = 90
-    img.filepath_raw = os.path.abspath(os.path.join(OUT, name + ".jpg"))
+    img.filepath_raw = os.path.join(DIR, name)
     img.file_format = "JPEG"
     img.save()
 
 
-def main():
-    dark = np.zeros((N, N))
-    for _ in range(420):
-        pore(dark, rng.uniform(0, N), rng.uniform(0, N), rng.lognormal(1.9, 0.7), rng.uniform(0.7, 1.7), rng.uniform(0.35, 0.9))
-    for _ in range(20):                       # the long ones
-        pore(dark, rng.uniform(0, N), rng.uniform(0, N), rng.uniform(30, 95), rng.uniform(1.6, 4.5), rng.uniform(0.7, 1.0))
-    for _ in range(4):                        # scars where branches were
-        pore(dark, rng.uniform(0, N), rng.uniform(0, N), rng.uniform(20, 36), rng.uniform(9, 16), 1.0)
-    dark *= np.clip(0.85 + 0.6 * noise(3, 3), 0.3, 1)
-    peel = np.clip((noise(70, 9) - 0.34) * 9, 0, 1)
-    lips = np.clip(np.roll(peel, 3, 0) - peel, 0, 1)
-    band = noise(160, 14) * 0.6 + noise(24, 3) * 0.4
-    skin = np.array((0.80, 0.77, 0.69)) * (1 + 0.2 * band + 0.05 * noise(2, 2))[..., None]
-    skin *= 1 - 0.3 * np.clip(noise(60, 60), 0, 1)[..., None] * np.array((0.5, 0.35, 0.8))      # green-grey where it stays damp
-    under = np.array((0.52, 0.39, 0.27)) * (1 + 0.25 * noise(40, 2))[..., None]
-    col = skin * (1 - peel[..., None]) + under * peel[..., None]
-    col *= 1 - 0.45 * lips[..., None]
-    col = col * (1 - dark[..., None]) + np.array((0.13, 0.105, 0.085)) * dark[..., None]
-    save("birch_bark_diff", col)
-    high = 1.2 * band - 2.6 * dark - 2.2 * peel + 0.35 * noise(2, 2)
-    dx = (np.roll(high, -1, 1) - np.roll(high, 1, 1)) * 0.5
-    dy = (np.roll(high, -1, 0) - np.roll(high, 1, 0)) * 0.5
-    n = np.dstack([-dx * 0.9, dy * 0.9, np.ones((N, N))])
-    save("birch_bark_nor_gl", n / np.linalg.norm(n, axis=2, keepdims=True) * 0.5 + 0.5)
-    print("wrote birch_bark")
-
-
-main()
+save(col, "birch_diff.jpg")
+save(nor * 0.5 + 0.5, "birch_nor_gl.jpg")

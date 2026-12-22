@@ -14,6 +14,7 @@ config/name="Afterward"
 config/description="An overgrown world, one building at a time. First playable: Building #1."
 config/version="0.1.0"
 run/main_scene="res://scenes/main.tscn"
+run/max_fps.mobile=30
 config/features=PackedStringArray("4.6", "Mobile")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
@@ -56,6 +57,12 @@ renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/use_debanding=true
+lights_and_shadows/positional_shadow/atlas_size=2048
+lights_and_shadows/positional_shadow/atlas_size.mobile=2048
+lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=1
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality.mobile=2
 mesh_lod/lod_change/threshold_pixels=3.0
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 
@@ -78,6 +85,10 @@ air_cells={
 "value": Vector3(1, 1, 1)
 }
 shell_light={
+"type": "sampler2D",
+"value": ""
+}
+shell_age={
 "type": "sampler2D",
 "value": ""
 }

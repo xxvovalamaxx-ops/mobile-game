@@ -11,6 +11,7 @@ enum State { DORMANT, WANDER, LISTEN, INVESTIGATE, HUNT, SEARCH, STUNNED, CATCHI
 
 const MASK := 1 | (1 << 6)
 const BASE_THRESHOLD := 8.0
+const WIND_COVER := 7.0            # what a gust at its height adds to what it cannot hear
 const SPEED_WANDER := 0.85
 const SPEED_INVESTIGATE := 1.7
 const SPEED_HUNT := 3.3
@@ -127,8 +128,9 @@ func threshold() -> float:
 			t *= 0.75
 	if enraged > 0.0:
 		t *= 0.8
-	# Every time it has thrown you out it is a little more alert.
-	t *= 1.0 - 0.08 * minf(float(Game.catches), 3.0)
+	# Wind in the building covers you: walk when it blows.
+	if Game.building != null:
+		t += WIND_COVER * Game.building.gust
 	return t
 
 
@@ -245,6 +247,13 @@ func _begin_search(center: Vector3) -> void:
 	_search_pause = 1.2
 	_path = PackedVector3Array()
 	_path_i = 0
+
+
+## It loses the thread and turns away (the director calls this, see there).
+func give_up() -> void:
+	_recent.clear()
+	_set_state(State.WANDER)
+	_idle_time = 1.2
 
 
 func _stun(pos: Vector3) -> void:
@@ -455,9 +464,21 @@ func _blocking_door(dir: Vector3) -> Draggable:
 		if absf(to.y - 1.0) > 1.6:
 			continue
 		to.y = 0.0
-		if to.length() < 1.3 and to.normalized().dot(dir) > 0.35:
+		if to.length() < 1.3 and to.normalized().dot(dir) > 0.35 and _path_goes_through(d.portal.pos):
 			return d
 	return null
+
+
+## Only doors on its way: walking past a locked one must not open it.
+func _path_goes_through(at: Vector3) -> bool:
+	var from := global_position
+	for i in range(_path_i, mini(_path_i + 4, _path.size())):
+		var to := _path[i]
+		var near := Geometry3D.get_closest_point_to_segment(Vector3(at.x, from.y, at.z), from, Vector3(to.x, from.y, to.z))
+		if Vector2(near.x - at.x, near.z - at.z).length() < 0.45:
+			return true
+		from = Vector3(to.x, from.y, to.z)
+	return false
 
 
 ## It opens doors itself: a rattle at the handle, then a slow creak.
