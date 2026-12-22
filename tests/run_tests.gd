@@ -788,12 +788,18 @@ func _hunter_body() -> void:
 	var body := hunter._body
 	hunter.set_physics_process(false)
 	var was := hunter.global_position
-	check(body.skeleton.get_bone_count() <= 45, "the hunter's skeleton fits a phone", "%d bones" % body.skeleton.get_bone_count())
+	check(body.skeleton.get_bone_count() <= 70, "the hunter's skeleton fits a phone", "%d bones" % body.skeleton.get_bone_count())
 	var tris := 0
-	for i in body.mesh.mesh.get_surface_count():
-		tris += (body.mesh.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-	check(tris < 19000, "and so does its mesh", "%d triangles" % tris)
-	hunter.global_position = Vector3(9.5, 0.02, 7.2)
+	var by_size := {"near": 0, "mid": 0, "far": 0}
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		for size: String in by_size:
+			if String(node.name).ends_with(size):
+				for i in (node as MeshInstance3D).mesh.get_surface_count():
+					by_size[size] += ((node as MeshInstance3D).mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	tris = by_size["near"]
+	check(tris > 15000 and tris < 36000, "close up it has 36k triangles at most", "%d" % tris)
+	check(by_size["mid"] < 9000 and by_size["far"] < 3000, "and far fewer at a distance", str(by_size))
+	hunter.global_position = Vector3(9.5, 0.02, 7.1)
 	hunter.rotation.y = PI * 0.5
 	for pace: Array in [[Hunter.State.WANDER, Hunter.SPEED_WANDER, "wandering"], [Hunter.State.HUNT, Hunter.SPEED_HUNT, "hunting"]]:
 		hunter.state = pace[0]
@@ -805,10 +811,10 @@ func _hunter_body() -> void:
 		for i in 240:
 			hunter._gait += float(pace[1]) / 60.0 / HunterBody.STEP * PI
 			body.animate(hunter, 1.0 / 60.0)
-			tallest = maxf(tallest, body.joint("head").y + 0.24)
+			tallest = maxf(tallest, body.joint("head").y + 0.27)
 			for f in 2:
 				var at := body.joint(["toe_L", "toe_R"][f])
-				if i > 90 and at.y < 0.022 and feet[f].y < 0.022:
+				if i > 90 and at.y < 0.024 and feet[f].y < 0.024:
 					planted += 1
 					skate = maxf(skate, absf((at.z - feet[f].z) * 60.0 - float(pace[1])))
 				feet[f] = at

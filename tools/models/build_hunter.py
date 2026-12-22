@@ -1,212 +1,34 @@
 #!/usr/bin/env python3
-"""Sculpt, rig, bake and export the hunter in Blender.
+"""The hunter's body: sculpt, rig, bake and export, all by numbers, in Blender.
 
-It was the small child of a family that fled this building. It was left behind
-and grew up alone in the dark: 2.3 m of it, on a child's rib cage, with a child's
-quiet lower face, no eyes, and what is left of its cardigan grown into its arms.
-
-    blender -b --factory-startup -P tools/models/build_hunter.py -- BASE.blend WORK_DIR [sculpt|bake|export|all]
+    blender -b --factory-startup -P tools/models/build_hunter.py -- BASE.blend WORK_DIR shape|low|bake|look|export
 
 BASE.blend is the CC0 "Human Base Meshes" bundle from blender.org (demo files);
-only GEO-body_male_realistic is used. Everything else is done here, by numbers:
-the body is starved bone by bone, the eyes are grown over, bones, tendons and
-veins are drawn on the dense mesh as strokes, then the whole sculpt is grown to
-its final skeleton, ivy walks over it, and all of it is baked down to a skinned
-mesh for a phone.
+only GEO-body_male_realistic is used. A grown man, starved to rope and 1.85 m
+tall: the base body is thinned bone by bone, his jaw is opened and his nose and
+eyes are gone; ribs, tendons, wounds and the cords that grow through him are
+strokes on a dense mesh. The growth on his head is hunter_head.py.
 
-Blender space while building: it faces -Y, Z is up, its left is +X.
+shape  sculpts the dense mesh (kept in WORK_DIR) and shows it beside nothing but itself
+low    cuts the phone mesh, sews the jeans, plants shelves and tendrils (needs growth.pkl)
+bake   paints the dense mesh and bakes the 2048 maps
+look   renders the phone mesh in its maps, head and all
+export writes the skinned near, middle and far versions
+
+Blender space while building: he faces -Y, Z is up, his left is +X.
 """
-import math
 import os
-import random
 import sys
 
-import bpy
-import bmesh
-import numpy as np
-from mathutils import Matrix, Vector
-from mathutils.bvhtree import BVHTree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hunter_kit import *      # noqa: E402,F403
+from hunter_kit import _node  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 BASE, WORK = ARGS[0], ARGS[1]
-STAGE = ARGS[2] if len(ARGS) > 2 else "all"
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, "assets", "models", "own", "hunter")
-RNG = np.random.default_rng(1047)
-random.seed(1047)
+STAGE = ARGS[2] if len(ARGS) > 2 else "shape"
 HIGH, MID = 3, 2
-HEAD = 1.10          # the head is a little too large for it
-
-
-def v3(*a):
-    return np.array(a, float)
-
-
-def unit(v):
-    return v / max(np.linalg.norm(v), 1e-9)
-
-
-def smooth(a, b, x):
-    t = np.clip((x - a) / (b - a), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
-
-# ------------------------------------------------------------------ meshes
-
-class Net:
-    """Points, quads and the sums over neighbours that sculpting needs."""
-
-    def __init__(self, me):
-        n = len(me.vertices)
-        self.P = np.empty(n * 3)
-        me.vertices.foreach_get("co", self.P)
-        self.P = self.P.reshape(-1, 3)
-        self.E = np.empty(len(me.edges) * 2, np.int64)
-        me.edges.foreach_get("vertices", self.E)
-        self.E = self.E.reshape(-1, 2)
-        me.calc_loop_triangles()
-        self.T = np.empty(len(me.loop_triangles) * 3, np.int64)
-        me.loop_triangles.foreach_get("vertices", self.T)
-        self.T = self.T.reshape(-1, 3)
-        self.deg = np.bincount(self.E.ravel(), minlength=n).astype(float)
-        # one fixed neighbour per point, so a frame can follow the surface
-        self.mate = np.zeros(n, np.int64)
-        self.mate[self.E[:, 1]] = self.E[:, 0]
-        self.mate[self.E[:, 0]] = self.E[:, 1]
-        self.normals()
-
-    def normals(self):
-        a, b, c = (self.P[self.T[:, i]] for i in range(3))
-        f = np.cross(b - a, c - a)
-        N = np.zeros_like(self.P)
-        for i in range(3):
-            for k in range(3):
-                N[:, k] += np.bincount(self.T[:, i], f[:, k], len(N))
-        self.N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
-        return self.N
-
-    def around(self, x):
-        out = np.empty_like(x)
-        cols = [x] if x.ndim == 1 else [x[:, k] for k in range(x.shape[1])]
-        res = []
-        for c in cols:
-            s = np.bincount(self.E[:, 0], c[self.E[:, 1]], len(c)) + np.bincount(self.E[:, 1], c[self.E[:, 0]], len(c))
-            res.append(s / np.maximum(self.deg, 1.0))
-        if x.ndim == 1:
-            return res[0]
-        for k, r in enumerate(res):
-            out[:, k] = r
-        return out
-
-    def relax(self, w, times):
-        """Smooth where w is 1."""
-        w = w[:, None] if np.ndim(w) == 1 else w
-        for _ in range(times):
-            self.P += (self.around(self.P) - self.P) * w
-
-    def frames(self):
-        t = self.P[self.mate] - self.P
-        t -= self.N * (t * self.N).sum(1, keepdims=True)
-        t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-12)
-        return t, np.cross(self.N, t), self.N
-
-
-def subdivided(cage, coords, level, attrs=None, kind="SUBSURF"):
-    """The cage at the given coordinates, subdivided, as a new mesh."""
-    me = cage.copy()
-    me.vertices.foreach_set("co", np.asarray(coords, np.float32).ravel())
-    for name, val in (attrs or {}).items():
-        a = me.attributes.new(name, "FLOAT", "POINT")
-        a.data.foreach_set("value", np.asarray(val, np.float32))
-    ob = bpy.data.objects.new("tmp", me)
-    bpy.context.collection.objects.link(ob)
-    m = ob.modifiers.new("s", "SUBSURF")
-    m.levels = m.render_levels = level
-    dg = bpy.context.evaluated_depsgraph_get()
-    dg.update()
-    res = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
-    bpy.data.objects.remove(ob)
-    return res
-
-
-def attr(me, name):
-    v = np.empty(len(me.vertices), np.float32)
-    me.attributes[name].data.foreach_get("value", v)
-    return v.astype(float)
-
-
-# ------------------------------------------------------------------ the base body
-
-def load_base():
-    for o in list(bpy.data.objects):
-        bpy.data.objects.remove(o)
-    with bpy.data.libraries.load(BASE) as (src, dst):
-        dst.objects = ["GEO-body_male_realistic"]
-    ob = dst.objects[0]
-    bpy.context.collection.objects.link(ob)
-    ob.location = (0, 0, 0)
-    return ob
-
-
-def rings_from(net, start, times):
-    """Graph distance from a set of points, up to `times`."""
-    d = np.full(len(net.P), times + 1.0)
-    d[start] = 0.0
-    for k in range(times):
-        a, b = net.E[:, 0], net.E[:, 1]
-        near = d <= k
-        hit = np.concatenate([b[near[a]], a[near[b]]])
-        d[hit] = np.minimum(d[hit], k + 1)
-    return d
-
-
-def membrane(net, inside):
-    """Stretch skin straight across a hole's worth of points."""
-    ix = np.where(inside)[0]
-    pos = {int(v): i for i, v in enumerate(ix)}
-    A = np.zeros((len(ix), len(ix)))
-    B = np.zeros((len(ix), 3))
-    for a, b in net.E:
-        for p, q in ((int(a), int(b)), (int(b), int(a))):
-            if p in pos:
-                A[pos[p], pos[p]] += 1.0
-                if q in pos:
-                    A[pos[p], pos[q]] -= 1.0
-                else:
-                    B[pos[p]] += net.P[q]
-    net.P[ix] = np.linalg.solve(A, B)
-
-
-def uv_islands(me):
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    lay = bm.loops.layers.uv[0]
-    bm.faces.ensure_lookup_table()
-    ids = np.full(len(bm.faces), -1)
-    n = 0
-    for f in bm.faces:
-        if ids[f.index] >= 0:
-            continue
-        ids[f.index] = n
-        stack = [f]
-        while stack:
-            for l in stack.pop().loops:
-                for o in l.edge.link_loops:
-                    if ids[o.face.index] >= 0:
-                        continue
-                    if (l[lay].uv - o.link_loop_next[lay].uv).length < 1e-4 and (l.link_loop_next[lay].uv - o[lay].uv).length < 1e-4:
-                        ids[o.face.index] = n
-                        stack.append(o.face)
-        n += 1
-    seams = []
-    for e in bm.edges:
-        if len(e.link_loops) != 2:
-            continue
-        l, o = e.link_loops
-        if (l[lay].uv - o.link_loop_next[lay].uv).length > 1e-4 or (l.link_loop_next[lay].uv - o[lay].uv).length > 1e-4:
-            seams.append(e.index)
-    bm.free()
-    return ids, seams
+SCALE = 1.10                 # the base body is 1.68 m
 
 
 # ------------------------------------------------------------------ skeleton
@@ -261,50 +83,22 @@ def source_joints(net, polys, sets):
 
 
 def target_joints(S):
-    """Where those joints end up: 1.93 m, legs and arms too long, a stoop."""
-    T = {
-        "leg": v3(0.080, 0.018, 1.055), "knee": v3(0.098, 0.002, 0.565), "ankle": v3(0.118, 0.055, 0.085),
-        "hips": v3(0, 0.024, 1.115), "spine1": v3(0, 0.03, 1.185), "spine2": v3(0, 0.045, 1.30), "chest": v3(0, 0.052, 1.405),
-        "neck": v3(0, 0.02, 1.60), "head": v3(0, -0.058, 1.712),
-        "clav": v3(0.02, -0.018, 1.565), "arm": v3(0.163, 0.022, 1.545),
-    }
-    T["head_end"] = T["head"] + (S["head_end"] - S["head"]) * 1.02
-    T["jaw"] = T["head"] + (S["jaw"] - S["head"]) * v3(1, 1.0, 1.02)
-    T["jaw_end"] = T["head"] + (S["jaw_end"] - S["head"]) * v3(1, 1.0, 1.06)
-    T["ear"] = T["head"] + (S["ear"] - S["head"]) * v3(0.95, 1, 1.02)
-    T["ear_end"] = T["ear"] + v3(0.06, 0.03, 0.085)
-    T["fore"] = T["arm"] + unit(S["fore"] - S["arm"]) * 0.36
-    T["hand"] = T["fore"] + unit(S["hand"] - S["fore"]) * 0.35
-    foot = lambda p: T["ankle"] + (p - S["ankle"]) * v3(1.0, 1.12, 1.0)
-    T["toe"], T["toe_end"] = foot(S["toe"]), foot(S["toe_end"])
-    T["ankle_src"] = S["ankle"]
+    """The same man at 1.85 m: arms a little too long, neck pushed forward."""
+    T = {k: p * SCALE for k, p in S.items()}
+    T["spine2"] = T["spine2"] + v3(0, 0.010, 0)
+    T["chest"] = T["chest"] + v3(0, 0.018, 0)
+    T["neck"] = T["neck"] + v3(0, 0.006, -0.004)
+    for k in ("head", "head_end", "jaw", "jaw_end", "ear", "ear_end"):
+        T[k] = T[k] + v3(0, -0.030, -0.006)
+    T["clav"] = T["clav"] + v3(0, 0.010, 0)
+    T["arm"] = T["arm"] + v3(-0.004, 0.012, 0)
+    T["fore"] = T["arm"] + (S["fore"] - S["arm"]) * SCALE * 1.07
+    T["hand"] = T["fore"] + (S["hand"] - S["fore"]) * SCALE * 1.07
     for f in FINGERS:
-        T[f + "0"] = T["hand"] + (S[f + "0"] - S["hand"]) * 1.2
-        grow = 1.58 if f != "thumb" else 1.3
-        for k in (1, 2, 3):
-            T[f + str(k)] = T[f + str(k - 1)] + (S[f + str(k)] - S[f + str(k - 1)]) * grow
+        for k in range(4):
+            a, b = f + str(k), (f + str(k - 1) if k else "hand")
+            T[a] = T[b] + (S[a] - S[b]) * SCALE * (1.04 if k == 0 else 1.12)
     return T
-
-
-def grown_joints(T):
-    """The body it ended with: about 2.3 m if it ever stood straight."""
-    G = {
-        "leg": v3(0.074, 0.018, 1.288), "knee": v3(0.088, -0.008, 0.722), "ankle": v3(0.102, 0.056, 0.085),
-        "hips": v3(0, 0.024, 1.345), "spine1": v3(0, 0.032, 1.410), "spine2": v3(0, 0.052, 1.520), "chest": v3(0, 0.064, 1.620),
-        "neck": v3(0, 0.030, 1.808), "head": v3(0, -0.085, 1.995),
-        "clav": v3(0.018, -0.008, 1.775), "arm": v3(0.130, 0.036, 1.748),
-    }
-    for k in ("head_end", "jaw", "jaw_end", "ear", "ear_end"):
-        G[k] = G["head"] + (T[k] - T["head"]) * HEAD
-    G["fore"] = G["arm"] + unit(T["fore"] - T["arm"]) * 0.44
-    G["hand"] = G["fore"] + unit(T["hand"] - T["fore"]) * 0.50
-    for k in ("toe", "toe_end"):
-        G[k] = G["ankle"] + (T[k] - T["ankle"]) * v3(1.0, 1.12, 1.0)
-    for f in FINGERS:
-        G[f + "0"] = G["hand"] + (T[f + "0"] - T["hand"]) * 1.10
-        for k in (1, 2, 3):
-            G[f + str(k)] = G[f + str(k - 1)] + (T[f + str(k)] - T[f + str(k - 1)]) * (1.28 if f != "thumb" else 1.15)
-    return G
 
 
 # name: (head joint, tail joint, parent). `.` bones exist on both sides.
@@ -326,10 +120,6 @@ def both(name):
     return [name + "L", name + "R"] if name.endswith(".") else [name]
 
 
-def flip(p, side):
-    return p * v3(-1, 1, 1) if side == "R" else p
-
-
 def bone_table(J):
     out = {}
     for name, h, t, par in BONES:
@@ -338,21 +128,6 @@ def bone_table(J):
             p = None if par is None else (par + s if par.endswith(".") else par)
             out[full] = (flip(J[h], s), flip(J[t], s), p)
     return out
-
-
-def make_armature(name, table, roll_ref=None):
-    arm = bpy.data.armatures.new(name)
-    ob = bpy.data.objects.new(name, arm)
-    bpy.context.collection.objects.link(ob)
-    bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.mode_set(mode="EDIT")
-    for b, (h, t, par) in table.items():
-        e = arm.edit_bones.new(b)
-        e.head, e.tail = Vector(h), Vector(t)
-        if par:
-            e.parent = arm.edit_bones[par]
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return ob
 
 
 def heat_weights(cage, coords, table):
@@ -382,15 +157,7 @@ def heat_weights(cage, coords, table):
     return W, names
 
 
-# ------------------------------------------------------------------ starving and stretching
-
-def rot_between(a, b):
-    a, b = unit(a), unit(b)
-    v = np.cross(a, b)
-    c = float(a @ b)
-    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
-    return np.eye(3) + K + K @ K / (1.0 + c)
-
+# ------------------------------------------------------------------ starving
 
 def thin(joint_a, mid, joint_b):
     """Radial scale along a bone: knobbly at the ends, wasted between."""
@@ -402,36 +169,27 @@ def thin(joint_a, mid, joint_b):
 
 
 THIN = {
-    "hips": (0.88, 0.80), "spine1": (0.80, 0.74), "spine2": (0.80, 0.78), "chest": (0.84, 0.86), "neck": (0.72, 0.74),
-    "head": (0.93, 0.98), "jaw": (0.93, 0.98), "clav.": 0.78, "arm.": thin(0.70, 0.52, 0.74), "fore.": thin(0.74, 0.56, 0.78),
-    "hand.": 0.84, "leg.": thin(0.74, 0.55, 0.70), "shin.": thin(0.74, 0.55, 0.80), "foot.": 0.90, "toe.": 0.92, "ear.": 1.0,
+    "hips": (0.98, 0.95), "spine1": (0.96, 0.92), "spine2": (0.97, 0.95), "chest": (1.00, 0.99), "neck": (1.02, 1.0),
+    "head": (0.98, 1.0), "jaw": (0.98, 1.0), "ear.": (0.98, 1.0), "clav.": 0.98, "arm.": thin(0.94, 0.88, 0.96), "fore.": thin(0.98, 0.96, 1.04),
+    "hand.": 1.06, "leg.": thin(0.93, 0.85, 0.96), "shin.": thin(0.98, 0.94, 1.02), "foot.": 1.04, "toe.": 1.0,
 }
 
 
-# From the starved man to the overgrown child: narrow chest, limbs drawn out.
-DRAWN = {
-    "hips": (0.88, 0.95), "spine1": (0.82, 0.92), "spine2": (0.78, 0.92), "chest": (0.75, 0.90), "neck": (0.90, 0.90),
-    "head": (HEAD, HEAD), "jaw": (HEAD, HEAD), "ear.": (HEAD, HEAD), "clav.": 0.90, "arm.": 0.92, "fore.": 0.92, "hand.": 0.95,
-    "leg.": 0.92, "shin.": 0.92, "foot.": 1.0, "toe.": 1.0,
-}
-
-
-def starve(P, W, names, S, T, thinness=None, up=1.02):
+def starve(P, W, names, S, T):
     out = np.zeros_like(P)
-    thinness = thinness or THIN
     for i, b in enumerate(names):
-        w = W(b) if callable(W) else W[:, i]
+        w = W[:, i]
         m = w > 0
         if not m.any():
             continue
         h, t, _ = S[b]
         h2, t2, _ = T[b]
         axis, L, L2 = unit(t - h), np.linalg.norm(t - h), np.linalg.norm(t2 - h2)
-        key = b if b in thinness else b[:-1]
-        s = thinness.get(key, (0.80 if thinness is THIN else 0.95) if key[-2:-1].isdigit() else 1.0)
+        key = b if b in THIN else b[:-1]
+        s = THIN.get(key, 1.02)
         q = P[m] - h
-        if b in ("head", "jaw") or (b.startswith("ear") and thinness is DRAWN):
-            moved = q * v3(s[0], s[1], up)
+        if b in ("head", "jaw") or b.startswith("ear"):
+            moved = q * v3(s[0], s[1], 1.0) * SCALE
         else:
             along = (q @ axis)[:, None]
             side = q - along * axis
@@ -441,7 +199,7 @@ def starve(P, W, names, S, T, thinness=None, up=1.02):
                 side = side * v3(s[0], s[1], 1.0)
             else:
                 side = side * s
-            moved = (along * (L2 / L) * axis + side) @ rot_between(t - h, t2 - h2).T
+            moved = (along * (L2 / L) * axis + side * SCALE) @ rot_between(t - h, t2 - h2).T
         out[m] += (moved + h2) * w[m, None]
     return out
 
@@ -456,7 +214,10 @@ class Clay:
         self.tree = BVHTree.FromPolygons([Vector(p) for p in net.P], net.T.tolist())
         self.marks = []
         self.region = "limb"
-        z = np.arange(1.0, 1.72, 0.01)
+        # landmarks below are written for a body with these joint heights
+        self.known = [0.0, 0.085, 0.565, 1.055, 1.115, 1.185, 1.30, 1.405, 1.60, 1.712, 1.9]
+        self.here = [0.0] + [joints[k][2] for k in ("ankle", "knee", "leg", "hips", "spine1", "spine2", "chest", "neck", "head", "head_end")]
+        z = np.arange(0.92, 1.70, 0.01)
         self.axis_z, self.axis_y = z, []
         for h in z:
             q = net.P[(np.abs(net.P[:, 2] - h) < 0.01) & (np.abs(net.P[:, 0]) < 0.06)]
@@ -466,7 +227,11 @@ class Clay:
         hit = self.tree.find_nearest(Vector(p))
         return np.array(hit[0])
 
+    def at(self, x, y, z):
+        return v3(x * 1.12, y * 1.10, np.interp(z, self.known, self.here))
+
     def torso(self, z, deg, side=1.0):
+        z = np.interp(z, self.known, self.here)
         a = math.radians(deg)
         o = v3(0, np.interp(z, self.axis_z, self.axis_y), z)
         d = v3(math.sin(a) * side, -math.cos(a), 0)
@@ -486,109 +251,16 @@ class Clay:
         return np.array(hit[0]) if hit[0] is not None else o + d * 0.02
 
     def mark(self, pts, radius, height, kind="ridge", taper=(1.0, 1.0), color=None):
-        self.marks.append((np.array(pts, float).reshape(-1, 3), radius, height * 0.001, kind, taper, self.region if color is None else color))
-
-
-def near_line(P, pts):
-    """Distance to a polyline and how far along it the nearest point is."""
-    best = np.full(len(P), 9.0)
-    along = np.zeros(len(P))
-    if len(pts) == 1:
-        return np.linalg.norm(P - pts[0], axis=1), along
-    n = len(pts) - 1
-    for i in range(n):
-        a, d = pts[i], pts[i + 1] - pts[i]
-        t = np.clip(((P - a) @ d) / max(d @ d, 1e-12), 0, 1)
-        q = np.linalg.norm(P - a - t[:, None] * d, axis=1)
-        m = q < best
-        best[m] = q[m]
-        along[m] = (i + t[m]) / n
-    return best, along
-
-
-def curve(pts, n=24):
-    """Catmull-Rom through the points."""
-    pts = np.array(pts, float)
-    if len(pts) < 3:
-        return np.linspace(pts[0], pts[-1], max(n // 4, 2))
-    q = np.vstack([2 * pts[0] - pts[1], pts, 2 * pts[-1] - pts[-2]])
-    out = []
-    for u in np.linspace(0, len(pts) - 1 - 1e-6, n):
-        i = int(u)
-        t = u - i
-        a, b, c, d = q[i:i + 4]
-        out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    return np.array(out)
-
-
-def carve(net, marks, cover=None, trunk=None):
-    """Add every mark's height along the normals. Returns the height field."""
-    H = np.zeros(len(net.P))
-    order = np.argsort(net.P[:, 2])
-    zs = net.P[order, 2]
-    for pts, r, h, kind, taper, region in marks:
-        lo, hi = pts.min(0) - r * 1.8, pts.max(0) + r * 1.8
-        ix = order[np.searchsorted(zs, lo[2]):np.searchsorted(zs, hi[2])]
-        q = net.P[ix]
-        ix = ix[(q[:, 0] > lo[0]) & (q[:, 0] < hi[0]) & (q[:, 1] > lo[1]) & (q[:, 1] < hi[1])]
-        if not len(ix):
-            continue
-        d, along = near_line(net.P[ix], pts)
-        x = d / r
-        if kind == "bone":       # a bone under skin: flat-topped, with a dip either side
-            f = np.exp(-(x * 1.25) ** 4) - 0.38 * np.exp(-((x - 1.25) / 0.36) ** 2)
-        elif kind == "cord":     # tendon or vein
-            f = np.exp(-(x * 1.5) ** 2) - 0.22 * np.exp(-((x - 1.2) / 0.35) ** 2)
-        else:                    # a plain soft bump or, negative, a hollow
-            f = np.exp(-(x * 1.6) ** 2)
-        f = f * (taper[0] + (taper[1] - taper[0]) * along)
-        if len(pts) > 2:         # nothing under skin starts or stops dead
-            f = f * smooth(-0.02, 0.16, along) * smooth(1.02, 0.84, along)
-        if region == "trunk" and trunk is not None:
-            f = f * trunk[ix]
-        H[ix] += f * h
-    if cover is not None:
-        H *= cover
-    net.P += net.N * H[:, None]
-    net.normals()
-    return H
+        self.marks.append((np.array(pts, float).reshape(-1, 3), radius * 1.1, height * 0.0011, kind, taper, self.region if color is None else color))
 
 
 # ------------------------------------------------------------------ anatomy
-
-def push(net, c, r, vec, sides=True):
-    for s in ((1, -1) if sides and abs(c[0]) > 1e-4 else (1,)):
-        d = np.linalg.norm((net.P - np.array(c) * v3(s, 1, 1)) / np.array(r), axis=1)
-        net.P += np.exp(-(d * 1.5) ** 2)[:, None] * np.array(vec) * v3(s, 1, 1)
-
-
-def big_forms(net, head):
-    """What hunger does to the large shapes, before any bone is drawn."""
-    # belly sucked in under the ribs, flanks, buttocks, chest and shoulders wasted
-    push(net, (0, -0.09, 1.20), (0.13, 0.12, 0.13), (0, 0.040, 0), False)
-    push(net, (0.10, -0.03, 1.215), (0.07, 0.10, 0.07), (-0.022, 0.006, 0))
-    push(net, (0.070, 0.12, 1.03), (0.09, 0.10, 0.11), (0, -0.045, 0.0))
-    push(net, (0.075, -0.09, 1.47), (0.09, 0.08, 0.07), (0, 0.018, 0.0))
-    push(net, (0.20, 0.02, 1.49), (0.07, 0.09, 0.08), (-0.017, 0.0, 0.0))
-    push(net, (0.150, 0.07, 1.41), (0.07, 0.09, 0.10), (-0.018, -0.010, 0.0))
-    push(net, (0.060, -0.10, 1.53), (0.08, 0.06, 0.05), (0, 0.010, 0.0))
-    push(net, (0.045, -0.03, 0.95), (0.05, 0.09, 0.10), (0.012, 0, 0))
-    # sexless, and hidden by the rags anyway
-    d = np.linalg.norm((net.P - v3(0, -0.09, 1.01)) / v3(0.055, 0.07, 0.075), axis=1)
-    push(net, (0, -0.115, 1.0), (0.05, 0.06, 0.055), (0, 0.040, 0.0), False)
-    net.relax((d < 1.0) * 0.5, 160 if len(net.P) > 3e5 else 50)
-    # smooth hollows where the eyes were
-    h = head
-    push(net, h(0.034, -0.126, 1.574), (0.027, 0.030, 0.0215), (-0.001, 0.0150, 0.0))
-    push(net, h(0.068, -0.075, 1.605), (0.022, 0.035, 0.030), (-0.0035, 0.001, 0))
-    net.normals()
-
 
 def anatomy(c, head):
     J = c.J
     for side in "LR":
         s = 1.0 if side == "L" else -1.0
-        m = lambda x, y, z: v3(x * s, y, z)
+        m = lambda x, y, z: c.at(x * s, y, z)
         j = lambda k: RNG.uniform(1 - k, 1 + k)
         c.region = "trunk"
         # ribs: high at the spine, low at the front, turning up to the breastbone
@@ -683,53 +355,36 @@ def anatomy(c, head):
         c.mark(L("knee", "ankle", [(0.955, -82)]), 0.020, 6.5)
         c.mark(curve(L("knee", "ankle", [(0.66, 180), (0.95, 180)]), 10), 0.0095, 4.5, "cord")
         for k, tip in enumerate(((0.218, -0.075, 0.035), (0.234, -0.070, 0.033), (0.243, -0.060, 0.030), (0.250, -0.048, 0.026), (0.255, -0.035, 0.022))):
-            foot = lambda x, y, z: flip(J["ankle"] + (v3(x, y, z) - J["ankle_src"]) * v3(0.95, 1.10, 1.0), side)
+            foot = lambda x, y, z: flip(v3(x, y, z) * SCALE, side)
             top = foot(0.188 + 0.006 * k, 0.012 + 0.003 * k, 0.082)
             c.mark(curve([c.snap(top), c.snap((top + foot(*tip)) * 0.5 + v3(0, 0, 0.02)), c.snap(foot(*tip))], 14), 0.0050, 2.0 * j(0.2), "cord")
+    # the belly hangs in folds over the belt
+    for z, a, h in ((1.175, 40, 3.5), (1.155, 55, 5.0), (1.135, 34, 3.0), (1.215, 30, 2.4)):
+        c.mark(curve([c.torso(z + 0.006 * math.sin(k * 0.05 + z * 90), k) for k in range(-a, a + 1, 8)], 24), 0.011, h, "bone")
     # down the middle
     c.region = "trunk"
     c.mark(curve([c.torso(1.565, 0), c.torso(1.46, 0), c.torso(1.39, 0)], 14), 0.013, -3.0)
     c.mark([c.torso(1.572, 0)], 0.013, -7.0)
     c.mark([c.torso(1.372, 0)], 0.012, 3.5)
     c.mark(curve([c.torso(1.33, 0), c.torso(1.14, 0)], 10), 0.010, -2.0)
-    c.mark([c.snap(v3(0, -0.085, 1.665))], 0.013, 6.0)
-    c.mark(curve([c.snap(v3(0, -0.075, 1.652)), c.snap(v3(0, -0.065, 1.60))], 10), 0.011, 3.0, "cord")
+    c.mark([c.snap(c.at(0, -0.085, 1.665))], 0.013, 6.0)
+    c.mark(curve([c.snap(c.at(0, -0.075, 1.652)), c.snap(c.at(0, -0.065, 1.60))], 10), 0.011, 3.0, "cord")
     for i in range(15):
         z = 1.135 + i * 0.0335
-        p = c.torso(z, 180) if z < 1.60 else c.snap(v3(0, 0.1, z))
-        c.mark([p + v3(0, 0, -0.006), p + v3(0, 0, 0.006)], 0.0115, 7.0 if i < 13 else 10.0)
+        p = c.torso(z, 180) if z < 1.60 else c.snap(c.at(0, 0.1, z))
+        c.mark([p + v3(0, 0, -0.006), p + v3(0, 0, 0.006)], 0.0125, 11.0 if i < 13 else 13.0)
     for k in (-1, 1):
         c.mark(curve([c.torso(z, 180 + k * 13) for z in np.linspace(1.14, 1.56, 8)], 20), 0.014, -3.5)
     c.region = "limb"
     for z, w in ((1.625, 1.0), (1.650, 0.8), (1.678, 0.7)):
-        c.mark(curve([c.snap(v3(x, -0.09, z + abs(x) * 0.35)) for x in np.linspace(-0.045, 0.045, 7)], 16), 0.0030, -1.3 * w)
-
-
-def wander(c, start, direction, length, rough, step=0.012, pull=None):
-    """A path that creeps over the skin."""
-    p = c.snap(start)
-    d = unit(np.array(direction, float))
-    out = [p]
-    for _ in range(int(length / step)):
-        hit = c.tree.find_nearest(Vector(p))
-        n = np.array(hit[1])
-        d = d + RNG.normal(0, rough, 3) + (np.array(pull) * 0.15 if pull is not None else 0)
-        d = unit(d - n * (d @ n))
-        q = c.snap(p + d * step)
-        if np.linalg.norm(q - p) < step * 0.3:
-            break
-        p = q
-        out.append(p)
-    return np.array(out)
+        c.mark(curve([c.snap(c.at(x, -0.09, z + abs(x) * 0.35)) for x in np.linspace(-0.045, 0.045, 7)], 16), 0.0030, -1.3 * w)
 
 
 def veins(c, head):
-    """Raised veins; returned as well, so they can be coloured."""
-    v = []
+    """Raised veins."""
     def add(path, r, h):
         if len(path) > 2:
             c.mark(path, r, h, "cord", (1.0, 0.35), "vein")
-            v.append((path, r))
     for side in "LR":
         s = 1.0 if side == "L" else -1.0
         J = {k: flip(p, side) for k, p in c.J.items()}
@@ -745,183 +400,159 @@ def veins(c, head):
         for d in (-20, 30):
             add(wander(c, c.limb("leg", "knee", 0.4, d, side), v3(0, 0, -1), 0.24, 0.25), 0.0036, 1.2)
         for a in range(4):
-            add(wander(c, head(0.074 * s, -0.055 - a * 0.008, 1.59 + a * 0.012), v3(0.0, -0.4 + a * 0.3, 1.0), 0.07, 0.35, 0.006), 0.0020, 1.0)
-        add(wander(c, v3(0.045 * s, -0.05, 1.68), v3(0, 0, -1), 0.12, 0.2, 0.008), 0.0030, 1.5)
+            add(wander(c, head(0.074 * s, -0.045 + a * 0.012, 1.60 + a * 0.012), v3(0.0, -0.4 + a * 0.3, 1.0), 0.07, 0.35, 0.006), 0.0020, 1.0)
+        add(wander(c, c.at(0.045 * s, -0.05, 1.68), v3(0, 0, -1), 0.12, 0.2, 0.008), 0.0030, 1.5)
         for a in (25, 45):
             add(wander(c, c.torso(1.55, a, s), v3(0.2 * s, 0, -1), 0.2, 0.3), 0.0030, 0.9)
         add(wander(c, c.torso(1.10, 40, s), v3(-0.3 * s, 0, 1), 0.16, 0.3), 0.0030, 1.0)
-    return v
 
 
-# Vines: (start, direction, length, radius, how much hangs on it)
-def vines(c, head):
-    v = []
-    def add(start, d, length, r, rough=0.22, pull=None):
-        path = wander(c, start, d, length, rough, 0.014, pull)
-        if len(path) > 4:
-            v.append((path, r))
-    # The left shoulder is the root of it: over the back, up the neck, down that arm.
-    root = c.snap(v3(0.10, 0.09, 1.57))
-    add(root, v3(-0.7, 0.3, -0.7), 0.52, 0.0085, 0.16)
-    add(root, v3(0.1, 0.4, -1.0), 0.46, 0.0075, 0.18)
-    add(root, v3(-1.0, 0.1, -0.05), 0.34, 0.0070, 0.16)
-    add(root, v3(-0.5, 0.0, 1.0), 0.24, 0.0055, 0.2, v3(0, 0, 0.5))
-    add(root, v3(0.4, -1.0, 0.1), 0.34, 0.0065, 0.22, v3(-0.1, 0, -0.4))
-    A, F, H = c.J["arm"], c.J["fore"], c.J["hand"]
-    for k, turn in ((0, 1.0), (1, -1.0)):          # two that spiral down the arm
-        pts = []
-        for t in np.linspace(0.02, 1.62 if k == 0 else 1.25, 34):
-            ang = 150 * k + 40 + turn * 230 * t
-            a, b, u = ("arm", "fore", t) if t < 1 else ("fore", "hand", t - 1)
-            pts.append(c.limb(a, b, u, ang, "L"))
-        pts = np.array(pts)
-        for _ in range(3):
-            pts[1:-1] = (pts[:-2] + 2 * pts[1:-1] + pts[2:]) / 4
-        v.append((np.array([c.snap(p) for p in pts]), 0.0068 - k * 0.0014))
-    add(c.torso(1.44, 170, -1), v3(-0.7, 0, 0.5), 0.30, 0.0055, 0.25)
-    add(c.torso(1.30, 175, 1), v3(0.8, 0, -0.5), 0.34, 0.0060, 0.25)
-    add(c.torso(1.22, 150, 1), v3(-0.6, 0.1, -0.8), 0.24, 0.0050, 0.25)
-    return v
+def big_forms(net, at, head):
+    """What hunger does to the large shapes, before any bone is drawn."""
+    def dent(c, r, v, sides=True):
+        push(net, at(*c), np.array(r) * SCALE, np.array(v) * SCALE, sides)
+    dent((0, -0.09, 1.20), (0.13, 0.12, 0.12), (0, 0.026, 0), False)
+    dent((0.10, -0.03, 1.215), (0.07, 0.10, 0.07), (-0.014, 0.004, 0))
+    dent((0.070, 0.12, 1.03), (0.09, 0.10, 0.11), (0, -0.030, 0.0))
+    dent((0.075, -0.09, 1.47), (0.09, 0.08, 0.07), (0, 0.016, 0.0))
+    dent((0.20, 0.02, 1.49), (0.07, 0.09, 0.08), (-0.008, 0.0, 0.0))
+    dent((0.150, 0.07, 1.41), (0.07, 0.09, 0.10), (-0.012, -0.007, 0.0))
+    d = np.linalg.norm((net.P - at(0, -0.09, 1.01)) / v3(0.06, 0.08, 0.08), axis=1)
+    dent((0, -0.115, 1.0), (0.05, 0.06, 0.055), (0, 0.040, 0.0), False)
+    net.relax((d < 1.0) * 0.5, 160 if len(net.P) > 3e5 else 50)
+    # cheeks and temples fallen in; the brow is lost under the growth
+    push(net, head(0.050, -0.100, 1.525), (0.024, 0.045, 0.028), (-0.0100, 0.006, 0))
+    push(net, head(0.070, -0.070, 1.605), (0.022, 0.035, 0.030), (-0.0060, 0.002, 0))
+    push(net, head(0.034, -0.126, 1.574), (0.027, 0.030, 0.022), (-0.001, 0.0150, 0.0))
+    net.normals()
 
 
-# ------------------------------------------------------------------ the face and the clothes
-
-def child_face(P, masks, head, S):
-    """A grown skull keeps a child's lower face: round forehead, small nose and
-    chin, full cheeks. Works in the base head's own coordinates."""
-    o = head(*S["head"])
-    k = v3(0.93, 0.98, 1.02)
-    q = (P - o) / k + S["head"]
-    w = masks["m_head"]
-    ear = masks["m_ear"]
-    x, y, z = q[:, 0].copy(), q[:, 1].copy(), q[:, 2].copy()
-    dome = smooth(1.545, 1.660, z) * (1 - ear)
-    c = v3(0, -0.035, 1.590)
-    q += (q - c) * (0.115 * dome * w)[:, None]
-    q[:, 1] -= 0.010 * np.exp(-(((z - 1.625) / 0.032) ** 2 + (x / 0.05) ** 2)) * smooth(-0.04, -0.09, y)      # the round brow of a small child
-    front = smooth(-0.015, -0.075, y) * (1 - ear)
-    low = smooth(1.36, 1.455, z) * front
-    t = np.maximum(1.590 - np.maximum(z, 1.455), 0)
-    q[:, 2] += 0.23 * t * t / (t + 0.022) * low
-    jaw = smooth(1.545, 1.475, z) * smooth(1.40, 1.45, z) * smooth(0.0, -0.05, y) * (1 - ear)
-    q[:, 0] *= 1 - 0.17 * jaw
-    q[:, 1] += 0.0085 * np.exp(-(((z - 1.463) / 0.020) ** 2 + (x / 0.030) ** 2)) * front                      # hardly any chin
-    def spot(cx, cy, cz, r):
-        return np.exp(-(((np.abs(x) - cx) / r[0]) ** 2 + ((y - cy) / r[1]) ** 2 + ((z - cz) / r[2]) ** 2))
-    nose = np.exp(-((x / 0.019) ** 2 + ((y + 0.150) / 0.026) ** 2 + ((z - 1.543) / 0.022) ** 2) ** 2) * front
-    q[:, 0] -= x * 0.20 * nose
-    q[:, 1] -= (y + 0.130) * 0.42 * nose
-    q[:, 2] += (0.004 - (z - 1.545) * 0.10) * nose
-    mouth = np.exp(-((x / 0.036) ** 2 + ((z - 1.505) / 0.017) ** 2) ** 2) * front
-    q[:, 0] *= 1 - 0.34 * mouth
-    q[:, 2] += 0.0022 * mouth * smooth(0.010, 0.026, np.abs(x))                                             # corners at rest
-    puff = spot(0.041, -0.108, 1.518, (0.026, 0.032, 0.026)) * front
-    q[:, 0] += np.sign(x) * 0.0085 * puff
-    q[:, 1] -= 0.0070 * puff
-    return P + ((q - S["head"]) * k + o - P) * w[:, None]
-
-
-def shut_mouth(net, masks, up, low):
-    """Bring the lips together all along. The rim points are cage points, so
-    they have the same numbers on every level."""
-    P = net.P
-    def line(ix):
-        o = ix[np.argsort(P[ix, 0])]
-        return P[o, 0], P[o, 1], P[o, 2]
-    xu, yu, zu = line(up)
-    xl, yl, zl = line(low)
-    x = P[:, 0]
-    a, b = np.interp(x, xu, zu), np.interp(x, xl, zl)
-    y = 0.5 * (np.interp(x, xu, yu) + np.interp(x, xl, yl))
-    gap = np.maximum(a - b, 0) + 0.0006
-    lower = smooth(0.4, 0.6, masks["m_jaw"])
-    near = np.exp(-((P[:, 2] - np.where(lower > 0.5, b, a)) / 0.010) ** 2) * np.exp(-((P[:, 1] - y) / 0.020) ** 2) * smooth(0.0, 0.5, masks["m_head"])
-    near *= smooth(max(xu.max(), xl.max()) + 0.008, max(xu.max(), xl.max()) - 0.002, np.abs(x))
-    P[:, 2] += near * gap * (lower - 0.5)
-    print("mouth gap mm", round((np.interp(np.linspace(-0.015, 0.015, 9), xu, zu) - np.interp(np.linspace(-0.015, 0.015, 9), xl, zl)).max() * 1000, 2))
-
-
-HEM_Z = 1.335        # where the cardigan stops, in the starved body's space
-
-
-def cardigan(net, m_arm, m_head, J):
-    """A small child's cardigan that was never taken off: stretched over the
-    chest, burst at the front, sleeves that end above the elbow. Part of the
-    skin mesh. Returns masks for wool and for the gown under it, the height to
-    add, and stitch coordinates for the bake."""
-    P = net.P
-    n = len(P)
-    ang = np.arctan2(P[:, 0], -(P[:, 1] - 0.02))
-    x, z = np.abs(P[:, 0]), P[:, 2]
-    trunk = 1 - smooth(0.35, 0.65, m_arm)
-    ku, kv = ang / (2 * np.pi) * 74, z / 0.0068
-    wobble = 0.006 * np.sin(ang * 9 + 1) + 0.004 * np.sin(ang * 23 + 2) + 0.010 * np.sin(ang * 2 + 0.7)
-    front = P[:, 1] < 0.02
-    # hem, neckline (a V in front) and the gap where the buttons have gone
-    d_hem = z - (HEM_Z + wobble)
-    d_neck = np.where(front, 1.478 + 1.55 * np.maximum(x - 0.006, 0), 1.600 + 0.02 * np.sin(ang * 5)) - z
-    d_gap = np.where(front, x - np.maximum((1.392 - z) * 0.55, -0.02), 1.0)
-    edge = np.minimum(np.minimum(d_hem, d_neck), d_gap)
-    wool = smooth(-0.0010, 0.0012, edge) * trunk * (1 - smooth(0.05, 0.3, m_head))
-    inner = np.where(trunk > 0.5, edge, 1.0)
-    for s in "LR":
-        a, b = flip(J["arm"], s), flip(J["fore"], s)
-        ax = unit(b - a)
-        L = np.linalg.norm(b - a)
-        t = ((P - a) @ ax) / L
-        side = unit(np.cross(ax, v3(0, 1, 0)))
-        ph = np.arctan2((P - a) @ np.cross(ax, side), (P - a) @ side)
-        near = (m_arm > 0.35) & ((P[:, 0] > 0) == (s == "L"))
-        end = (0.80 if s == "L" else 0.68) + 0.035 * np.sin(ph * 3 + 1) + 0.02 * np.sin(ph * 8)
-        d = (end - t) * L
-        on = near * smooth(-0.0010, 0.0012, d)
-        wool = np.where(near, on, wool)
-        inner = np.where(near, d, inner)
-        ku = np.where(near, ph / (2 * np.pi) * 30, ku)
-        kv = np.where(near, t * L / 0.0068, kv)
-    # moth holes and runs, most of them on the arms and flanks
-    holes = nz(P, 0.034, 61, 2) + 0.28 * np.sin(ku * 0.42) * (nz(P * v3(1, 1, 0.25), 0.03, 62, 1))
-    gone = smooth(0.40, 0.44, holes)
-    rim = smooth(0.24, 0.40, holes) * (1 - gone)
-    wool = wool * (1 - gone)
-    welt = smooth(0.026, 0.020, inner) * smooth(-0.001, 0.003, inner)            # ribbed borders
-    H = wool * (0.0026 + 0.0012 * welt + 0.0010 * rim + 0.0011 * low_noise(P, 0.05, 71, 2))
-    H += wool * welt * 0.0009 * np.cos(ku * np.pi)
-    # button band and the two buttons that held
-    band = front * wool * (trunk > 0.5) * smooth(0.0125, 0.0110, x) * smooth(1.372, 1.380, z)
-    H += band * 0.0016
-    buttons = np.zeros(n)
-    for bz in (1.462, 1.412):
-        r = np.hypot(P[:, 0] + 0.0015, z - bz)
-        disc = smooth(0.0088, 0.0080, r) * front
-        H += disc * (0.0030 - 0.0014 * smooth(0.0062, 0.0050, r)) - 0.0018 * disc * (np.hypot(np.abs(P[:, 0] + 0.0015) - 0.0021, z - bz) < 0.0012)
-        buttons = np.maximum(buttons, disc)
-    # strain lines run from the buttons, where it is pulled hardest
-    pull = np.exp(-((z - 1.437) / 0.05) ** 2) * np.exp(-(x / 0.10) ** 2) * front
-    H += wool * pull * 0.0016 * np.sin(np.arctan2(z - 1.437, x + 0.01) * 14)
-    # everything of the trunk that wool does not cover has the gown on it
-    under = trunk * smooth(0.905, 0.915, z) * (z < 1.50) * (1 - wool) * (1 - smooth(0.0, 0.1, m_head))
-    under = np.maximum(under, smooth(0.90, 0.91, z) * (x < 0.16) * (z < 1.2) * (1 - m_arm))
-    creases = 0.0014 * np.sin(ang * 21 + 3 * np.sin(z * 30)) + 0.0010 * np.sin(z * 190 + 4 * np.sin(ang * 3))
-    H += under * (0.0014 + creases)
-    return wool, under, H, ku, kv, buttons, np.maximum(rim, smooth(0.010, 0.0, np.abs(inner))) * (wool > 0.02)
-
-
-def low_noise(P, scale, seed, octaves=1):
-    """Cheap smooth noise: a few sines in random directions."""
-    r = np.random.default_rng(seed)
-    out = np.zeros(len(P))
-    for o in range(octaves):
-        for _ in range(6):
-            d = unit(r.normal(size=3)) * r.uniform(0.7, 1.4) / scale * (2 ** o) * 6.28
-            out += np.sin(P @ d + r.uniform(0, 6.28)) / 6 / (1.6 ** o)
+def rope_paths(c, head, jawed):
+    """The cords that run under and over his skin, as thick as fingers: from the
+    neck over the shoulders, out from the breastbone, down the arms and shins."""
+    r = np.random.default_rng(31)
+    out = []
+    def via(pts, rad, wild=0.0042):
+        p = curve([c.snap(q) for q in pts], 14 * (len(pts) - 1))
+        n = len(p)
+        sway = np.stack([np.convolve(r.normal(0, 1, n + 16), np.hanning(17) / 2.6, "valid") for _ in range(3)], 1)
+        sway[[0, -1]] = 0
+        p = np.array([c.snap(q) for q in p + sway * wild])
+        out.append((p, rad))
+        for _ in range(2):                           # it forks
+            k = int(r.uniform(0.25, 0.85) * (n - 2))
+            d = unit(p[min(k + 2, n - 1)] - p[k]) + r.normal(0, 0.7, 3)
+            twig = wander(c, p[k], d, r.uniform(0.05, 0.11), 0.25, 0.011, None, r)
+            if len(twig) > 3:
+                out.append((twig, rad * 0.52))
+    for side in "LR":
+        s = 1.0 if side == "L" else -1.0
+        q = lambda x, y, z: c.at((x + r.normal(0, 0.006)) * s, y, z + r.normal(0, 0.007))
+        lim = lambda a, b, pts: [c.limb(a, b, t, d + r.normal(0, 8), side) for t, d in pts]
+        via([q(0.046, -0.030, 1.665), q(0.052, -0.055, 1.61), q(0.090, -0.060, 1.588), q(0.135, -0.03, 1.59), q(0.175, 0.0, 1.57), q(0.205, 0.0, 1.50)]
+            + lim("arm", "fore", [(0.42, 80), (0.75, 55)]), 0.0098)
+        via([q(0.030, -0.055, 1.650), q(0.030, -0.07, 1.585), q(0.060, -0.10, 1.535), q(0.105, -0.10, 1.505), q(0.150, -0.08, 1.50), q(0.185, -0.05, 1.48)], 0.0085)
+        via([q(0.050, 0.030, 1.66), q(0.070, 0.06, 1.60), q(0.12, 0.08, 1.57), q(0.165, 0.07, 1.54), q(0.195, 0.05, 1.47)], 0.0085)
+        via([q(0.016, -0.10, 1.495), q(0.050, -0.11, 1.465), q(0.100, -0.10, 1.455), q(0.145, -0.06, 1.47)], 0.0062)
+        via([q(0.016, -0.10, 1.430), q(0.060, -0.10, 1.395), q(0.110, -0.08, 1.375), q(0.140, -0.02, 1.38)], 0.0056)
+        via([q(0.016, -0.10, 1.370), q(0.050, -0.10, 1.320), q(0.095, -0.07, 1.275), q(0.125, 0.0, 1.25)], 0.0052)
+        # finer ones fan out from the wound over the ribs, like roots from a crack
+        for z, a, dz in ((1.555, 34, 0.030), (1.535, 52, 0.022), (1.515, 40, 0.006), (1.475, 62, 0.004), (1.450, 48, -0.012), (1.410, 66, -0.030), (1.385, 54, -0.050), (1.350, 60, -0.075)):
+            via([c.torso(z, 5, s), c.torso(z + dz * 0.4, 5 + a * 0.45, s), c.torso(z + dz, 5 + a * r.uniform(0.85, 1.15), s)], r.uniform(0.0032, 0.0050), 0.003)
+        via(lim("arm", "fore", [(0.15, 40), (0.5, 100), (0.85, 120)]) + lim("fore", "hand", [(0.15, 110), (0.5, 80)]), 0.0070)
+        via(lim("fore", "hand", [(0.05, 60), (0.35, 95), (0.65, 70), (0.93, 95)]), 0.0074)
+        via(lim("fore", "hand", [(0.12, 150), (0.45, 130), (0.85, 60)]), 0.0056)
+        for k in range(6):
+            z = 1.555 - k * 0.048
+            via([c.torso(z, 172, s), c.torso(z + 0.012 - k * 0.004, 152, s), c.torso(z + 0.035 - k * 0.010, 128, s)], 0.0048, 0.005)
+        via(lim("knee", "ankle", [(0.05, 60), (0.35, 95), (0.65, 80), (0.92, 60)]), 0.0070)
+        via(lim("knee", "ankle", [(0.15, -40), (0.5, 0), (0.85, 30)]), 0.0050)
+        # sinews that hold the open jaw
+        for k, (x, y) in enumerate(((0.036, -0.125), (0.046, -0.112), (0.054, -0.094), (0.061, -0.072))):
+            a, b = head(x * s, y, 1.545 - 0.004 * k), jawed(head((x + 0.002) * s, y + 0.004, 1.478 + 0.004 * k))
+            out.append((np.array([c.snap(a + (b - a) * t) for t in np.linspace(0, 1, 9)]), 0.0042 - 0.0004 * k))
     return out
+
+
+def tear_paths(c, head):
+    """Where he has come open: (path, half width, depth)."""
+    r = np.random.default_rng(8)
+    def line(pts, wild=0.004):
+        p = curve([c.snap(q) for q in pts], 12 * (len(pts) - 1))
+        p[1:-1] += r.normal(0, wild, (len(p) - 2, 3))
+        return np.array([c.snap(q) for q in p])
+    out = [(line([c.at(0.002, -0.09, 1.600), c.at(-0.003, -0.1, 1.54), c.at(0.004, -0.1, 1.48), c.at(-0.002, -0.1, 1.42), c.at(0.003, -0.1, 1.345)]), 0.0185, 0.0180)]
+    for s in (1, -1):
+        for z, l, w in ((1.545, 22, 0.008), (1.515, 32, 0.0105), (1.480, 38, 0.0115), (1.440, 34, 0.0105), (1.398, 42, 0.0105), (1.365, 28, 0.008)):
+            k = r.uniform(0.7, 1.2)
+            out.append((line([c.torso(z, 3, s), c.torso(z - 0.008, 3 + l * 0.5 * k, s), c.torso(z - 0.022 + 0.01 * k, 3 + l * k, s)], 0.003), w * k, 0.0085))
+        out.append((line([c.torso(1.295, 58 + 8 * s, s), c.torso(1.275, 72, s), c.torso(1.268, 86, s)]), 0.0060, 0.007))
+        side = "L" if s > 0 else "R"
+        for a, b, t, d, w in (("fore", "hand", 0.80, 20, 0.010), ("fore", "hand", 0.52, -20, 0.007), ("arm", "fore", 0.60, 120, 0.008), ("leg", "knee", 0.86, 20, 0.012), ("knee", "ankle", 0.10, 25, 0.010),
+                ("knee", "ankle", 0.45, 50, 0.008)):
+            p = c.limb(a, b, t, d, side)
+            q = c.limb(a, b, t + r.uniform(0.05, 0.10), d + r.uniform(-15, 35), side)
+            out.append((line([p, (p + q) / 2 + r.normal(0, 0.004, 3), q]), w, 0.006))
+    out.append((line([c.at(-0.028, -0.1, 1.262), c.at(-0.024, -0.1, 1.235), c.at(-0.030, -0.1, 1.212)]), 0.0065, 0.010))
+    out.append((line([c.at(0.050, -0.1, 1.185), c.at(0.066, -0.1, 1.172)]), 0.0060, 0.008))
+    return out
+
+
+def ropes(net, paths, lumps, cover):
+    """Half-buried cords. Where two cross they join instead of piling up."""
+    H = np.zeros(len(net.P))
+    order = np.argsort(net.P[:, 2])
+    zs = net.P[order, 2]
+    for pts, r in paths:
+        lo, hi = pts.min(0) - r * 2.4, pts.max(0) + r * 2.4
+        ix = order[np.searchsorted(zs, lo[2]):np.searchsorted(zs, hi[2])]
+        q = net.P[ix]
+        ix = ix[(q[:, 0] > lo[0]) & (q[:, 0] < hi[0]) & (q[:, 1] > lo[1]) & (q[:, 1] < hi[1])]
+        if not len(ix):
+            continue
+        d, t = near_line(net.P[ix], pts)
+        rad = r * (0.55 + 0.45 * smooth(0.0, 0.12, t)) * (1.0 - 0.55 * smooth(0.45, 1.0, t)) * (1 + 0.13 * lumps[ix])
+        x = d / rad
+        body = np.sqrt(np.maximum(1 - x * x, 0)) * rad * 1.25 * smooth(1.0, 0.90, t)
+        dip = -0.22 * rad * np.exp(-((x - 1.35) / 0.35) ** 2) * (x > 1)
+        H[ix] = np.where(body > 0, np.maximum(H[ix], body), np.where(H[ix] > 0, H[ix], np.minimum(H[ix], dip)))
+    H *= cover
+    net.P += net.N * H[:, None]
+    return np.clip(H / 0.006, 0, 1)
+
+
+def tears(net, paths, rag, fibre, cover):
+    """Open wounds: a ragged lip that stands up, wet strands inside."""
+    H = np.zeros(len(net.P))
+    M = np.zeros(len(net.P))
+    order = np.argsort(net.P[:, 2])
+    zs = net.P[order, 2]
+    for pts, w, depth in paths:
+        reach = w * 2.6
+        lo, hi = pts.min(0) - reach, pts.max(0) + reach
+        ix = order[np.searchsorted(zs, lo[2]):np.searchsorted(zs, hi[2])]
+        q = net.P[ix]
+        ix = ix[(q[:, 0] > lo[0]) & (q[:, 0] < hi[0]) & (q[:, 1] > lo[1]) & (q[:, 1] < hi[1])]
+        if not len(ix):
+            continue
+        d, t = near_line(net.P[ix], pts)
+        half = w * (1 + 0.62 * rag[ix]) * (0.35 + 0.65 * np.sin(np.pi * np.clip(t * 0.94 + 0.03, 0, 1)) ** 0.6)
+        x = d / np.maximum(half, 1e-4)
+        inside = smooth(1.06, 0.86, x)
+        lip = np.exp(-((x - 1.28) / 0.26) ** 2) * (0.7 + 0.8 * rag[ix])
+        H[ix] = np.where(inside > 0.02, np.minimum(H[ix], -depth * inside * (0.55 + 0.45 * np.sqrt(np.maximum(1 - x * x, 0))) + inside * fibre[ix] * depth * 0.38), H[ix] + lip * depth * 0.30 * (M[ix] < 0.02))
+        M[ix] = np.maximum(M[ix], inside)
+    net.P += net.N * (H * cover)[:, None]
+    return M * cover
 
 
 # ------------------------------------------------------------------ the sculpt
 
+JAW_OPEN = 0.60
+
+
 def sculpt():
-    ob = load_base()
+    ob = load_base(BASE)
     cage = ob.data.copy()
     raw = Net(cage)
     polys = [tuple(p.vertices) for p in cage.polygons]
@@ -929,8 +560,7 @@ def sculpt():
     cage.attributes[".sculpt_face_set"].data.foreach_get("value", sets)
     S = source_joints(raw, polys, sets)
     T = target_joints(S)
-
-    # what the original sculpt adds over a plain subdivision (nails, lips, muscle)
+    # what the original sculpt adds over a plain subdivision (nails, muscle)
     detail = {}
     for level in (MID, HIGH):
         for m in ob.modifiers:
@@ -946,21 +576,17 @@ def sculpt():
         d = full.reshape(-1, 3) - plain.P
         t, b, n = plain.frames()
         detail[level] = np.stack([(d * t).sum(1), (d * b).sum(1), (d * n).sum(1)], 1)
-        print("detail", level, len(d), "largest mm", round(np.abs(d).max() * 1000, 2))
+    bpy.data.objects.remove(ob)
 
-    # skin over the eyes: the pocket and the lids become one flat membrane
-    ids, seams = uv_islands(cage)
-    eyes = np.zeros(len(raw.P), bool)
-    ears = np.zeros(len(raw.P), bool)
+    ids, _ = uv_islands(cage)
+    eyes, ears = np.zeros(len(raw.P), bool), np.zeros(len(raw.P), bool)
     bags = {"up": set(), "low": set()}
-    eye_ids = []
     for k in range(ids.max() + 1):
         faces = np.where(ids == k)[0]
         vs = np.array(sorted({v for f in faces for v in polys[f]}))
         lo, hi = raw.P[vs].min(0), raw.P[vs].max(0)
         if lo[2] > 1.55 and hi[2] < 1.60 and hi[1] < -0.10:
             eyes[vs] = True
-            eye_ids.append(k)
         elif lo[2] > 1.52 and hi[2] < 1.59 and np.abs(raw.P[vs, 0]).min() > 0.06:
             ears[vs] = True
         elif lo[2] > 1.47 and hi[2] < 1.55 and np.abs(raw.P[vs, 0]).max() < 0.05 and hi[1] > -0.08:
@@ -971,503 +597,890 @@ def sculpt():
             nails[[v for i in np.where(sets == k)[0] for v in polys[i]]] = 1.0
     bag = np.isin(np.arange(len(raw.P)), list(bags["up"] | bags["low"]))
     deep = smooth(1.0, 3.0, rings_from(raw, np.where(~bag)[0], 4))
-    lip_edge = rings_from(raw, np.where(~bag)[0], 2) == 1
-    rim_up = np.array([v for v in bags["up"] - bags["low"] if lip_edge[v]])
-    rim_low = np.array([v for v in bags["low"] - bags["up"] if lip_edge[v]])
-    print("eyes", eyes.sum(), "ears", ears.sum(), "mouth", len(bags["up"]), len(bags["low"]))
-    er = rings_from(raw, np.where(eyes)[0], 10)
-    membrane(raw, er <= 6)
-    raw.relax((er <= 9) * 0.5, 25)
-    # a child's face has no planes: ease the brow, cheeks and jaw, not nose, lips or ears
-    soft = smooth(-0.02, -0.06, raw.P[:, 1]) * smooth(1.43, 1.46, raw.P[:, 2])
-    for c, rad in ((v3(0, -0.15, 1.542), 0.030), (v3(0, -0.145, 1.505), 0.036), (v3(0, -0.10, 1.505), 0.045)):
-        soft *= smooth(rad * 0.75, rad * 1.25, np.linalg.norm(raw.P - c, axis=1))
-    raw.relax(soft * 0.5 * (~ears), 22)
 
-    G = grown_joints(T)
-    table_s, table_t, table_g = bone_table(S), bone_table(T), bone_table(G)
+    table_s, table_t = bone_table(S), bone_table(T)
+    # weights first: the heat needs the untouched face
     W, names = heat_weights(cage, raw.P, table_s)
     ix = {n: i for i, n in enumerate(names)}
-
-    # jaw: below the lips, measured along the skin from each lip
     up, low = np.array(sorted(bags["up"] - bags["low"])), np.array(sorted(bags["low"] - bags["up"]))
     dU, dL = rings_from(raw, up, 26), rings_from(raw, low, 26)
     t = (dU - dL) / (dU + dL + 1e-6)
     jaw = smooth(-0.30, 0.30, t)
-    corner = np.array(sorted(bags["up"] & bags["low"]))
-    jaw[corner] = 0.5
-    reach = smooth(-0.035, -0.075, raw.P[:, 1]) * smooth(1.425, 1.455, raw.P[:, 2] - (raw.P[:, 1] + 0.1) * 0.35)
+    jaw[np.array(sorted(bags["up"] & bags["low"]))] = 0.5
+    reach = smooth(-0.030, -0.070, raw.P[:, 1]) * smooth(1.425, 1.455, raw.P[:, 2] - (raw.P[:, 1] + 0.1) * 0.35)
     reach[low] = np.maximum(reach[low], smooth(-0.05, -0.08, raw.P[low, 1]))
-    jaw *= reach * smooth(24, 14, np.minimum(dU, dL))
+    xc = np.abs(raw.P[np.concatenate([up, low]), 0]).max() * 0.97
+    oval = np.clip(1 - (np.abs(raw.P[:, 0]) / xc) ** 2.0, 0, 1) ** 0.55
+    oval = oval + (1 - oval) * smooth(3, 13, np.minimum(dU, dL))
+    jaw = 0.5 + (jaw - 0.5) * oval
     for _ in range(3):
         keep = jaw.copy()
         jaw = 0.5 * jaw + 0.5 * raw.around(jaw)
         jaw[up], jaw[low] = keep[up], keep[low]
+    jaw *= reach * smooth(24, 14, np.minimum(dU, dL))
     W[:, ix["jaw"]] = jaw
     W *= np.where(np.arange(len(names)) == ix["jaw"], 1.0, (1.0 - jaw)[:, None])
-
-    # ears: the whole flap follows, fading out where it is rooted
-    er2 = rings_from(raw, np.where(~ears)[0], 6)
-    flap = smooth(0.0, 3.0, er2)
-    halo = rings_from(raw, np.where(ears)[0], 4)
-    flap = np.maximum(flap, 0.35 * smooth(3.0, 0.0, halo) * (halo > 0))
+    flap = smooth(0.0, 3.0, rings_from(raw, np.where(~ears)[0], 6))
     for s in "LR":
         m = flap * ((raw.P[:, 0] > 0) == (s == "L"))
         W *= (1.0 - m)[:, None]
         W[:, ix["ear." + s]] = m
     W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
 
+    # no eyes and no nose: skin drawn straight across, the growth sits there
+    er = rings_from(raw, np.where(eyes)[0], 10)
+    membrane(raw, er <= 6)
+    nose = np.linalg.norm((raw.P - v3(0, -0.148, 1.552)) / v3(0.024, 0.036, 0.034), axis=1) < 1.0
+    membrane(raw, nose & ~bag)
+    raw.relax(np.maximum((er <= 9) * 0.5, smooth(1.5, 1.0, np.linalg.norm((raw.P - v3(0, -0.14, 1.552)) / v3(0.024, 0.036, 0.034), axis=1)) * 0.5 * (raw.P[:, 2] > 1.522)), 20)
+
     P = starve(raw.P, W, names, table_s, table_t)
-    # the ears, grown: taller, thinner, turned out from the skull
-    for s in "LR":
-        sg = 1.0 if s == "L" else -1.0
-        root = flip(T["ear"], s)
-        q = (P - root) * v3(sg, 1, 1)
-        grown = q * v3(1.25, 1.95, 1.62)
-        a = math.radians(38)                      # swing the back edge outwards
-        grown = np.stack([grown[:, 0] * math.cos(a) + grown[:, 1] * math.sin(a), -grown[:, 0] * math.sin(a) + grown[:, 1] * math.cos(a), grown[:, 2]], 1)
-        grown[:, 1] *= 1 + 0.30 * smooth(0.0, 0.045, grown[:, 2])
-        grown[:, 2] = np.where(grown[:, 2] < 0, grown[:, 2] * 0.80, grown[:, 2] * 0.94) + 0.004
-        grown[:, 1] += np.maximum(grown[:, 2], 0) * 0.15
-        grown[:, 0] -= np.maximum(grown[:, 2] - 0.03, 0) * 0.22      # the top flops in, too thin to stand
-        grown[:, 0] += np.maximum(-grown[:, 2] - 0.01, 0) * 0.10
-        m = (W[:, ix["ear." + s]])[:, None]
-        P = P * (1 - m) + (root + grown * v3(sg, 1, 1)) * m
-
-    head = lambda x, y, z: T["head"] + (v3(x, y, z) - S["head"]) * v3(0.93, 0.98, 1.02)
-    bones = {b: i for b, i in ix.items()}
-    group = lambda *keys: sum(W[:, bones[b]] for b in names if any(b.startswith(k) for k in keys))
-    carry = {"m_eye": smooth(10, 7, er), "m_ear": flap, "m_arm": group("arm.", "fore.", "hand.", *[f for f in FINGERS]),
-             "m_hand": group("hand.", *[f for f in FINGERS]), "m_foot": group("foot.", "toe."), "m_head": group("head", "jaw", "ear."),
-             "m_lip": smooth(9, 5, np.minimum(dU, dL)), "m_nail": nails, "m_jaw": jaw, "m_rim": np.minimum(rings_from(raw, np.where(bag & (deep < 0.01))[0], 6), 6), "m_mouth": deep}
-
-    bpy.data.objects.remove(ob)
+    pivot = T["jaw"]
+    def jawed(p, w=1.0, a=JAW_OPEN):
+        q = np.asarray(p) - pivot
+        a = a * np.asarray(w)
+        y, z = q[..., 1] * np.cos(a) - q[..., 2] * np.sin(a), q[..., 1] * np.sin(a) + q[..., 2] * np.cos(a)
+        return np.stack([q[..., 0], y, z], -1) + pivot
+    lipness = smooth(12, 4, np.minimum(dU, dL)) * (1 - deep * 0.5)
+    P[:, 0] *= 1 + 0.45 * lipness                       # too wide
+    P = jawed(P, W[:, ix["jaw"]])
+    lipz = np.exp(-(((P - (T["head"] + (v3(0, -0.146, 1.508) - S["head"]) * SCALE)) / v3(0.036, 0.028, 0.021)) ** 2).sum(1))
+    P[:, 2] += 0.024 * lipz * (1 - jaw)                 # the lip is drawn up into the cleft
+    head = lambda x, y, z: T["head"] + (v3(x, y, z) - S["head"]) * v3(0.98, 1.0, 1.0) * SCALE
+    group = lambda *keys: sum(W[:, i] for b, i in ix.items() if any(b.startswith(k) for k in keys))
+    carry = {"m_eye": np.maximum(smooth(10, 7, er), nose), "m_ear": flap, "m_arm": group("arm.", "fore.", "hand.", *FINGERS), "m_hand": group("hand.", *FINGERS),
+             "m_foot": group("foot.", "toe."), "m_head": group("head", "jaw", "ear."), "m_lip": smooth(6, 2, np.minimum(dU, dL)), "m_nail": nails, "m_jaw": jaw, "m_mouth": deep}
     clay = None
-    res = {}
     for level in (MID, HIGH):
-        me = subdivided(cage, P, level, {**carry, **{"w_" + b: W[:, i] for b, i in ix.items()}})
+        me = subdivided(cage, P, level, carry)
         net = Net(me)
-        masks = {k: attr(me, k) for k in carry}
+        m = {k: attr(me, k) for k in carry}
         t, b, n = net.frames()
-        keep = (1 - masks["m_eye"]) * 0.8 * (1 - 0.8 * masks["m_head"] * (1 - masks["m_ear"]) * (1 - masks["m_lip"]))
-        d = detail[level] * keep[:, None]
+        d = detail[level] * ((1 - m["m_eye"]) * 0.85)[:, None]
         net.P += t * d[:, :1] + b * d[:, 1:2] + n * d[:, 2:3]
         net.normals()
-        big_forms(net, head)
+        known = [0.0, 0.085, 0.565, 1.055, 1.115, 1.185, 1.30, 1.405, 1.60, 1.712, 1.9]
+        here = [0.0] + [T[k][2] for k in ("ankle", "knee", "leg", "hips", "spine1", "spine2", "chest", "neck", "head", "head_end")]
+        big_forms(net, lambda x, y, z: v3(x * 1.12, y * 1.10, np.interp(z, known, here)), head)
         if clay is None:
-            # nothing in the mouth or the ears may catch a stroke meant for the skin
             clay = Clay(net, T)
             anatomy(clay, head)
-            vein_paths = veins(clay, head)
-            vine_paths = vines(clay, head)
-            for path, r in vine_paths:            # where it has grown in, the skin has closed round it
-                clay.mark(path, r * 2.6, 3.4, "ridge", (1.0, 0.4), "vine")
-        wool, under, cloth_h, ku, kv, buttons, fray = cardigan(net, masks["m_arm"], masks["m_head"], T)
-        cover = (1 - 0.45 * wool) * (1 - 0.5 * under) * (1 - masks["m_mouth"]) * (1 - 0.8 * masks["m_ear"])
-        carve(net, clay.marks, cover, 1 - smooth(0.15, 0.6, masks["m_arm"]))
-        # nothing living is symmetrical
+            veins(clay, head)
+            rope = rope_paths(clay, head, jawed)
+            tear = tear_paths(clay, head)
+        rag, fibre, lumps = nz(net.P, 0.016, 91, 3), nz(net.P * v3(1, 1, 0.35), 0.0045, 92, 2), nz(net.P, 0.045, 93, 2)
+        cover = (1 - m["m_mouth"]) * (1 - 0.8 * m["m_ear"])
+        carve(net, clay.marks, cover, 1 - smooth(0.15, 0.6, m["m_arm"]))
         net.P += np.stack([low_noise(net.P, 0.30, 5 + k) for k in range(3)], 1) * 0.0035
-        net.P += net.N * (low_noise(net.P, 0.030, 21, 2) * 0.0007 * (1 - masks["m_head"] * 0.5))[:, None]
+        wound = tears(net, tear, rag, fibre, cover)
         net.normals()
-        net.P += net.N * cloth_h[:, None]
+        cord = ropes(net, rope, lumps, cover * (1 - 0.75 * wound))
         net.normals()
-        masks.update(m_wool=wool, m_under=under, m_ku=ku, m_kv=kv, m_button=buttons, m_fray=fray)
-        old = (net.P.copy(), net.N.copy())
-        net.P = child_face(net.P, masks, head, S)
-        shut_mouth(net, masks, rim_up, rim_low)
-        hollow = np.zeros(len(net.P))
-        for x in (-0.034, 0.034):
-            c = head(x, -0.118, 1.576)
-            hollow = np.maximum(hollow, 1 - smooth(0.6, 1.25, np.linalg.norm((net.P - c) / v3(0.026, 0.040, 0.023), axis=1)))
-        net.relax(hollow * 0.6, 60 if level == MID else 240)
-        final = starve(net.P, lambda b: attr(me, "w_" + b), names, table_t, table_g, DRAWN, HEAD)
-        for b in names:
-            me.attributes.remove(me.attributes["w_" + b])
-        if level == MID:                          # carry the vines along
-            from mathutils.kdtree import KDTree
-            kd = KDTree(len(final))
-            for i, p in enumerate(old[0]):
-                kd.insert(Vector(p), i)
-            kd.balance()
-            def carried(path):
-                ix2 = [kd.find(Vector(p))[1] for p in path]
-                q = final[ix2] + (path - old[0][ix2])
-                return q
-            grown_vines = [(carried(path), r) for path, r in vine_paths]
-        net.P = final
+        # skin that has dried, swollen and split: folds, crust, pits
+        crust = smooth(0.12, 0.45, nz(net.P, 0.030, 95, 3)) * (1 - m["m_mouth"]) * (1 - wound)
+        skin = 0.0010 * nz(net.P, 0.020, 96, 3) + 0.0006 * nz(net.P * v3(1, 1, 2.2), 0.007, 97, 2) + crust * 0.0009 * (0.6 + nz(net.P, 0.006, 98, 2))
+        lips = m["m_lip"] * (1 - m["m_mouth"])
+        skin -= lips * 0.0016 * smooth(0.35, 0.8, np.abs(np.sin(net.P[:, 0] * 520 + 3 * rag)))
+        net.P += net.N * (skin * (1 - m["m_mouth"]) * (1 - 0.55 * m["m_hand"]))[:, None]
         net.normals()
+        m.update(m_wound=wound, m_cord=cord, m_crust=crust)
+        np.savez(os.path.join(WORK, "level%d.npz" % level), P=net.P.astype(np.float32), T=net.T.astype(np.int32), **{k: v.astype(np.float32) for k, v in m.items()})
         me.vertices.foreach_set("co", net.P.astype(np.float32).ravel())
         me.update()
-        res[level] = (me, net, masks, old)
         print("sculpted", level, len(net.P), "height", round(net.P[:, 2].max(), 3), "width", np.ptp(net.P, 0).round(3))
-    gap = np.linalg.norm(res[MID][3][0][:len(P)] - P, axis=1)
-    print("cage points lead the subdivided list: mean gap mm", round(gap.mean() * 1000, 1), "max", round(gap.max() * 1000, 1))
-    return dict(cage=cage, polys=polys, seams=seams, W=W, names=names, T=T, G=G, res=res, clay=clay,
-                veins=vein_paths, vines=vine_paths, grown=grown_vines, head=head, carry=carry, ids=ids, src=raw.P.copy(), eye_ids=eye_ids)
+    import pickle
+    with open(os.path.join(WORK, "body.pkl"), "wb") as f:
+        pickle.dump(dict(W=W, names=names, T=T, S=S, polys=polys, ids=ids, cage=P, rope=rope, tear=tear), f)
+    return me
 
 
-# ------------------------------------------------------------------ looking at it
+VIEWS = [("front", (0, 0, 0.943), 0, 0, 2.031), ("side", (0, 0, 0.943), -90, 0, 2.031), ("back", (0, 0, 0.943), 180, 0, 2.031),
+         ("face", (0, -0.12, 1.70), 0, 0, 0.46), ("chest", (0, 0, 1.36), 12, 0, 0.56), ("hand", (0.45, -0.10, 0.88), 60, 10, 0.36)]
 
-def camera(target, yaw, pitch, scale, dist=6.0):
+
+def look(tag, only=None, clay=True):
     sc = bpy.context.scene
-    cam = bpy.data.objects.get("eye")
-    if cam is None:
-        cam = bpy.data.objects.new("eye", bpy.data.cameras.new("eye"))
-        sc.collection.objects.link(cam)
-        sc.camera = cam
-        cam.data.type = "ORTHO"
-    cam.data.ortho_scale = scale
-    a, p = math.radians(yaw), math.radians(pitch)
-    d = Vector((math.sin(a) * math.cos(p), -math.cos(a) * math.cos(p), math.sin(p)))
-    cam.location = Vector(target) + d * dist
-    cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
-
-
-VIEWS = [("front", (0, 0, 1.12), 0, 0, 2.42), ("three", (0, 0, 1.12), 38, 4, 2.42), ("side", (0, 0, 1.12), 90, 0, 2.42), ("back", (0, 0, 1.12), 180, 0, 2.42),
-         ("face", (0, -0.08, 2.08), 0, 0, 0.44), ("face3", (0, -0.08, 2.08), 42, 5, 0.44), ("chest", (0, 0, 1.62), 25, 0, 0.66), ("backc", (0, 0, 1.62), 205, 8, 0.66),
-         ("hand", (0.55, -0.14, 0.78), 70, 15, 0.50), ("foot", (0.12, -0.02, 0.12), 25, 30, 0.42)]
-
-
-def preview(tag, only=None, size=(520, 900)):
-    sc = bpy.context.scene
-    sc.render.engine = "BLENDER_WORKBENCH"
-    sh = sc.display.shading
-    sh.light = "STUDIO"
-    sh.studio_light = "paint.sl" if False else sh.studio_light
-    sh.show_cavity = True
-    sh.cavity_type = "BOTH"
-    sh.color_type = "SINGLE"
-    sh.single_color = (0.62, 0.56, 0.50)
+    if clay:
+        sc.render.engine = "BLENDER_WORKBENCH"
+        sh = sc.display.shading
+        sh.light, sh.show_cavity, sh.cavity_type, sh.color_type, sh.single_color = "STUDIO", True, "BOTH", "SINGLE", (0.62, 0.52, 0.44)
     for name, target, yaw, pitch, scale in VIEWS:
         if only and name not in only:
             continue
-        whole = scale > 1.5
-        sc.render.resolution_x, sc.render.resolution_y = (size[0], size[1]) if whole else (700, 700)
+        sc.render.resolution_x, sc.render.resolution_y = (600 if name != "side" else 340, 1400) if scale > 1.5 else (700, 700)
         camera(target, yaw, pitch, scale)
         sc.render.filepath = os.path.join(WORK, "%s_%s.png" % (tag, name))
         bpy.ops.render.render(write_still=True)
 
 
-def show(me, name):
-    ob = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(ob)
-    for p in ("use_smooth",):
-        me.polygons.foreach_set(p, [True] * len(me.polygons))
-    return ob
+# ------------------------------------------------------------------ the phone mesh
+
+def load_level(level):
+    d = np.load(os.path.join(WORK, "level%d.npz" % level))
+    return {k: (d[k].astype(np.int64) if k == "T" else d[k].astype(float)) for k in d.files}
 
 
-# ------------------------------------------------------------------ the game skeleton
-
-# Fingers lose their last joint and the little finger shares with the ring
-# finger; the forearm gains a twist bone, so a turned hand does not wring it.
-def game_bones(names, W, T, P):
-    W = {b: W[:, i].copy() for i, b in enumerate(names)}
+def body_weights(data, level=MID):
+    """The game's bones on the middle mesh: fingers without their last joint, the
+    little finger with the ring finger, a twist bone in each forearm."""
+    ob = load_base(BASE)
+    cage = ob.data.copy()
+    bpy.data.objects.remove(ob)
+    names, T = data["names"], data["T"]
+    me = subdivided(cage, data["cage"], level, {"w_" + b: data["W"][:, i] for i, b in enumerate(names)})
+    P = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", P)
+    P = P.reshape(-1, 3)
+    W = {b: attr(me, "w_" + b) for b in names}
     for s in "LR":
         for f in FINGERS:
             W[f + "1." + s] = W[f + "1." + s] + W.pop(f + "2." + s)
-        W["ring0." + s] = W["ring0." + s] + W.pop("pinky0." + s)
-        W["ring1." + s] = W["ring1." + s] + W.pop("pinky1." + s)
+        for k in "01":
+            W["ring%s.%s" % (k, s)] = W["ring%s.%s" % (k, s)] + W.pop("pinky%s.%s" % (k, s))
         a, b = flip(T["fore"], s), flip(T["hand"], s)
-        t = ((P - a) @ unit(b - a)) / np.linalg.norm(b - a)
-        k = smooth(0.25, 0.92, t)
+        k = smooth(0.25, 0.92, ((P - a) @ unit(b - a)) / np.linalg.norm(b - a))
         W["twist." + s] = W["fore." + s] * k
         W["fore." + s] = W["fore." + s] * (1 - k)
+        W["head"] = W["head"] + W.pop("ear." + s)
     G = dict(T)
     for k in "012":
-        G["ring" + k] = (T["ring" + k] * 0.62 + T["pinky" + k] * 0.38)
-    G["ring3"] = T["ring3"]
+        G["ring" + k] = T["ring" + k] * 0.62 + T["pinky" + k] * 0.38
     table = {}
     for name, h, t, par in BONES:
-        if name.startswith("pinky") or name.endswith("2."):
+        if name.startswith(("pinky", "ear")) or name.endswith("2."):
             continue
-        tail = {"1.": name[:-2] + "3"}.get(name[-2:], t)
+        tail = name[:-2] + "3" if name.endswith("1.") else t
         for full in both(name):
             s = full[-1] if name.endswith(".") else ""
-            p = None if par is None else (par + s if par.endswith(".") else par)
-            if p and p.startswith("fore") and name == "hand.":
-                p = "fore." + s
-            table[full] = (flip(G[h], s), flip(G[tail], s), p)
+            table[full] = (flip(G[h], s), flip(G[tail], s), None if par is None else (par + s if par.endswith(".") else par))
             if name == "fore.":
                 a, b = table[full][:2]
                 table["twist." + s] = (a + (b - a) * 0.5, b, full)
     order = list(table)
     M = np.stack([W[b] for b in order], 1)
-    # four bones a point is all a phone skins
-    drop = np.sort(M, axis=1)[:, -4][:, None]
-    M = np.where(M >= drop, M, 0)
-    return order, table, M / M.sum(1, keepdims=True)
+    return order, table, M / np.maximum(M.sum(1, keepdims=True), 1e-9)
 
 
-# ------------------------------------------------------------------ rags
-
-WAIST, HEM = 1.565, 0.56
-
-
-def rag_columns(n):
-    """How far down each column of the cloth still hangs, 0..1."""
-    r = np.random.default_rng(5)
-    x = np.linspace(0, 1, n, endpoint=False)
-    base = 0.56 + 0.11 * np.sin(x * 6.28 + 0.8) + 0.06 * np.sin(x * 18.8 + 2)
-    knots = r.uniform(-0.13, 0.11, 52)
-    for k, d in ((5, 0.40), (6, 0.34), (21, 0.30), (37, 0.44), (38, 0.36), (46, 0.22), (13, -0.27), (14, -0.22), (30, -0.24), (43, -0.2)):
-        knots[k] = d                                  # long strips, and places where it has rotted through
-    return np.clip(base + np.interp(x * 52, np.arange(53), np.append(knots, knots[0])), 0.10, 1.0)
+def four(M):
+    """Four bones a point is all a phone skins."""
+    M = np.where(M >= np.sort(M, axis=1)[:, -4][:, None], M, 0)
+    return M / np.maximum(M.sum(1, keepdims=True), 1e-9)
 
 
-def rag_surface(tree, nu, nv, fine):
-    """The remains of a gown, tied at the hips. Same shape at any density."""
-    U, V = np.meshgrid(np.arange(nu) / nu, np.linspace(0, 1, nv), indexing="ij")
-    longest = np.interp(U[:, 0], np.arange(208) / 208, rag_columns(208), period=1.0)
-    ang = U * 2 * np.pi
-    z = WAIST - 0.004 * (1 + np.sin(ang + 0.6)) - V * longest[:, None] * (WAIST - HEM)
-    R = np.zeros_like(U)
-    for i in range(nu):
-        d = Vector((math.sin(ang[i, 0]), -math.cos(ang[i, 0]) * 0.85, 0)).normalized()
-        widest = 0.0
-        for j in range(nv):
-            o = Vector((0, 0.03, z[i, j]))
-            far = 0.155 + 0.075 * float(smooth(1.48, 1.28, z[i, j]))          # inside the arms
-            hit = tree.ray_cast(o + d * far, -d, far)
-            near = (hit[0] - o).length if hit[0] is not None else 0.0
-            widest = max(widest * (0.93 ** ((WAIST - HEM) * longest[i] / (nv - 1) / 0.1) if near < widest else 1.0), near)
-            R[i, j] = widest
-    for _ in range(3):
-        R = (np.roll(R, 1, 0) + 2 * R + np.roll(R, -1, 0)) / 4
-    folds = 0.55 * np.sin(ang * 9 + 1.0 + 0.8 * np.sin(ang * 2)) + 0.35 * np.sin(ang * 16 + 2 + V * 1.5) + 0.2 * np.sin(ang * 27 + V * 3)
-    down = V * longest[:, None] * (WAIST - HEM)
-    fall = smooth(0.10, 0.75, down)
-    tuck = smooth(0.0, 0.035, down)                       # it comes out from under the wool
-    R += -0.004 + 0.011 * tuck + 0.020 * fall * (1 + folds) + 0.0024 * folds * tuck
-    if fine:
-        R += 0.0010 * np.sin(ang * 60 + 5 * np.sin(V * 9)) * (0.4 + 0.6 * np.sin(V * 13 + ang * 5) ** 2)
-        R += 0.0008 * np.sin(V * 70 + 4 * np.sin(ang * 7)) * np.exp(-((V - 0.25) / 0.2) ** 2)
-    x, y = np.sin(ang), -np.cos(ang) * 0.85
-    n = np.sqrt(x * x + y * y)
-    return np.stack([x / n * R, y / n * R + 0.03, z], -1), U, V
-
-
-def grid_mesh(name, co, U, V):
-    nu, nv = U.shape
+def fast_mesh(name, P, T):
     me = bpy.data.meshes.new(name)
-    idx = np.arange(nu * nv).reshape(nu, nv)
-    faces, uvs = [], []
-    for i in range(nu):
-        k = (i + 1) % nu
-        for j in range(nv - 1):
-            faces.append((idx[i, j + 1], idx[k, j + 1], idx[k, j], idx[i, j]))
-            u0, u1 = i / nu, (i + 1) / nu
-            uvs += [(u0, 1 - V[i, j + 1]), (u1, 1 - V[i, j + 1]), (u1, 1 - V[i, j]), (u0, 1 - V[i, j])]
-    me.from_pydata(co.reshape(-1, 3).tolist(), [], [tuple(int(a) for a in f) for f in faces])
-    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array(uvs, np.float32).ravel())
-    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-    return me
+    me.vertices.add(len(P))
+    me.vertices.foreach_set("co", np.asarray(P, np.float32).ravel())
+    me.loops.add(len(T) * 3)
+    me.loops.foreach_set("vertex_index", np.asarray(T, np.int32).ravel())
+    me.polygons.add(len(T))
+    me.polygons.foreach_set("loop_start", np.arange(0, len(T) * 3, 3, dtype=np.int32))
+    me.update(calc_edges=True)
+    return show(me, name)
+
+
+def keep_faces(P, T, keep):
+    T = T[keep]
+    used = np.unique(T)
+    back = np.full(len(P), -1)
+    back[used] = np.arange(len(used))
+    return used, back[T]
+
+
+def decimate(ob, target, spare=None, factor=0.6):
+    n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    if spare is not None:
+        g = ob.vertex_groups.new(name="spare")
+        for i, x in enumerate(spare):
+            g.add([i], float(x), "REPLACE")
+    d = ob.modifiers.new("d", "DECIMATE")
+    d.ratio = min(1.0, target / n)
+    d.use_collapse_triangulate = True
+    if spare is not None:
+        d.vertex_group, d.vertex_group_factor = "spare", factor
+    for o in bpy.data.objects:
+        o.select_set(o is ob)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier="d")
+    if spare is not None:
+        ob.vertex_groups.remove(ob.vertex_groups["spare"])
+
+
+def cut_and_unwrap(ob, label, weight):
+    """Seams where the labels change, after the ragged borders are smoothed."""
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    lab = np.array(label)
+    near = [[o.index for e in f.edges for o in e.link_faces if o is not f] for f in bm.faces]
+    for _ in range(6):
+        new = lab.copy()
+        for i, ns in enumerate(near):
+            other = [lab[j] for j in ns]
+            for x in set(other):
+                if x != lab[i] and other.count(x) * 2 > len(ns):
+                    new[i] = x
+        lab = new
+    seen = np.zeros(len(lab), bool)              # crumbs join their neighbours
+    for i in range(len(lab)):
+        if seen[i]:
+            continue
+        stack, comp = [i], [i]
+        seen[i] = True
+        while stack:
+            for j in near[stack.pop()]:
+                if not seen[j] and lab[j] == lab[i]:
+                    seen[j] = True
+                    stack.append(j)
+                    comp.append(j)
+        if len(comp) < 14:
+            around = [lab[j] for c in comp for j in near[c] if lab[j] != lab[i]]
+            if around:
+                lab[comp] = max(set(around), key=around.count)
+    for e in bm.edges:
+        e.seam = bool(len(e.link_faces) == 2 and lab[e.link_faces[0].index] != lab[e.link_faces[1].index])
+    bm.to_mesh(me)
+    bm.free()
+    if not me.uv_layers:
+        me.uv_layers.new(name="UVMap")
+    edit(ob, lambda: (bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.0), bpy.ops.uv.average_islands_scale()))
+    uv = np.empty(len(me.loops) * 2)
+    me.uv_layers[0].data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    for x in np.unique(lab):
+        ls = [l for i in np.where(lab == x)[0] for l in me.polygons[int(i)].loop_indices]
+        uv[ls] *= weight(x)
+    me.uv_layers[0].data.foreach_set("uv", uv.astype(np.float32).ravel())
+    print(ob.name, "islands", len(np.unique(lab)), "triangles", len(me.polygons))
+
+
+def low_body(data, order, table, W):
+    d = load_level(MID)
+    P, T, G = d["P"], d["T"], data["T"]
+    c = P[T].mean(1)
+    H = G["head"]
+    gone = under_growth(c, d["m_head"][T].mean(1), H, data["S"]["head"])
+    under_jeans = (d["m_arm"][T].mean(1) < 0.3) & (c[:, 2] > 0.80) & (c[:, 2] < 0.985)
+    used, T2 = keep_faces(P, T, ~(gone | under_jeans))
+    ob = fast_mesh("body", P[used], T2)
+    m = {k: v[used] for k, v in d.items() if k.startswith("m_")}
+    q = P[used]
+    spare = np.full(len(used), 0.45)
+    spare = np.maximum(spare, m["m_head"] * smooth(H[1] - 0.05, H[1] + 0.02, q[:, 1]) * 0.9)
+    spare = np.maximum(spare, m["m_mouth"])
+    spare = np.where((q[:, 2] < 1.02) & (q[:, 2] > 0.60) & (m["m_arm"] < 0.3), 0.95, spare)          # thighs, seen only through holes
+    spare *= 1 - 0.62 * np.clip(m["m_hand"] + m["m_lip"], 0, 1)
+    spare *= 1 - 0.35 * np.clip(m["m_cord"] + m["m_wound"], 0, 1)
+    spare = np.where(m["m_ear"] > 0.3, 0.30, spare)
+    decimate(ob, 13000, spare, 0.8)
+    me = ob.data
+    kd = KDTree(len(P))
+    for i, p in enumerate(P.tolist()):
+        kd.insert(p, i)
+    kd.balance()
+    ix = np.array([kd.find(v.co)[1] for v in me.vertices])
+    co = P[ix]
+    w = W[ix]
+    give_weights(ob, order, four(w))
+    F = np.array([p.vertices for p in me.polygons])
+    fc, fn = np.array([p.center for p in me.polygons]), np.array([p.normal for p in me.polygons])
+    fw = w[F].mean(1)
+    group = lambda *k: sum(fw[:, i] for i, b in enumerate(order) if b.startswith(k))
+    big = np.stack([group("head", "jaw"), group("neck"), group("hips", "spine", "chest", "clav"), group("arm", "fore", "twist"),
+                    group("hand", *FINGERS), group("leg"), group("shin"), group("foot", "toe")], 1).argmax(1)
+    ear = d["m_ear"][ix][F].mean(1) > 0.35
+    bag = d["m_mouth"][ix][F].mean(1) > 0.5
+    left = fc[:, 0] > 0
+    lab = np.zeros(len(F), int)
+    def across(a, b, ref):
+        a2, b2 = np.where(left[:, None], G[a], flip(G[a], "R")), np.where(left[:, None], G[b], flip(G[b], "R"))
+        ax = (b2 - a2) / np.linalg.norm(b2 - a2, axis=1, keepdims=True)
+        rel = fc - a2
+        rel = rel - ax * (rel * ax).sum(1, keepdims=True)
+        return (rel * ref).sum(1) > 0
+    front = v3(0, -1, 0)
+    H1 = {0: np.where(ear, 40, np.where(bag, 42, np.where(fc[:, 1] < H[1] - 0.012, 0, 1))), 1: np.where(fc[:, 1] < G["neck"][1] - 0.045, 2, 3), 2: np.where(fc[:, 1] < np.interp(fc[:, 2], [0.95, 1.2, 1.45], [0.0, 0.005, 0.02]), 4, 5),
+          3: 6 + across("arm", "hand", front), 5: 10 + across("leg", "knee", front), 6: 12 + across("knee", "ankle", front), 7: 14 + (fn[:, 2] > -0.35)}
+    k0, k1, kp = G["hand"], G["middle1"], G["index0"] - G["pinky0"]
+    dorsal = unit(np.cross(unit(k1 - k0), unit(kp)))
+    dorsal = dorsal if dorsal[0] > 0 else -dorsal
+    H1[4] = 8 + ((fn * np.where(left[:, None], dorsal, dorsal * v3(-1, 1, 1))).sum(1) > 0.0)
+    for b, v in H1.items():
+        lab = np.where(big == b, v, lab)
+    lab = np.where((lab >= 6) & left, lab + 20, lab)
+    scale = {0: 1.55, 1: 1.05, 2: 1.15, 42: 0.35, 62: 0.35, 10: 0.7, 11: 0.8, 30: 0.7, 31: 0.8, 14: 0.75, 34: 0.75, 8: 1.15, 9: 1.35, 28: 1.15, 29: 1.35}
+    cut_and_unwrap(ob, lab, lambda x: scale.get(int(x), 1.0))
+    return ob
+
+
+# ------------------------------------------------------------------ jeans
+
+WAIST = 1.040
+HOLES = [  # side, degrees from the front (outwards +), height, half width, half height
+    ("R", 42, 0.752, 0.026, 0.052), ("R", 8, 0.668, 0.045, 0.026), ("R", 66, 0.655, 0.022, 0.030), ("L", 38, 0.760, 0.030, 0.040), ("L", 18, 0.692, 0.036, 0.050),
+    ("L", 60, 0.668, 0.024, 0.055), ("L", -30, 0.640, 0.020, 0.016), ("R", 150, 0.690, 0.022, 0.012), ("L", 128, 0.720, 0.016, 0.020)]
+
+
+class Jeans:
+    """A pair of old jeans over the pelvis and thighs, as functions of place, so
+    the dense and the phone version agree."""
+
+    def __init__(self, data, tree):
+        self.G = data["T"]
+        self.tree = tree
+
+    def coords(self, P):
+        """Angle round the hips; angle round the nearer leg; inside of which leg."""
+        G = self.G
+        side = np.where(P[:, 0] >= 0, 1.0, -1.0)
+        hip = np.degrees(np.arctan2(P[:, 0], -(P[:, 1] - 0.012)))
+        a, b = G["leg"], G["knee"]
+        t = np.clip((a[2] - P[:, 2]) / (a[2] - b[2]), 0, 1.2)
+        cx, cy = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        leg = np.degrees(np.arctan2(np.abs(P[:, 0]) - cx, -(P[:, 1] - cy)))
+        # one angle: round the hips above the crotch, round the leg below it
+        k = smooth(0.87, 0.78, P[:, 2])
+        ang = np.abs(hip) * (1 - k) + np.where(leg < -120, leg + 360, leg) * k
+        return side, ang, k
+
+    def arc(self, P):
+        """Metres along the cloth from the front middle line."""
+        return np.hypot(P[:, 0], (P[:, 1] - 0.012))
+
+    def hem(self, P, side, ang):
+        a = np.radians(ang)
+        z = 0.606 + 0.016 * np.sin(a * 2 + side) + 0.010 * np.sin(a * 5 + 2 * side) + 0.008 * np.sin(a * 11 + side)
+        n = nz(np.stack([a * 1.6, side * 3.0, np.zeros(len(a))], 1), 0.30, 71, 3)
+        return z + 0.040 * n + 0.026 * np.maximum(np.abs(n * 2.3) - 0.35, 0)
+
+    def solid(self, P):
+        """How far a point is inside the cloth, metres; below 0 there is none."""
+        side, ang, _ = self.coords(P)
+        jag = nz(P, 0.014, 72, 3) * 0.010 + nz(P, 0.045, 73, 2) * 0.010
+        d = P[:, 2] - self.hem(P, side, ang) + jag * 0.8
+        top = WAIST + 0.012 * np.cos(np.radians(ang)) * -1.0
+        d = np.minimum(d, top - P[:, 2])
+        for s, a, z, w, h in HOLES:
+            on = side == (1.0 if s == "L" else -1.0)
+            across = np.radians((ang - a + 180) % 360 - 180) * 0.088
+            e = (np.sqrt((across / w) ** 2 + ((P[:, 2] - z) / h) ** 2) - 1) * min(w, h) + jag
+            d = np.where(on, np.minimum(d, e), d)
+        return d
+
+    def drape(self, net):
+        """From skin to stiff, dirty cloth: looser downwards, folded, sagging."""
+        P = net.P
+        net.relax(np.full(len(P), 0.6), 60 if len(P) < 40000 else 190)
+        net.normals()
+        side, ang, k = self.coords(net.P)
+        z = net.P[:, 2]
+        loose = 0.006 + 0.005 * smooth(1.0, 0.9, z) + 0.017 * smooth(0.90, 0.64, z) + 0.006 * np.cos(np.radians(ang - 95)) * k
+        # folds: rays from the crotch, sags at the seat, rings above the hem
+        ray = np.arctan2(z - 0.800, np.abs(net.P[:, 0]) + 0.02)
+        rad = np.hypot(z - 0.800, net.P[:, 0])
+        folds = 0.0052 * np.sin(ray * 9 + 1.5 * side) * np.exp(-((rad - 0.09) / 0.07) ** 2)
+        wide = np.stack([net.P[:, 0] + z * 0.55 * side, net.P[:, 1], z * 0.85], 1)      # folds run slantwise, not in rings
+        r1, r2 = np.abs(nz(wide, 0.10, 74, 2)), np.abs(nz(wide * v3(1, 1, 1.3), 0.050, 75, 2))
+        folds += (0.0068 * (smooth(0.30, 0.0, r1) - 0.35) + 0.0026 * (smooth(0.28, 0.0, r2) - 0.3)) * smooth(1.02, 0.93, z)
+        net.P = net.P + net.N * (loose + folds)[:, None]
+        net.P[:, 2] -= 0.006 * smooth(0.95, 0.80, z)
+        net.normals()
+
+    def details(self, P):
+        """Height, stitch mask and which piece of cloth, for the dense one."""
+        side, ang, k = self.coords(P)
+        z = P[:, 2]
+        top = WAIST - 0.012 * np.cos(np.radians(ang))
+        down = top - z
+        R = 0.150
+        x = np.radians(ang) * R                                    # metres round from the front
+        h, st, lift = np.zeros(len(P)), np.zeros(len(P)), np.zeros(len(P))
+        dash = lambda along: smooth(-0.2, 0.3, np.sin(along * 2 * np.pi / 0.0050))
+        line = lambda d, w=0.0011: np.exp(-(d / w) ** 2)
+        band = smooth(0.0405, 0.0390, down)
+        h += band * 0.0030
+        st = np.maximum(st, (line(down - 0.0045) + line(down - 0.0355)) * dash(x))
+        for a in (30, 97, 180):
+            w = np.abs(np.radians(ang - a) * R) if a < 180 else np.abs(np.radians(180 - ang) * R)
+            on = smooth(0.0065, 0.0056, w) * smooth(-0.004, -0.002, down) * smooth(0.0500, 0.0485, down)
+            h = np.where(on > 0.02, np.maximum(h, on * 0.0072), h)
+            st = np.maximum(st, line(w - 0.0042, 0.0008) * dash(z) * on)
+        upper = 1 - k
+        front, back = smooth(95, 88, ang), smooth(85, 92, ang)
+        # front pockets
+        px, pz = (x - 0.075) / 0.085, (down - 0.040) / 0.075
+        p = np.where((px > 0) & (pz > 0), np.hypot(1 - np.clip(px, 0, 1), pz) - 1.0, 9.0) * 0.08
+        h -= upper * front * 0.0030 * np.exp(-(p / 0.0022) ** 2)
+        lift += upper * front * smooth(0.0, -0.004, p) * 0.0016
+        st = np.maximum(st, upper * front * (line(p - 0.004) + line(p - 0.010)) * dash(x + z))
+        # fly
+        fly = np.where(down < 0.115, np.abs(np.radians(ang) * R * side - 0.032), np.abs(np.hypot(np.radians(ang) * R * side - 0.002, down - 0.115) - 0.030)) + (side < 0) * 9 + (down > 0.147) * 9
+        st = np.maximum(st, upper * front * (down > 0.04) * line(fly) * dash(z + x))
+        h -= upper * front * (down > 0.04) * (down < 0.16) * 0.0030 * line(np.radians(ang) * R, 0.0018)
+        # seams: outside of the leg, inside of the leg, yoke, seat
+        out_seam = np.radians(ang - 92) * np.where(z > 0.83, R, 0.095)
+        h += 0.0022 * line(out_seam, 0.0045) - 0.0016 * line(out_seam - 0.006, 0.0014)
+        st = np.maximum(st, line(out_seam + 0.0045) * dash(z) * (down > 0.04))
+        yoke = down - 0.078 + (180 - ang) * 0.00042
+        h += upper * back * (0.0018 * line(yoke, 0.0040))
+        st = np.maximum(st, upper * back * (line(yoke - 0.003) + line(yoke - 0.009)) * dash(x))
+        seat = np.radians(180 - ang) * R
+        h += upper * back * (down > 0.04) * 0.0020 * line(seat, 0.0040)
+        # back pockets
+        bx, bz = np.radians(180 - ang) * R - 0.083, down - 0.180
+        edge = np.maximum(np.maximum(np.abs(bx) - 0.064 + bz * 0.05, -bz - 0.070), bz + np.abs(bx) * 0.26 - 0.076)
+        on = upper * back
+        h += on * (smooth(0.0012, -0.0012, edge) * 0.0032 + 0.0012 * line(edge + 0.004, 0.003))
+        st = np.maximum(st, on * (line(edge + 0.0035) + line(edge + 0.0095)) * dash(bx + bz))
+        st = np.maximum(st, on * line(bz + 0.020 + 0.018 * np.cos(bx * 60)) * (np.abs(bx) < 0.055) * dash(bx))
+        patch = back * upper * (side < 0) * smooth(0.037, 0.036, np.abs(np.radians(ang - 146) * R)) * smooth(0.003, 0.005, down) * smooth(0.037, 0.035, down)
+        h += patch * 0.0018
+        button = smooth(0.0090, 0.0082, np.hypot(np.radians(ang) * R, down - 0.020))
+        h += button * 0.0035
+        return h + lift, np.clip(st, 0, 1), patch, button
+
+
+def jeans_net(data, level, tree):
+    d = load_level(level)
+    P, T = d["P"], d["T"]
+    c = P[T].mean(1)
+    ok = (d["m_arm"][T].max(1) < 0.25) & (c[:, 2] > 0.555) & (c[:, 2] < WAIST + 0.03)
+    used, T2 = keep_faces(P, T, ok)
+    ob = fast_mesh("jeans", P[used], T2)
+    return ob, Net(ob.data), Jeans(data, tree)
+
+
+def put(ob, P):
+    ob.data.vertices.foreach_set("co", np.asarray(P, np.float32).ravel())
+    ob.data.update()
+
+
+def drop_faces(ob, bad):
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[int(i)] for i in np.where(bad)[0]], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def clean_edge(ob, J, times=2):
+    """Slide the points of a cut onto the cut, so it is ragged but not stepped."""
+    net = Net(ob.data)
+    counts = np.zeros(len(ob.data.edges), int)
+    keys = {tuple(sorted(e.vertices)): e.index for e in ob.data.edges}
+    for p in ob.data.polygons:
+        for k in p.edge_keys:
+            counts[keys[tuple(sorted(k))]] += 1
+    rim = np.unique(net.E[counts == 1])
+    for _ in range(times):
+        q = net.P[rim]
+        e = 0.002
+        f = J.solid(q)
+        g = np.stack([(J.solid(q + v3(*(e * np.eye(3)[k]))) - f) / e for k in range(3)], 1)
+        g -= net.N[rim] * (g * net.N[rim]).sum(1, keepdims=True)
+        step = -f[:, None] * g / np.maximum((g * g).sum(1, keepdims=True), 0.2)
+        n = np.linalg.norm(step, axis=1, keepdims=True)
+        net.P[rim] += step * np.minimum(1, 0.007 / np.maximum(n, 1e-9))
+    put(ob, net.P)
+    return rim
+
+
+def high_jeans(data, tree):
+    ob, net, J = jeans_net(data, HIGH, tree)
+    J.drape(net)
+    put(ob, net.P)
+    m = ob.modifiers.new("s", "SUBSURF")
+    m.subdivision_type, m.levels, m.render_levels = "SIMPLE", 1, 1
+    for o in bpy.data.objects:
+        o.select_set(o is ob)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier="s")
+    net = Net(ob.data)
+    net.relax(np.full(len(net.P), 0.5), 2)
+    net.normals()
+    P = net.P.copy()
+    d = J.solid(P)
+    h, st, patch, button = J.details(P)
+    n1, n2, n3 = nz(P, 0.11, 81), nz(P, 0.028, 82, 3), nz(P, 0.0060, 83, 2)
+    fray = smooth(0.011, 0.001, d + 0.003 * n3)
+    broad = P.copy()
+    t = Net(ob.data)
+    for _ in range(26):
+        broad += (t.around(broad) - broad) * 0.7
+    bump = ((P - broad) * net.N).sum(1) / 0.0022
+    net.P = P + net.N * (h + 0.0009 * st + 0.0006 * n2 + 0.0005 * n3 + fray * 0.0022 * n3)[:, None]
+    put(ob, net.P)
+    denim = mix(np.tile(v3(0.046, 0.054, 0.056), (len(P), 1)), (0.026, 0.030, 0.031), smooth(-0.3, 0.4, n1))
+    denim = mix(denim, (0.125, 0.128, 0.110), np.clip(smooth(0.1, 1.0, bump) * 0.60 + smooth(0.15, 0.6, n2) * 0.20 + smooth(0.0010, 0.0030, h) * 0.22, 0, 0.85))
+    denim = mix(denim, (0.075, 0.054, 0.030), np.clip(smooth(-0.05, 0.55, n1 * 0.7 + n2 * 0.6) * 0.75, 0, 1))
+    denim = mix(denim, (0.052, 0.056, 0.026), smooth(0.25, 0.6, nz(P, 0.08, 84, 2)) * 0.5)
+    denim = mix(denim, (0.018, 0.015, 0.012), np.clip(smooth(0.0, -1.0, bump) * 0.8 + smooth(-0.0005, -0.0025, h) * 0.8, 0, 0.9))
+    denim = mix(denim, (0.070, 0.016, 0.010), smooth(0.050, 0.008, d + 0.02 * n2) * smooth(1.0, 0.9, P[:, 2]) * 0.55)
+    denim = mix(denim, (0.215, 0.125, 0.052), st * 0.70)
+    denim = mix(denim, (0.095, 0.050, 0.026), patch * 0.9)
+    denim = mix(denim, (0.180, 0.110, 0.060), button * 0.9)
+    denim = mix(denim, (0.300, 0.265, 0.200), fray * smooth(-0.3, 0.3, n3 + 0.3) * 0.75)
+    store(ob.data, np.clip(denim, 0.004, 1), np.clip(0.88 + 0.08 * n2 - button * 0.45, 0.2, 1), np.zeros(len(P)))
+    bad = np.zeros(len(ob.data.polygons), bool)
+    F = np.array([p.vertices[:] for p in ob.data.polygons])
+    bad = d[F].mean(1) < -0.0005
+    drop_faces(ob, bad)
+    return ob
+
+
+def low_jeans(data, tree, target=3500):
+    ob, net, J = jeans_net(data, HIGH, tree)
+    J.drape(net)
+    h, *_ = J.details(net.P)
+    net.normals()
+    put(ob, net.P + net.N * (np.clip(h, 0, 0.004) * 0.8)[:, None])
+    F = np.array([p.vertices[:] for p in ob.data.polygons])
+    drop_faces(ob, J.solid(net.P)[F].mean(1) < 0.0)
+    clean_edge(ob, J)
+    decimate(ob, target)
+    me = ob.data
+    fc = np.array([p.center for p in me.polygons])
+    side, ang, _ = J.coords(fc)
+    cut_and_unwrap(ob, (side > 0) * 1 + (np.abs(ang) > 92) * 2, lambda x: 0.92)
+    # the cloth has an edge you can see, and threads hang from it
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    lay = bm.loops.layers.uv[0]
+    r = np.random.default_rng(4)
+    rim = [e for e in bm.edges if len(e.link_faces) == 1]
+    inner = {}
+    bm.normal_update()
+    for e in rim:
+        for v in e.verts:
+            if v not in inner:
+                inner[v] = bm.verts.new(v.co - v.normal * 0.0036)
+    for e in rim:
+        l = e.link_loops[0]
+        a, b = l.vert, l.link_loop_next.vert
+        ua, ub = l[lay].uv.copy(), l.link_loop_next[lay].uv.copy()
+        f = bm.faces.new((b, a, inner[a], inner[b]))
+        f.smooth = True
+        for lp, u in zip(f.loops, (ub, ua, ua, ub)):
+            lp[lay].uv = u
+        mid = (a.co + b.co) * 0.5
+        if mid.z < WAIST - 0.05:
+            for _ in range(int(r.integers(0, 2))):
+                p = a.co.lerp(b.co, r.random())
+                w = (b.co - a.co).normalized() * 0.0009
+                tip = p + Vector((r.normal(0, 0.004), r.normal(0, 0.004), -r.uniform(0.006, 0.030)))
+                f = bm.faces.new([bm.verts.new(x) for x in (p - w, p + w, tip)])
+                f.smooth = True
+                for lp in f.loops:
+                    lp[lay].uv = ua.lerp(ub, 0.5)
+    bm.to_mesh(me)
+    bm.free()
+    print("jeans triangles", sum(len(p.vertices) - 2 for p in me.polygons))
+    return ob
 
 
 # ------------------------------------------------------------------ colour
 
-def nz(P, scale, seed, octaves=3):
-    from mathutils import noise
-    off = Vector((seed * 7.1, seed * 3.3, seed * 5.7))
-    k = 1.0 / scale
-    return np.array([noise.fractal(Vector(p) * k + off, 1.0, 2.0, octaves) for p in P.tolist()])
+def paint_body(d, data):
+    P, m = d["P"], d
+    net_T = d["T"]
+    a, b, c = (P[net_T[:, i]] for i in range(3))
+    f = np.cross(b - a, c - a)
+    N = np.stack([sum(np.bincount(net_T[:, i], f[:, k], len(P)) for i in range(3)) for k in range(3)], 1)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+    n1, n2, n3, n4 = nz(P, 0.15, 1), nz(P, 0.042, 2), nz(P, 0.011, 3, 3), nz(P, 0.0036, 4, 2)
+    # what is high and what is low, from the shape itself
+    E = np.unique(np.sort(np.concatenate([net_T[:, [0, 1]], net_T[:, [1, 2]], net_T[:, [2, 0]]]), axis=1), axis=0)
+    deg = np.maximum(np.bincount(E.ravel(), minlength=len(P)), 1)
+    def around(x):
+        return np.stack([(np.bincount(E[:, 0], x[E[:, 1], k], len(P)) + np.bincount(E[:, 1], x[E[:, 0], k], len(P))) / deg for k in range(3)], 1)
+    s = P.copy()
+    for i in range(24):
+        s += (around(s) - s) * 0.75
+        if i == 3:
+            tight = ((s - P) * N).sum(1) / 0.0006
+    broad = ((s - P) * N).sum(1) / 0.0028
+    low, high = np.clip(broad * 0.7 + tight * 0.35, 0, 1), np.clip(-broad, 0, 1)
+    wound, cord, crust = m["m_wound"], m["m_cord"], m["m_crust"]
+    col = mix(np.tile(v3(0.345, 0.250, 0.150), (len(P), 1)), (0.285, 0.170, 0.105), smooth(-0.35, 0.45, n1))
+    col = mix(col, (0.400, 0.315, 0.195), smooth(0.05, 0.5, n2) * 0.65)
+    col = mix(col, (0.235, 0.195, 0.095), smooth(0.2, 0.6, nz(P, 0.09, 5, 2)) * 0.45)
+    # blood under the skin: hands, shins, knees, neck, round every wound
+    far = np.clip(m["m_hand"] * 0.95 + smooth(0.72, 0.42, P[:, 2]) * (1 - smooth(0.34, 0.12, P[:, 2]) * 0.35) * 0.72 + smooth(1.52, 1.62, P[:, 2]) * (np.abs(P[:, 0]) < 0.09) * 0.55, 0, 1)
+    ring = wound.copy()
+    for _ in range(40):
+        ring = (np.bincount(E[:, 0], ring[E[:, 1]], len(P)) + np.bincount(E[:, 1], ring[E[:, 0]], len(P))) / deg * 0.5 + ring * 0.5
+    ring = np.clip(ring * 2.6, 0, 1)
+    raw = np.clip(far * (0.62 + 0.55 * n2 + 0.3 * n1) + ring * 0.85 + smooth(0.25, 0.6, nz(P, 0.060, 6, 3)) * 0.42, 0, 1)
+    col = mix(col, (0.215, 0.050, 0.034), raw * 0.80)
+    col = mix(col, (0.105, 0.040, 0.050), smooth(0.24, 0.62, nz(P, 0.075, 7, 2)) * 0.50)
+    mott = smooth(0.26, 0.02, lace(P + np.stack([n2, n3, n1], 1) * 0.005, 0.021, 8))
+    col = mix(col, (0.190, 0.050, 0.045), mott * smooth(-0.3, 0.3, n1 + n2) * 0.42)
+    col = mix(col, (0.440, 0.320, 0.195), high * 0.42 * (1 - raw * 0.5))
+    # crusts, dark at the edge, yellow where they flake
+    col = mix(col, (0.110, 0.038, 0.022), crust * smooth(-0.35, 0.25, n3) * 0.70)
+    col = mix(col, (0.420, 0.300, 0.150), crust * smooth(0.22, 0.5, n3) * 0.6)
+    col = mix(col, (0.075, 0.020, 0.014), np.clip(low * 1.1, 0, 1) * 0.78)
+    # the cords
+    rope = mix(np.tile(v3(0.420, 0.265, 0.155), (len(P), 1)), (0.300, 0.115, 0.070), smooth(-0.15, 0.5, n2 + 0.4 * n3))
+    col = col + (rope - col) * (smooth(0.15, 0.8, cord) * 0.80)[:, None]
+    # open flesh
+    meat = mix(np.tile(v3(0.150, 0.012, 0.011), (len(P), 1)), (0.310, 0.045, 0.034), smooth(0.0, 0.5, nz(P * v3(1, 1, 0.35), 0.0045, 92, 2)))
+    meat = mix(meat, (0.028, 0.002, 0.003), np.clip(broad * 0.55 - 0.15, 0, 1))
+    meat = mix(meat, (0.460, 0.300, 0.170), smooth(0.42, 0.62, nz(P * v3(1, 1, 0.3), 0.0040, 93, 2)) * 0.45)
+    col = col + (meat - col) * np.clip(wound * 1.15, 0, 1)[:, None]
+    # raw all round the mouth and up into the cleft
+    split = np.exp(-(((P - (data["T"]["head"] + (v3(0, -0.150, 1.528) - data["S"]["head"]) * SCALE)) / v3(0.040, 0.040, 0.026)) ** 2).sum(1))
+    col = col + (meat * 0.8 - col) * np.clip(split * 1.25, 0, 1)[:, None]
+    lips = np.maximum(m["m_lip"] * (1 - m["m_mouth"]), split * 0.6)
+    col = mix(col, (0.150, 0.020, 0.020), lips * 0.75)
+    col = mix(col, (0.060, 0.006, 0.007), smooth(0.05, 0.6, m["m_mouth"]))
+    col = mix(col, (0.110, 0.055, 0.022), smooth(0.4, 0.9, m["m_nail"]) * 0.85)
+    mud = np.clip(smooth(0.30, 0.0, P[:, 2]) * (0.45 + 0.6 * n2) + smooth(0.2, 0.7, n1 * 0.6 + n2 * 0.5) * 0.25, 0, 1)
+    col = mix(col, (0.050, 0.034, 0.020), mud * 0.62)
+    col = np.clip(col * (1 + 0.20 * n4 + 0.10 * n3)[:, None], 0.004, 1)
+    # the child's watch: a strip of old plastic the flesh has closed over
+    G = data["T"]
+    A, B = G["fore"], G["hand"]
+    t = ((P - A) @ unit(B - A)) / np.linalg.norm(B - A)
+    axis = unit(B - A)
+    rel = P - A - ((P - A) @ axis)[:, None] * axis
+    strap = (np.abs(t - 0.925 - 0.010 * np.sin(np.arctan2(rel[:, 2], rel[:, 1]) + 1)) < 0.024) & (m["m_arm"] > 0.5) & (P[:, 0] > 0) & (n2 + 0.5 * n3 < 0.34)
+    col = np.where(strap[:, None], mix(np.tile(v3(0.030, 0.105, 0.150), (len(P), 1)), (0.040, 0.030, 0.024), smooth(-0.1, 0.5, n3 + n2)), col)
+    rough = 0.40 + 0.12 * n2 + 0.12 * n3 + 0.10 * n4 - wound * 0.24 - raw * 0.07 - high * 0.05 + crust * 0.18 + mud * 0.24 - lips * 0.18 - smooth(0.1, 0.6, m["m_mouth"]) * 0.2
+    thin = np.clip(m["m_ear"] * 0.8 + 0.30 * smooth(0.6, 1.0, m["m_hand"]) + 0.12, 0, 1) * (1 - mud) * (1 - crust * 0.5)
+    return P + N * (strap * 0.0016)[:, None], net_T, col, np.clip(np.where(strap, 0.55, rough), 0.10, 1), thin
 
 
-def lace(P, scale, seed):
-    """Distance to the nearest wall of a cell pattern: blood pooled under thin skin."""
-    from mathutils import noise
-    off = Vector((seed * 7.1, seed * 3.3, seed * 5.7))
-    k = 1.0 / scale
-    out = np.empty(len(P))
+def store(me, col, rough, thin):
+    for name, val in (("c_r", col[:, 0]), ("c_g", col[:, 1]), ("c_b", col[:, 2]), ("c_rough", rough), ("c_thin", thin)):
+        (me.attributes.get(name) or me.attributes.new(name, "FLOAT", "POINT")).data.foreach_set("value", np.clip(val, 0, 1).astype(np.float32))
+
+
+# ------------------------------------------------------------------ growth on the body
+
+def surface(tree, p):
+    h = tree.find_nearest(Vector(p))
+    return np.array(h[0]), np.array(h[1])
+
+
+def tube(pts, radii, ns, uv_cord, back=0.0):
+    """A skinned cord: rings along a path, wearing the cord's map."""
+    n = len(pts)
+    grid = uv_cord.reshape(12, 7, 4, 2)                 # (13 x 8 points) as baked by hunter_head.py
+    U = np.zeros((13, 8, 2))
+    for i in range(12):
+        for j in range(7):
+            U[i, j], U[i + 1, j], U[i + 1, j + 1], U[i, j + 1] = grid[i, j]
+    co, faces, uvs = [], [], []
+    up = unit(np.cross(pts[1] - pts[0], v3(0.3, 0.2, 1)))
+    for i, p in enumerate(pts):
+        d = unit(pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)])
+        up = unit(up - d * (up @ d))
+        side = np.cross(d, up)
+        for j in range(ns):
+            a = 2 * math.pi * j / ns
+            co.append(p + (up * math.cos(a) + side * math.sin(a)) * radii[i])
+    def uv_at(t, j):
+        x, y = t * 12, j / ns * 7
+        i0, j0 = min(int(x), 11), min(int(y), 6)
+        fx, fy = x - i0, y - j0
+        return (U[i0, j0] * (1 - fx) * (1 - fy) + U[i0 + 1, j0] * fx * (1 - fy) + U[i0, j0 + 1] * (1 - fx) * fy + U[i0 + 1, j0 + 1] * fx * fy)
+    for i in range(n - 1):
+        for j in range(ns):
+            k = (j + 1) % ns
+            faces.append((i * ns + j, i * ns + k, (i + 1) * ns + k, (i + 1) * ns + j))
+            uvs.append([tuple(uv_at(i / (n - 1), j)), tuple(uv_at(i / (n - 1), j + 1)), tuple(uv_at((i + 1) / (n - 1), j + 1)), tuple(uv_at((i + 1) / (n - 1), j))])
+    return co, faces, uvs
+
+
+def curl(p, d, up, length, turns, n, r):
+    """A tendril: leaves the skin along d and curls."""
+    out = [np.array(p)]
+    d = unit(d)
+    axis = unit(np.cross(d, up) + r.normal(0, 0.35, 3))
+    step = length / (n - 1)
+    for i in range(1, n):
+        t = i / (n - 1)
+        a = turns * (0.35 + 1.5 * t) * 2 * math.pi / (n - 1) * (1 if t < 0.5 else 1.15)
+        c, s = math.cos(a), math.sin(a)
+        d = unit(d * c + np.cross(axis, d) * s + axis * (axis @ d) * (1 - c) + r.normal(0, 0.05, 3))
+        axis = unit(axis + r.normal(0, 0.16, 3))
+        out.append(out[-1] + d * step)
+    return np.array(out)
+
+
+def head_script():
+    """hunter_head.py as a library: its shelves and materials."""
+    sys.argv = ["", "--", WORK, "none"]
+    import hunter_head
+    return hunter_head
+
+
+def body_growth(data, order, W, tree, P):
+    """Shelves on the shoulders, stubs on the arms and shins, tendrils in the air."""
+    import pickle
+    hh = head_script()
+    book = pickle.load(open(os.path.join(WORK, "growth.pkl"), "rb"))
+    uv = book["uv"]
+    r = np.random.default_rng(23)
+    G = data["T"]
+    kd = KDTree(len(P))
     for i, p in enumerate(P.tolist()):
-        d = noise.voronoi(Vector(p) * k + off)[0]
-        out[i] = d[1] - d[0]
-    return out
+        kd.insert(p, i)
+    kd.balance()
+    co, faces, uvs, wts, chains = [], [], [], [], {}
+    extra = 24
+    def add(c, f, u, w):
+        n = len(co)
+        co.extend(np.asarray(c).tolist())
+        faces.extend([tuple(int(x) + n for x in q) for q in f])
+        uvs.extend(u)
+        wts.extend(w)
+    def rooted(p, n):
+        w = np.zeros(len(order) + extra)
+        w[:len(order)] = four(W[kd.find(Vector(p))[1]][None])[0]
+        return [w] * n
+    small = [s for s in hh.SHELVES if s["name"] in ("r2", "r5", "l1", "l5", "l6", "r4")]
+    def bracket(p, out, length, seed, tilt=0.0):
+        q, nrm = surface(tree, p)
+        base = dict(small[seed % len(small)])
+        frame_a = unit(nrm * 0.75 + np.array(out) * 0.8)
+        N = unit(v3(0, 0, 1) + nrm * 0.25 + r.normal(0, 0.18, 3) + frame_a * tilt)
+        N = unit(N - frame_a * (N @ frame_a))
+        name = base["name"]
+        base.update(length=length, fan=r.uniform(30, 48), cup=r.uniform(0.04, 0.16), roll=r.uniform(0.10, 0.24), ruffle=r.uniform(0.6, 1.1), over=0)
+        nu, rows = book["nu"][name], hh.ROWS
+        cols = sorted(set(range(0, len(nu), 2)) | {len(nu) - 1})
+        keep = [0, 2, 3, 5]
+        c, f, _ = hh.shelf_low(base, [nu[k] for k in cols], [rows[k] for k in keep], (q - nrm * 0.022, frame_a, np.cross(N, frame_a), N))
+        # the baked corner coordinates, looked up point by point
+        grid = {}
+        order_of = hh.shelf_low(dict(small[seed % len(small)]), nu, rows)[1]
+        full = len(nu) * len(rows)
+        for face, k in zip(order_of, uv[name].reshape(-1, 4, 2)):
+            under = any(x >= full for x in face)
+            for x, at_uv in zip(face, k):
+                if x >= full:
+                    i, j2 = divmod(x - full, len(rows) - 1)
+                else:
+                    i, j2 = divmod(x, len(rows))
+                grid[(under, i, j2)] = tuple(at_uv)
+        small_full = len(cols) * len(keep)
+        u = []
+        for face in f:
+            under = any(x >= small_full for x in face)
+            row = []
+            for x in face:
+                i, j2 = divmod(x - small_full, len(keep) - 1) if x >= small_full else divmod(x, len(keep))
+                row.append(grid[(under, cols[i], keep[j2])])
+            u.append(row)
+        add(c, f, u, rooted(q, len(c)))
+    def stub(p, length, rad, lean):
+        q, nrm = surface(tree, p)
+        path = curl(q - nrm * 0.004, nrm + np.array(lean), v3(0, 0, 1), length, r.uniform(-0.12, 0.12), 5, r)
+        rr = [rad * x for x in (1.25, 1.0, 0.85, 0.72, 0.18)]
+        c, f, u = tube(path, rr, 6, uv["cord"])
+        add(c, f, u, rooted(q, len(c)))
+    def tendril(p, d, length, rad, turns, chain=None, n=11, ns=6):
+        q, nrm = surface(tree, p)
+        path = curl(q - nrm * 0.005, nrm * 0.8 + np.array(d), v3(0, 0, 1), length, turns, n, r)
+        rr = [rad * (1.0 - 0.80 * (i / (n - 1)) ** 1.3) * (1.35 if i == 0 else 1.0) for i in range(n)]
+        c, f, u = tube(path, rr, ns, uv["cord"])
+        w = rooted(q, len(c))
+        if chain is not None:
+            w = []
+            for i in range(n):
+                x = i / (n - 1) * 3
+                v = np.zeros(len(order) + extra)
+                k = min(int(x), 2)
+                fr = x - k
+                if i == 0:
+                    v = rooted(q, 1)[0]
+                else:
+                    lo, hi = (k, min(k + 1, 2)) if fr > 0.5 else (max(k - 1, 0), k)
+                    t = fr - 0.5 if fr > 0.5 else fr + 0.5
+                    v[len(order) + chain * 3 + lo] += 1 - t
+                    v[len(order) + chain * 3 + hi] += t
+                w += [v] * ns
+            joints = [path[int(round((n - 1) * k / 3))] for k in range(4)]
+            chains[chain] = (joints, order[int(np.argmax(rooted(q, 1)[0][:len(order)]))])
+        add(c, f, u, w)
+    known = [0.0, 0.085, 0.565, 1.055, 1.115, 1.185, 1.30, 1.405, 1.60, 1.712, 1.9]
+    here = [0.0] + [G[k][2] for k in ("ankle", "knee", "leg", "hips", "spine1", "spine2", "chest", "neck", "head", "head_end")]
+    at = lambda x, y, z: v3(x * 1.12, y * 1.10, np.interp(z, known, here))
+    for side, s in (("L", 1.0), ("R", -1.0)):
+        i = 0 if s > 0 else 50
+        for x, y, z, ln, ox, oy in ((0.186, -0.010, 1.590, 0.104, 1.0, 0.05), (0.206, 0.028, 1.565, 0.096, 1.0, 0.35), (0.208, -0.042, 1.556, 0.086, 0.9, -0.45), (0.150, 0.030, 1.600, 0.080, 0.8, 0.4),
+                (0.220, 0.000, 1.520, 0.088, 1.0, 0.0), (0.150, -0.045, 1.590, 0.066, 0.7, -0.5), (0.218, 0.030, 1.478, 0.060, 1.0, 0.25), (0.110, 0.080, 1.560, 0.052, 0.3, 1.0)):
+            i += 1
+            bracket(at((x + r.normal(0, 0.006)) * s, y, z + r.normal(0, 0.008)), v3(ox * s, oy, -0.10), ln * r.uniform(0.88, 1.12), i)
+        A, F, H = flip(G["arm"], side), flip(G["fore"], side), flip(G["hand"], side)
+        K, An = flip(G["knee"], side), flip(G["ankle"], side)
+        out = v3(s, 0, 0)
+        for k in range(6 if s > 0 else 4):
+            t = 0.22 + 0.11 * k + r.normal(0, 0.02)
+            stub(F + (H - F) * t + out * 0.05 + v3(0, r.normal(0.01, 0.018), 0), r.uniform(0.026, 0.056), r.uniform(0.0060, 0.0092), v3(0, 0, 0.7 + r.normal(0, 0.3)))
+        bracket(F + (H - F) * 0.35 + out * 0.06, v3(s, 0.2, 0.3), 0.040, i + 3, 0.5)
+        for k in range(5 if s > 0 else 2):
+            stub(K + (An - K) * (0.18 + 0.10 * k) + out * 0.06 + v3(0, r.normal(0, 0.015), 0), r.uniform(0.018, 0.036), r.uniform(0.0055, 0.0080), v3(0, 0, 0.5))
+        c0 = 0 if s > 0 else 4
+        tendril(at(0.125 * s, -0.02, 1.62), v3(0.5 * s, -0.1, 1.2), 0.225, 0.0100, 0.50 * s, c0, 13)
+        tendril(at(0.185 * s, 0.03, 1.60), v3(1.0 * s, 0.1, 0.8), 0.185, 0.0088, -0.62 * s, c0 + 1, 13)
+        tendril(at(0.215 * s, 0.02, 1.53), v3(1.1 * s, 0.3, -0.1), 0.180, 0.0058, 0.55 * s, c0 + 2, 13, 5)
+        tendril(A + (F - A) * 0.62 + out * 0.05, v3(1.0 * s, 0.1, 0.1), 0.130, 0.0048, -0.35 * s, c0 + 3, 10, 5)
+        for x, y, z, dx, dy, dz, ln in ((0.085, 0.05, 1.61, 0.2, 0.6, 0.9, 0.09), (0.150, -0.03, 1.60, 0.6, -0.5, 0.7, 0.08), (0.075, 0.09, 1.50, 0.5, 0.9, 0.0, 0.07), (0.110, 0.09, 1.45, 0.8, 0.7, -0.3, 0.06), (0.06, 0.09, 1.37, 0.6, 0.9, -0.2, 0.05)):
+            tendril(at(x * s, y, z), v3(dx * s, dy, dz), ln * r.uniform(0.85, 1.2), 0.0046, r.uniform(-0.5, 0.5), None, 6, 4)
+    me = bpy.data.meshes.new("growth")
+    me.from_pydata(co, [], faces)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array([x for f in uvs for x in f], np.float32).ravel())
+    ob = show(me, "growth")
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    names = order + ["tendril%d_%d" % (c, k) for c in range(8) for k in range(3)]
+    give_weights(ob, names, np.array(wts))
+    print("body growth triangles", sum(len(f) - 2 for f in faces))
+    return ob, chains
 
 
-def mix(a, b, t):
-    return a + (np.array(b) - a) * np.clip(t, 0, 1)[:, None]
+# ------------------------------------------------------------------ maps
 
-
-def path_field(P, paths, reach, scale):
-    out = np.zeros(len(P))
-    order = np.argsort(P[:, 2])
-    zs = P[order, 2]
-    for pts, r in paths:
-        lo, hi = pts.min(0) - reach, pts.max(0) + reach
-        ix = order[np.searchsorted(zs, lo[2]):np.searchsorted(zs, hi[2])]
-        q = P[ix]
-        ix = ix[(q[:, 0] > lo[0]) & (q[:, 0] < hi[0]) & (q[:, 1] > lo[1]) & (q[:, 1] < hi[1])]
-        if len(ix):
-            d, _ = near_line(P[ix], pts)
-            out[ix] = np.maximum(out[ix], np.exp(-(d / (r * scale)) ** 2))
-    return out
-
-
-def paint(data):
-    """Colour, roughness and thinness for every point of the dense mesh."""
-    me, final, m, (P, N) = data["res"][HIGH]
-    net, T = Net(me), data["T"]
-    net.P, net.N = P, N                      # every landmark below is in the starved body's space
-    clay = data["clay"]
-    n1, n2, n3 = nz(P, 0.16, 1), nz(P, 0.045, 2), nz(P, 0.012, 3, 2)
-    # creases and ridges, fine and broad
-    edge = np.sqrt((np.linalg.norm(P[net.mate] - P, axis=1) ** 2)) + 1e-6
-    fine = ((net.around(P) - P) * N).sum(1) / edge
-    for _ in range(3):
-        fine = net.around(fine)
-    broad = P.copy()
-    for _ in range(30):
-        broad += (net.around(broad) - broad) * 0.7
-    broad = ((broad - P) * N).sum(1)
-    crease = np.clip(fine * 9, 0, 1) * 0.6 + np.clip(broad / 0.0022, 0, 1) * 0.7
-    ridge = np.clip(-broad / 0.0022, 0, 1)
-
-    wax = mix(np.tile(v3(0.43, 0.345, 0.255), (len(P), 1)), (0.315, 0.250, 0.200), smooth(-0.3, 0.5, n1))
-    col = mix(wax, (0.52, 0.43, 0.33), ridge * 0.5)
-    # blood that has sunk to the hands, feet and ears
-    limb = np.maximum(m["m_foot"], np.maximum(smooth(0.60, 0.05, P[:, 2]) * 0.75, smooth(0.45, 1.0, m["m_hand"])))
-    limb = np.clip(limb + n1 * 0.35, 0, 1) * (limb > 0.01)
-    col = mix(col, (0.155, 0.088, 0.092), limb * 0.68)
-    pool = smooth(0.30, 0.02, lace(P + np.stack([n2, n3, n1], 1) * 0.006, 0.030, 4)) * smooth(-0.25, 0.35, n1 + 0.25 * n2)
-    col = mix(col, (0.19, 0.085, 0.095), pool * 0.42 * (1 - m["m_eye"] * 0.6))
-    bruise = smooth(0.18, 0.55, nz(P, 0.11, 9, 2))
-    col = mix(col, (0.125, 0.075, 0.105), bruise * 0.62)
-    col = mix(col, (0.27, 0.215, 0.10), smooth(0.02, 0.18, nz(P, 0.11, 9, 2)) * (1 - bruise) * 0.22)
-    # raw where bone presses: knuckles, knees, elbows, nose, brow
-    col = mix(col, (0.33, 0.135, 0.095), ridge * smooth(-0.1, 0.4, n2) * 0.40)
-    sockets = np.zeros(len(P))
-    for x in (-0.034, 0.034):
-        c = data["head"](x, -0.122, 1.573)
-        sockets = np.maximum(sockets, np.exp(-(np.linalg.norm((P - c) / v3(0.024, 0.04, 0.017), axis=1)) ** 2))
-    col = mix(col, (0.135, 0.070, 0.085), sockets * 0.72)
-    ear = m["m_ear"]
-    col = mix(col, (0.30, 0.155, 0.115), ear * 0.38)
-    # veins: the raised ones, and finer ones only seen
-    faint = []
-    for s in (1, -1):
-        root = flip(T["ear"], "L" if s > 0 else "R")
-        for k in range(16):
-            a = RNG.uniform(-1.2, 2.2)
-            faint.append((wander(clay, root + v3(0.012 * s, 0.01, 0.0), v3(0.25 * s, math.cos(a) + 0.4, math.sin(a)), RNG.uniform(0.06, 0.12), 0.30, 0.005), 0.0011))
-        for k in range(12):
-            faint.append((wander(clay, data["head"](RNG.uniform(0.02, 0.07) * s, RNG.uniform(-0.12, 0.0), RNG.uniform(1.55, 1.67)), RNG.normal(size=3), 0.09, 0.35, 0.006), 0.0012))
-        for k in range(16):
-            faint.append((wander(clay, clay.torso(RNG.uniform(1.15, 1.6), RNG.uniform(5, 170), s), RNG.normal(size=3), 0.18, 0.3, 0.010), 0.0018))
-        for k in range(14):
-            a, b = [("arm", "fore"), ("fore", "hand"), ("leg", "knee"), ("knee", "ankle")][k % 4]
-            faint.append((wander(clay, clay.limb(a, b, RNG.uniform(0.1, 0.8), RNG.uniform(0, 360), "L" if s > 0 else "R"), unit(clay.J[b] - clay.J[a]) * v3(s, 1, 1), 0.22, 0.32, 0.010), 0.0018))
-    faint = [(p, r) for p, r in faint if len(p) > 3]
-    seen = path_field(P, faint, 0.008, 1.2)
-    raised = path_field(P, data["veins"], 0.012, 1.0)
-    col = mix(col, (0.10, 0.125, 0.125), np.maximum(raised * 0.62, seen * (0.48 + 0.3 * ear)))
-    lips = m["m_lip"] * (1 - smooth(0.2, 0.7, m["m_mouth"]))
-    col = mix(col, (0.24, 0.125, 0.115), lips * 0.45)
-    # fifty years without washing
-    dirt = np.clip(crease * (0.65 + 0.5 * n2) + smooth(0.15, 0.7, n2 + n1 * 0.6) * 0.38 + smooth(0.40, 0.0, P[:, 2]) * (0.40 + 0.5 * n2) + smooth(0.6, 1.0, m["m_hand"]) * (0.30 + 0.4 * n2), 0, 1)
-    col = mix(col, (0.040, 0.030, 0.020), dirt * 0.72)
-    col = mix(col, (0.050, 0.035, 0.022), smooth(0.4, 0.9, m["m_nail"]) * 0.85)
-    vines_near = path_field(P, data["vines"], 0.12, 7.0)
-    moss = smooth(0.55, 1.05, vines_near * 0.75 + np.clip(N[:, 2], 0, 1) * 0.45 * smooth(1.35, 1.55, P[:, 2]) + n2 * 0.55 + crease * 0.25 - m["m_head"] * 0.18 - 0.05)
-    green = mix(np.tile(v3(0.050, 0.068, 0.018), (len(P), 1)), (0.095, 0.105, 0.030), smooth(-0.3, 0.4, n3))
-    col = col + (green - col) * (moss * 0.88)[:, None]
-    root = path_field(P, data["vines"], 0.03, 1.9)
-    col = mix(col, (0.028, 0.020, 0.013), root * 0.8)
-    # the gown, once pale green, and the wool, once red
-    gown = mix(np.tile(v3(0.235, 0.265, 0.235), (len(P), 1)), (0.115, 0.092, 0.060), smooth(-0.2, 0.55, n1 * 0.7 + n2 * 0.6) * 0.85)
-    gown = mix(gown, (0.030, 0.022, 0.014), np.clip(crease, 0, 1) * 0.7)
-    un = m["m_under"]
-    col = col + (gown - col) * un[:, None]
-    red = mix(np.tile(v3(0.180, 0.040, 0.032), (len(P), 1)), (0.112, 0.046, 0.034), smooth(-0.3, 0.4, n1))
-    red = mix(red, (0.225, 0.088, 0.066), smooth(0.1, 0.6, n2) * 0.5)                       # sun-bleached
-    red = mix(red, (0.045, 0.028, 0.019), np.clip(smooth(0.0, 0.6, n1 * 0.6 + nz(P, 0.06, 81) * 0.9) * 0.75 + crease * 0.6 + m["m_fray"] * 0.55, 0, 0.92))
-    red = red + (green - red) * (np.clip(moss * 1.15, 0, 1) * 0.85)[:, None]
-    red = mix(red, (0.30, 0.27, 0.20), smooth(0.3, 0.8, m["m_button"]) * 0.9)
-    wool = m["m_wool"]
-    col = col + (red - col) * wool[:, None]
-    cl = np.maximum(un, wool)
-    col = mix(col, (0.012, 0.006, 0.006), smooth(0.3, 0.8, m["m_mouth"]))
-    rough = 0.40 + 0.16 * n2 + 0.10 * n3 + dirt * 0.32 - ridge * 0.05 - lips * 0.08 - sockets * 0.06
-    rough = rough + (0.95 - rough) * np.maximum(moss * 0.9, np.maximum(cl, root * 0.7))
-    thin = np.clip(ear * (1.0 - 0.55 * np.maximum(raised, seen)) + 0.10 * smooth(0.6, 1.0, m["m_hand"]), 0, 1) * (1 - moss) * (1 - dirt * 0.4)
-    store(me, np.clip(col, 0.004, 1), np.clip(rough, 0.2, 1), thin, cl)
-    for name, val in (("c_wool", wool * (1 - smooth(0.2, 0.6, m["m_button"]))), ("c_ku", m["m_ku"]), ("c_kv", m["m_kv"])):
-        me.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", np.asarray(val, np.float32))
-
-
-def store(me, col, rough, thin, cloth):
-    for name, val in (("c_r", col[:, 0]), ("c_g", col[:, 1]), ("c_b", col[:, 2]), ("c_rough", rough), ("c_thin", thin), ("c_cloth", cloth)):
-        a = me.attributes.get(name) or me.attributes.new(name, "FLOAT", "POINT")
-        a.data.foreach_set("value", np.asarray(val, np.float32))
-
-
-def paint_rag(me, V):
-    P = np.empty(len(me.vertices) * 3)
-    me.vertices.foreach_get("co", P)
-    P = P.reshape(-1, 3)
-    v = V.ravel()
-    n1, n2, n3 = nz(P, 0.13, 40), nz(P, 0.035, 41), nz(P, 0.010, 42, 2)
-    col = mix(np.tile(v3(0.235, 0.265, 0.235), (len(P), 1)), (0.115, 0.092, 0.060), smooth(-0.2, 0.55, n1 * 0.7 + n2 * 0.5))
-    col = mix(col, (0.045, 0.033, 0.020), smooth(0.45, 1.0, v + n2 * 0.35) * 0.85)
-    col = mix(col, (0.060, 0.080, 0.024), smooth(0.25, 0.6, nz(P, 0.08, 43)) * 0.75)
-    col = mix(col, (0.085, 0.030, 0.020), smooth(0.45, 0.7, nz(P, 0.10, 44, 2)) * 0.6)
-    col = col * (1 + 0.25 * n3)[:, None]
-    store(me, np.clip(col, 0.004, 1), np.full(len(P), 0.93), np.zeros(len(P)), np.ones(len(P)))
-
-
-# ------------------------------------------------------------------ baking
-
-def bake_material(name, what):
-    mat = bpy.data.materials.new(name)
+def bake_mat(what):
+    mat = bpy.data.materials.new("b_" + what)
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
-    N = lambda t, **k: _node(nt, t, k)
-    out = N("ShaderNodeOutputMaterial")
-    A = lambda n: N("ShaderNodeAttribute", attribute_name=n).outputs["Fac"]
-    def calc(op, a, b=0.0):
-        n = N("ShaderNodeMath", operation=op)
-        for i, x in enumerate((a, b)):
-            if hasattr(x, "is_linked"):
-                nt.links.new(x, n.inputs[i])
-            else:
-                n.inputs[i].default_value = x
-        return n.outputs[0]
-    def stitches():
-        """Plain knit: columns of small Vs."""
-        t = calc("ABSOLUTE", calc("SUBTRACT", calc("MULTIPLY", calc("FRACT", A("c_ku")), 2.0), 1.0))
-        row = calc("COSINE", calc("MULTIPLY", calc("SUBTRACT", A("c_kv"), calc("MULTIPLY", t, 0.55)), 6.2832))
-        lump = calc("SUBTRACT", 1.0, calc("POWER", t, 3.0))
-        return calc("MULTIPLY", lump, calc("ADD", 0.58, calc("MULTIPLY", row, 0.42)))
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    A = lambda n: _node(nt, "ShaderNodeAttribute", {"attribute_name": n}).outputs["Fac"]
+    geo = nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+    def noise(scale, detail):
+        n = nt.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
+        nt.links.new(geo, n.inputs["Vector"])
+        return n.outputs["Fac"] if "Fac" in n.outputs else n.outputs[0]
     if what == "normal":
-        geo = N("ShaderNodeNewGeometry").outputs["Position"]
-        cloth = A("c_cloth")
-        def height(scale, kind="ShaderNodeTexNoise", detail=3.0):
-            n = N(kind)
-            n.inputs["Scale"].default_value = scale
-            if "Detail" in n.inputs:
-                n.inputs["Detail"].default_value = detail
-            nt.links.new(geo, n.inputs["Vector"])
-            return n.outputs["Fac"] if "Fac" in n.outputs else n.outputs["Distance"]
-        pores = calc("ADD", calc("MULTIPLY", height(420.0, detail=2.0), 0.35), calc("ADD", calc("MULTIPLY", height(140.0, "ShaderNodeTexVoronoi"), 0.35), calc("MULTIPLY", height(60.0), 0.7)))
-        h = calc("ADD", calc("MULTIPLY", pores, calc("SUBTRACT", 1.0, cloth)), calc("MULTIPLY", calc("ADD", height(330.0), calc("MULTIPLY", height(90.0), 0.6)), cloth))
-        h = calc("ADD", calc("MULTIPLY", h, calc("SUBTRACT", 1.0, calc("MULTIPLY", A("c_wool"), 0.7))), calc("MULTIPLY", calc("MULTIPLY", stitches(), 2.6), A("c_wool")))
-        bump = N("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 1.0
-        bump.inputs["Distance"].default_value = 0.0011
-        nt.links.new(h, bump.inputs["Height"])
-        d = N("ShaderNodeBsdfDiffuse")
-        nt.links.new(bump.outputs[0], d.inputs["Normal"])
+        add = nt.nodes.new("ShaderNodeMath")
+        nt.links.new(noise(170.0, 3.0), add.inputs[0])
+        nt.links.new(noise(480.0, 1.0), add.inputs[1])
+        b = nt.nodes.new("ShaderNodeBump")
+        b.inputs["Distance"].default_value = 0.0012
+        nt.links.new(add.outputs[0], b.inputs["Height"])
+        d = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        nt.links.new(b.outputs[0], d.inputs["Normal"])
         nt.links.new(d.outputs[0], out.inputs[0])
         return mat
-    e = N("ShaderNodeEmission")
-    c = N("ShaderNodeCombineColor")
+    e, c = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeCombineColor")
     if what == "color":
-        dark = calc("SUBTRACT", 1.0, calc("MULTIPLY", A("c_wool"), calc("SUBTRACT", 0.72, calc("MULTIPLY", stitches(), 0.85))))
         for i, n in enumerate(("c_r", "c_g", "c_b")):
-            nt.links.new(calc("MULTIPLY", A(n), dark), c.inputs[i])
-    else:                                    # AO, roughness, thinness
-        ao = N("ShaderNodeAmbientOcclusion", samples=16)
-        ao.inputs["Distance"].default_value = 0.10
+            nt.links.new(A(n), c.inputs[i])
+    else:
+        ao = _node(nt, "ShaderNodeAmbientOcclusion", {"samples": 12})
+        ao.inputs["Distance"].default_value = 0.09
         nt.links.new(ao.outputs["AO"], c.inputs[0])
         nt.links.new(A("c_rough"), c.inputs[1])
         nt.links.new(A("c_thin"), c.inputs[2])
@@ -1476,460 +1489,239 @@ def bake_material(name, what):
     return mat
 
 
-def _node(nt, kind, props):
-    n = nt.nodes.new(kind)
-    for k, v in props.items():
-        setattr(n, k, v)
-    return n
-
-
-def image(name, size, data=True, fill=(0.5, 0.5, 1.0, 1.0)):
-    im = bpy.data.images.new(name, size, size, alpha=False, float_buffer=True)
-    im.colorspace_settings.name = "Non-Color"
-    im.generated_color = fill
-    return im
-
-
-def nearest_colour(high, low):
-    if low.attributes.get("c_r"):
-        return
-    from mathutils.kdtree import KDTree
-    co = np.empty(len(high.vertices) * 3)
-    high.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)[::3]
-    kd = KDTree(len(co))
-    for i, p in enumerate(co.tolist()):
-        kd.insert(p, i)
-    kd.balance()
-    ix = np.array([kd.find(v.co)[1] for v in low.vertices]) * 3
-    for name in ("c_r", "c_g", "c_b", "c_rough", "c_thin", "c_cloth"):
-        low.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", attr(high, name)[ix].astype(np.float32))
-
-
-def bake(pairs, size, what, margin=10):
-    """Bake every (high, low) pair into one image."""
+def bake_one(high, low, maps, extrude, reach, fill=True):
+    """Bake one pair into the sheets; first the low mesh's own nearest colours, so
+    a ray that misses leaves skin behind and not a hole."""
     sc = bpy.context.scene
-    sc.render.engine = "CYCLES"
-    sc.cycles.device = "CPU"
-    sc.cycles.samples = {"color": 4, "normal": 4, "surface": 12}[what]
-    sc.cycles.use_denoising = False
-    im = image("bake_" + what, size, fill=(0.5, 0.5, 1, 1) if what == "normal" else (0.1, 0.1, 0.1, 1))
-    mat = bake_material("m_" + what, what)
-    target = bpy.data.materials.new("t_" + what)
-    target.use_nodes = True
-    tn = target.node_tree.nodes.new("ShaderNodeTexImage")
-    tn.image = im
-    target.node_tree.nodes.active = tn
-    for high, low in pairs if what != "normal" else []:
-        for o in bpy.data.objects:
-            o.hide_render = o is not low
-            o.select_set(o is low)
-        nearest_colour(high.data, low.data)
-        low.data.materials.clear()
-        low.data.materials.append(mat)
-        t = mat.node_tree.nodes.get("sheet") or mat.node_tree.nodes.new("ShaderNodeTexImage")
-        t.name, t.image = "sheet", im
-        mat.node_tree.nodes.active = t
-        bpy.context.view_layer.objects.active = low
-        bpy.ops.object.bake(type="EMIT", use_selected_to_active=False, margin=margin, use_clear=False)
-    for high, low in pairs:
+    if fill:
+        n = len(high.data.vertices)
+        co = np.empty(n * 3)
+        high.data.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)[::4]
+        kd = KDTree(len(co))
+        for i, p in enumerate(co.tolist()):
+            kd.insert(p, i)
+        kd.balance()
+        ix = np.array([kd.find(v.co)[1] for v in low.data.vertices]) * 4
+        for name in ("c_r", "c_g", "c_b", "c_rough", "c_thin"):
+            low.data.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", attr(high.data, name)[ix].astype(np.float32))
+    for w, (im, src, dst) in maps.items():
+        sc.cycles.samples = {"color": 3, "normal": 3, "surface": 8}[w]
+        if fill and w != "normal":
+            for o in bpy.data.objects:
+                o.hide_render = o is not low
+                o.select_set(o is low)
+            own = src.copy()
+            t = own.node_tree.nodes.new("ShaderNodeTexImage")
+            t.image = im
+            own.node_tree.nodes.active = t
+            low.data.materials.clear()
+            low.data.materials.append(own)
+            bpy.context.view_layer.objects.active = low
+            bpy.ops.object.bake(type="EMIT", use_selected_to_active=False, margin=8, use_clear=False)
         for o in bpy.data.objects:
             o.hide_render = o not in (high, low)
             o.select_set(o in (high, low))
-        for ob, mt in ((high, mat), (low, target)):
-            ob.data.materials.clear()
-            ob.data.materials.append(mt)
+        for o, m in ((high, src), (low, dst)):
+            o.data.materials.clear()
+            o.data.materials.append(m)
         bpy.context.view_layer.objects.active = low
-        bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT", use_selected_to_active=True, cage_extrusion=0.010,
-                            max_ray_distance=0.028, margin=margin, use_clear=False, normal_space="TANGENT")
-    px = np.empty(size * size * 4, np.float32)
-    im.pixels.foreach_get(px)
-    return px.reshape(size, size, 4)[..., :3]
+        bpy.ops.object.bake(type="NORMAL" if w == "normal" else "EMIT", use_selected_to_active=True, cage_extrusion=extrude, max_ray_distance=reach, margin=8,
+                            use_clear=False, normal_space="TANGENT")
 
 
-def save_png(path, rgb, srgb):
-    """rgb rows run bottom to top, as Blender keeps them."""
-    x = np.clip(rgb, 0, 1)
-    if srgb:
-        x = np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-6), 1 / 2.4) - 0.055)
-    h, w = x.shape[:2]
-    im = bpy.data.images.new("out", w, h, alpha=False)
-    im.colorspace_settings.name = "Non-Color"
-    im.pixels.foreach_set(np.concatenate([x, np.ones((h, w, 1))], -1).astype(np.float32).ravel())
-    im.filepath_raw = path
-    im.file_format = "PNG"
-    im.save()
-    bpy.data.images.remove(im)
-
-
-# ------------------------------------------------------------------ the phone mesh
-
-def edit(ob, fn):
-    for o in bpy.data.objects:
-        o.select_set(o is ob)
-    bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.select_all(action="SELECT")
-    fn()
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-
-def low_body(data, order, W):
-    cage, ids, src = data["cage"], data["ids"], data["src"]
-    P = data["res"][MID][1].P[:len(src)]
-    me = cage.copy()
-    me.vertices.foreach_set("co", P.astype(np.float32).ravel())
-    me.materials.clear()
-    ob = show(me, "body")
-    # the base's own seams, minus those down the face, chest and back and round the old eyes
-    seams = np.zeros(len(me.edges), bool)
-    seams[data["seams"]] = True
-    fof = {}
-    for p in me.polygons:
-        for k in p.edge_keys:
-            fof.setdefault(k, []).append(p.index)
-    eye_ids = set(data["eye_ids"])
-    for e in me.edges:
-        if not seams[e.index]:
-            continue
-        a, b = (src[v] for v in e.vertices)
-        k = fof[tuple(sorted(e.vertices))]
-        mid = max(abs(a[0]), abs(b[0])) < 1.5e-3
-        face = mid and min(a[2], b[2]) > 1.36 and max(a[1], b[1]) < -0.015
-        trunk = mid and 0.93 < min(a[2], b[2]) and max(a[2], b[2]) < 1.42
-        if {int(ids[f]) for f in k} & eye_ids or face or trunk:
-            seams[e.index] = False
-    me.edges.foreach_set("use_seam", seams)
-    edit(ob, lambda: (bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.0), bpy.ops.uv.average_islands_scale()))
-    # give the head and hands more of the map than their size asks for
-    ids2, _ = uv_islands(me)
-    uv = np.empty(len(me.loops) * 2)
-    me.uv_layers[0].data.foreach_get("uv", uv)
-    uv = uv.reshape(-1, 2)
-    loops = {}
-    for p in me.polygons:
-        loops.setdefault(int(ids2[p.index]), []).extend(p.loop_indices)
-    lv = np.empty(len(me.loops), np.int64)
-    me.loops.foreach_get("vertex_index", lv)
-    m = data["carry"]
-    for k, ls in loops.items():
-        vs = lv[ls]
-        f = 1.0 + 0.75 * m["m_head"][vs].mean() + 0.30 * m["m_hand"][vs].mean() + 0.15 * m["m_ear"][vs].mean() - 0.10 * m["m_foot"][vs].mean()
-        if m["m_mouth"][vs].mean() > 0.9:
-            f = 0.35
-        c = uv[ls].mean(0)
-        uv[ls] = c + (uv[ls] - c) * f
-    me.uv_layers[0].data.foreach_set("uv", uv.ravel())
-    print("uv islands", len(loops))
-    for i, b in enumerate(order):
-        g = ob.vertex_groups.new(name=b)
-        for v in np.where(W[:, i] > 1e-4)[0]:
-            g.add([int(v)], float(W[v, i]), "REPLACE")
-    # where points can go: the back of the skull, feet, the healed eyes, inside the mouth
-    spare = np.full(len(src), 0.16)
-    spare = np.maximum(spare, m["m_head"] * smooth(-0.09, -0.02, src[:, 1]) * 0.5 * (1 - m["m_ear"]))
-    spare = np.maximum(spare, m["m_head"] * smooth(1.60, 1.64, src[:, 2]) * 0.45)
-    spare = np.maximum(spare, np.maximum(m["m_foot"] * 0.5, np.maximum(m["m_mouth"], m["m_eye"] * 0.8)))
-    spare = np.maximum(spare, m["m_hand"] * 0.20)
-    spare *= (1 - 0.85 * m["m_ear"]) * (1 - 0.9 * np.clip(m["m_lip"], 0, 1) * (1 - m["m_mouth"]))
-    spare *= smooth(1.0, 5.0, m["m_rim"]) * 0.95 + 0.05
-    spare[[v for e in me.edges if seams[e.index] for v in e.vertices]] *= 0.25
-    g = ob.vertex_groups.new(name="spare")
-    for i, x in enumerate(spare):
-        g.add([i], float(x), "REPLACE")
-    d = ob.modifiers.new("d", "DECIMATE")
-    d.ratio = 0.68
-    d.vertex_group = "spare"
-    d.vertex_group_factor = 0.6
-    d.use_collapse_triangulate = True
-    bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.modifier_apply(modifier="d")
-    ob.vertex_groups.remove(ob.vertex_groups["spare"])
-    co = np.array([v.co for v in me.vertices])
-    print("body triangles", len(me.polygons), " head", int(sum(1 for p in me.polygons if p.center.z > 1.70)), " feet", int(sum(1 for p in me.polygons if p.center.z < 0.1)))
-    return ob
-
-
-def give_weights(ob, order, W):
-    for i, b in enumerate(order):
-        ix = np.where(W[:, i] > 1e-4)[0]
-        if len(ix):
-            g = ob.vertex_groups.get(b) or ob.vertex_groups.new(name=b)
-            for v in ix:
-                g.add([int(v)], float(W[v, i]), "REPLACE")
-
-
-# ------------------------------------------------------------------ ivy
-
-def ivy(data, order, W, tree):
-    """Vines that creep over it and the leaves they carry, in one mesh.
-
-    UV as in the game's leaf shader: the 4 x 2 leaf atlas, or x < 0 for a bare stem.
-    Vertex colour is the tint; alpha is how much that point stirs.
-    """
-    r = np.random.default_rng(12)
-    from mathutils.kdtree import KDTree
-    src = data["res"][MID][1].P[:len(data["src"])]
-    kd = KDTree(len(src))
-    for i, p in enumerate(src):
-        kd.insert(Vector(p), i)
-    kd.balance()
-    def weight_at(p):
-        w = np.zeros(len(order))
-        for _, i, d in kd.find_n(Vector(p), 4):
-            w += W[i] / (d + 0.004)
-        w[w < np.sort(w)[-4]] = 0
-        return w / w.sum()
-    co, faces, uvs, cols, wts = [], [], [], [], []
-    leaves = 0
-    for path, rad in data["grown"]:
-        n = len(path)
-        step = max(1, int(0.030 / max(np.linalg.norm(path[1] - path[0]), 1e-3)))
-        ks = list(range(0, n, step))
-        ring = []
-        for q, k in enumerate(ks):
-            p = path[k]
-            hit = tree.find_nearest(Vector(p))
-            nrm = np.array(hit[1])
-            fw = unit(path[min(k + 1, n - 1)] - path[max(k - 1, 0)])
-            side = unit(np.cross(nrm, fw))
-            rr = rad * (1.0 - 0.72 * k / n) * r.uniform(0.85, 1.2)
-            lift = p + nrm * rr * (0.55 + 0.5 * math.sin(k * 0.9 + rad * 900))
-            w = weight_at(p)
-            base = len(co)
-            for a in range(5):
-                t = 2 * math.pi * a / 5
-                co.append(lift + (side * math.cos(t) + nrm * math.sin(t)) * rr)
-                g = r.uniform(0.8, 1.2)
-                cols.append((0.050 * g, 0.036 * g, 0.022 * g, 0.0))
-                wts.append(w)
-            ring.append(base)
-        for a, b in zip(ring, ring[1:]):
-            for i in range(5):
-                j = (i + 1) % 5
-                faces.append((a + i, a + j, b + j, b + i))
-                uvs.append([(-1, 0)] * 4)
-        # leaves, thicker near the root of the vine and never like a hedge
-        k = 1.0
-        while k < n - 1:
-            k += r.uniform(1.2, 3.4)
-            i = min(int(k), n - 1)
-            p = path[i]
-            if p[2] > 2.02 or r.random() < 0.12:
-                continue
-            nrm = np.array(tree.find_nearest(Vector(p))[1])
-            fw = unit(path[min(i + 1, n - 1)] - path[max(i - 1, 0)])
-            side = np.cross(nrm, fw) * (1 if r.random() < 0.5 else -1)
-            tip = unit(side * 0.9 + fw * r.uniform(-0.2, 0.8) + nrm * r.uniform(0.15, 0.7) + v3(0, 0, -0.75))
-            out = unit(nrm - tip * (nrm @ tip) + r.normal(0, 0.25, 3))
-            out = unit(out - tip * (out @ tip))
-            across = np.cross(tip, out)
-            s = r.uniform(0.034, 0.064) * (1.05 - 0.4 * i / n)
-            cell = int([2, 3, 6, 2, 5, 3][r.integers(6)])
-            u0, v0 = (cell % 4) * 0.25, 1 - (cell // 4) * 0.5
-            g = r.uniform(0.030, 0.085)
-            tint = (g * 1.6, g, g * 0.45) if r.random() < 0.22 else (g * r.uniform(0.5, 0.75), g, g * r.uniform(0.22, 0.42))
-            w = weight_at(p)
-            base = len(co)
-            root = p + nrm * 0.004
-            for v, bend in ((0.0, 0.0), (0.55, 0.10), (1.0, -0.10)):
-                for h in (-0.5, 0.5):
-                    co.append(root + tip * s * v + across * h * s * 0.95 + out * s * (bend + 0.0))
-                    cols.append(tuple(tint) + (v,))
-                    wts.append(w)
-            for q in range(2):
-                a = base + q * 2
-                faces.append((a, a + 1, a + 3, a + 2))
-                vv = [0.0, 0.55, 1.0]
-                uvs.append([(u0, v0 - 0.5 + 0.5 * vv[q]), (u0 + 0.25, v0 - 0.5 + 0.5 * vv[q]), (u0 + 0.25, v0 - 0.5 + 0.5 * vv[q + 1]), (u0, v0 - 0.5 + 0.5 * vv[q + 1])])
-            leaves += 1
-    me = bpy.data.meshes.new("ivy")
-    me.from_pydata([tuple(p) for p in co], [], faces)
-    lay = me.uv_layers.new(name="UVMap")
-    lay.data.foreach_set("uv", np.array(uvs, np.float32).ravel())
-    ob = show(me, "ivy")
-    c = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-    c.data.foreach_set("color", np.array(cols, np.float32).ravel())
-    give_weights(ob, order, np.array(wts))
-    print("ivy: leaves", leaves, "triangles", sum(len(f) - 2 for f in faces))
-    return ob
-
-
-# ------------------------------------------------------------------ all of it
-
-def lit_preview(objs, tag, only=None):
-    """The game mesh with its own maps, by torchlight."""
+def sheets(size):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
-    sc.cycles.samples = 40
-    sc.cycles.use_denoising = True
-    sc.view_settings.view_transform = "AgX"
-    w = bpy.data.worlds.new("w")
-    w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs[0].default_value = (0.016, 0.022, 0.019, 1)
-    sc.world = w
+    sc.cycles.use_denoising = False
+    maps = {}
+    for w in ("color", "normal", "surface"):
+        im = image("s_" + w, size, fill=(0.5, 0.5, 1, 1) if w == "normal" else (0.2, 0.12, 0.08, 1) if w == "color" else (1, 0.5, 0.1, 1))
+        t = bpy.data.materials.new("t_" + w)
+        t.use_nodes = True
+        n = t.node_tree.nodes.new("ShaderNodeTexImage")
+        n.image = im
+        t.node_tree.nodes.active = n
+        maps[w] = (im, bake_mat(w), t)
+    return maps
+
+
+def read(im):
+    n = im.size[0]
+    px = np.empty(n * n * 4, np.float32)
+    im.pixels.foreach_get(px)
+    return px.reshape(n, n, 4)[..., :3]
+
+
+def save_low(obs, order, table, chains):
+    """Keep the phone meshes between stages."""
+    import pickle
+    out = {}
+    for ob in obs:
+        me = ob.data
+        uv = np.empty(len(me.loops) * 2)
+        me.uv_layers[0].data.foreach_get("uv", uv)
+        out[ob.name] = dict(co=[tuple(v.co) for v in me.vertices], faces=[tuple(p.vertices) for p in me.polygons], uv=uv,
+                            groups=[g.name for g in ob.vertex_groups], w=[[(g.group, g.weight) for g in v.groups] for v in me.vertices])
+    pickle.dump(dict(meshes=out, order=order, table=table, chains=chains), open(os.path.join(WORK, "low.pkl"), "wb"))
+
+
+def load_low():
+    import pickle
+    d = pickle.load(open(os.path.join(WORK, "low.pkl"), "rb"))
+    obs = {}
+    for name, m in d["meshes"].items():
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(m["co"], [], m["faces"])
+        me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.asarray(m["uv"], np.float32))
+        ob = show(me, name)
+        for g in m["groups"]:
+            ob.vertex_groups.new(name=g)
+        for i, ws in enumerate(m["w"]):
+            for g, w in ws:
+                ob.vertex_groups[g].add([i], w, "REPLACE")
+        obs[name] = ob
+    return obs, d
+
+
+def make_low(data):
+    order, table, W = body_weights(data)
+    d = load_level(MID)
+    tree = BVHTree.FromPolygons([Vector(p) for p in d["P"]], d["T"].tolist())
+    body = low_body(data, order, table, W)
+    jeans = low_jeans(data, tree)
+    kd = KDTree(len(d["P"]))
+    for i, p in enumerate(d["P"].tolist()):
+        kd.insert(p, i)
+    kd.balance()
+    jw = np.array([W[[i for _, i, _ in kd.find_n(v.co, 6)]].mean(0) for v in jeans.data.vertices])
+    give_weights(jeans, order, four(jw))
     for o in bpy.data.objects:
-        if o.type == "MESH":
-            o.hide_render = o not in objs
-    lamp = bpy.data.lights.new("torch", "SPOT")
-    lamp.energy = 95
-    lamp.shadow_soft_size = 0.03
-    lamp.spot_size = 1.2
-    lo = bpy.data.objects.new("torch", lamp)
-    sc.collection.objects.link(lo)
-    for name, target, yaw, pitch, scale in VIEWS:
-        if only and name not in only:
-            continue
-        whole = scale > 1.5
-        sc.render.resolution_x, sc.render.resolution_y = (520, 900) if whole else (700, 700)
-        camera(target, yaw, pitch, scale)
-        a = math.radians(yaw + 14)
-        lo.location = Vector((math.sin(a) * 2.6, -math.cos(a) * 2.6, 1.45))
-        lo.rotation_euler = (Vector(target) - lo.location).to_track_quat("-Z", "Y").to_euler()
-        lamp.energy = 330 if whole else 200
-        sc.render.filepath = os.path.join(WORK, "%s_%s.png" % (tag, name))
-        bpy.ops.render.render(write_still=True)
+        o.select_set(o in (body, jeans))
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="ADD", margin=0.002)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    growth, chains = body_growth(data, order, W, tree, d["P"])
+    save_low((body, jeans, growth), order, table, chains)
+    return tree
 
 
-def game_material(name, color, normal, surface):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    b = nt.nodes["Principled BSDF"]
-    def tex(path, space):
-        t = nt.nodes.new("ShaderNodeTexImage")
-        t.image = bpy.data.images.load(path, check_existing=True)
-        t.image.colorspace_settings.name = space
-        return t.outputs[0]
-    nt.links.new(tex(color, "sRGB"), b.inputs["Base Color"])
-    sep = nt.nodes.new("ShaderNodeSeparateColor")
-    nt.links.new(tex(surface, "Non-Color"), sep.inputs[0])
-    nt.links.new(sep.outputs[1], b.inputs["Roughness"])
-    nm = nt.nodes.new("ShaderNodeNormalMap")
-    nt.links.new(tex(normal, "Non-Color"), nm.inputs["Color"])
-    nt.links.new(nm.outputs[0], b.inputs["Normal"])
-    return mat
+# ------------------------------------------------------------------ out to the game
+
+def rig_table(d):
+    table = dict(d["table"])
+    for c in sorted(d["chains"]):
+        joints, parent = d["chains"][c]
+        for k in range(3):
+            table["tendril%d_%d" % (c, k)] = (np.array(joints[k]), np.array(joints[k + 1]), parent if k == 0 else "tendril%d_%d" % (c, k - 1))
+    return table
 
 
-def main():
-    for o in list(bpy.data.objects):
-        bpy.data.objects.remove(o)
-    data = sculpt()
-    if STAGE == "sculpt":
-        show(data["res"][HIGH][0], "high")
-        preview("s")
-        return
-    os.makedirs(OUT, exist_ok=True)
-    order, table, W = game_bones(data["names"], data["W"], data["G"], data["res"][MID][1].P[:len(data["src"])])
-    print("bones", len(order))
-    mid = data["res"][MID][1]
-    tree = BVHTree.FromPolygons([Vector(p) for p in mid.P], mid.T.tolist())
-    body = low_body(data, order, W)
-
-    co, U, V = rag_surface(tree, 72, 11, False)
-    rag = show(grid_mesh("rag", co, U, V), "rag")
-    side = smooth(-0.07, 0.07, co[..., 0]).ravel()
-    zz = co[..., 2].ravel()
-    k = smooth(1.30, 1.02, zz) * 0.9
-    w = np.zeros((len(k), len(order)))
-    w[:, order.index("hips")] = 1 - k
-    w[:, order.index("leg.L")] = k * side
-    w[:, order.index("leg.R")] = k * (1 - side)
-    # above the hips it moves with the back
-    joints = [("hips", 1.345), ("spine1", 1.41), ("spine2", 1.52), ("chest", 1.62)]
-    for i in np.where(zz > 1.345)[0]:
-        w[i] = 0
-        for (a, za), (b, zb) in zip(joints, joints[1:]):
-            if za <= zz[i] <= zb:
-                f = (zz[i] - za) / (zb - za)
-                w[i, order.index(a)], w[i, order.index(b)] = 1 - f, f
-    give_weights(rag, order, w)
-    # one sheet for both: the cloth takes the top strip
-    for ob, (x, y, sx, sy) in ((body, (0, 0, 1, 0.84)), (rag, (0.004, 0.850, 0.992, 0.146))):
-        if ob is body:
-            edit(ob, lambda: bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="ADD", margin=0.0022))
-        lay = ob.data.uv_layers[0]
-        uv = np.empty(len(ob.data.loops) * 2)
-        lay.data.foreach_get("uv", uv)
-        uv = uv.reshape(-1, 2)
-        if ob is body:
-            print("packed", uv.min(0).round(3), uv.max(0).round(3))
-            sx = sy = 0.84 / max(uv[:, 1].max(), 1e-6)
-            sx = min(sx * uv[:, 0].max(), 1.0) / uv[:, 0].max()
-        uv = uv * (sx, sy) + (x, y)
-        lay.data.foreach_set("uv", uv.ravel())
-
-    paths = [os.path.join(OUT, n) for n in ("hunter_color.png", "hunter_normal.png", "hunter_surface.png")]
-    if STAGE in ("bake", "all"):
-        paint(data)
-        high = show(data["res"][HIGH][0], "high")
-        hco, hU, hV = rag_surface(tree, 600, 130, True)
-        rag_high = show(grid_mesh("rag_high", hco, hU, hV), "rag_high")
-        paint_rag(rag_high.data, hV)
-        pairs = [(high, body), (rag_high, rag)]
-        surface = bake(pairs, 1024, "surface", 6)
-        color = bake(pairs, 2048, "color")
-        normal = bake(pairs, 2048, "normal")
-        ao = np.repeat(np.repeat(surface[..., 0], 2, 0), 2, 1)[..., None]
-        color = color * (0.45 + 0.55 * ao) * np.where(ao < 0.6, v3(1.0, 0.93, 0.92), 1.0)
-        save_png(paths[0], color, True)
-        save_png(paths[1], normal, False)
-        save_png(paths[2], surface, False)
-        for o in (high, rag_high):
-            bpy.data.objects.remove(o)
-
-    leaves = ivy(data, order, W, tree)
-    skin = game_material("hunter_skin", *paths)
-    cloth = game_material("hunter_cloth", *paths)
-    leaf = bpy.data.materials.new("hunter_ivy")
-    leaf.use_nodes = True
-    nt = leaf.node_tree
-    vc = nt.nodes.new("ShaderNodeVertexColor")
-    vc.layer_name = "Color"
-    nt.links.new(vc.outputs[0], nt.nodes["Principled BSDF"].inputs["Base Color"])
-    for ob, mt in ((body, skin), (rag, cloth), (leaves, leaf)):
-        ob.data.materials.clear()
-        ob.data.materials.append(mt)
-        ob.data.polygons.foreach_set("material_index", [0] * len(ob.data.polygons))
-    lit_preview((body, rag, leaves), "g")
-    print("triangles in all", sum(len(p.vertices) - 2 for o in (body, rag, leaves) for p in o.data.polygons))
-    export(body, rag, leaves, table)
+def three_sizes(ob, middle, far):
+    """Copies with fewer triangles for eight metres and for twenty."""
+    out = [ob]
+    for name, n in (("mid", middle), ("far", far)):
+        c = ob.copy()
+        c.data = ob.data.copy()
+        c.name = c.data.name = ob.name + "_" + name
+        bpy.context.collection.objects.link(c)
+        decimate(c, n)
+        out.append(c)
+    ob.name = ob.data.name = ob.name + "_near"
+    return out
 
 
-def export(body, rag, leaves, table):
-    """One skinned mesh, three surfaces, turned to face the way Godot faces."""
-    turn = Matrix.Rotation(math.pi, 4, "Z")
+def write_glb(path, obs, rig):
+    for o in bpy.data.objects:
+        o.select_set(o in obs or o is rig)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_animations=False, export_skins=True,
+                              export_materials="EXPORT", export_vertex_color="NONE", export_tangents=False, export_apply=False)
+
+
+def export(obs, d):
+    turn = Matrix.Rotation(math.pi, 4, "Z")              # Godot faces the other way
     tm = np.array(turn.to_3x3())
-    rig = make_armature("Hunter", {b: (tm @ h, tm @ t, p) for b, (h, t, p) in table.items()})
-    for ob in (body, rag, leaves):
+    rig = make_armature("Hunter", {b: (tm @ h, tm @ t, p) for b, (h, t, p) in rig_table(d).items()})
+    for name, ob in obs.items():
         ob.data.transform(turn)
-        for name in [a.name for a in ob.data.attributes if a.name.startswith((".sculpt", "c_", "m_"))]:
-            ob.data.attributes.remove(ob.data.attributes[name])
-        if not ob.data.color_attributes:
-            c = ob.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-            a = np.ones((len(ob.data.vertices), 4), np.float32)
-            z = np.array([v.co.z for v in ob.data.vertices])
-            a[:, 3] = smooth(1.25, 0.65, z) if ob is rag else 0.0
-            c.data.foreach_set("color", a.ravel())
-    # the game brings its own shaders: only the names of the three surfaces travel
-    for ob, name in ((body, "skin"), (rag, "cloth"), (leaves, "ivy")):
         ob.data.materials.clear()
         ob.data.materials.append(bpy.data.materials.new(name))
+        ob.data.polygons.foreach_set("use_smooth", [True] * len(ob.data.polygons))
     for o in bpy.data.objects:
-        o.select_set(o in (body, rag, leaves))
+        o.select_set(o in obs.values())
+    body = obs["body"]
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.join()
-    body.data.color_attributes.active_color_index = body.data.color_attributes.render_color_index = 0
-    body.name = body.data.name = "HunterMesh"
-    body.parent = rig
-    body.modifiers.new("rig", "ARMATURE").object = rig
-    for o in bpy.data.objects:
-        o.select_set(o in (body, rig))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "hunter.glb"), export_format="GLB", use_selection=True, export_yup=True,
-                              export_animations=False, export_skins=True, export_materials="EXPORT", export_vertex_color="ACTIVE",
-                              export_all_vertex_colors=False, export_tangents=False, export_apply=False)
+    all_sizes = three_sizes(body, 5600, 1700)
+    for o in all_sizes:
+        o.parent = rig
+        o.modifiers.new("rig", "ARMATURE").object = rig
+        print(o.name, "triangles", sum(len(p.vertices) - 2 for p in o.data.polygons))
+    write_glb(os.path.join(OUT, "hunter.glb"), all_sizes, rig)
+    print("bones", len(rig.data.bones))
 
 
-main()
+def dressed_look(tag, obs):
+    """The phone mesh in its own maps with the head on, in the picture's light."""
+    hh = head_script()
+    skin, growth = hh.dressed("skin", "hunter"), hh.dressed("growth", "growth")
+    for name, ob in obs.items():
+        ob.data.materials.clear()
+        ob.data.materials.append(growth if name == "growth" else skin)
+        ob.hide_render = False
+    book = __import__("pickle").load(open(os.path.join(WORK, "growth.pkl"), "rb"))
+    for n, _, o in hh.low_parts():
+        if n == "cord":
+            bpy.data.objects.remove(o)
+            continue
+        o.data.uv_layers[0].data.foreach_set("uv", book["uv"][n].astype(np.float32).ravel())
+        o.data.materials.append(growth)
+    hh.studio(2.6)
+    look(tag, None, False)
+
+
+if __name__ == "__main__":
+    import pickle
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    if STAGE == "shape":
+        show(sculpt(), "high")
+        look("b")
+    elif STAGE != "none":
+        data = pickle.load(open(os.path.join(WORK, "body.pkl"), "rb"))
+    if STAGE == "low":
+        make_low(data)
+        look("l")
+    if STAGE == "bake":
+        obs, d = load_low()
+        maps = sheets(2048)
+        m = load_level(MID)
+        tree = BVHTree.FromPolygons([Vector(p) for p in m["P"]], m["T"].tolist())
+        del m
+        P, T, col, rough, thin = paint_body(load_level(HIGH), data)
+        high = fast_mesh("high", P, T)
+        store(high.data, col, rough, thin)
+        del P, T, col
+        bake_one(high, obs["body"], maps, 0.009, 0.024)
+        me = high.data
+        bpy.data.objects.remove(high)
+        bpy.data.meshes.remove(me)
+        high = high_jeans(data, tree)
+        bake_one(high, obs["jeans"], maps, 0.008, 0.020)
+        bpy.data.objects.remove(high)
+        color, normal, surface = (read(maps[w][0]) for w in ("color", "normal", "surface"))
+        color = color * (0.42 + 0.58 * surface[..., :1])
+        os.makedirs(OUT, exist_ok=True)
+        save_png(os.path.join(OUT, "hunter_color.png"), color, True)
+        save_png(os.path.join(OUT, "hunter_normal.png"), normal, False)
+        save_png(os.path.join(OUT, "hunter_surface.png"), surface.reshape(1024, 2, 1024, 2, 3).mean((1, 3)), False)
+    if STAGE == "look":
+        obs, d = load_low()
+        dressed_look("d", obs)
+    if STAGE == "export":
+        obs, d = load_low()
+        export(obs, d)

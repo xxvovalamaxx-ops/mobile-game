@@ -2,29 +2,36 @@ class_name HunterBody
 extends Node3D
 ## The hunter's body, and everything that moves it.
 ##
-## It is one person: a small child left behind in this building, grown up alone
-## in the dark into something far too long. So it has a child's habits (a hand
-## along the wall at a child's height, a sway while it hums, fingertips on the
-## door frames), and all of them stop dead when it hears you.
+## Once the child of the apartment upstairs; now 1.85 m of rope and scar with a
+## shelf of fungus where its face was. Some habits are left (a hand along the
+## wall at a child's height, a sway while it hums, fingertips on the door
+## frames), and all of them stop dead when it hears you.
 ##
-## The mesh, skeleton and maps come out of tools/models/build_hunter.py. There
-## are no animation clips: each state is a pose (where the hips, hands and feet
-## go, which way the head faces) and the poses are blended, with layers on top:
-## a gait driven by the distance really covered, breath, ears that turn to a
-## sound before the head does. Arms and legs are solved from hands and feet, so
-## a hand can lie on a real wall and a planted foot stays planted.
+## The meshes, skeletons and maps come out of tools/models/build_hunter.py and
+## hunter_head.py. There are no animation clips: each state is a pose (where the
+## hips, hands and feet go, which way the head faces) and the poses are blended,
+## with layers on top: a gait driven by the distance really covered, breath,
+## frills that spread before the head turns, tendrils with a will of their own.
+## Arms and legs are solved from hands and feet, so a hand can lie on a real
+## wall and a planted foot stays planted.
 ##
 ## Everything here is in the hunter's own space: it faces -Z, its left is -X.
 
 const MODEL := "res://assets/models/own/hunter/hunter.glb"
-const MAPS := "res://assets/models/own/hunter/hunter_%s.png"
+const HEAD := "res://assets/models/own/hunter/hunter_head.glb"
+const MAPS := "res://assets/models/own/hunter/%s_%s.png"
 const SKIN := preload("res://src/shaders/hunter_skin.gdshader")
-const IVY := preload("res://src/shaders/hunter_ivy.gdshader")
+const GROWTH := preload("res://src/shaders/hunter_growth.gdshader")
+const SPIT := preload("res://src/shaders/hunter_spit.gdshader")
 const SHADOW := preload("res://src/shaders/contact_shadow.gdshader")
+const NEAR := 5.0           # metres: past this the middle mesh, past FAR the small one
+const FAR := 13.0
 const LAYER := 4            # drawn, lit and shadowed, but kept out of the rooms' reflection captures
 const STEP := 0.72          # metres from one footfall to the next (Hunter._footsteps)
 const TRAIL := 1.02         # the height a small child's hand runs along a wall
-const LINTEL := 2.04        # just under a door head
+const JAW_REST := 0.60       # how far open the mouth was sculpted
+const FRILLS := 12
+const TENDRILS := 8
 const L := 0
 const R := 1
 const SIDE: Array[float] = [-1.0, 1.0]
@@ -33,12 +40,12 @@ const TAGS: Array[String] = ["L", "R"]
 
 ## One way of standing. Angles in radians; +x leans back, -x leans forward.
 class Pose:
-	var hips := Vector3(0.0, 1.24, 0.02)        # where the middle of the pelvis is
+	var hips := Vector3(0.0, 0.99, 0.02)        # where the middle of the pelvis is
 	var pelvis := Vector3.ZERO
 	var spine := Vector3.ZERO                   # shared out over three joints
 	var head := Vector3.ZERO                    # which way the face points, whatever the back does
 	var neck := 0.5                             # how far the neck follows the head
-	var jaw := 0.0
+	var jaw := 0.25                             # 0 shut, 0.6 wide
 	var aim := 0.0                              # how much the head turns to the last sound
 	var hand: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	var reach: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]        # where the fingers point
@@ -46,7 +53,7 @@ class Pose:
 	var elbow: Array[Vector3] = [Vector3(-0.5, 0.0, 1.0), Vector3(0.5, 0.0, 1.0)]
 	var curl: Array[float] = [0.35, 0.35]
 	var shrug: Array[float] = [0.0, 0.0]
-	var foot: Array[Vector3] = [Vector3(-0.11, 0.085, 0.03), Vector3(0.11, 0.085, 0.03)]
+	var foot: Array[Vector3] = [Vector3(-0.15, 0.094, 0.04), Vector3(0.15, 0.094, 0.04)]
 	var knee_out := 0.20
 	var knee_up := 0.0
 
@@ -81,15 +88,21 @@ var _parent: Array[int] = []
 var _turn: Array[Quaternion] = []           # this frame: turn away from rest, in hunter space
 var _pos: Array[Vector3] = []
 var _hand_frame: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
-var _loose: Array[ShaderMaterial] = []
 var _blob: MeshInstance3D
 var _blob_mat: ShaderMaterial
 var _to_skeleton := Transform3D.IDENTITY
 var _clock := 0.0
 var _walk := 0.0                            # 0 standing .. 1 walking, eased
-var _ear: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]          # x turned forward, y raised
-var _ear_goal: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
-var _ear_wait: Array[float] = [0.0, 0.0]
+var _head: Node3D                           # the growth, a mesh of its own on the head joint
+var _head_bones: Skeleton3D
+var _frill_rest: Array[Quaternion] = []
+var _frill_hinge: Array[Vector3] = []       # in the head's space: turns a shelf back against the skull
+var _frill: Array[float] = []               # -1 spread .. 1 pressed flat, each a little late
+var _jaw_rest := Quaternion.IDENTITY
+var _open_jaw := Quaternion.IDENTITY
+var _jaw_axis := Vector3.RIGHT
+var _whip: Array[Vector3] = []              # what each tendril is doing: bend about x, y, z
+var _growths: Array[ShaderMaterial] = []
 var _face := Vector2.ZERO                   # yaw and pitch of the head towards the last sound
 var _wall_side := R
 var _wall_wait := 0.0
@@ -108,23 +121,53 @@ func build() -> void:
 	var scene := (load(MODEL) as PackedScene).instantiate() as Node3D
 	add_child(scene)
 	skeleton = scene.find_children("*", "Skeleton3D", true, false)[0]
-	mesh = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	mesh.layers = LAYER
-	mesh.extra_cull_margin = 0.4
-	var maps := {"color_tex": load(MAPS % "color"), "normal_tex": load(MAPS % "normal"), "surface_tex": load(MAPS % "surface")}
-	var skin := _material(SKIN, maps)
+	var skin := _material(SKIN, _maps("hunter"))
 	var both := Shader.new()
 	both.code = SKIN.code.replace("cull_back", "cull_disabled")
-	var rags := _material(both, maps)
-	var ivy := _material(IVY, {"atlas": load("res://assets/textures/leaf_atlas/leaf_atlas.png")})
-	for i in mesh.mesh.get_surface_count():
-		var made := mesh.mesh.surface_get_material(i)
-		var id := String(made.resource_name) if made != null else ""
-		mesh.set_surface_override_material(i, rags if id.contains("cloth") else ivy if id.contains("ivy") else skin)
-	_loose = [rags, ivy]
+	var jeans := _material(both, _maps("hunter"))
+	jeans.set_shader_parameter("tint", Vector3(0.80, 0.80, 0.80))
+	var growth := _material(GROWTH, _maps("growth"))
+	_growths = [growth]
+	var dress := {"body": skin, "jeans": jeans, "growth": growth, "spit": _material(SPIT, {})}
+	_sizes(scene, dress)
+	_head = (load(HEAD) as PackedScene).instantiate() as Node3D
+	add_child(_head)
+	_head_bones = _head.find_children("*", "Skeleton3D", true, false)[0]
+	_sizes(_head, dress)
 	_read_skeleton()
+	_read_head()
 	_make_shadow()
-	now.hand = [Vector3(-0.24, 0.70, -0.1), Vector3(0.24, 0.70, -0.1)]
+	now.hand = [Vector3(-0.30, 0.85, -0.1), Vector3(0.30, 0.85, -0.1)]
+
+
+static func _maps(kind: String) -> Dictionary:
+	return {"color_tex": load(MAPS % [kind, "color"]), "normal_tex": load(MAPS % [kind, "normal"]), "surface_tex": load(MAPS % [kind, "surface"])}
+
+
+## Each mesh comes in three sizes, shown by distance.
+func _sizes(scene: Node3D, dress: Dictionary) -> void:
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		mi.layers = LAYER
+		mi.extra_cull_margin = 0.4
+		for i in mi.mesh.get_surface_count():
+			var made := mi.mesh.surface_get_material(i)
+			var id := String(made.resource_name) if made != null else "body"
+			mi.set_surface_override_material(i, dress.get(id, dress["body"]))
+		var size := String(mi.name)
+		if size.ends_with("near"):
+			mi.visibility_range_end = NEAR
+			mi.visibility_range_end_margin = 0.4
+			if scene != _head:
+				mesh = mi
+		elif size.ends_with("mid"):
+			mi.visibility_range_begin = NEAR
+			mi.visibility_range_begin_margin = 0.4
+			mi.visibility_range_end = FAR
+			mi.visibility_range_end_margin = 0.6
+		else:
+			mi.visibility_range_begin = FAR
+			mi.visibility_range_begin_margin = 0.6
 
 
 static func _material(shader: Shader, params: Dictionary) -> ShaderMaterial:
@@ -157,6 +200,21 @@ func _read_skeleton() -> void:
 		if palm.x * SIDE[s] > 0.0:           # at rest the palms look in at the thighs
 			palm = -palm
 		_hand_frame[s] = _frame(fingers, palm)
+
+
+func _read_head() -> void:
+	_frill.resize(FRILLS)
+	_whip.resize(TENDRILS)
+	for i in FRILLS:
+		var b := _head_bones.find_bone("frill_%d" % i)
+		var rest := _head_bones.get_bone_global_rest(b)
+		_frill_rest.append(_head_bones.get_bone_rest(b).basis.get_rotation_quaternion())
+		var along := rest.basis.y.normalized()
+		var hinge := along.cross(Vector3(0.0, 0.25, 1.0)).normalized()
+		_frill_hinge.append((rest.basis.get_rotation_quaternion().inverse() * hinge).normalized())
+	var jaw := _head_bones.find_bone("jaw")
+	_jaw_rest = _head_bones.get_bone_rest(jaw).basis.get_rotation_quaternion()
+	_jaw_axis = _head_bones.get_bone_global_rest(jaw).basis.get_rotation_quaternion().inverse() * Vector3.RIGHT
 
 
 func _make_shadow() -> void:
@@ -194,126 +252,133 @@ static func _frame(along: Vector3, towards: Vector3) -> Basis:
 func _pose_for(h: Hunter, delta: float) -> Pose:
 	var p := Pose.new()
 	var t := h.state_time
-	# Arms that hang: fingers down, palms in.
+	# Arms that hang a little away from the body, hands half open.
 	for s in 2:
 		var x := SIDE[s]
-		p.hand[s] = Vector3(x * 0.215, 0.66, -0.26)
-		p.reach[s] = Vector3(x * 0.05, -1.0, -0.20)
-		p.palm[s] = Vector3(-x, 0.0, 0.35)
+		p.hand[s] = Vector3(x * 0.33, 0.885, -0.10)
+		p.reach[s] = Vector3(x * 0.10, -1.0, -0.30)
+		p.palm[s] = Vector3(-x, 0.0, 0.45)
+		p.curl[s] = 0.42
 	match h.state:
 		Hunter.State.DORMANT:
-			# Curled up as small as it goes, forehead on its knees, arms round its shins.
-			p.hips = Vector3(0.0, 0.20, 0.18)
+			# Curled up as small as it goes, growth on its knees, arms round its shins.
+			p.hips = Vector3(0.0, 0.17, 0.16)
 			p.pelvis = Vector3(0.05, 0.0, 0.05)
-			p.spine = Vector3(-1.00, 0.0, 0.08)
-			p.head = Vector3(-1.05, 0.25, 0.16)
-			p.neck = 0.5
-			p.knee_out = 0.08
+			p.spine = Vector3(-0.95, 0.0, 0.08)
+			p.head = Vector3(-0.85, 0.25, 0.16)
+			p.jaw = 0.14
+			p.knee_out = 0.10
 			p.knee_up = 1.3
 			for s in 2:
 				var x := SIDE[s]
-				p.foot[s] = Vector3(x * 0.085, 0.085, -0.30 + 0.03 * x)
-				p.hand[s] = Vector3(-x * 0.07, 0.27 + 0.05 * x, -0.52)
+				p.foot[s] = Vector3(x * 0.09, 0.094, -0.24 + 0.03 * x)
+				p.hand[s] = Vector3(-x * 0.05, 0.24 + 0.05 * x, -0.42)
 				p.reach[s] = Vector3(-x, -0.25, 0.25)
 				p.palm[s] = Vector3(-x * 0.2, 0.0, 1.0)
 				p.elbow[s] = Vector3(x, -0.1, 0.1)
-				p.curl[s] = 0.55
-				p.shrug[s] = 0.20
+				p.curl[s] = 0.60
+				p.shrug[s] = 0.15
 		Hunter.State.WANDER:
 			# Humming to itself: a sway from foot to foot, the head tipping with it.
 			var sway := sin(_clock * 1.15)
-			p.hips = Vector3(0.035 * sway * (1.0 - _walk), 1.13, 0.05)
-			p.pelvis = Vector3(-0.16, 0.0, 0.045 * sway)
-			p.spine = Vector3(-0.62, sin(_clock * 0.31) * 0.08, -0.075 * sway)
-			p.head = Vector3(-0.16, sin(_clock * 0.45) * 0.26, -0.17 * sway + 0.05)
+			p.hips = Vector3(0.035 * sway * (1.0 - _walk), 0.915, 0.05)
+			p.pelvis = Vector3(-0.14, 0.0, 0.045 * sway)
+			p.spine = Vector3(-0.34, sin(_clock * 0.31) * 0.08, -0.075 * sway)
+			p.head = Vector3(-0.04, sin(_clock * 0.45) * 0.26, -0.16 * sway + 0.05)
+			p.jaw = 0.24
 			_feel_wall(h, p, delta)
 			_feel_doorway(h, p)
 		Hunter.State.LISTEN:
-			# Up to its full height, and then nothing moves but the ears.
-			p.hips = Vector3(0.0, 1.255, 0.03)
-			p.spine = Vector3(-0.10, 0.0, 0.0)
-			p.head = Vector3(-0.06, 0.0, 0.26 * smoothstep(1.0, 1.7, t))
+			# Upright, weight forward, and then nothing moves but the growth.
+			p.hips = Vector3(0.0, 0.975, 0.02)
+			p.pelvis = Vector3(-0.05, 0.0, 0.0)
+			p.spine = Vector3(-0.12, 0.0, 0.0)
+			p.head = Vector3(-0.02, 0.0, 0.20 * smoothstep(1.0, 1.7, t))
 			p.aim = smoothstep(0.6, 1.4, t)
+			p.jaw = 0.44
+			p.knee_out = 0.30
 			for s in 2:
 				var x := SIDE[s]
-				p.hand[s] = Vector3(x * 0.205, 0.80, -0.19)
-				p.reach[s] = Vector3(x * 0.10, -1.0, -0.35)
-				p.curl[s] = 0.16
+				p.foot[s] = Vector3(x * 0.19, 0.094, 0.02 - 0.05 * x)
+				p.hand[s] = Vector3(x * 0.41, 0.93, -0.14)
+				p.reach[s] = Vector3(x * 0.12, -1.0, -0.35)
+				p.curl[s] = 0.40
 		Hunter.State.INVESTIGATE:
-			p.hips = Vector3(0.0, 1.10, 0.08)
-			p.pelvis = Vector3(-0.22, 0.0, 0.0)
-			p.spine = Vector3(-0.72, 0.0, 0.0)
-			p.head = Vector3(-0.05, 0.0, 0.16)
+			p.hips = Vector3(0.0, 0.90, 0.08)
+			p.pelvis = Vector3(-0.18, 0.0, 0.0)
+			p.spine = Vector3(-0.46, 0.0, 0.0)
+			p.head = Vector3(-0.02, 0.0, 0.14)
 			p.aim = 0.85
+			p.jaw = 0.36
 			for s in 2:
 				var x := SIDE[s]
-				p.hand[s] = Vector3(x * (0.20 + 0.05 * sin(_clock * 1.3 + x)), 0.98 + 0.07 * x, -0.86 + 0.12 * x)
+				p.hand[s] = Vector3(x * (0.24 + 0.05 * sin(_clock * 1.3 + x)), 1.02 + 0.08 * x, -0.60 + 0.10 * x)
 				p.reach[s] = Vector3(x * 0.1, 0.0, -1.0)
 				p.palm[s] = Vector3(-x * 0.25, -1.0, -0.25)
 				p.elbow[s] = Vector3(x, -0.6, 0.3)
-				p.curl[s] = 0.26
+				p.curl[s] = 0.34
 		Hunter.State.HUNT:
-			# It folds down until its back is level and comes on nearly on its
-			# hands. The head does not bob, and the face does not change.
-			p.hips = Vector3(0.0, 0.93, 0.26)
-			p.pelvis = Vector3(-0.50, 0.0, 0.0)
-			p.spine = Vector3(-0.80, 0.0, 0.0)
-			p.head = Vector3(0.0, 0.0, 0.14)
+			# It folds down and comes on low, hands raking ahead. The head does not
+			# bob; the growth is pressed flat and the mouth is wide open.
+			p.hips = Vector3(0.0, 0.79, 0.18)
+			p.pelvis = Vector3(-0.42, 0.0, 0.0)
+			p.spine = Vector3(-0.62, 0.0, 0.0)
+			p.head = Vector3(0.06, 0.0, 0.10)
 			p.neck = 0.45
 			p.aim = 0.8
-			p.jaw = 0.06
-			p.knee_out = 0.42
+			p.jaw = 0.66
+			p.knee_out = 0.40
 			for s in 2:
 				var x := SIDE[s]
-				p.hand[s] = Vector3(x * 0.27, 0.52, -0.78)
-				p.reach[s] = Vector3(x * 0.10, -0.45, -1.0)
-				p.palm[s] = Vector3(-x * 0.2, -1.0, 0.2)
-				p.elbow[s] = Vector3(x, 0.55, 0.35)
-				p.curl[s] = 0.35
-				p.shrug[s] = 0.28
+				p.hand[s] = Vector3(x * 0.27, 0.82, -0.62)
+				p.reach[s] = Vector3(x * 0.10, -0.10, -1.0)
+				p.palm[s] = Vector3(-x * 0.25, -1.0, -0.15)
+				p.elbow[s] = Vector3(x, 0.35, 0.35)
+				p.curl[s] = 0.45
+				p.shrug[s] = 0.24
 		Hunter.State.SEARCH:
 			# Feeling for it: over the floor, along whatever is there, through the air.
-			p.hips = Vector3(0.06 * sin(_clock * 0.8), 1.00, 0.16)
-			p.pelvis = Vector3(-0.35, 0.0, 0.0)
-			p.spine = Vector3(-0.80, sin(_clock * 0.9) * 0.28, 0.0)
-			p.head = Vector3(-0.22, sin(_clock * 0.9 + 0.6) * 0.40, sin(_clock * 0.7) * 0.25)
+			p.hips = Vector3(0.05 * sin(_clock * 0.8), 0.83, 0.13)
+			p.pelvis = Vector3(-0.30, 0.0, 0.0)
+			p.spine = Vector3(-0.56, sin(_clock * 0.9) * 0.28, 0.0)
+			p.head = Vector3(-0.12, sin(_clock * 0.9 + 0.6) * 0.40, sin(_clock * 0.7) * 0.25)
 			p.aim = 0.35
+			p.jaw = 0.34
 			p.knee_out = 0.34
 			for s in 2:
 				var x := SIDE[s]
 				var a := _clock * 1.7 + x * 1.1
-				p.hand[s] = Vector3(x * 0.22 + sin(a) * 0.30, 0.66 + 0.34 * sin(a * 0.61 + x), -0.82 + cos(a) * 0.14)
+				p.hand[s] = Vector3(x * 0.24 + sin(a) * 0.24, 0.78 + 0.26 * sin(a * 0.61 + x), -0.60 + cos(a) * 0.10)
 				p.reach[s] = Vector3(sin(a + 0.5) * 0.5, -0.30, -1.0)
 				p.palm[s] = Vector3(-x * 0.3, -1.0, -0.35)
 				p.elbow[s] = Vector3(x, 0.1, 0.3)
-				p.curl[s] = 0.22 + 0.16 * sin(_clock * 5.0 + x)
+				p.curl[s] = 0.26 + 0.16 * sin(_clock * 5.0 + x)
 		Hunter.State.STUNNED:
-			# Bent over the pain, hands clamped on its ears (placed in _solve_arms).
-			p.hips = Vector3(0.0, 0.84, 0.18)
-			p.pelvis = Vector3(-0.35, 0.0, 0.0)
-			p.spine = Vector3(-0.95, sin(t * 2.3) * 0.15, sin(t * 3.1) * 0.12)
-			p.head = Vector3(-0.95, sin(t * 2.7) * 0.2, sin(t * 3.7) * 0.2)
-			p.jaw = 0.16
+			# Bent over the pain, hands clamped to the sides of its head (see _solve_arms).
+			p.hips = Vector3(0.0, 0.74, 0.14)
+			p.pelvis = Vector3(-0.32, 0.0, 0.0)
+			p.spine = Vector3(-0.80, sin(t * 2.3) * 0.15, sin(t * 3.1) * 0.12)
+			p.head = Vector3(-0.85, sin(t * 2.7) * 0.2, sin(t * 3.7) * 0.2)
+			p.jaw = 0.72
 			p.knee_out = 0.35
 			for s in 2:
 				p.elbow[s] = Vector3(SIDE[s], -0.3, -0.5)
 				p.curl[s] = 0.5
-				p.shrug[s] = 0.4
+				p.shrug[s] = 0.35
 		Hunter.State.CATCHING:
-			# Both hands round your face, and that quiet mouth.
-			p.hips = Vector3(0.0, 1.10, -0.06)
-			p.pelvis = Vector3(-0.25, 0.0, 0.0)
-			p.spine = Vector3(-0.62, 0.0, 0.0)
-			p.head = Vector3(-0.05, 0.0, 0.30)
-			p.jaw = 0.10
+			p.hips = Vector3(0.0, 0.93, -0.04)
+			p.pelvis = Vector3(-0.22, 0.0, 0.0)
+			p.spine = Vector3(-0.40, 0.0, 0.0)
+			p.head = Vector3(0.10, 0.0, 0.22)
+			p.jaw = 0.78
 			for s in 2:
 				var x := SIDE[s]
-				p.hand[s] = Vector3(x * 0.19, 1.44, -0.86)
+				p.hand[s] = Vector3(x * 0.20, 1.40, -0.66)
 				p.reach[s] = Vector3(-x * 0.1, 0.35, -1.0)
 				p.palm[s] = Vector3(-x * 0.8, -0.1, -0.6)
 				p.elbow[s] = Vector3(x, -0.3, 0.2)
-				p.curl[s] = 0.32
-				p.shrug[s] = 0.30
+				p.curl[s] = 0.42
+				p.shrug[s] = 0.28
 	if h._door != null:
 		_work_handle(h, p)
 	return p
@@ -342,12 +407,12 @@ func _feel_wall(h: Hunter, p: Pose, delta: float) -> void:
 		p.elbow[s] = Vector3(x * 0.3, -1.0, 0.6)
 		p.curl[s] = 0.10 + 0.07 * sin(_clock * 2.1)
 		# It leans over to keep in touch rather than let go.
-		var far := clampf(absf(at.x) - 0.92, 0.0, 0.36)
+		var far := clampf(absf(at.x) - 0.74, 0.0, 0.40)
 		p.hips.x += x * far * 0.45
 		p.spine.z -= x * (0.05 + far * 0.75)
 	else:
 		# Nothing there: the hand goes on ahead of it, asking.
-		p.hand[s] = Vector3(x * (0.40 + 0.06 * sin(_clock * 0.8)), 0.92 + 0.05 * sin(_clock * 0.6), -0.62)
+		p.hand[s] = Vector3(x * (0.36 + 0.05 * sin(_clock * 0.8)), 1.00 + 0.05 * sin(_clock * 0.6), -0.44)
 		p.reach[s] = Vector3(x * 0.55, 0.0, -1.0)
 		p.palm[s] = Vector3(x * 0.2, -1.0, -0.3)
 		p.elbow[s] = Vector3(x * 0.6, -0.8, 0.5)
@@ -356,13 +421,13 @@ func _feel_wall(h: Hunter, p: Pose, delta: float) -> void:
 
 func _touch(h: Hunter, side: int) -> Dictionary:
 	var from := h.global_position + Vector3.UP * (TRAIL + 0.02)
-	var to := from + h.global_basis * Vector3(SIDE[side] * 1.34, 0.0, -0.20)
+	var to := from + h.global_basis * Vector3(SIDE[side] * 1.12, 0.0, -0.20)
 	var q := PhysicsRayQueryParameters3D.create(from, to, 1, [h.get_rid()])
 	return h.get_world_3d().direct_space_state.intersect_ray(q)
 
 
-## Going through a doorway it ducks, and the free hand goes up to the frame it
-## cannot see, the way a tall man's does in a cellar.
+## Going through a doorway, the free hand finds the frame, as it did when the
+## frame was taller than it was.
 func _feel_doorway(h: Hunter, p: Pose) -> void:
 	_doorway = Vector3.INF
 	if Game.graph == null:
@@ -377,14 +442,11 @@ func _feel_doorway(h: Hunter, p: Pose) -> void:
 	if _doorway == Vector3.INF:
 		return
 	var near := smoothstep(1.25, 0.55, nearest)
-	p.hips.y -= 0.07 * near
-	p.spine.x -= 0.16 * near
-	p.head.x -= 0.10 * near
 	if _doorway.z < 0.25:
 		var s := 1 - _wall_side
-		p.hand[s] = p.hand[s].lerp(Vector3(SIDE[s] * 0.20, LINTEL - 0.10, minf(_doorway.z, -0.25)), near)
-		p.reach[s] = p.reach[s].lerp(Vector3(SIDE[s] * 0.1, 0.8, -0.6), near)
-		p.palm[s] = p.palm[s].lerp(Vector3(0.0, 0.3, -1.0), near)
+		p.hand[s] = p.hand[s].lerp(Vector3(_doorway.x + SIDE[s] * 0.42, 1.36, minf(_doorway.z, -0.22)), near)
+		p.reach[s] = p.reach[s].lerp(Vector3(SIDE[s] * 0.2, 0.7, -0.8), near)
+		p.palm[s] = p.palm[s].lerp(Vector3(SIDE[s], 0.0, -0.3), near)
 		p.elbow[s] = p.elbow[s].lerp(Vector3(SIDE[s], -0.4, -0.3), near)
 		p.curl[s] = lerpf(p.curl[s], 0.14, near)
 
@@ -395,10 +457,10 @@ func _work_handle(h: Hunter, p: Pose) -> void:
 	var s := L if at.x < 0.0 else R
 	var o := 1 - s
 	var flat := Vector3(at.x, 0.0, at.z)
-	flat = flat.limit_length(1.0)
-	p.hips = Vector3(0.0, 1.14, 0.04)
-	p.pelvis = Vector3(-0.15, 0.0, 0.0)
-	p.spine = Vector3(-0.62, 0.0, 0.10 * SIDE[s])
+	flat = flat.limit_length(0.72)
+	p.hips = Vector3(0.0, 0.94, 0.04)
+	p.pelvis = Vector3(-0.12, 0.0, 0.0)
+	p.spine = Vector3(-0.32, 0.0, 0.10 * SIDE[s])
 	p.head = Vector3(-0.10, SIDE[s] * 0.9, 0.16)      # an ear to the wood
 	p.aim = 0.0
 	var pull := 0.03 * sin(_clock * 17.0) if not h._door_opened else -0.10
@@ -407,7 +469,7 @@ func _work_handle(h: Hunter, p: Pose) -> void:
 	p.palm[s] = Vector3(-SIDE[s] * 0.3, -1.0, -0.4)
 	p.elbow[s] = Vector3(SIDE[s], -0.5, 0.3)
 	p.curl[s] = 0.95
-	p.hand[o] = Vector3(SIDE[o] * 0.17, 1.46, minf(flat.z + 0.06, -0.40))
+	p.hand[o] = Vector3(SIDE[o] * 0.20, 1.40, minf(flat.z + 0.06, -0.34))
 	p.reach[o] = Vector3(0.0, 1.0, -0.25)
 	p.palm[o] = Vector3(0.0, 0.0, -1.0)
 	p.elbow[o] = Vector3(SIDE[o], -0.8, 0.2)
@@ -433,45 +495,69 @@ func animate(h: Hunter, delta: float) -> void:
 	_listen(h, delta)
 	_solve(h, speed)
 	_drag = _drag.lerp(-(h.global_basis.inverse() * h.velocity).limit_length(3.5) * 0.045, 1.0 - exp(-delta * 5.0))
-	for m in _loose:
-		m.set_shader_parameter("drag", _drag)
+	_grow(h, delta)
 
 
-## The ears go first, each on its own; the head follows.
+## Where the last sound came from, as the head sees it.
 func _listen(h: Hunter, delta: float) -> void:
 	var yaw := 0.0
 	var pitch := 0.0
 	if h.last_heard_time > -50.0:
-		var to := h.to_local(h.last_heard_pos + Vector3.UP * 0.9) - Vector3(0.0, 1.7, -0.2)
+		var to := h.to_local(h.last_heard_pos + Vector3.UP * 0.9) - Vector3(0.0, 1.6, -0.1)
 		yaw = clampf(atan2(-to.x, -to.z), -1.25, 1.25)
 		pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.45)
 	_face = _face.lerp(Vector2(yaw, pitch), 1.0 - exp(-delta * 4.5))
-	for s in 2:
-		var x := SIDE[s]
-		_ear_wait[s] -= delta
-		if _ear_wait[s] <= 0.0:
-			match h.state:
-				Hunter.State.DORMANT:
-					_ear_wait[s] = _rng.randf_range(1.5, 6.0)
-					_ear_goal[s] = Vector2(_rng.randf_range(-0.1, 0.35), -0.25)
-				Hunter.State.LISTEN:
-					# Straight at it, then small corrections. An ear at rest opens
-					# about 55 degrees off to its own side; +x turns it forward.
-					_ear_wait[s] = _rng.randf_range(0.18, 0.55)
-					var off := (yaw - now.aim * _face.x) * x + 0.95
-					_ear_goal[s] = Vector2(clampf(off, -0.75, 0.75) + _rng.randf_range(-0.12, 0.12), 0.22)
-				Hunter.State.HUNT, Hunter.State.INVESTIGATE, Hunter.State.CATCHING:
-					_ear_wait[s] = _rng.randf_range(0.2, 0.6)
-					_ear_goal[s] = Vector2(_rng.randf_range(0.35, 0.60), 0.10)
-				Hunter.State.STUNNED:
-					_ear_wait[s] = 0.2
-					_ear_goal[s] = Vector2(-0.75, -0.35)
-				_:
-					_ear_wait[s] = _rng.randf_range(0.5, 2.2)
-					_ear_goal[s] = Vector2(_rng.randf_range(-0.55, 0.60), _rng.randf_range(-0.15, 0.12))
-		if h.state == Hunter.State.LISTEN and h.state_time < 0.05:
-			_ear_wait[s] = 0.0
-		_ear[s] = _ear[s].lerp(_ear_goal[s], 1.0 - exp(-delta * 16.0))
+
+
+## The growth has a life of its own: it opens at a sound before the head turns,
+## the side nearest the sound most; it quivers with the breath; it lies flat
+## when it runs. The tendrils grope, stop when it listens, stream when it runs.
+func _grow(h: Hunter, delta: float) -> void:
+	var goal := 0.0
+	var shake := 0.03
+	var grope := 0.30
+	match h.state:
+		Hunter.State.LISTEN:
+			goal = -0.24
+			shake = 0.012
+			grope = 0.02
+		Hunter.State.HUNT:
+			goal = 0.42
+			shake = 0.05
+			grope = 0.16
+		Hunter.State.INVESTIGATE, Hunter.State.SEARCH:
+			goal = -0.10
+			shake = 0.045
+			grope = 0.42
+		Hunter.State.STUNNED:
+			goal = 0.55
+			shake = 0.10
+			grope = 0.60
+		Hunter.State.CATCHING:
+			goal = -0.34
+			shake = 0.08
+		Hunter.State.DORMANT:
+			goal = 0.20
+			shake = 0.008
+			grope = 0.08
+	var breath := sin(_clock * 1.7)
+	for i in FRILLS:
+		var x := -1.0 if i >= 7 else 1.0          # shelves 7..11 are on its left
+		var near := goal
+		if h.state == Hunter.State.LISTEN:
+			near *= 1.0 - 0.55 * x * signf(_face.x) * minf(absf(_face.x), 1.0)
+		var lag := 9.0 - 0.45 * float(i % 5)
+		_frill[i] = lerpf(_frill[i], near, 1.0 - exp(-delta * lag))
+		var a := _frill[i] + breath * 0.018 + shake * sin(_clock * (7.0 + i * 1.3) + i * 2.1) * sin(_clock * 1.9 + i)
+		_head_bones.set_bone_pose_rotation(_head_bones.find_bone("frill_%d" % i), _frill_rest[i] * Quaternion(_frill_hinge[i], a))
+	_head_bones.set_bone_pose_rotation(_head_bones.find_bone("jaw"), _jaw_rest * _open_jaw)
+	var pull := _drag * 4.0
+	for i in TENDRILS:
+		var ph := i * 1.7
+		var want := Vector3(sin(_clock * (0.9 + i * 0.07) + ph) * grope + pull.z, sin(_clock * 0.6 + ph * 2.0) * grope * 0.7, sin(_clock * (0.75 + i * 0.05) + ph * 1.3) * grope - pull.x)
+		_whip[i] = _whip[i].lerp(want, 1.0 - exp(-delta * 4.0))
+	for m in _growths:
+		m.set_shader_parameter("quiver", 1.0 if h.state != Hunter.State.LISTEN else 0.35)
 
 
 static func _euler(v: Vector3) -> Quaternion:
@@ -510,12 +596,19 @@ func _solve(h: Hunter, speed: float) -> void:
 	var head_turn := _euler(look)
 	_place(_bone["neck"], chest.slerp(head_turn, now.neck))
 	_place(_bone["head"], head_turn)
-	_place(_bone["jaw"], head_turn * Quaternion(Vector3.RIGHT, -now.jaw - maxf(breath, 0.0) * 0.015))
-	for s in 2:
-		var x := SIDE[s]
-		_place(_b("ear", s), head_turn * Quaternion(Vector3.UP, x * _ear[s].x) * Quaternion(Vector3.BACK, x * _ear[s].y))
+	var open := now.jaw + (0.02 * breath if h.state != Hunter.State.LISTEN else 0.0) - JAW_REST
+	if h.state == Hunter.State.HUNT or h.state == Hunter.State.STUNNED:
+		open += 0.05 * sin(_clock * 19.0) * sin(_clock * 4.3)
+	_place(_bone["jaw"], head_turn * Quaternion(Vector3.RIGHT, -open))
+	_open_jaw = Quaternion(_jaw_axis, -open)
+	_head.transform = Transform3D(Basis(head_turn), _pos[_bone["head"]])
 	_solve_arms(h, chest, beat)
 	_solve_legs(h, cycle, fast)
+	for i in TENDRILS:
+		for k in 3:
+			var b: int = _bone["tendril%d_%d" % [i, k]]
+			var w := _whip[i] * (0.45 + 0.40 * k) + Vector3(sin(_clock * 2.3 + i + k * 0.9), 0.0, cos(_clock * 1.9 + i * 2.0 + k * 0.9)) * 0.07
+			_place(b, _turn[_parent[b]] * _euler(w))
 	_write()
 
 
@@ -532,10 +625,10 @@ func _solve_arms(h: Hunter, chest: Quaternion, beat: float) -> void:
 		match h.state:
 			Hunter.State.HUNT:
 				# Each hand reaches far ahead, comes down and draws the floor past.
-				target += Vector3(x * 0.05 * swing, maxf(cos(beat) * x, -0.35) * 0.30 * _walk, 0.34 * swing)
+				target += Vector3(x * 0.05 * swing, maxf(cos(beat) * x, -0.45) * 0.26 * _walk, 0.28 * swing)
 			Hunter.State.STUNNED:
-				var ear := _b("ear", s)
-				target = _pos[ear] + _turn[ear] * Vector3(x * 0.065, -0.05, 0.02)
+				var skull: int = _bone["head"]
+				target = _pos[skull] + _turn[skull] * Vector3(x * 0.13, 0.00, 0.02)
 				now.palm[s] = _turn[_bone["head"]] * Vector3(-x, 0.0, 0.0)
 				now.reach[s] = _turn[_bone["head"]] * Vector3(0.0, 0.8, 0.6)
 			Hunter.State.WANDER:
@@ -602,7 +695,7 @@ func _solve_legs(h: Hunter, cycle: float, fast: float) -> void:
 			tip = lerpf(-0.70, 0.22, smoothstep(0.0, 0.8, e))
 		tip *= _walk
 		var foot := now.foot[s] + Vector3(0.0, lift, z) * _walk
-		foot.x = lerpf(foot.x, x * 0.075, _walk * 0.6)
+		foot.x = lerpf(foot.x, x * 0.085, _walk * 0.7)
 		# Rolling over the ball of the foot raises the heel.
 		foot.y += maxf(-tip, 0.0) * 0.125 + maxf(tip, 0.0) * 0.03
 		foot.z -= maxf(-tip, 0.0) * 0.035
@@ -615,11 +708,11 @@ func _solve_legs(h: Hunter, cycle: float, fast: float) -> void:
 		_turn[ankle] = level * Quaternion(Vector3.RIGHT, tip)
 		_place(_b("toe", s), level * Quaternion(Vector3.RIGHT, maxf(tip, tip * 0.15)))
 		spots[s] = Vector2(foot.x, foot.z - 0.06)
-		press[s] = clampf(1.0 - (foot.y - 0.085) * 7.0, 0.15, 1.0)
+		press[s] = clampf(1.0 - (foot.y - 0.094) * 7.0, 0.15, 1.0)
 	_blob_mat.set_shader_parameter("foot_l", spots[L])
 	_blob_mat.set_shader_parameter("foot_r", spots[R])
 	_blob_mat.set_shader_parameter("press", press)
-	var low := smoothstep(1.05, 0.30, now.hips.y)
+	var low := smoothstep(0.88, 0.25, now.hips.y)
 	_blob_mat.set_shader_parameter("body", Vector3(0.0, now.hips.z * 0.6 - 0.16 * low, lerpf(0.44, 0.66, low)))
 	_blob_mat.set_shader_parameter("strength", lerpf(0.62, 0.8, low))
 	if slope.y > 0.5:

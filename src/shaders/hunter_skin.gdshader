@@ -1,27 +1,22 @@
 shader_type spatial;
 render_mode cull_back;
-// The hunter: damp skin, wool and gown, with their own baked maps. The hanging
-// cloth uses the same shader drawn from both sides (hunter_body.gd swaps the
-// cull mode). surface_tex: r = shut-in corners, g = roughness, b = how thin the
-// skin is. Vertex colour alpha: how loosely a point hangs (0 on the body).
+// The hunter's skin, wounds and jeans, with their own baked maps. The jeans use
+// the same shader drawn from both sides (hunter_body.gd swaps the cull mode).
+// surface_tex: r = shut-in corners, g = roughness, b = how thin the skin is.
 
 #include "res://src/shaders/baked.gdshaderinc"
 
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.50, 0.49, 0.47);    // pale next to these walls, never paper-white
+uniform vec3 tint = vec3(0.62);
 uniform float relief = 1.15;
-uniform vec3 drag = vec3(0.0);     // where loose cloth is blown by its own walking
 
 varying vec3 wpos;
 varying float thin;
 varying float damp;
 
 void vertex() {
-	float loose = COLOR.a;
-	float ph = VERTEX.x * 9.0 + VERTEX.z * 7.0;
-	VERTEX += (drag + vec3(sin(TIME * 1.7 + ph), 0.0, cos(TIME * 1.3 + ph)) * 0.012) * loose * loose;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -32,7 +27,7 @@ void fragment() {
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + face * sqrt(max(1.0 - dot(rg, rg), 0.04)));
 	ALBEDO = texture(color_tex, UV).rgb * tint;
 	ROUGHNESS = clamp(surf.g, 0.08, 1.0);
-	damp = smoothstep(0.85, 0.55, surf.g);          // skin; wool and cloth are dry
+	damp = smoothstep(0.85, 0.55, surf.g);          // skin; cloth and crust are dry
 	SPECULAR = 0.5;
 	thin = surf.b;
 	vec4 air = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
