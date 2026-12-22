@@ -12,6 +12,9 @@ uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap;
 
 varying vec3 wpos;
 
+const float SHINE = 1.0;
+#include "res://src/shaders/item_light.gdshaderinc"
+
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }

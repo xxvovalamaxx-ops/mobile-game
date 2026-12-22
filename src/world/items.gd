@@ -15,7 +15,7 @@ const DB := {
 	},
 	&"jar_peaches": {
 		"name": "Jar of peaches", "material": &"glass", "tags": [&"food", &"throwable", &"fragile", &"heavy"],
-		"shape": &"jar", "color": Color(0.42, 0.5, 0.45), "value": 4,
+		"shape": &"jar", "color": Color(0.33, 0.42, 0.31), "value": 4,
 	},
 	&"can_beans": {
 		"name": "Tin of beans", "material": &"metal", "tags": [&"food", &"throwable"],

@@ -5,7 +5,7 @@
 // it, through ever more glass, until the inner face turns the light right round
 // and you see no further: that is the dark band down each side, and it is how
 // wide the band is that tells the eye how thick the glass is. All of it follows
-// from two radii, so it is worked out here and costs three texture reads.
+// from two radii, so it is worked out here and costs nothing to look up.
 //
 // The blend is "premultiplied": ALPHA is only how much of the room behind is
 // held back, and everything lit (dirt, colour, glints) is added on top at full
@@ -24,6 +24,13 @@ uniform float body = 0.12;                           // how much of the light th
 uniform float glint = 0.5;
 
 varying vec3 wpos;
+
+#ifdef FAR_SIDE
+const float SHINE = 0.35;
+#else
+const float SHINE = 1.0;
+#endif
+#include "res://src/shaders/item_light.gdshaderinc"
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -67,6 +74,14 @@ void fragment() {
 	SPECULAR = glint * 0.55 * dot(pass, EYE);
 #else
 	SPECULAR = glint;
+#endif
+#ifndef FAR_SIDE
+	// The room itself, mirrored along the edges: with no lamp on it this is all
+	// that says glass.
+	vec3 sent = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	vec4 room = air_light_at(wpos, sent);
+	float mirror = 0.05 + 0.75 * pow(1.0 - facing, 4.0);
+	EMISSION = room.rgb * room.a * mirror * (1.0 - dirt.a) * 0.7;
 #endif
 	ALBEDO = mix(own, dirt.rgb, dirt.a);
 	ALPHA = 1.0 - seen;
