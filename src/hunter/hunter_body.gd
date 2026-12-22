@@ -696,11 +696,12 @@ func _solve_legs(h: Hunter, cycle: float, fast: float) -> void:
 		tip *= _walk
 		var foot := now.foot[s] + Vector3(0.0, lift, z) * _walk
 		foot.x = lerpf(foot.x, x * 0.085, _walk * 0.7)
+		var level := Quaternion(Vector3.UP, -x * now.knee_out * 0.4)
 		# Rolling over the ball of the foot raises the heel; the ball itself stays
 		# exactly where it was put down.
 		if tip < 0.0:
 			var ball := _at[_b("toe", s)] - _at[_b("foot", s)]
-			foot += ball - Quaternion(Vector3.RIGHT, tip) * ball
+			foot += level * (ball - Quaternion(Vector3.RIGHT, tip) * ball)
 		else:
 			foot.y += tip * 0.03
 		foot.y -= (slope.x * foot.x + slope.z * foot.z) / maxf(slope.y, 0.5)
@@ -708,7 +709,6 @@ func _solve_legs(h: Hunter, cycle: float, fast: float) -> void:
 		var ankle := _b("foot", s)
 		_pos[leg] = _pos[hips] + _turn[hips] * (_at[leg] - _at[hips])
 		_limb(leg, _b("shin", s), ankle, foot, Vector3(x * now.knee_out, now.knee_up, -1.0))
-		var level := Quaternion(Vector3.UP, -x * now.knee_out * 0.4)
 		_turn[ankle] = level * Quaternion(Vector3.RIGHT, tip)
 		_place(_b("toe", s), level * Quaternion(Vector3.RIGHT, maxf(tip, tip * 0.15)))
 		spots[s] = Vector2(foot.x, foot.z - 0.06)

@@ -879,9 +879,12 @@ func _hunter_body() -> void:
 			tallest = maxf(tallest, body.joint("head").y + 0.27)
 			for f in 2:
 				var at := body.joint(["toe_L", "toe_R"][f])
-				# While its share of the stride has it on the ground, and not yet on its toes.
-				var phase := fposmod(hunter._gait / TAU + 0.5 * f, 1.0) / (0.60 if pace[0] == Hunter.State.WANDER else 0.44)
-				if i > 90 and phase > 0.10 and phase < 0.80:
+				# While it is flat on the ground: after the toes have come down, before the heel lifts far.
+				# Two frames are compared, so the earlier one must be past the toes' coming down (0.14) too.
+				var duty := 0.60 if pace[0] == Hunter.State.WANDER else 0.44
+				var phase := fposmod(hunter._gait / TAU + 0.5 * f, 1.0) / duty
+				var before := phase - float(pace[1]) / 60.0 / HunterBody.STEP * 0.5 / duty
+				if i > 90 and before > 0.14 and phase < 0.80:
 					planted += 1
 					skate = maxf(skate, absf((at.z - feet[f].z) * 60.0 - float(pace[1])))
 				feet[f] = at
