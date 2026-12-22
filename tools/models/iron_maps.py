@@ -12,20 +12,21 @@ import numpy as np
 
 FINE = 3            # worked out this many times finer than the sheet
 
-# Linear colours, from the light meter on the owner's pictures and docs/swarm/CORRIDOR.md
-BLACKIRON = np.array([0.016, 0.0095, 0.0075])
-DARK = np.array([0.043, 0.0185, 0.0115])
-RUST = np.array([0.105, 0.0400, 0.0185])
-ORANGE = np.array([0.205, 0.0760, 0.0250])
-FRESH = np.array([0.270, 0.0760, 0.0300])
-OCHRE = np.array([0.190, 0.1050, 0.0360])
-PRIMER = np.array([0.072, 0.086, 0.089])
-DUST = np.array([0.150, 0.130, 0.100])
-MOSS_LOW = np.array([0.011, 0.0145, 0.0045])
-MOSS_TIP = np.array([0.105, 0.125, 0.030])
-BRASS_OLD = np.array([0.060, 0.040, 0.0210])
-BRASS = np.array([0.380, 0.255, 0.100])
-VERDIGRIS = np.array([0.075, 0.120, 0.090])
+# Linear colours, from the light meter on the owner's pictures. Old rust is brown, nearly black where it is
+# thick; its red is under twice its green. Orange is only where something broke or ran lately.
+BLACKIRON = np.array([0.0125, 0.0092, 0.0080])
+DARK = np.array([0.0260, 0.0162, 0.0122])
+RUST = np.array([0.0610, 0.0375, 0.0262])
+ORANGE = np.array([0.0940, 0.0530, 0.0325])
+FRESH = np.array([0.1750, 0.0700, 0.0300])
+OCHRE = np.array([0.1300, 0.0800, 0.0420])
+PRIMER = np.array([0.0480, 0.0540, 0.0540])
+PAINT = np.array([0.1850, 0.1900, 0.1500])        # the door's own, slapped over the iron with the same brush
+MOSS_LOW = np.array([0.0090, 0.0110, 0.0045])
+MOSS_TIP = np.array([0.0780, 0.0880, 0.0290])
+BRASS_OLD = np.array([0.0330, 0.0245, 0.0162])
+BRASS = np.array([0.225, 0.160, 0.085])
+VERDIGRIS = np.array([0.055, 0.082, 0.064])
 
 
 # ---------------------------------------------------------------- noise
@@ -264,10 +265,10 @@ def rust(c, cover, seed, scale=1.0, blisters=8, fresh=1.0, primer=PRIMER, runs=N
     proud = np.clip((H - blur(H, 0.55 * f)) / 0.10, -1.5, 1.5)
     broad = fbm(x, y, 13.0, seed + 81, 5)
     fine = fbm(x, y, 1.4, seed + 83, 4)
-    t = 0.46 + 0.42 * broad + 0.24 * fine + 0.13 * proud
-    col = mix(mix(DARK, RUST, step(0.16, 0.86, t)), ORANGE, step(0.74, 1.30, t) * 0.75)
-    col = mix(col, BLACKIRON * 1.7, step(0.30, 0.95, -broad + 0.35 * fine) * 0.65)           # purple black, where scale is thick and sound
-    col = mix(col, FRESH * (0.75 + 0.35 * fine[..., None]), np.clip(fresh_at * fresh, 0, 1) * 0.85)
+    t = 0.50 + 0.46 * broad + 0.10 * fine + 0.15 * proud
+    col = mix(mix(DARK, RUST, step(0.16, 0.86, t)), ORANGE, step(0.80, 1.35, t) * 0.7)
+    col = mix(col, BLACKIRON * 1.7, step(0.10, 0.75, fbm(wx, wy, 15.0, seed + 82, 4) + 0.12 * fine) * 0.72)           # purple black, where scale is thick and sound
+    col = mix(col, FRESH * (0.75 + 0.35 * fine[..., None]), np.clip(fresh_at * fresh, 0, 1) * 0.7)
     col = mix(col, RUST * 1.3, crumb * 0.5)
     # Primer: scuffed, stained brown where rust is coming.
     scuff = fbm(x, y * 0.6, 3.0, seed + 85, 5)
@@ -281,10 +282,29 @@ def rust(c, cover, seed, scale=1.0, blisters=8, fresh=1.0, primer=PRIMER, runs=N
     if runs is not None:
         source = np.maximum(source, runs)
     wet = run_down(c, source.astype(np.float32), 20.0, seed + 95) * (0.62 + 0.55 * noise(x, y * 0.12, 1.5, seed + 96)) * (1 - source * 0.5)
-    c.col[:] = mix(c.col, mix(OCHRE, ORANGE * 0.8, step(-0.3, 0.5, noise(x, y, 5, seed + 97))), np.clip(wet, 0, 1) * (0.80 - 0.52 * bare))
-    c.rough[:] = mix(0.60 + 0.12 * scuff + 0.2 * creep, 0.88 + 0.08 * fine - 0.12 * step(0.3, 1.0, -broad), bare)
+    c.col[:] = mix(c.col, mix(OCHRE, FRESH * 0.75, step(-0.1, 0.7, noise(x, y, 5, seed + 97))), np.clip(wet * 1.5, 0, 1) * (0.86 - 0.50 * bare))
+    c.rough[:] = mix(0.60 + 0.12 * scuff + 0.2 * creep, 0.66 + 0.12 * fine - 0.14 * step(0.2, 0.9, -broad) - 0.05 * proud, bare)
     c.order[:] = np.where(bare > 0.5, 0.0, np.clip((0.5 - gone) / 0.55, 0.02, 1.0))
     c.gone, c.bare, c.fresh_at = gone, bare, fresh_at
+    return c
+
+
+def painted(c, where, seed):
+    """The door's paint over iron that was never taken off to paint it: thick in the corners, chipped where it was used."""
+    x, y = c.x, c.y
+    wx = x + 0.8 * noise(x, y, 4.0, seed + 1)
+    hold = where + 0.30 * fbm(wx, y * 0.75, 10.0, seed + 2, 6, 0.6) + 0.05 * noise(x, y, 0.9, seed + 3)
+    on = step(0.485, 0.515, hold)
+    lip = step(0.40, 0.49, hold) * (1 - on)
+    crack = step(0.035, 0.010, np.abs(noise(wx, y, 6.5, seed + 4))) * step(-0.1, 0.4, noise(x, y, 9.0, seed + 5))
+    brush = noise(x * 1.8, y * 0.10, 1.2, seed + 6)
+    c.H[:] = mix(c.H, 0.45 * c.H + 0.30 + 0.05 * step(0.62, 0.50, hold) + 0.012 * brush - 0.16 * crack, on)
+    old = PAINT * (0.80 + 0.16 * fbm(x, y, 7.0, seed + 7, 4) + 0.06 * brush)[..., None]
+    old = mix(old, old * np.array([0.62, 0.50, 0.36]), step(0.10, 0.75, fbm(x, y * 0.3, 6.0, seed + 8, 4) + 0.5 * step(0.62, 0.50, hold)) * 0.75)       # rust weeping through
+    c.col[:] = mix(c.col, mix(old, BLACKIRON * 1.6, crack * 0.8), on)
+    c.col[:] = mix(c.col, BLACKIRON * 1.3, lip * 0.5)
+    c.rough[:] = mix(c.rough, 0.55, on)
+    c.order[:] = np.where(on > 0.5, np.clip((hold - 0.5) / 0.5, 0.05, 1.0), c.order)
     return c
 
 
@@ -383,18 +403,19 @@ def leaf_chart(side, kind, density, seed):
         rust(c, cover, seed, scale=1.0, blisters=13, avoid=spots, runs=step(SCREW + 2.2, SCREW + 1.0, holes))
     else:
         cover = -0.16 + 0.50 * step(3.2, 0.0, d) + 0.44 * step(7.6, 5.2, holes) + 0.20 * under + 0.12 * step(12, 5, x)
-        rust(c, cover, seed, scale=0.45, blisters=3, avoid=spots, runs=0.6 * step(SCREW + 1.6, SCREW + 1.0, holes))
+        rust(c, cover + 0.22, seed, scale=0.45, blisters=5, avoid=spots, runs=0.6 * step(SCREW + 1.6, SCREW + 1.0, holes))
+        painted(c, 0.60 - 0.36 * step(4.0, 0.3, d) - 0.30 * step(8.5, 5.5, holes) + 0.10 * step(9, 6, x), seed + 70)
     # Countersunk: a dish, and a dark ring round the head.
     c.H -= 0.75 * step(SCREW + 1.15, SCREW + 0.15, holes)
-    ring = step(SCREW + 0.95, SCREW + 0.35, holes)
-    c.col[:] = mix(c.col, BLACKIRON, ring * 0.75)
+    ring = step(SCREW + 0.80, SCREW + 0.40, holes)
+    c.col[:] = mix(c.col, BLACKIRON * 0.7, ring * 0.92)
     rim = step(1.1, 0.3, np.abs(holes - SCREW - 1.55))
     c.H += rim * 0.10
-    c.col[:] = mix(c.col, ORANGE * 0.85, rim * 0.35 * step(-0.4, 0.5, noise(x, y, 3, seed + 14)))
+    c.col[:] = mix(c.col, ORANGE * 0.85, rim * 0.55 * step(-0.5, 0.4, noise(x, y, 3, seed + 14)))
     # The barrel shades what is beside it, and there the damp stays.
     c.shade = 0.30 + 0.70 * step(INNER + 1.0, INNER + 6.5, x)
     if kind == "r":
-        lean = 0.74 * step(20.0, 6.0, x) * (step(74, 92, y) * step(112, 104, y) + step(44, 30, y) * step(5, 16, y)) + 0.30 * step(11.5, 7.0, x)
+        lean = 0.88 * step(22.0, 6.0, x) * (step(74, 92, y) * step(112, 104, y) + step(44, 30, y) * step(5, 16, y)) + 0.30 * step(11.5, 7.0, x)
         green(c, lean, seed + 60)
     else:
         green(c, 0.36 * step(10.0, 7.0, x) * step(66, 40, y) + 0.05, seed + 60)
@@ -421,10 +442,11 @@ def barrel_chart(kind, density, seed):
     if kind == "r":
         rust(c, 0.52 + tone + 0.25 * joint + 0.18 * step(3, 0, ends), seed, scale=0.62, blisters=5)
     else:
-        rust(c, 0.05 + tone + 0.42 * joint + 0.3 * step(2, 0, ends), seed, scale=0.35, blisters=2)
+        rust(c, 0.28 + tone + 0.42 * joint + 0.3 * step(2, 0, ends), seed, scale=0.35, blisters=2)
+        painted(c, 0.52 - 0.45 * joint - 0.3 * step(3, 0, ends) - 0.16 * step(6, 0, np.abs(x)), seed + 70)
     # Rubbed where one knuckle turns on the next, dark in the gap between them.
     worn = step(2.3, 1.1, cut) * step(0.45, 0.9, cut)
-    c.col[:] = mix(c.col, np.array([0.085, 0.070, 0.062]), worn * 0.35 * step(-0.2, 0.5, noise(x, y, 5, seed + 42)))
+    c.col[:] = mix(c.col, np.array([0.062, 0.052, 0.046]), worn * 0.35 * step(-0.2, 0.5, noise(x, y, 5, seed + 42)))
     c.H -= 0.9 * step(0.55, 0.18, cut) + 0.22 * step(1.2, 0.5, cut)
     c.col[:] = mix(c.col, BLACKIRON * 0.5, step(0.75, 0.25, cut))
     c.order[:] *= 1 - step(0.9, 0.4, cut)
@@ -439,7 +461,7 @@ def tip_chart(density, seed):
     r = PIN + 1.6
     c = Chart("tip", 2 * r, 2 * r, density, -r, -r)
     rust(c, 0.75 + 0 * c.x, seed, scale=0.5, blisters=0)
-    c.col[:] = mix(c.col, np.array([0.09, 0.065, 0.055]), step(5.5, 0.0, np.hypot(c.x, c.y)) * 0.25)
+    c.col[:] = mix(c.col, np.array([0.060, 0.047, 0.040]), step(5.5, 0.0, np.hypot(c.x, c.y)) * 0.25)
     return c.finish()
 
 
@@ -453,16 +475,17 @@ def screw_chart(n, density, seed, clean=0.0):
     rust(c, 0.72 - 0.5 * clean + 0 * x, seed, scale=0.32, blisters=0, film=0.05)
     c.H *= 0.75
     c.H += 0.55 * (1 - np.clip(q / SCREW, 0, 1) ** 2)
-    wide = 0.62 + 0.10 * noise(x, y, 4.0, seed + 2) + rng.uniform(-0.05, 0.12)
+    wide = 0.66 + 0.10 * noise(x, y, 4.0, seed + 2) + rng.uniform(-0.05, 0.12)
     slot = step(wide + 0.16, wide - 0.10, np.abs(y + 0.12 * noise(x, y, 3.0, seed + 3)))
     # Where a driver slipped out of it.
     burr = step(1.5, 0.5, np.abs(np.abs(y) - wide - 0.25)) * step(1.6, 4.4, np.abs(x)) * (np.sign(x) * np.sign(y) * rng.choice([-1, 1]) > 0)
     c.H += burr * 0.10 - slot * (1.05 + 0.25 * noise(x, y, 2.0, seed + 4))
     c.col[:] = mix(c.col, ORANGE * 0.9, burr * 0.4)
     c.col[:] = mix(c.col, BLACKIRON * 0.55, slot * 0.92)
-    side = step(SCREW - 0.55, SCREW, q)
+    side = step(SCREW - 0.28, SCREW + 0.05, q)
     c.H -= side * 0.6
-    c.col[:] = mix(c.col, BLACKIRON, side * 0.6)
+    c.col[:] = mix(c.col, BLACKIRON, side * 0.7)
+    c.col[:] = mix(c.col, ORANGE, 0.45 * step(0.7, 0.2, np.abs(q - SCREW + 0.75)) * step(-0.3, 0.5, noise(x, y, 3.0, seed + 6)))
     c.order[:] = c.order * (1 - slot) * (1 - side)
     return c.finish()
 
@@ -557,14 +580,14 @@ def plate_chart(name, density):
     spots = [(a, b, size + 0.6) for a, b in screws]
     drip = 0.7 * step(size + 1.8, size + 0.8, holes)
     cover = 0.24 + 0.34 * step(6.0, 0.4, d) + 0.32 * step(8.0, 4.0, holes)
-    coat = {"lock": np.array([0.030, 0.029, 0.027]), "keyplate": BRASS_OLD * 0.85, "hook": np.array([0.034, 0.033, 0.031])}.get(name, PRIMER)
+    coat = {"lock": np.array([0.021, 0.0205, 0.0195]), "keyplate": np.array([0.0270, 0.0212, 0.0158]), "hook": np.array([0.024, 0.0235, 0.022])}.get(name, PRIMER)
     relief = np.zeros_like(x)
     if name == "lock":
         # A folded case: a bead round the front, a raised field, rivets.
         relief += 0.55 * step(5.5, 4.3, d) - 0.45 * step(2.6, 0.0, d) ** 2 + 0.35 * step(0.9, 0.2, np.abs(d - 11.0))
         for a, b in ((-62.0, 0.0), (-20.0, 40.0), (-20.0, -40.0)):
             relief += 0.9 * np.sqrt(np.clip(1 - (np.hypot(x - a, y - b) / 2.7) ** 2, 0, 1))
-        cover = cover - 0.06 + 0.22 * step(-10, -46, y) + 0.12 * step(4, 0, np.abs(d - 5.0))
+        cover = cover + 0.05 + 0.20 * step(-10, -46, y) + 0.12 * step(4, 0, np.abs(d - 5.0))
     if name == "keyplate":
         relief += 0.45 * step(3.4, 2.4, d) * step(0.6, 1.4, d) + 0.25 * step(0.6, 0.1, np.abs(d - 5.0))
         cover = cover - 0.16 + 0.16 * step(-20, -90, y)
@@ -598,7 +621,7 @@ def plate_chart(name, density):
         c.rough[:] = mix(c.rough, 0.95, step(0.0, 0.4, k))
         c.order[:] *= 1 - step(-0.3, 0.2, k)
         polish = step(2.8, 0.6, np.abs(k + 1.8)) * step(-1, 6, x)
-        c.col[:] = mix(c.col, np.array([0.12, 0.105, 0.095]), polish * 0.3)
+        c.col[:] = mix(c.col, np.array([0.085, 0.075, 0.068]), polish * 0.3)
     c.H -= 0.5 * step(0.8, 0.0, d) ** 1.5
     off = step(0.0, -0.25, d)
     c.H = np.where(d < 0, -0.5 + 0.35 * (c.H + 0.5), c.H)
@@ -607,16 +630,20 @@ def plate_chart(name, density):
     return c.finish()
 
 
-def brass(c, seed, rub, foul):
-    """Brass nobody has polished for fifty years. rub: where palms went; foul: where dirt and green stay."""
-    x, y = c.x, c.y
+KNOB = [(11.5, 0.0), (11.5, 3.2), (9.0, 4.6), (8.2, 12.0), (10.5, 17.5), (18.5, 21.5), (25.0, 27.5), (27.6, 34.5), (26.6, 41.5), (22.0, 48.0), (13.5, 52.6), (0.0, 54.6)]
+
+
+def brass(c, seed, rub, foul, at=None):
+    """Brass nobody has polished for fifty years. rub: where palms went; foul: where dirt and green stay.
+    at: where on the front each spot would be, so that front and side share one skin."""
+    x, y = (c.x, c.y) if at is None else at
     blot = fbm(x, y, 11.0, seed, 5, 0.55)
     spot = fbm(x, y, 2.2, seed + 1, 4)
     d, _, own = cells(x, y, 1.3, seed + 2)
     pit = (own < 0.22) * np.clip(1 - d / (0.10 + 0.9 * own), 0, 1)
     clean = np.clip(step(0.15, 0.95, rub + 0.45 * blot + 0.18 * spot), 0, 1)
     col = mix(BRASS_OLD * (0.62 + 0.5 * step(-0.6, 0.6, blot))[..., None], BRASS * 0.72, clean)
-    col = mix(col, np.array([0.036, 0.022, 0.014]), step(0.18, 0.75, spot + 0.6 * foul) * (1 - 0.7 * clean) * 0.8)
+    col = mix(col, np.array([0.036, 0.022, 0.014]), step(0.10, 1.0, 0.7 * spot + 0.6 * foul) * (1 - 0.7 * clean) * 0.6)
     sick = step(0.50, 0.95, foul + 0.55 * noise(x, y, 5.0, seed + 5) + 0.25 * spot)
     col = mix(col, VERDIGRIS * (0.65 + 0.5 * noise(x, y, 0.8, seed + 6))[..., None], sick * 0.8)
     # Scratches: rings on the front finger, and each its own way.
@@ -630,7 +657,7 @@ def brass(c, seed, rub, foul):
     c.col[:] = mix(col, BRASS * 0.6, cut * 0.5 * (1 - sick))
     c.col[:] = mix(c.col, BLACKIRON * 0.7, pit * 0.8)
     c.metal[:] = np.clip(1 - sick - 0.7 * pit, 0, 1) * (0.55 + 0.45 * clean)
-    c.rough[:] = mix(0.58 + 0.14 * spot, 0.36, clean) + 0.3 * sick
+    c.rough[:] = mix(0.50 + 0.14 * spot, 0.30, clean) + 0.3 * sick
     return c
 
 
@@ -638,7 +665,7 @@ def knob_front(density, seed=1501):
     r = 28.5
     c = Chart("knob_front", 2 * r, 2 * r, density, -r, -r)
     q = np.hypot(c.x, c.y)
-    brass(c, seed, 0.62 * step(30, 6, np.hypot(c.x - 5, c.y - 4)) + 0.25 * step(20, 25, q), 0.25 * step(-6, -26, c.y))
+    brass(c, seed, 0.50 * step(26, 4, np.hypot(c.x - 5, c.y - 4)) + 0.12, 0.22 * step(-6, -26, c.y) + 0.12)
     # A turned ring round the middle, black with old polish.
     ring = step(0.55, 0.1, np.abs(q - 9.5))
     c.H -= 0.25 * ring
@@ -651,7 +678,11 @@ def knob_side(density, seed=1531):
     c = Chart("knob_side", 150.0, 62.0, density, -75.0, 0.0)
     # The two ends meet: turn the noise round a cylinder by blending.
     x, y = c.x, c.y
-    brass(c, seed, 0.55 * step(38, 54, y) + 0.15, 0.75 * step(30, 8, y) + 0.2 * step(0.2, 1, np.cos((x / 75.0 + 1) * np.pi)))
+    q = np.array(KNOB)
+    run = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+    r = np.interp(y, run, q[:, 0]).astype(np.float32)
+    a = x / 74.5 * np.pi
+    brass(c, 1501, 0.12 * step(24, 40, y), 0.12 + 0.68 * step(32, 10, y) + 0.22 * step(6, 26, -np.cos(a) * r) * step(30, 44, y), at=(np.sin(a) * r, np.cos(a) * r))
     c.shade = 0.35 + 0.65 * step(6, 34, y)
     return c.finish()
 
@@ -660,14 +691,14 @@ def bar_chart(name, w, h, density, seed, cover, worn):
     """Round bar unrolled: the bolt's rod, the hook's arms, small knobs."""
     c = Chart(name, w, h, density, -w / 2, 0.0)
     rust(c, cover + 0 * c.x, seed, scale=0.4, blisters=2)
-    c.col[:] = mix(c.col, np.array([0.105, 0.090, 0.080]), worn * step(-0.2, 0.6, noise(c.x, c.y * 0.3, 4.0, seed + 60)) * step(w * 0.35, 0.0, np.abs(c.x)))
+    c.col[:] = mix(c.col, np.array([0.078, 0.068, 0.061]), worn * step(-0.2, 0.6, noise(c.x, c.y * 0.3, 4.0, seed + 60)) * step(w * 0.35, 0.0, np.abs(c.x)))
     return c.finish()
 
 
 def side_chart(density, seed=1571):
     """The side of the lock's case: one strip serves all four."""
     c = Chart("lock_side", 140.0, 20.0, density, -70.0, 0.0)
-    rust(c, 0.34 + 0.30 * step(5, 0, c.y) + 0.22 * step(16, 20, c.y), seed, scale=0.7, blisters=3, primer=np.array([0.030, 0.029, 0.027]))
+    rust(c, 0.34 + 0.30 * step(5, 0, c.y) + 0.22 * step(16, 20, c.y), seed, scale=0.7, blisters=3, primer=np.array([0.021, 0.0205, 0.0195]))
     c.shade = 0.45 + 0.55 * step(0, 9, c.y)
     return c.finish()
 

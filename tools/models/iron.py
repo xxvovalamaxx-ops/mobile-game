@@ -125,9 +125,9 @@ class Piece:
         return ob
 
 
-def fill(points, border, holes=()):
-    """Triangles over a cloud of points inside a closed border (indices into points)."""
-    edges = [(border[i], border[(i + 1) % len(border)]) for i in range(len(border))]
+def fill(points, border, cut=()):
+    """Triangles over a cloud of points inside a closed border (indices into points); none crosses the ring `cut`."""
+    edges = [(ring[i], ring[(i + 1) % len(ring)]) for ring in (border, cut) if len(ring) for i in range(len(ring))]
     v, _e, f, orig, _oe, _of = delaunay_2d_cdt([Vector(q) for q in points], edges, [], 1, 1e-5)
     assert len(v) == len(points), "points fell together"
     back = [o[0] for o in orig]
@@ -186,7 +186,7 @@ def leaf_mesh(name, c, near):
     if near:
         free = lambda q: q[0] > m.INNER + 1.5 and m.inside(q[0], q[1], c.edge) > 1.6
         relief = lambda q: 0.12 + 0.88 * min(1.0, float(np.ptp(c.height(q[0] + np.array([-1.2, 0, 1.2, 0]), q[1] + np.array([0, -1.2, 0, 1.2])))) / 0.55)
-        mid = scattered(74, free, (m.INNER, m.OUTER, 0, m.TALL), relief, 5, 2.6)
+        mid = scattered(56, free, (m.INNER, m.OUTER, 0, m.TALL), relief, 5, 2.6)
         pts = np.concatenate([border, np.array(mid)])
     else:
         pts = border
@@ -206,7 +206,7 @@ def leaf_mesh(name, c, near):
 
 def barrel_mesh(name, c, near):
     pc = Piece(name)
-    sides = 12 if near else 5
+    sides = 10 if near else 5
     span = math.radians(300 if near else 220)
     ang = np.linspace(-span / 2, span / 2, sides + 1)
     rng = np.random.default_rng(3)
@@ -226,6 +226,34 @@ def barrel_mesh(name, c, near):
         N.append(np.stack([np.sin(ang), np.zeros(sides + 1), np.cos(ang)], 1))
         T.append(np.stack(c.uv(ang * m.PIN, np.full(sides + 1, np.clip(v, 0.1, m.TALL - 0.1)), SIZE), 1))
     pc.grid(np.array(P), np.array(N), np.array(T))
+    return pc.build()
+
+
+def knuckles_mesh(name, c, near):
+    """What stays on the frame when a door is carried off: the first, third and fifth knuckle, and their open ends."""
+    pc = Piece(name)
+    sides = 10 if near else 5
+    a = np.linspace(-np.pi, np.pi, sides + 1)
+    for k in (0, 2, 4):
+        lo, hi = m.CUTS[k] + 0.4, m.CUTS[k + 1] - 0.4
+        P, N, T = [], [], []
+        for v, dent in ((lo, 0.5), (lo + 1.0, 0.0), (hi - 1.0, 0.0), (hi, 0.5)) if near else ((lo, 0.0), (hi, 0.0)):
+            r = m.PIN - dent
+            P.append(np.stack([np.sin(a) * r, np.full(sides + 1, v), np.cos(a) * r], 1))
+            N.append(np.stack([np.sin(a), np.zeros(sides + 1), np.cos(a)], 1))
+            T.append(np.stack(c.uv(a * m.PIN * 0.99, np.full(sides + 1, np.clip(v, 1.5, m.TALL - 1.5)), SIZE), 1))
+        pc.grid(np.array(P), np.array(N), np.array(T))
+        if near:          # an end: a ring of iron round a black hole
+            for v, s in ((lo, -1), (hi, 1)):
+                rim = np.stack([np.sin(a) * 6.6, np.full(sides + 1, v), np.cos(a) * 6.6], 1)
+                hole = np.stack([np.sin(a) * 3.2, np.full(sides + 1, v - s * 0.8), np.cos(a) * 3.2], 1)
+                t = np.stack(c.uv(a * 6.0, np.full(sides + 1, 21.2 + (0.9 if v > 50 else -0.9)), SIZE), 1)
+                dark = np.stack(c.uv(a * 6.0, np.full(sides + 1, 21.2), SIZE), 1)
+                rows = [rim, hole] if s > 0 else [hole, rim]
+                pc.grid(np.array(rows), np.tile([0, s, 0], (2 * (sides + 1), 1)), np.array([t, dark] if s > 0 else [dark, t]))
+                q = np.append(hole[:-1], [[0, v - s * 1.6, 0]], 0)
+                f = [(i, (i + 1) % sides, sides) for i in range(sides)]
+                pc.add(q, (0, s, 0), np.repeat(dark[:1], sides + 1, 0), f if s > 0 else [x[::-1] for x in f])
     return pc.build()
 
 
@@ -255,7 +283,7 @@ def tip_mesh(name, c, near, up):
     pc = Piece(name)
     if near:
         prof = [(6.6, 0.0, -0.4), (8.0, 0.7, 0.0), (8.0, 2.0, 0.25), (6.3, 4.6, 0.85), (3.4, 6.0, 1.25), (0.0, 6.5, 1.57)]
-        turned(pc, c, prof, 10, up, 0.03, 5 + up, m.TALL if up else 0.0)
+        turned(pc, c, prof, 9, up, 0.03, 5 + up, m.TALL if up else 0.0)
     else:
         turned(pc, c, [(7.6, 0.0, 0.0), (6.0, 4.4, 0.8), (0.0, 6.2, 1.57)], 5, up, 0, 0, m.TALL if up else 0.0)
     return pc.build()
@@ -321,20 +349,20 @@ def disc_mesh(name, c, z, sides=8):
     return pc.build()
 
 
-def moss_mesh(name, c, box, thick, seed, tufts=42, points=30):
+def moss_mesh(name, c, box, thick, seed, tufts=16, points=20):
     """A cushion in the corner between leaf and barrel: x runs out from the pin, box = (x0, x1, y0, y1)."""
     pc = Piece(name)
     x0, x1, y0, y1 = box
     rng = np.random.default_rng(seed)
     long_ = y1 - y0
-    span = lambda v: (x1 - x0) * np.clip(np.sin(np.pi * np.clip((v - y0) / long_, 0, 1)) ** 0.6 * (0.72 + 0.55 * m.noise(np.float32(v), np.float32(3.0), 7.0, seed)), 0.05, 1.25)
+    span = lambda v: (x1 - x0) * np.clip(np.sin(np.pi * np.clip((v - y0) / long_, 0, 1)) ** 0.4 * (0.66 + 0.55 * m.noise(np.float32(v), np.float32(3.0), 9.0, seed) + 0.40 * m.noise(np.float32(v), np.float32(9.0), 3.4, seed + 4)), 0.05, 1.25)
 
     def tall(u, v):
         e = np.clip((u - x0) / np.maximum(span(v), 0.3), 0, 1)
         lump = 0.72 + 0.5 * m.noise(np.float32(u), np.float32(v), 4.2, seed + 1) + 0.22 * m.noise(np.float32(u), np.float32(v), 1.9, seed + 2)
         return thick * np.sqrt(np.clip(1 - e ** 1.7, 0, 1)) * np.clip((span(v) / (x1 - x0)) ** 0.5, 0.2, 1) * lump - 0.25
-    vs = np.linspace(y0, y1, 9)
-    border = [(x0, v) for v in vs[::-1]] + [(x0 + float(span(v)), v) for v in vs[1:-1] + rng.uniform(-1, 1, 7)]
+    vs = np.linspace(y0, y1, 13)
+    border = [(x0, v) for v in vs[::-1]] + [(x0 + float(span(v)), v) for v in vs[1:-1] + rng.uniform(-0.8, 0.8, 11)]
     border = [np.array(q) for q in border]
     free = lambda q: x0 + 0.8 < q[0] < x0 + float(span(q[1])) - 0.8
     mid = scattered(points, free, (x0, x1 * 1.2, y0, y1), lambda q: 1.0, seed, 1.7)
@@ -348,14 +376,14 @@ def moss_mesh(name, c, box, thick, seed, tufts=42, points=30):
     # Fuzz: single shoots, mostly round the rim, so the outline is never a line.
     for i in range(tufts):
         if i % 5 < 3:
-            w = np.array(border[len(vs) + rng.integers(0, 7)]) + rng.uniform(-1.8, 1.8, 2) * (0.7, 1.4)
+            w = np.array(border[len(vs) + rng.integers(0, 11)]) + rng.uniform(-1.8, 1.8, 2) * (0.7, 1.4)
         else:
             v = rng.uniform(y0 + 1, y1 - 1)
             w = np.array([x0 + rng.uniform(0, 1) * float(span(v)), v])
         g = max(float(tall(w[0], w[1])), -0.1)
         a = rng.uniform(0, 2 * np.pi)
         lean = np.array([math.cos(a), math.sin(a)]) * rng.uniform(0.3, 1.1)
-        size = rng.uniform(0.9, 2.1)
+        size = rng.uniform(0.8, 1.7)
         side = np.array([-math.sin(a), math.cos(a), 0]) * rng.uniform(0.28, 0.5)
         foot = np.array([w[0], w[1], g - 0.2])
         tip = foot + np.array([lean[0], lean[1], 1.0]) * size * 0.8
@@ -373,6 +401,7 @@ def hinge(c):
                 leaf_mesh("leaf_%s_%s%s" % (side, kind, far), c["leaf_%s_%s" % (side, kind)], not far)
         for far in ("", "_far"):
             barrel_mesh("barrel_%s%s" % (kind, far), c["barrel_" + kind], not far)
+            knuckles_mesh("knuckles_%s%s" % (kind, far), c["barrel_" + kind], not far)
     for far in ("", "_far"):
         tip_mesh("tip_top" + far, c["tip"], not far, True)
         tip_mesh("tip_foot" + far, c["tip"], not far, False)
@@ -382,9 +411,9 @@ def hinge(c):
     disc_mesh("hole", c["hole"], 0.12)
     pin_mesh("pin", c["barrel_r"])
     # Three cushions; the longest is for the foot of the barrel.
-    moss_mesh("moss_0", c["moss"], (5.6, 15.5, 74, 104), 3.8, 21)
-    moss_mesh("moss_1", c["moss"], (5.6, 14.5, 6, 38), 4.2, 22)
-    moss_mesh("moss_2", c["moss"], (5.6, 11.5, 48, 70), 2.6, 23, 26, 18)
+    moss_mesh("moss_0", c["moss"], (5.6, 17.5, 72, 107), 3.0, 21)
+    moss_mesh("moss_1", c["moss"], (5.6, 17.0, 3, 40), 3.3, 22)
+    moss_mesh("moss_2", c["moss"], (5.6, 11.5, 48, 70), 2.6, 23, 12, 10)
 
 
 # ---------------------------------------------------------------- the other pieces
@@ -436,7 +465,7 @@ def plate_mesh(name, c, near, points, side=None, hole=None):
     z = np.array([float(c.height(u, v)) for u, v in q])
     z[:k] = np.minimum(z[:k], -0.25)
     z[k:k + len(cut)] = 0.0
-    faces = fill(pts, list(range(k)))
+    faces = fill(pts, list(range(k)), list(range(k, k + len(cut))))
     if cut:
         faces = [f for f in faces if not within(np.mean([pts[i] for i in f], 0), -0.01)]
     pc.add(np.c_[q, z], (0, 0, 1), np.stack(c.uv(q[:, 0], q[:, 1], SIZE), 1), faces)
@@ -470,7 +499,7 @@ def plate_mesh(name, c, near, points, side=None, hole=None):
 def knob_mesh(name, front, side, near):
     """Neck and ball on the Z axis, the foot in z = 0."""
     pc = Piece(name)
-    prof = [(11.5, 0.0), (11.5, 3.2), (9.0, 4.6), (8.2, 12.0), (10.5, 17.5), (18.5, 21.5), (25.0, 27.5), (27.6, 34.5), (26.6, 41.5), (22.0, 48.0), (13.5, 52.6), (0.0, 54.6)] if near else \
+    prof = m.KNOB if near else \
         [(10.0, 0.0), (8.5, 14.0), (25.5, 27.0), (26.5, 40.0), (0.0, 54.0)]
     q = np.array(prof)
     d = np.gradient(q, axis=0)
@@ -478,7 +507,7 @@ def knob_mesh(name, front, side, near):
     steep[-1] = math.pi / 2
     run = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
     turn = next(i for i, p in enumerate(prof) if p[1] > 40.5) if near else 3
-    sides = 16 if near else 6
+    sides = 20 if near else 6
     a = np.linspace(-np.pi, np.pi, sides + 1)
 
     def rows(ids, uv):
@@ -509,7 +538,7 @@ def tube(pc, c, path, radius, sides, flat=1.0, u_span=None, v0=2.0, ball=0.0):
     for i in range(len(path)):
         side = x - d[i] * np.dot(x, d[i])
         side /= np.linalg.norm(side)
-        up = np.cross(d[i], side)
+        up = np.cross(side, d[i])
         ring(path[i], side, up, radius[i], v0 + run[i])
     if ball:
         for lean, k in ((-0.5, 0.45), (0.0, 1.0), (0.6, 1.6), (1.15, 1.93), (1.57, 2.0)):
@@ -586,7 +615,7 @@ def others(c):
         pc = Piece("arms" + far)
         n, sides = (8, 8) if near else (4, 4)
         for path, r0, r1, ball in (([(0, 14, -1), (0, 2, 24), (0, 6, 54), (0, 40, 56)], 6.6, 4.0, 5.8), ([(0, -14, -1), (0, -27, 16), (0, -30, 38), (0, -8, 37)], 5.6, 3.5, 4.8)):
-            tube(pc, c["arm"], bezier(path, n), np.linspace(r0, r1, n), sides, 1.15, ball=ball if near else ball * 0.9)
+            tube(pc, c["arm"], bezier(path, n), np.linspace(r0, r1, n), sides, 1.15, ball=ball if near else 0.0)
         pc.build()
 
 

@@ -21,11 +21,13 @@ func _ready() -> void:
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=").split(",")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tests/shots"))
+	FileAccess.open("res://tests/shots/.gdignore", FileAccess.WRITE)      # or the editor imports the pictures
 	_room()
 	_air()
 	for state in 3:
 		var label: String = ["sound", "rusted", "failing"][state]
 		await _show("hinge_" + label, func(at: Node3D) -> void: _hinge(at, state, [4, 1, 2][state]))
+	await _show("hinge_lone", func(at: Node3D) -> void: _lone_hinge(at))
 	await _show("hinge_fold", func(at: Node3D) -> void: _hinge(at, Iron.RUSTED, 5, PI * 0.5), Vector3(0.09, 0.05, 0.0))
 	for state in 3:
 		var label: String = ["sound", "rusted", "failing"][state]
@@ -33,16 +35,26 @@ func _ready() -> void:
 		await _show("lock_" + label, func(at: Node3D) -> void: _lone(at, Iron.rim_lock(state, 5 + state), Vector2(-24, -20), Vector2(70, 48), state), Vector3(-0.09, 0.06, 0.0))
 		await _show("strike_" + label, func(at: Node3D) -> void: _lone(at, Iron.strike(state, state), Vector2.ZERO, Vector2(15, 67), state))
 		await _show("bolt_" + label, func(at: Node3D) -> void: _lone(at, Iron.bolt(state, state), Vector2.ZERO, Vector2(18, 60), state), Vector3(0.07, 0.03, 0.0))
-		await _show("hook_" + label, func(at: Node3D) -> void: _lone(at, Iron.hook(state, state), Vector2.ZERO, Vector2(12, 37), state), Vector3(0.13, 0.05, 0.0))
+		await _show("hook_" + label, func(at: Node3D) -> void: _lone(at, Iron.hook(state, state), Vector2.ZERO, Vector2(9, 34), state), Vector3(0.13, 0.05, 0.0))
 	get_tree().quit()
+
+
+## The half that stayed on the frame after the door was carried off.
+func _lone_hinge(at: Node3D) -> void:
+	_wood(at, -0.17, 0.0, 0.3, 21.0)
+	var h := Iron.half_hinge(Iron.RUSTED, 9, -1.0)
+	h.position = Vector3(0.004, 0, Iron.THICK * Iron.MM)
+	at.add_child(h)
+	var marks := Iron.stains([[Vector2(-22, 0), Vector2(18, 55), 0.85, 1.0, 0.8]], 3)
+	marks.position.z = Iron.STAIN_LIFT
+	at.add_child(marks)
 
 
 ## Anything that is not a hinge: on one painted board.
 func _lone(at: Node3D, piece: Node3D, mid: Vector2, half: Vector2, state: int) -> void:
 	_wood(at, -0.2, 0.2, 0.4 + state * 0.2, 5.0 + state * 9.0)
 	at.add_child(piece)
-	var marks := Iron.stains([[mid, half, [0.25, 0.7, 0.95][state], 1.0, [0.2, 0.5, 0.7][state]]], state)
-	marks.position.z = Iron.STAIN_LIFT
+	var marks := Iron.stains(Iron.plate_marks(state, Transform3D.IDENTITY) if half.y == 93.0 else [Iron._mark(mid, half, state, 0.7, Transform3D.IDENTITY)], state)
 	at.add_child(marks)
 
 
@@ -76,7 +88,7 @@ func _wood(at: Node3D, x0: float, x1: float, tone: float, seed: float) -> void:
 	DoorLeaf.board(st, Vector3(x0, -0.4, -0.05), Vector3(x1, 0.4, 0.0), false, tone)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = DoorLeaf.paint(&"door_pale")
+	mi.material_override = HeroDoors.paint(true)
 	mi.set_instance_shader_parameter(&"seed", seed)
 	at.add_child(mi)
 
@@ -144,7 +156,7 @@ func _room() -> void:
 	torch.spot_angle = 40.0
 	torch.spot_angle_attenuation = 0.9
 	torch.spot_attenuation = 0.85
-	torch.light_energy = 2.6
+	torch.light_energy = 1.15
 	torch.light_color = Color(1.0, 0.94, 0.82)
 	torch.shadow_enabled = true
 	torch.shadow_bias = 0.01
@@ -153,7 +165,7 @@ func _room() -> void:
 	spill = SpotLight3D.new()
 	spill.spot_range = 9.0
 	spill.spot_angle = 78.0
-	spill.light_energy = 0.4
+	spill.light_energy = 0.2
 	spill.light_color = Color(1.0, 0.94, 0.82)
 	cam.add_child(spill)
 

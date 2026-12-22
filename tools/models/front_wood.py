@@ -94,19 +94,6 @@ def leaf_():
     w, h, t = 1.094, 2.066, 0.046
     xf = (np.stack([UP, X, -Z], 1), np.array([0.003, 0.010, t / 2]))
     leaf(p, w, h, t, xf, 1700, base=0.20, fine=1.35, flake=7, broken=True, tol=0.0009)
-    lock(p, xf, w, t, knobs=())
-    for s in (1, -1):              # long plates behind the handles, one screw short
-        f = (np.stack([UP, X * -s, Z * s], 1), np.array([0.0, 0.0, s * t / 2]))
-        rusted_plate(p, f, (0.86, -s * 1.038 - 0.024, 0.0), (1.07, -s * 1.038 + 0.024, 0.0026), 31 + s, 0.012)
-        for y in ((0.875, 1.055) if s > 0 else (0.875,)):
-            disc(p, f, (y, -s * 1.038, 0.0026), 0.0046, 0.0012, 9, slot=True)
-    # Butt hinges on the side it opens to, knuckles standing in the gap.
-    for y in (0.24, 1.02, 1.82):
-        f = (np.stack([UP, -X, -Z], 1), np.array([0.0, 0.0, -t / 2]))
-        rusted_plate(p, f, (y - 0.055, -0.048, -0.0004), (y + 0.055, -0.006, 0.0024), int(y * 90), 0.014)
-        for n, dy in enumerate((-0.038, 0.002, 0.040)):
-            disc(p, f, (y + dy, -0.030 + 0.006 * (n % 2), 0.0024), 0.0052, 0.0012, 8, slot=True)
-        knuckles(p, f, y, 0.11, 0.0, 0.003, 0.0078, int(y * 77), 9)
     # The letter flap: a rusted plate and its slot.
     f = (np.stack([X, UP, Z], 1), np.array([0.0, 0.0, t / 2]))
     rusted_plate(p, f, (0.42, 0.965, 0.0), (0.69, 1.035, 0.0024), 77, 0.014)

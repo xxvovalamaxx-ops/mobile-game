@@ -674,7 +674,7 @@ func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int,
 		_plant(model, variants[_rng.randi() % variants.size()], p if outside or model == "fern_02" else Greens.settle(self, p), _rng.randf_range(scale_min, scale_max), outside)
 
 
-func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door") -> Draggable:
+func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door", swing: float = 1.0) -> Draggable:
 	var d := Draggable.new()
 	d.name = "Door_" + String(id)
 	d.mode = Draggable.Mode.HINGE
@@ -682,7 +682,8 @@ func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal
 	d.position = hinge
 	d.base_yaw = base_yaw
 	d.leaf_size = Vector3(width, 2.08, 0.05)
-	d.max_value = 1.75
+	d.min_value = minf(1.75 * swing, 0.0)
+	d.max_value = maxf(1.75 * swing, 0.0)
 	d.sheds_dust = true
 	_prop(d, &"wood", [&"heavy"], &"intact")
 	# How this one has aged: where its paint let go, how each board took the
@@ -691,7 +692,7 @@ func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal
 	for i in 5:
 		wear.append(_rng.randf())
 	d.sag = lerpf(0.0025, 0.0062, wear[1])
-	DoorLeaf.dress(d, d.leaf_size, mat, wear[0] * 50.0, wear)
+	DoorLeaf.dress(d, d.leaf_size, mat, wear[0] * 50.0, wear, swing)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = d.leaf_size
@@ -701,6 +702,7 @@ func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal
 	if graph.portals.has(portal_id):
 		d.portal = graph.portals[portal_id]
 	add_child(d)
+	add_child(Iron.on_frame(d, wear, swing))
 	doors[id] = d
 	draggables.append(d)
 	return d
@@ -974,9 +976,7 @@ func _build_doors() -> void:
 	_door(&"flat_living", Vector3(12.1, UP, 8.0), PI, 1.1, &"flat_living", &"door_pale").display_name = "Living room door"
 	_door(&"flat_bed", Vector3(11.5, UP, 4.6), 0.0, 1.1, &"flat_bed", &"door_pale").display_name = "Bedroom door"
 	# Hung on its west jamb: open, it stands clear of the units (owner picture 3).
-	var kitchen := _door(&"kitchen", Vector3(11.0, 0.0, 8.0), 0.0, 1.1, &"corridor_kitchen", &"door_pale")
-	kitchen.min_value = -1.75
-	kitchen.max_value = 0.0
+	var kitchen := _door(&"kitchen", Vector3(11.0, 0.0, 8.0), 0.0, 1.1, &"corridor_kitchen", &"door_pale", -1.0)
 	kitchen.display_name = "Kitchen door"
 	var store := _door(&"store", Vector3(12.5, 0.0, 4.6), 0.0, 1.1, &"corridor_store")
 	store.display_name = "Storeroom door"
@@ -1254,7 +1254,7 @@ func _build_outside() -> void:
 			[Vector3(-6.5, 0, 14.0), Vector3(-0.1, 4, 14.1)], [Vector3(16.1, 0, 14.0), Vector3(22.5, 4, 14.1)]]:
 		_blocker(wall[0], wall[1], false)
 	# The front door stands in the street's light as well as the lobby's.
-	for g in entry_door.find_children("*", "GeometryInstance3D", true, false):
+	for g in entry_door.find_children("*", "GeometryInstance3D", true, false) + get_node(^"Frame_Door_entry").get_children():
 		(g as GeometryInstance3D).layers = SUN_LAYERS
 	DressStreet.dress(self)
 	# A car that never left, under what is left of its cover.

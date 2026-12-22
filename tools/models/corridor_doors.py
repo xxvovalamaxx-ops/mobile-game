@@ -14,7 +14,8 @@ What each vertex tells the paint (src/shaders/hero_wood.gdshader):
          a  rust that ran from a nail or a hinge
   uv        metres along the grain and across it, on the shared plank
   uv2       x a tone for each board, y 0 = casing, 1 = door
-and the iron (hero_iron.gdshader): colour r brass, g polish where hands went, b moss.
+and nails and moss (hero_iron.gdshader): colour r brass, g polish where hands went, b moss.
+Hinges, knobs, locks and strikes are not in here: src/world/iron.gd hangs those on what this leaves.
 """
 import math
 import os
@@ -650,23 +651,6 @@ def rusted_plate(part, xf, lo, hi, seed, step_=0.009):
     part.add(ring, np.zeros((2 * m, 2)), np.tile(LOOK, (2 * m, 1)), (0, 0), side if turn else [f[::-1] for f in side], IRON, xf)
 
 
-def knuckles(part, xf, y, tall, a, out, r, seed, sides=10):
-    """The barrel: five rings of different wear on one pin, a cap at each end."""
-    rng = np.random.default_rng(seed)
-    ang = np.linspace(0, 2 * np.pi, sides, endpoint=False)
-    turn = np.linalg.det(xf[0]) > 0
-    for n in range(5):
-        l0, l1 = y - tall / 2 + n * tall / 5 + 0.0005, y - tall / 2 + (n + 1) * tall / 5 - 0.0005
-        rr = r * (1.0 + (0.05 if n % 2 else -0.02) + rng.uniform(-0.03, 0.03))
-        prof = [(l0, 0.8), (l0 + 0.0012, 0.98), ((l0 + l1) / 2, 1.0), (l1 - 0.0012, 0.97), (l1, 0.8)]
-        p = np.concatenate([np.c_[np.full(sides, l), a + np.cos(ang) * rr * k * (1 + rng.uniform(-0.05, 0.05, sides)), out + np.sin(ang) * rr * k * (1 + rng.uniform(-0.05, 0.05, sides))] for l, k in prof])
-        faces = [[k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i] for k in range(4) for i in range(sides)]
-        part.add(p, np.zeros((len(p), 2)), np.tile(LOOK, (len(p), 1)), (0, 0), faces if turn else [f[::-1] for f in faces], IRON, xf)
-    for e in (-1, 1):
-        lathe(part, (xf[0] @ np.array([[0, 0, e], [1, 0, 0], [0, e, 0]], float), xf[1] + xf[0] @ np.array([y + e * tall / 2, a, out])), (0, 0, 0),
-              [(r * 0.75, -0.001), (r * 0.98, 0.0008), (r * 0.98, 0.0032), (r * 0.7, 0.0056), (r * 0.25, 0.0066)], sides)
-
-
 def moss(part, xf, at, r, seed, tall=0.5):
     """One small cushion: a low lumpy dome. They only read as moss in crowds."""
     rng = np.random.default_rng(seed)
@@ -951,110 +935,7 @@ def panel(part, xf, a0, a1, y0, y1, t, seed, base, fine, split=False, backs=True
     part.tally("panel")
 
 
-def hinge(part, frame_xf, leaf_xf, y, t, bent=False, on_frame=True, on_leaf=True, tall=0.118, leg=0.041, near=False):
-    """A butt hinge: one leaf let into the frame's rebate, one into the door's edge, five knuckles between.
-    Both frames: along = up. frame_xf: across = into the wall's depth, out = out of the jamb;
-    leaf_xf: across = through the door's thickness from its back, out = away from its hinge edge."""
-    for xf, on in ((frame_xf, on_frame), (leaf_xf, on_leaf)):
-        if not on:
-            continue
-        turn = rot([0, 1, 0], 0.35) if bent and xf is leaf_xf else None
-        if near:
-            rusted_plate(part, xf, (y - tall / 2, 0.003, 0.0), (y + tall / 2, 0.003 + leg, 0.0022), int(y * 100) + (xf is leaf_xf), 0.015)
-        else:
-            plate(part, xf, (y - tall / 2, 0.003, 0.0), (y + tall / 2, 0.003 + leg, 0.0022), 0.0007, turn)
-        for n, dy in enumerate((-0.041, 0.002, 0.041)):
-            if bent and n == 0:
-                continue
-            disc(part, xf, (y + dy, 0.019 + 0.010 * (n % 2), 0.0021), 0.0052, 0.0010, 8, slot=True)
-    if near:
-        knuckles(part, frame_xf, y, tall, -0.004, 0.0015, 0.0068, int(y * 100))
-        moss_line(part, frame_xf, y - tall * 0.5, y + tall * 0.45, 0.006, 0.002, 0.0034, 9, int(y * 70), 0.003)
-    elif on_frame:
-        for n in range(5):
-            l0 = y - tall / 2 + n * tall / 5
-            rod(part, frame_xf, (l0 + 0.0004, -0.004, 0.0015), (l0 + tall / 5 - 0.0004, -0.004, 0.0015), 0.0064 if n % 2 else 0.0067, 10)
-        for e in (-1, 1):
-            rod(part, frame_xf, (y + e * tall / 2, -0.004, 0.0015), (y + e * (tall / 2 + 0.007), -0.004, 0.0015), 0.0058, 8, 0.0028)
-
-
-def face_hinge(part, xf, y, gap, seed, tall=0.124, leg=0.043, near=True):
-    """Laid flat on door and frame, both halves showing, the barrel standing in the gap. xf: origin in the middle
-    of the gap, level with both faces; across = towards the frame."""
-    for s in (1, -1):
-        f = (xf[0] @ np.diag([1, s, 1]), xf[1])
-        rusted_plate(part, f, (y - tall / 2, 0.0055, -0.0005), (y + tall / 2, 0.0055 + leg, 0.0024), seed + s, 0.009 if near else 0.03)
-        for n, dy in enumerate((-0.044, 0.001, 0.045)):
-            disc(part, f, (y + dy, 0.0055 + leg * (0.60 if n != 1 else 0.68), 0.0024), 0.0060, 0.0017, 9, slot=True)
-        moss_line(part, f, y - tall * 0.5, y + tall * 0.5, 0.0095, 0.0022, 0.0034, 14 if near else 3, seed + 40 + s, 0.0035)
-        moss_line(part, f, y - tall * 0.95, y - tall * 0.5, 0.0115, -0.001, 0.0034, 7 if near else 0, seed + 60 + s, 0.003)
-        moss_line(part, f, y + tall * 0.5, y + tall * 0.8, 0.0115, -0.001, 0.0034, 8 if near else 0, seed + 80 + s, 0.003)
-    knuckles(part, xf, y, tall * 1.02, 0.0, 0.0015, 0.0078, seed, 12 if near else 7)
-
-
-def lathe(part, xf, at, prof, sides):
-    """A turned thing standing on a face: prof = (radius, height) from the foot up."""
-    ang = np.linspace(0, 2 * np.pi, sides, endpoint=False)
-    p = np.concatenate([np.c_[np.cos(ang) * q, np.sin(ang) * q, np.full(sides, z)] for q, z in prof] + [np.array([[0, 0, prof[-1][1]]])]) + np.array(at)
-    n = len(prof)
-    faces = [[k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i] for k in range(n - 1) for i in range(sides)]
-    faces += [[(n - 1) * sides + i, (n - 1) * sides + (i + 1) % sides, n * sides] for i in range(sides)]
-    if np.linalg.det(xf[0]) < 0:
-        faces = [f[::-1] for f in faces]
-    part.add(p, np.zeros((len(p), 2)), np.tile(LOOK, (len(p), 1)), (0, 0), faces, IRON, xf)
-
-
-def lock(part, xf, w, t, knobs=(1, -1), sides=14):
-    """Mortice lock in the free edge; on each face a brass knob on its rose, and a keyhole. xf as for leaf()."""
-    a, y = w - 0.060, KNOB
-    edge = (np.stack([xf[0][:, 0], xf[0][:, 2], xf[0][:, 1]], 1), xf[1] + xf[0][:, 1] * w)
-    plate(part, edge, (y - 0.095, t / 2 - 0.011, -0.001), (y + 0.055, t / 2 + 0.011, 0.0016), 0.0005)
-    plate(part, edge, (y - 0.006, t / 2 - 0.006, 0.0), (y + 0.012, t / 2 + 0.006, 0.009), 0.002)
-    for dy in (-0.085, 0.046):
-        disc(part, edge, (y + dy, t / 2, 0.0016), 0.0038, 0.0008, 8, slot=True)
-    for s in (1, -1):
-        f = (xf[0] @ np.diag([1, 1, s]), xf[1] + xf[0][:, 2] * (t if s > 0 else 0.0))
-        LOOK[:3] = [0.85, 0.25, 0.1]
-        lathe(part, f, (y, a, 0.0), [(0.0265, -0.001), (0.0262, 0.0022), (0.0225, 0.0046), (0.0125, 0.0060), (0.0108, 0.0100)], sides)
-        if s in knobs:
-            LOOK[1] = 0.8
-            lathe(part, f, (y, a, 0.0), [(0.0095, 0.008), (0.0088, 0.026), (0.0125, 0.031), (0.0225, 0.0365), (0.0278, 0.0450), (0.0282, 0.0520), (0.0245, 0.0600), (0.0150, 0.0652), (0.0045, 0.0668)], sides + 2)
-        else:
-            rod(part, f, (y, a, 0.004), (y, a, 0.030), 0.0052, 4)        # the bare spindle; somebody took the knob
-        LOOK[:3] = [0.7, 0.1, 0.1]
-        rod(part, f, (y - 0.075, a, -0.001), (y - 0.075, a, 0.0026), 0.0125, 12, 0.0112)
-        LOOK[:3] = [0.0, 0.0, 0.35]
-        rod(part, f, (y - 0.073, a, 0.002), (y - 0.073, a, 0.0030), 0.0032, 6)
-
-
 # ---------------------------------------------------------------- the seven openings
-
-def frame_side(x, s, into, back):
-    """Axes on a jamb for iron: along up, across = from `back` towards the corridor, out = into the opening."""
-    return axes(UP, np.array([0, 0, float(s)]), X * into, (x, 0, back))
-
-
-def strike(part, x, s, into, back):
-    """The plate the bolt went into, on the jamb where a door used to shut: a hole with a lip."""
-    f = frame_side(x, s, into, back)
-    y = KNOB - 0.02
-    plate(part, f, (y - 0.075, 0.008, 0.0), (y - 0.016, 0.036, 0.0018), 0.0006)
-    plate(part, f, (y + 0.026, 0.008, 0.0), (y + 0.070, 0.036, 0.0018), 0.0006)
-    plate(part, f, (y - 0.016, 0.029, 0.0), (y + 0.026, 0.040, 0.0018), 0.0006)
-    plate(part, f, (y - 0.016, 0.008, 0.0), (y + 0.026, 0.013, 0.0018), 0.0006)
-    LOOK[3] = 1.0
-    plate(part, f, (y - 0.020, 0.010, -0.001), (y + 0.030, 0.034, 0.0006), 0.0001)     # the dark inside
-    LOOK[3] = 0.0
-    for dy in (-0.062, 0.057):
-        disc(part, f, (y + dy, 0.022, 0.0018), 0.0040, 0.0008, 8, slot=True)
-
-
-def lone_hinges(part, x, s, into, back, ys=HINGES):
-    """The halves that stayed on the frame when a door was carried off."""
-    f = frame_side(x, s, into, back)
-    for y in ys:
-        hinge(part, f, f, y, 0.045, on_leaf=False)
-
 
 def hang(name, x_hinge, s, back, w, tall, turn, sag, lean=0.0, drop=(0.0, 0.0)):
     """Where a leaf stands. Shut, it runs from the hinge (its far jamb) towards -X with its front to the corridor."""
@@ -1066,7 +947,7 @@ def hang(name, x_hinge, s, back, w, tall, turn, sag, lean=0.0, drop=(0.0, 0.0)):
         R = rot(R @ X, lean) @ R
     xf = (R @ base, pivot + np.array([drop[0], 0.02 + drop[1], 0.0]) + R @ np.array([0, 0, s * 0.004]))
     LEAVES[name] = (xf, w, tall, t)
-    return xf, (np.stack([xf[0][:, 0], xf[0][:, 2], -xf[0][:, 1]], 1), xf[1])
+    return xf
 
 
 SET = 0.0262                      # how far a frame stands into its opening
@@ -1081,14 +962,9 @@ def exam():
     casing(p, x0, x1, H, NORTH, 1, 100, fine=1.7, flake=(26, 6, 14), loose="l", moss_=18, base=0.11, chips=14, wet=(0.12, 0.3, 0.1), tol=0.0009)
     casing(p, x0, x1, H, NORTH - WALL, -1, 300, fine=0.5, flake=(2, 0, 2), chips=3, tol=0.0030)
     lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 500, fine=1.2, base=0.11, flake=(4, 10, 3), sores={"r": IRON_SORES, "l": STRIKE_SORES}, tol=0.0008)
-    strike(p, x0 + SET, 1, 1, NORTH - WALL)
     q = Part("exam_leaf")
-    xf, edge = hang("exam_leaf", x1 - SET - 0.003, 1, NORTH - WALL, LEAF_W, LEAF_H, 75, 0.0075)
+    xf = hang("exam_leaf", x1 - SET - 0.003, 1, NORTH - WALL, LEAF_W, LEAF_H, 75, 0.0075)
     leaf(q, LEAF_W, LEAF_H, 0.045, xf, 700, base=0.05, fine=1.25, flake=4)
-    lock(q, xf, LEAF_W, 0.045)
-    jamb = frame_side(x1 - SET, 1, -1, NORTH - WALL)
-    for y in HINGES:
-        hinge(q, jamb, edge, y, 0.045, near=True)
     return [p, q]
 
 
@@ -1098,8 +974,6 @@ def lobby():
     casing(p, x0, x1, H, SOUTH, -1, 3100, fine=1.3, flake=(13, 3, 9), moss_=10, base=0.11, chips=10, wet=(0.1, 0.2, 0.15), tol=0.0007)
     casing(p, x0, x1, H, SOUTH + WALL, 1, 3300, fine=0.5, flake=(3, 0, 2), chips=3, tol=0.0024)
     lining(p, x0, x1, H, SOUTH, -1, ("rebate",) * 3, 3500, fine=1.0, base=0.11, flake=(3, 5, 2), sores={"l": IRON_SORES, "r": STRIKE_SORES}, tol=0.0009)
-    strike(p, x1 - SET, -1, -1, SOUTH + WALL)
-    lone_hinges(p, x0 + SET, -1, 1, SOUTH + WALL)
     return [p]
 
 
@@ -1109,7 +983,6 @@ def stairs():
     casing(p, x0, x1, H, NORTH, 1, 1100, fine=0.8, flake=(7, 2, 5), base=0.11, chips=6, wet=(0.35, 0.25, 0.3), tol=0.0020)
     casing(p, x0, x1, H, NORTH - WALL, -1, 1300, fine=0.4, chips=1, tol=0.0034)
     lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 1500, fine=0.7, base=0.11, flake=(2, 3, 0), sores={"r": IRON_SORES}, tol=0.0012)
-    lone_hinges(p, x1 - SET, 1, -1, NORTH - WALL)
     return [p]
 
 
@@ -1121,12 +994,8 @@ def passage():
     lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 1700, fine=0.7, base=0.11, flake=(0, 3, 0), sores={"r": IRON_SORES}, tol=0.0012)
     # Top hinge torn out: it leans on the wall of the passage, its free corner on the floor.
     q = Part("passage_leaf")
-    xf, edge = hang("passage_leaf", x1 - SET - 0.003, 1, NORTH - WALL, LEAF_W, LEAF_H, 83, 0.017, lean=-0.128, drop=(-0.02, 0.004))
+    xf = hang("passage_leaf", x1 - SET - 0.003, 1, NORTH - WALL, LEAF_W, LEAF_H, 83, 0.017, lean=-0.128, drop=(-0.02, 0.004))
     leaf(q, LEAF_W, LEAF_H, 0.045, xf, 1800, base=0.1, fine=0.7, flake=1, broken=True, tol=0.0024)
-    lock(q, xf, LEAF_W, 0.045, knobs=(-1,), sides=10)
-    jamb = frame_side(x1 - SET, 1, -1, NORTH - WALL)
-    hinge(q, jamb, edge, HINGES[0], 0.045)
-    hinge(q, jamb, edge, HINGES[1], 0.045, bent=True)
     return [p, q]
 
 
@@ -1141,10 +1010,6 @@ def blind():
     xf = (rot(Z, -0.004) @ base, np.array([x0 + SET + gap, 0.018, back]))
     w = W - 2 * SET - gap - 0.004
     leaf(p, w, LEAF_H, t, xf, 5400, base=0.08, fine=0.8, flake=2, broken=True, tol=0.0011, comb=8, backs=False)
-    lock(p, xf, w, t, knobs=(), sides=10)
-    p.tally("lock")
-    for n, y in enumerate(HINGES):
-        face_hinge(p, (np.stack([UP, -X, -Z], 1), np.array([x0 + SET + gap / 2, 0.0, SOUTH - 0.0194])), y, gap, 900 + n * 100, near=n == 1)
     return [p]
 
 

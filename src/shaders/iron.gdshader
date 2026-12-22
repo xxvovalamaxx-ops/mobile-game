@@ -29,13 +29,13 @@ void fragment() {
 
 	// Coat that has gone since: brown first, with a ragged edge.
 	float gone = smoothstep(-0.05, 0.05, COLOR.r * 1.15 - paint.a - (fine - 0.5) * 0.35) * step(0.012, paint.a) * step(0.01, COLOR.r);
-	vec3 rust = mix(vec3(0.036, 0.016, 0.0105), vec3(0.135, 0.050, 0.020), smoothstep(0.32, 0.72, broad * 0.4 + fine * 0.6));
+	vec3 rust = mix(vec3(0.021, 0.0135, 0.0105), vec3(0.078, 0.043, 0.027), smoothstep(0.34, 0.74, broad * 0.4 + fine * 0.6));
 	vec3 col = mix(paint.rgb, rust, gone);
 	float metal = orm.b * (1.0 - gone);
 	float rough = mix(orm.g, 0.9, gone);
 	// Brass: where palms went it is yellow still.
 	float bright = metal * clamp(COLOR.b * 1.6 - 0.8 + broad * 0.7, 0.0, 1.0);
-	col = mix(col, vec3(0.40, 0.262, 0.098), bright * 0.75);
+	col = mix(col, vec3(0.33, 0.225, 0.105), bright * 0.75);
 	rough = mix(rough, 0.30, bright * 0.8);
 
 	ALBEDO = col * (0.35 + 1.3 * COLOR.g) * (0.86 + 0.28 * broad);

@@ -68,8 +68,15 @@ static func hinge(state: int = RUSTED, seed: int = 0, fold: float = PI, door_sid
 	return root
 
 
+## The half that stays on the frame when a door has been carried off, its plate
+## on the `side` (+1 right, -1 left) of the pin.
+static func half_hinge(state: int = RUSTED, seed: int = 0, side: float = 1.0) -> Node3D:
+	return _lone("HalfHinge", hinge_heaps(state, seed, PI, -side, true)[1])
+
+
 ## The same as two heaps, for doors that gather all their iron in one mesh.
-static func hinge_heaps(state: int, seed: int, fold: float, door_side: float) -> Array[Heap]:
+## `alone`: the door is gone, and with it two of the five knuckles.
+static func hinge_heaps(state: int, seed: int, fold: float, door_side: float, alone: bool = false) -> Array[Heap]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7919 * (seed + 1)
 	var door := Heap.new()
@@ -109,6 +116,9 @@ static func hinge_heaps(state: int, seed: int, fold: float, door_side: float) ->
 					var y := [89.0, 22.0, 59.0][tuft] as float
 					var about := Transform3D(Basis.from_scale(grow), Vector3(5.6 * (1.0 - grow.x), y * (1.0 - grow.y) + rng.randf_range(-3, 3), 0) * MM)
 					heap.put("moss_%d" % tuft, Transform3D(turn, Vector3.ZERO) * mid * Transform3D(Basis.from_scale(Vector3(hand, 1, 1)), Vector3.ZERO) * about, Color(0, 0.5 + rng.randf_range(-0.12, 0.08), 0, rng.randf()), "")
+	if alone:
+		frame.put("knuckles_" + kind, mid, tone)
+		return [door, frame]
 	# The barrel goes with the door. The pin of a failing one has worked its way up.
 	var spin := Transform3D(Basis(Vector3.UP, rng.randf_range(-0.25, 0.25)), Vector3.ZERO)
 	door.put("barrel_" + kind, spin * mid, tone)
@@ -149,7 +159,8 @@ static func _pair(label: String, parts: Array[Heap]) -> Node3D:
 	return root
 
 
-static func knob_heaps(state: int, seed: int, on: StringName, hand: float = 1.0) -> Array[Heap]:
+## `bare`: somebody took the knob, and the square spindle sticks out.
+static func knob_heaps(state: int, seed: int, on: StringName, hand: float = 1.0, bare: bool = false) -> Array[Heap]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 104729 * (seed + 1)
 	var fixed := Heap.new()
@@ -178,12 +189,17 @@ static func knob_heaps(state: int, seed: int, on: StringName, hand: float = 1.0)
 		_screw(fixed, body, spots[n], rng, tone, SMALL, out)
 	if on == &"lock":
 		fixed.put("tongue", body * Transform3D(Basis.IDENTITY, Vector3(70.0 - (0.0 if state == FAILING else 6.0), at.y, -10) * MM), tone)
-	var shine := Color(0.0, 0.52 + rng.randf_range(-0.05, 0.05), [0.62, 0.40, 0.22][state] + rng.randf_range(-0.05, 0.05), rng.randf())
+		# The snib that held the latch back, under the case.
+		fixed.put("tongue", body * Transform3D(Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK) * Basis.from_scale(Vector3(0.5, 0.75, 0.7)), Vector3(-34, -47, -10) * MM), Color(0.0, 0.62, 0.0, 0.7), "")
+	var shine := Color(0.0, [0.52, 0.38, 0.28][state] + rng.randf_range(-0.05, 0.05), [0.60, 0.38, 0.20][state] + rng.randf_range(-0.05, 0.05), rng.randf())
 	var seat := Transform3D(Basis(Vector3.BACK, rng.randf() * TAU), Vector3(0, 0, face) * MM)
 	if state == FAILING:
 		# The grub screw is gone: it droops on its spindle.
 		seat = Transform3D(Basis(Vector3.RIGHT, 0.10) * Basis(Vector3.UP, 0.03), Vector3(0, -0.8, face + 3.0) * MM) * Transform3D(seat.basis, Vector3.ZERO)
-	turn.put("knob", seat, shine)
+	if bare:
+		turn.put("tongue", seat * Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT) * Basis.from_scale(Vector3(1.25, 0.44, 0.6)), Vector3.ZERO), tone)
+	else:
+		turn.put("knob", seat, shine)
 	return [fixed, turn]
 
 
@@ -299,10 +315,14 @@ static func _screw(heap: Heap, body: Transform3D, at: Vector2, rng: RandomNumber
 const HINGES_AT: Array[float] = [0.30, 1.78]
 const KNOB_HEIGHT := 1.0
 const KNOB_IN := 0.062               # from the free edge
-const JAMB := 0.014                  # how far a doorway's lining stands into the opening (Building._frame_x)
-const BOLTED: Array[StringName] = [&"Door_flat_front", &"Door_store"]          # somebody wanted to be left alone
-const HOOKED: Array[StringName] = [&"Door_flat_bed", &"Door_flat_living"]
 const STAIN_LIFT := 0.0009
+const BUTT := Vector2(-22.5, 18.0)   # the middle of a hinge's plate and half its width, as its door side sees it
+## How far a doorway's lining stands into the opening where the door meets it: 0.014 as Building._frame_x builds it.
+const JAMBS := {&"Door_entry": 0.0, &"Door_kitchen": 0.0035, &"Door_store": 0.0035}
+const THIN := {&"Door_entry": 0.046}                                           # its leaf is the street's own (HeroFront)
+const NO_CASE: Array[StringName] = [&"Door_entry"]                            # no rail behind the knob to screw a lock case to
+const BOLTED: Array[StringName] = [&"Door_flat_front", &"Door_store", &"Door_entry"]          # somebody wanted to be left alone
+const HOOKED: Array[StringName] = [&"Door_flat_bed", &"Door_flat_living"]
 
 
 ## How far gone the iron of a door is. Upstairs it stayed dry; down here it did not.
@@ -311,86 +331,112 @@ static func state_of(d: Draggable, wear: Array, place: float = 0.0) -> int:
 	return SOUND if damp < 0.34 else (RUSTED if damp < 0.74 else FAILING)
 
 
+## What the wet did under a piece, by its state: [rust, how far it ran].
+static func _wet(state: int, much: float = 1.0) -> Array:
+	return [[0.30, 0.80, 1.0][state] * much, [0.20, 0.65, 0.85][state] * much]
+
+
+static func _mark(at: Vector2, half: Vector2, state: int, much: float, xf: Transform3D, wood := Vector2(-1000, 1000)) -> Array:
+	var wet := _wet(state, much)
+	return [at, half, wet[0], 1.0, wet[1], xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, STAIN_LIFT)), wood]
+
+
+## Behind a knob's tall plate, which steps in at both ends.
+static func plate_marks(state: int, xf: Transform3D) -> Array:
+	return [_mark(Vector2(0, -28), Vector2(19, 74), state, 0.0, xf), _mark(Vector2(0, -28), Vector2(14, 92), state, 0.7, xf)]
+
+
+## A hinge where it belongs: `pose` as hinge() has it. The door's half goes to one
+## heap, the frame's to another, and so do their marks.
+static func hang_hinge(door: Heap, frame: Heap, door_marks: Array, frame_marks: Array, pose: Transform3D, state: int, seed: int, fold: float, side: float, wood := Vector2(-1000, 1000)) -> void:
+	var parts := hinge_heaps(state, seed, fold, side)
+	var down := Transform3D(Basis.IDENTITY, Vector3(0, 0, -THICK * MM))
+	if door != null:
+		_pour(parts[0], door, pose)
+		door_marks.append(_mark(Vector2(-BUTT.x * side, 0), Vector2(BUTT.y, TALL * 0.5), state, 1.0, pose * down, wood))
+	if frame != null:
+		_pour(parts[1], frame, pose)
+		var turn := Transform3D(Basis(Vector3.UP, side * (PI - fold)), Vector3.ZERO)
+		frame_marks.append(_mark(Vector2(BUTT.x * side, 0), Vector2(BUTT.y, TALL * 0.5), state, 1.0, pose * turn * down, wood))
+
+
 ## Everything a hinged door carries, in one mesh, and its two knobs in another
-## that turns. The hinges' other halves stay on the frame: see on_frame().
-static func on_door(d: Draggable, size: Vector3, wear: Array) -> void:
-	var half := size.z * 0.5
+## that turns. `swing`: +1 it opens towards its -Z, -1 towards +Z. The hinges'
+## other halves stay on the frame: see on_frame().
+static func on_door(d: Draggable, size: Vector3, wear: Array, swing: float = 1.0) -> void:
+	var half: float = float(THIN.get(d.name, size.z)) * 0.5
 	var seed := int(float(wear[0]) * 9973.0)
 	var iron := Heap.new()
 	var turning := Heap.new()
 	var marks: Array = []
-	var front := Basis.IDENTITY                       # +Z, the side it closes from
-	var back := Basis(Vector3.UP, PI)                 # -Z, the side it opens to: hinges and lock case
+	var inner := Basis(Vector3.UP, PI) if swing > 0.0 else Basis.IDENTITY       # the face it opens towards: hinges and lock case
+	var outer := inner * Basis(Vector3.UP, PI)
 	for k in 2:
-		var state := state_of(d, wear, [0.0, 0.12][k])
-		var pose := _hinge_pose(size, HINGES_AT[k])
-		_pour(hinge_heaps(state, seed + k * 7, PI * 0.5, -1.0)[0], iron, pose)
-		marks.append([Vector2(-22.5, 0), Vector2(18, TALL * 0.5), [0.3, 0.8, 1.0][state], 1.0, [0.3, 0.75, 0.9][state], pose * Transform3D(Basis.IDENTITY, Vector3(0, 0, -THICK * MM + STAIN_LIFT))])
+		hang_hinge(iron, null, marks, [], _hinge_pose(d, half, HINGES_AT[k], swing), state_of(d, wear, [0.12, 0.0][k]), seed + k * 7, PI * 0.5, -swing)
 	var state := state_of(d, wear)
 	var x := size.x - KNOB_IN
-	for side: Array in [[front, 1.0, &"keyplate"], [back, -1.0, &"lock"]]:
-		var pose := Transform3D(side[0], Vector3(x, KNOB_HEIGHT, half * float(side[1])))
-		var parts := knob_heaps(state, seed + int(side[1]) + 2, side[2], float(side[1]))
+	for side: Array in [[outer, -swing, &"keyplate"], [inner, swing, &"keyplate" if d.name in NO_CASE else &"lock"]]:
+		var away := Vector3(0, 0, -half * float(side[1]))
+		var pose := Transform3D(side[0], Vector3(x, KNOB_HEIGHT, 0) + away)
+		var hand := -float(side[1])
+		var parts := knob_heaps(state, seed + int(side[1]) + 2, side[2], hand)
 		_pour(parts[0], iron, pose)
-		_pour(parts[1], turning, Transform3D(side[0], Vector3(0, 0, half * float(side[1]))))
+		_pour(parts[1], turning, Transform3D(side[0], away))
 		var on: Vector2 = KNOB_ON[side[2]]
-		var body := Vector2(21, 93) if side[2] == &"keyplate" else Vector2(70, 48)
-		marks.append([Vector2(-on.x * float(side[1]), -on.y), body, [0.2, 0.55, 0.8][state], 1.0, [0.15, 0.4, 0.6][state], pose * Transform3D(Basis.IDENTITY, Vector3(0, 0, STAIN_LIFT))])
+		if side[2] == &"keyplate":
+			marks.append_array(plate_marks(state, pose))
+		else:
+			marks.append(_mark(Vector2(-on.x * hand, -on.y), Vector2(70, 48), state, 0.7, pose))
 	if d.name in BOLTED:
-		var pose := Transform3D(Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD), Vector3(size.x - 0.086, 1.42, -half))
+		var pose := Transform3D(Basis(Vector3.UP * swing, Vector3.RIGHT, inner.z), Vector3(size.x - 0.086, 1.42, -half * swing))
 		_pour(bolt_heap(state, seed + 5, -11.0, -1.0), iron, pose)
-		marks.append([Vector2.ZERO, Vector2(60, 18), [0.2, 0.6, 0.8][state], 1.0, [0.1, 0.4, 0.6][state], Transform3D(back, pose.origin + Vector3(0, 0, -STAIN_LIFT))])
+		marks.append(_mark(Vector2.ZERO, Vector2(60, 18), state, 0.7, Transform3D(inner, pose.origin)))
 	if d.name in HOOKED:
 		for k in 2:
-			var at := Vector3(size.x * 0.5, 1.72 - k * 0.24, -half)
-			_pour(hook_heap(state if k == 0 else mini(state + 1, FAILING), seed + 11 + k), iron, Transform3D(back, at))
-			marks.append([Vector2.ZERO, Vector2(12, 37), 0.4, 1.0, 0.25, Transform3D(back, at + Vector3(0, 0, -STAIN_LIFT))])
-	var mi := _node("Iron", iron)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # it lies flat on the leaf, which has one
-	d.add_child(mi)
-	var knobs := _node("Lever", turning)
-	knobs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var pose := Transform3D(inner, Vector3(size.x * 0.5, 1.72 - k * 0.24, -half * swing))
+			_pour(hook_heap(state if k == 0 else mini(state + 1, FAILING), seed + 11 + k), iron, pose)
+			marks.append(_mark(Vector2.ZERO, Vector2(9, 34), state, 0.6, pose))
+	d.add_child(_still("Iron", iron))
+	var knobs := _still("Lever", turning)
 	knobs.position = Vector3(x, KNOB_HEIGHT, 0.0)
 	d.add_child(knobs)
 	d.levers.append(knobs)
-	var under := stains(marks, seed)
-	under.visibility_range_end = 9.0
-	d.add_child(under)
+	d.add_child(stains(marks, seed))
 
 
 ## The halves that stay behind on the frame when the door swings: two plates and
 ## the strike. Give it the door once it stands where it belongs.
-static func on_frame(d: Draggable, wear: Array, jamb: float = JAMB) -> Node3D:
-	var size := d.leaf_size
+static func on_frame(d: Draggable, wear: Array, swing: float = 1.0) -> Node3D:
+	var half: float = float(THIN.get(d.name, d.leaf_size.z)) * 0.5
 	var seed := int(float(wear[0]) * 9973.0)
 	var iron := Heap.new()
 	var marks: Array = []
 	for k in 2:
-		var state := state_of(d, wear, [0.0, 0.12][k])
-		var pose := _hinge_pose(size, HINGES_AT[k], jamb)
-		_pour(hinge_heaps(state, seed + k * 7, PI * 0.5, -1.0)[1], iron, pose)
-		marks.append([Vector2(22.5, 0), Vector2(18, TALL * 0.5), [0.3, 0.8, 1.0][state], 1.0, [0.3, 0.75, 0.9][state],
-				pose * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -THICK * MM + STAIN_LIFT))])
+		hang_hinge(null, iron, [], marks, _hinge_pose(d, half, HINGES_AT[k], swing), state_of(d, wear, [0.12, 0.0][k]), seed + k * 7, PI * 0.5, -swing)
 	var state := state_of(d, wear)
-	var at := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(size.x - jamb, KNOB_HEIGHT, -size.z * 0.5 - 0.010))
+	var catch_z := -swing * (0.0 if d.name in NO_CASE else half + 0.010)
+	var at := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(d.leaf_size.x - float(JAMBS.get(d.name, 0.014)), KNOB_HEIGHT, catch_z))
 	_pour(strike_heap(state, seed + 3), iron, at)
-	marks.append([Vector2.ZERO, Vector2(15, 67), [0.2, 0.7, 0.9][state], 1.0, [0.1, 0.5, 0.7][state], at * Transform3D(Basis.IDENTITY, Vector3(0, 0, STAIN_LIFT))])
+	marks.append(_mark(Vector2.ZERO, Vector2(15, 67), state, 0.8, at))
 	var root := Node3D.new()
 	root.name = "Frame_" + String(d.name)
 	root.transform = Transform3D(Basis(Vector3.UP, d.base_yaw), d.position)
-	var mi := _node("Iron", iron)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 12.0
-	root.add_child(mi)
-	var under := stains(marks, seed + 1)
-	under.visibility_range_end = 9.0
-	root.add_child(under)
+	root.add_child(_still("Iron", iron))
+	root.add_child(stains(marks, seed + 1))
 	return root
 
 
 ## The pin stands in the corner between the door's face and the frame.
-static func _hinge_pose(size: Vector3, y: float, jamb: float = JAMB) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, PI), Vector3(jamb + THICK * MM, y, -size.z * 0.5 - THICK * MM))
+static func _hinge_pose(d: Draggable, half: float, y: float, swing: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI) if swing > 0.0 else Basis.IDENTITY, Vector3(float(JAMBS.get(d.name, 0.014)) + THICK * MM, y, -swing * (half + THICK * MM)))
+
+
+## Iron that lies flat on something that already has a shadow.
+static func _still(label: String, heap: Heap) -> MeshInstance3D:
+	var mi := _node(label, heap)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 14.0
+	return mi
 
 
 static func _pour(from: Heap, to: Heap, xf: Transform3D) -> void:
@@ -478,7 +524,7 @@ static func _append(out: Dictionary, list: Array) -> PackedInt32Array:
 
 
 ## The marks irons leave on wood: each is [middle, half its size, rust, shadow, how far it ran] in millimetres
-## in the plane z = 0, and may name a transform of its own after that.
+## in the plane z = 0; after that it may name a transform of its own, and how far the wood goes to either side.
 static func stains(list: Array, seed: int = 0) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -491,6 +537,9 @@ static func stains(list: Array, seed: int = 0) -> MeshInstance3D:
 		var low := Vector2(-half.x - 11.0, -half.y - 10.0 - 100.0 * float(s[4]))
 		var high := Vector2(half.x + 11.0, half.y + 11.0)
 		var xf: Transform3D = s[5] if s.size() > 5 else Transform3D.IDENTITY
+		if s.size() > 6:
+			low.x = maxf(low.x, (s[6] as Vector2).x - at.x)
+			high.x = minf(high.x, (s[6] as Vector2).y - at.x)
 		for c: Vector2 in [low, Vector2(low.x, high.y), high, low, high, Vector2(high.x, low.y)]:
 			st.set_color(col)
 			st.set_normal(xf.basis.z)
@@ -499,6 +548,7 @@ static func stains(list: Array, seed: int = 0) -> MeshInstance3D:
 			st.add_vertex(xf * (Vector3(at.x + c.x, at.y + c.y, 0.0) * MM))
 	var mi := MeshInstance3D.new()
 	mi.name = "Stains"
+	mi.visibility_range_end = 9.0
 	mi.mesh = st.commit()
 	mi.material_override = stain_material()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

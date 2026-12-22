@@ -422,6 +422,7 @@ func _door_views() -> void:
 	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+	await _iron_views()
 	# The street face: from the gate, and up close.
 	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, false, 0.0)
 	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, false, 0.0)
@@ -435,6 +436,29 @@ func _door_views() -> void:
 	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
 	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
 	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
+
+
+## The iron on every door (src/world/iron.gd), from as near as a face gets: [name, eye, what it looks at, door that is opened, how far].
+func _iron_views() -> void:
+	for v: Array in [["x_iron_blind_hinge", Vector3(6.78, 1.72, 7.46), Vector3(6.635, 1.78, 7.88)], ["x_iron_blind_knob", Vector3(7.42, 1.12, 7.45), Vector3(7.61, 0.98, 7.88)],
+			["x_iron_exam_hinge", Vector3(4.38, 1.60, 4.98), Vector3(4.55, 1.78, 4.50)], ["x_iron_exam_foot", Vector3(4.36, 0.62, 4.95), Vector3(4.55, 0.30, 4.50)],
+			["x_iron_exam_knob", Vector3(3.95, 1.22, 3.72), Vector3(4.27, 0.98, 3.56)], ["x_iron_exam_strike", Vector3(3.82, 1.12, 4.86), Vector3(3.53, 0.98, 4.52)],
+			["x_iron_kitchen_hinge", Vector3(11.22, 1.62, 8.45), Vector3(11.03, 1.78, 8.03)], ["x_iron_kitchen_lock", Vector3(11.80, 1.15, 8.42), Vector3(11.98, 0.99, 8.03)],
+			["x_iron_store_knob", Vector3(13.30, 1.18, 5.08), Vector3(13.53, 0.98, 4.63)], ["x_iron_kitchen_open", Vector3(11.75, 1.30, 7.45), Vector3(12.08, 1.0, 8.02), &"kitchen", -1.2],
+			["x_iron_front_out", Vector3(4.75, 1.20, 14.5), Vector3(4.98, 1.0, 14.03)], ["x_iron_front_in", Vector3(4.25, 1.62, 13.5), Vector3(4.0, 1.78, 13.97)], ["x_iron_front_bolt", Vector3(4.75, 1.40, 13.42), Vector3(4.92, 1.25, 13.97)],
+			["x_iron_flat_hinge", Vector3(9.75, 4.90, 7.02), Vector3(10.17, 4.98, 7.27), &"flat_front", 0.0], ["x_iron_bed_hook", Vector3(11.85, 4.85, 4.05), Vector3(12.05, 4.82, 4.57)], ["x_iron_lobby_knob", Vector3(7.45, 1.18, 8.55), Vector3(7.63, 0.98, 8.12)]]:
+		if not wants(v[0]):
+			continue
+		var d: Draggable = Game.building.doors[v[3]] if v.size() > 3 else null
+		var was := d.value if d != null else 0.0
+		if d != null:
+			d.value = v[4]
+			d._apply()
+		var way := ((v[2] as Vector3) - (v[1] as Vector3))
+		await ladder_view(v[0], v[1], atan2(-way.x, -way.z), asin(way.normalized().y))
+		if d != null:
+			d.value = was
+			d._apply()
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
