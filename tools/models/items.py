@@ -10,6 +10,7 @@ One GLB with a node per piece, called <item>-<kind>, and one page of texture per
 colour). `glass` is drawn by src/shaders/item_glass.gdshader: there the colour is the dirt on it and
 the metal channel how thick that dirt lies; vertex colour red is the inner radius as a share of the
 outer, green how full it is behind that spot, blue the outer radius in decimetres.
+`label`, `lid` and `peach` are what is left over when src/world/shatter.gd breaks the glass.
 """
 import argparse
 import math
@@ -51,6 +52,19 @@ DUST = rgb(0.26, 0.235, 0.19)
 STEEL = rgb(0.33, 0.325, 0.31)
 
 
+def filth(c, k=0.35, low=0.0):
+    """What the air, hands and damp left on everything alike: a brown film in patches, black in every hollow,
+    more of it towards the foot (`low`: metres up from the bottom that stood in the wet)."""
+    n = fbm(c.P, 34, 4, c.seed + 101)
+    film = k * (0.30 + 0.85 * smooth(-0.30, 0.45, n + 0.35 * c.n2))
+    if low:
+        film = film + smooth(low, 0.0, c.P[..., 1] + c.n1 * low * 0.45) * 0.45
+    c.layer(np.clip(film, 0, 0.9), lerp(DIRT * 0.62, DIRT * 1.05, smooth(-0.5, 0.5, c.n3)[..., None]), None, None, 0.00003)
+    c.rough = np.clip(c.rough + film * 0.45, 0, 1).astype(F)
+    deep = np.clip((blur(c.h, 4) - c.h) * 3200, 0, 1)
+    c.stain(deep * 0.75, (0.30, 0.235, 0.17))
+
+
 # ---------------------------------------------------------------- glass
 
 def glass_dirt(c, film=0.16, dust=0.7, splash=0.03, seams=True, drops=1.0, ripple=0.00007):
@@ -65,9 +79,10 @@ def glass_dirt(c, film=0.16, dust=0.7, splash=0.03, seams=True, drops=1.0, rippl
     k = np.maximum(k, settled)
     # Dried drops: a ring of lime round a clean middle.
     d1, d2, who = cells(c.P, 95, c.seed)
-    size = 0.12 + 0.3 * who ** 2
-    ring = np.exp(-(((d1 - size) / 0.045) ** 2)) * (who > 0.42)
-    k = k + ring * 0.3 * drops * (0.6 + 0.5 * c.n3)
+    d1 = d1 + 0.10 * c.n2 + 0.05 * c.n3
+    size = 0.05 + 0.26 * who ** 3
+    ring = np.exp(-(((d1 - size) / 0.05) ** 2)) * (who > 0.62)
+    k = k + ring * 0.16 * drops * np.clip(0.5 + 1.1 * c.n3 + 0.6 * c.n2, 0, 1.4)
     fine = smooth(0.32, 0.6, fbm(c.P, 900, 2, c.seed + 5))
     k = k + fine * 0.10 * (0.6 + c.n1)
     c.col = c.col * (1 + 0.25 * c.n2[..., None])
@@ -223,7 +238,8 @@ def make_bottle():
         loose = float(smooth(0.42, 0.0, f)) * max(n, 0) ** 1.5
         return 0.0060 * loose + 0.00025 * max(n1d(u * 0.089, v * 0.086, 90, 22), 0)
     lab = label_chart("bottle_label", r, y0, y1, a0, a1, 1.0)
-    wrap_label(s, lab, r, y0, y1, a0, a1, 22, 20, inside, lift, warp=warp, seed=3)
+    for part in (s, piece("bottle", "label", wares)):
+        wrap_label(part, lab, r, y0, y1, a0, a1, 22, 20, inside, lift, warp=warp, seed=3)
 
     def paint_label(c):
         old_paper(c, PAPER * 0.95, damp=0.95, seed=4)
@@ -244,8 +260,9 @@ def make_bottle():
         keep = smooth(-0.75, -0.05, fbm(c.P, 70, 4, 91)) * (0.65 + 0.35 * smooth(-0.3, 0.3, c.n3))
         c.layer(ink * keep * 0.95, rgb(0.030, 0.050, 0.030), 0.85)
         torn_edge(c, inside)
-        c.stain(smooth(0.02, 0.0, c.y) * 0.5, (0.5, 0.36, 0.22))
-        c.dust(0.28)
+        c.stain(smooth(0.03, 0.0, c.y) * 0.6, (0.5, 0.36, 0.22))
+        filth(c, 0.34)
+        c.dust(0.2)
     wares.add(lab, paint_label)
 
 
@@ -302,6 +319,7 @@ def make_jar():
             q = q - n / max(np.linalg.norm(n), 1e-6) * w
         return q
     s.turned(lid, 32, bash)
+    piece("jar_peaches", "lid", wares, 44).turned(lid, 24, bash)
 
     def paint_lid(c):
         ht, r = c.P[..., 1], np.hypot(c.P[..., 0], c.P[..., 2])
@@ -312,9 +330,10 @@ def make_jar():
         side = smooth(0.128, 0.130, ht) * smooth(0.1450, 0.1430, ht) * (r > 0.0458)
         c.h += side * (np.abs(((c.x / c.wm * 84) % 1.0) - 0.5) * 2) ** 1.4 * 0.00055
         edge = np.exp(-(((ht - 0.1475) / 0.0018) ** 2)) * (r > 0.041) + np.exp(-(((ht - 0.1235) / 0.0025) ** 2)) * 1.2
-        c.rust(0.34 + 0.42 * edge + 0.22 * smooth(0.020, 0.042, r) * (ht > 0.1465) + 0.20 * side, 3, 1.0, 0.0003)
+        c.rust(0.42 + 0.42 * edge + 0.22 * smooth(0.020, 0.042, r) * (ht > 0.1465) + 0.20 * side, 3, 1.0, 0.0003)
         c.layer(c.scratches(26, 0.02, 0.00025, 5) * smooth(0.3, -0.1, c.n2) * 0.5, STEEL * 0.8, 0.45, 0.4)
-        c.dust(0.55)
+        filth(c, 0.30)
+        c.dust(0.5)
     wares.add(lid.chart, paint_lid)
 
     # Peaches, halved, gone brown in their own syrup. Deeper in, the syrup swallows the light.
@@ -355,17 +374,19 @@ def make_jar():
                 return (math.exp(-d * 38), math.exp(-d * 85), math.exp(-d * 170), 1)
             s.turned(half, 14, put, deep)
 
+    piece("jar_peaches", "peach", wares, 50).turned(half, 12)
+
     def paint_peach(c):
         r = np.hypot(c.P[..., 0], c.P[..., 2])
         ang = c.u * TAU
-        flesh = lerp(rgb(0.40, 0.165, 0.030), rgb(0.23, 0.075, 0.015), smooth(-0.4, 0.5, c.n1 + c.n2 * 0.5)[..., None])
+        flesh = lerp(rgb(0.315, 0.135, 0.030), rgb(0.150, 0.054, 0.014), smooth(-0.4, 0.5, c.n1 + c.n2 * 0.5)[..., None])
         c.base(flesh, 0.42)
         fibre = noise(np.stack([np.sin(ang) * 0.02, r * 0.10, np.cos(ang) * 0.02], -1), 900, 6) + 0.6 * noise(np.stack([np.sin(ang) * 0.02, r * 0.05, np.cos(ang) * 0.02], -1), 2100, 7)
         face = smooth(-0.004, -0.001, c.P[..., 1]) * smooth(0.0095, 0.013, r)
         c.col *= (1 + 0.07 * fibre * (0.4 + face) + 0.16 * c.n2 + 0.10 * c.n3)[..., None]
-        pit = smooth(0.0135, 0.0085, r + 0.0011 * fibre + 0.001 * c.n2) * (c.P[..., 1] > -0.009)
+        pit = smooth(0.0118, 0.0070, r + 0.0011 * fibre + 0.0022 * c.n2) * (c.P[..., 1] > -0.009)
         c.layer(pit * 0.9, rgb(0.105, 0.020, 0.010), 0.5)
-        c.layer(smooth(0.0205, 0.0125, r + 0.002 * fibre) * (1 - pit) * (c.P[..., 1] > -0.003) * 0.5, rgb(0.24, 0.055, 0.014))
+        c.layer(smooth(0.0205, 0.0125, r + 0.002 * fibre) * (1 - pit) * (c.P[..., 1] > -0.003) * 0.4, rgb(0.17, 0.045, 0.013))
         c.layer(smooth(0.3, 0.7, c.n2) * 0.5, rgb(0.10, 0.040, 0.014))
         c.layer(np.exp(-(((r - 0.0245) / 0.0012) ** 2)) * 0.35, rgb(0.50, 0.27, 0.085))
         c.h += fibre * 0.00006 * (0.3 + face) + c.n2 * 0.0010 + c.n3 * 0.0002 + pit * c.n3 * 0.0012
@@ -402,7 +423,8 @@ def make_jar():
         low = max(1 - math.hypot(u * 1.2, v) / 0.33, 0) ** 1.6
         return 0.0088 * corner + 0.0035 * low + 0.0002 * max(n1d(u * 0.071, v * 0.044, 120, 22), 0)
     lab = label_chart("jar_label", r, y0, y1, a0, a1, 1.25)
-    wrap_label(s, lab, r, y0, y1, a0, a1, 18, 12, inside, lift, warp=warp, seed=8)
+    for part in (s, piece("jar_peaches", "label", wares)):
+        wrap_label(part, lab, r, y0, y1, a0, a1, 18, 12, inside, lift, warp=warp, seed=8)
 
     def paint_label(c):
         old_paper(c, PAPER * 1.05, damp=0.8, seed=14)
@@ -414,7 +436,8 @@ def make_jar():
         for _ in range(4):
             c.stain(c.drip(rr.uniform(0.005, 0.066), 0.046, rr.uniform(0.02, 0.05), rr.uniform(0.0012, 0.003), rr.randint(0, 50)) * 0.85, (0.50, 0.24, 0.10))
         torn_edge(c, inside, 0.0014)
-        c.dust(0.22)
+        filth(c, 0.26)
+        c.dust(0.15)
     wares.add(lab, paint_label)
 
 
@@ -456,6 +479,7 @@ def make_antiseptic():
         y = q[1] - 0.08
         return warp(np.array([q[0] + y * 0.045, 0.08 + y + q[0] * 0.045, q[2]]))
     s.turned(cap, 24, crooked)
+    piece("antiseptic", "lid", wares, 44).turned(cap, 18, crooked)
 
     def paint_cap(c):
         ht, r = c.P[..., 1], np.hypot(c.P[..., 0], c.P[..., 2])
@@ -485,7 +509,8 @@ def make_antiseptic():
         end = max(u - 0.72, 0) / 0.28
         return 0.0075 * end ** 1.8 * (0.6 + 0.6 * v) + 0.0014 * float(smooth(0.35, 0.0, inside(u, v) / 0.005)) * max(n1d(u, v, 7, 3) + 0.4, 0)
     lab = label_chart("antiseptic_label", r, y0, y1, a0, a1, 1.35)
-    wrap_label(s, lab, r, y0, y1, a0, a1, 22, 12, inside, lift, 0.0002, warp=warp, seed=6)
+    for part in (s, piece("antiseptic", "label", wares)):
+        wrap_label(part, lab, r, y0, y1, a0, a1, 22, 12, inside, lift, 0.0002, warp=warp, seed=6)
 
     def paint_label(c):
         old_paper(c, PAPER * 1.1, damp=0.75, fox=0.8, seed=24)
@@ -504,7 +529,8 @@ def make_antiseptic():
             c.stain(d * 0.9, (0.36, 0.17, 0.07))
             c.stain(np.exp(-(((d - 0.35) / 0.14) ** 2)) * 0.5, (0.5, 0.3, 0.16))
         torn_edge(c, inside, 0.0010)
-        c.dust(0.2)
+        filth(c, 0.34)
+        c.dust(0.15)
     wares.add(lab, paint_label)
 
 
@@ -546,10 +572,10 @@ def make_water():
         ht = c.P[..., 1]
         # Plastic goes milky where it was bent, and scratches white.
         crease = ridged(c.P, (46, 30, 46), 2, 5)
-        fold = smooth(0.62, 0.86, crease)
-        c.h += fold * 0.0009
-        c.layer(fold * 0.6, rgb(0.42, 0.42, 0.38), 0.5)
-        c.metal = np.maximum(c.metal, fold * (0.32 + 0.25 * c.n3))
+        fold = smooth(0.70, 0.95, crease + 0.10 * c.n2)
+        c.h += fold * 0.0006
+        c.layer(fold * 0.5, rgb(0.27, 0.265, 0.23), 0.6)
+        c.metal = np.maximum(c.metal, fold * np.clip(0.13 + 0.22 * c.n3 + 0.15 * c.n1, 0, 0.4))
         s = c.scratches(150, 0.03, 0.00028, 5) * 0.4
         c.layer(s, rgb(0.45, 0.45, 0.42))
         c.metal = np.maximum(c.metal, s * 0.7)
@@ -587,13 +613,14 @@ def make_water():
 
     def paint_cap(c):
         ht = c.P[..., 1]
-        c.base(rgb(0.052, 0.115, 0.185) * (1 + 0.2 * c.n1[..., None]), 0.55)
-        c.layer(smooth(-0.4, 0.6, c.n2 + c.up * 0.3) * 0.55, rgb(0.165, 0.215, 0.245), 0.8)
+        c.base(rgb(0.050, 0.088, 0.120) * (1 + 0.2 * c.n1[..., None]), 0.55)
+        c.layer(smooth(-0.4, 0.6, c.n2 + c.up * 0.3) * 0.55, rgb(0.140, 0.165, 0.170), 0.8)
         side = smooth(0.2690, 0.2700, ht) * smooth(0.2808, 0.2796, ht)
         rib = (0.5 + 0.5 * np.cos(c.x / c.wm * TAU * 60)) ** 0.7
         c.h += side * rib * 0.0005
         c.layer(side * smooth(0.5, 0.0, rib) * 0.5, DIRT * 0.6, 0.95)
         c.layer(smooth(0.2688, 0.2655, ht + 0.001 * c.n2) * 0.6, DIRT * 0.7, 0.95)
+        filth(c, 0.40)
         c.dust(0.7)
     wares.add(cap.chart, paint_cap)
 
@@ -626,17 +653,18 @@ def make_water():
 
     def paint_sleeve(c):
         w, h = c.wm, c.hm
-        c.base(rgb(0.30, 0.335, 0.33) * (1 + 0.12 * c.n1[..., None]), 0.42)
+        c.base(rgb(0.245, 0.255, 0.235) * (1 + 0.12 * c.n1[..., None]), 0.42)
         wave = c.y - h * (0.42 + 0.10 * np.sin(c.x * 95) + 0.05 * np.sin(c.x * 210 + 1))
-        c.layer(smooth(0.0005, -0.0005, wave) * 0.85, rgb(0.085, 0.165, 0.215), 0.42)
-        c.layer(np.exp(-(((wave - 0.0032) / 0.0009) ** 2)) * 0.7, rgb(0.10, 0.19, 0.24), 0.42)
+        c.layer(smooth(0.0005, -0.0005, wave) * 0.85, rgb(0.080, 0.125, 0.145), 0.42)
+        c.layer(np.exp(-(((wave - 0.0032) / 0.0009) ** 2)) * 0.7, rgb(0.10, 0.145, 0.16), 0.42)
         c.layer(c.lines(K.greek(c, 0.030, w - 0.03, h * 0.70, 1, 1, 0.0075, 9, 0.0), 0.0012) * 0.7, rgb(0.06, 0.11, 0.17), 0.42)
         c.layer(c.lines(K.greek(c, 0.004, w * 0.36, h * 0.27, 4, 0.0026, 0.0014, 3), 0.0003) * 0.6, rgb(0.33, 0.36, 0.36), 0.42)
         craze = ridged(c.P, 240, 2, 4)
         c.layer(smooth(0.72, 0.92, craze) * 0.6, rgb(0.40, 0.41, 0.38), 0.7)
         c.h += craze * 0.00012
         c.stain(smooth(-0.1, 0.6, c.n2) * 0.4, (0.62, 0.52, 0.38))
-        c.dust(0.4)
+        filth(c, 0.36)
+        c.dust(0.3)
     wares.add(lab, paint_sleeve)
 
 
@@ -687,13 +715,15 @@ def enamel(c, col, wear, edge, seed, primer=(0.17, 0.075, 0.045), rough=0.42, ch
     gone = wear + edge * 0.85 + f * 0.48
     left = 1 - smooth(0.42, 0.45, gone)
     under = 1 - smooth(0.50, 0.53, gone)
-    paint_ = np.asarray(col, F) * (1 + 0.10 * c.n1 + 0.05 * c.n3)[..., None]
+    paint_ = np.asarray(col, F) * (1 + 0.16 * c.n1 + 0.10 * c.n2 + 0.05 * c.n3)[..., None]
+    grey = (paint_ @ rgb(0.3, 0.5, 0.2))[..., None] * 0.85 + 0.028
+    paint_ = lerp(paint_, grey, (0.22 + 0.38 * smooth(-0.2, 0.6, fbm(c.P, 50, 3, seed + 19)))[..., None])
     c.rust(np.clip(0.25 + (gone - 0.42) * 2.2, -0.4, 1.0) * chips, seed + 3, 1.0, 0.00025)
     c.layer(under * (1 - left) * 0.8, rgb(*primer), 0.75, 0.0)
     c.layer(left, paint_, rough + 0.1 * c.n2, 0.0, 0.00016)
     # It bleeds: every bare spot has stained the paint round it.
     c.stain(left * smooth(0.18, 0.42, gone) * 0.85, (0.62, 0.36, 0.19))
-    c.stain(left * smooth(-0.15, 0.5, c.n1 + 0.4 * c.n2) * 0.45, (0.70, 0.60, 0.46))
+    c.stain(left * smooth(-0.25, 0.5, c.n1 + 0.4 * c.n2) * 0.6, (0.62, 0.50, 0.35))
     return left
 
 
@@ -724,18 +754,19 @@ def make_antibiotics():
     top, under = flat("antibiotics_top", w, d, 1.0, 0.0466), flat("antibiotics_under", w, d, 0.3, 0.0)
     can.plate(m, top, 0.0466, -0.0062, True, warp, (1.0, 0.86, 0.6, 0.3, 0.0), 0.0006)
     can.plate(m, under, 0.0, -0.006, False, warp, (1.0, 0.0))
-    paint_ = rgb(0.245, 0.265, 0.215)
+    paint_ = rgb(0.195, 0.195, 0.150)
 
     def paint_side(c):
         ht = c.P[..., 1]
-        enamel(c, paint_, 0.02, edges_of(ht, ((0.001, 0.0022, 0.7), (0.0305, 0.0012, 0.55), (0.0470, 0.0020, 0.45))) + smooth(0.012, 0.0, np.minimum(np.hypot(np.abs(c.P[..., 0]) - w / 2, np.abs(c.P[..., 2]) - d / 2), 1)) * 0.18, 21)
-        c.dust(0.35)
+        enamel(c, paint_, 0.13, edges_of(ht, ((0.001, 0.0022, 0.7), (0.0305, 0.0012, 0.55), (0.0470, 0.0020, 0.45))) + smooth(0.012, 0.0, np.minimum(np.hypot(np.abs(c.P[..., 0]) - w / 2, np.abs(c.P[..., 2]) - d / 2), 1)) * 0.30 + smooth(0.014, 0.0, ht + c.n1 * 0.006) * 0.16, 21)
+        filth(c, 0.36, 0.012)
+        c.dust(0.3)
     metal.add(can.side.chart, paint_side)
 
     def paint_top(c):
-        left = enamel(c, paint_, -0.02, corner_wear(c, w, d, r) * 0.55, 27)
+        left = enamel(c, paint_, 0.10, corner_wear(c, w, d, r) * 0.6, 27)
         x, y = c.x, c.y
-        fade = smooth(-0.75, 0.0, fbm(c.P, 45, 3, 12)) * left * (0.7 + 0.3 * smooth(-0.3, 0.2, c.n3))
+        fade = smooth(-0.55, 0.25, fbm(c.P, 45, 3, 12)) * left * (0.7 + 0.3 * smooth(-0.3, 0.2, c.n3))
         e = np.hypot(x - 0.040, y - 0.053)
         green = rgb(0.030, 0.075, 0.050)
         c.layer(smooth(0.0225, 0.0221, e) * fade * 0.9, green, 0.45)
@@ -749,8 +780,9 @@ def make_antibiotics():
         c.h += np.exp(-(((rim - 0.0085) / 0.0011) ** 2)) * 0.0005
         ring = np.abs(np.hypot(x - 0.104, y - 0.038) - 0.031 - c.n1 * 0.0006)
         c.stain(np.exp(-((ring / 0.0013) ** 2)) * (0.65 + 0.4 * c.n2), (0.38, 0.22, 0.12))
-        c.layer(c.scratches(60, 0.03, 0.0003, 9) * left * 0.45, STEEL * 0.8, 0.5, 0.3, -0.00005)
-        c.dust(0.62)
+        c.layer(c.scratches(60, 0.03, 0.0003, 9) * left * 0.35, rgb(0.10, 0.06, 0.04), 0.8, 0.0, -0.00005)
+        filth(c, 0.40)
+        c.dust(0.55)
     metal.add(top, paint_top)
 
     def paint_under(c):
@@ -768,13 +800,14 @@ def make_antibiotics():
     m.skin(band.chart, us, [float(v) for v in band.t], tape)
 
     def cloth_tape(c):
-        c.base(rgb(0.275, 0.215, 0.125) * (1 + 0.12 * c.n1[..., None]), 0.72)
+        c.base(rgb(0.175, 0.128, 0.070) * (1 + 0.12 * c.n1[..., None]), 0.72)
         weave = np.sin(c.x * TAU / 0.00095) * np.sin(c.y * TAU / 0.00095)
         c.h += weave * 0.00006 + c.n2 * 0.00022 + ridged(c.P, 60, 2, 9) * 0.00025
         c.stain(smooth(-0.2, 0.5, c.n1 + 0.5 * c.n2) * 0.7, (0.52, 0.36, 0.20))
         c.stain(smooth(0.0016, 0.0, np.minimum(c.y, c.hm - c.y)) * 0.7, (0.35, 0.25, 0.17))
         c.stain(smooth(0.35, 0.7, fbm(c.P, 200, 3, 2)) * 0.6, (0.42, 0.24, 0.13))
-        c.dust(0.3)
+        filth(c, 0.45)
+        c.dust(0.25)
     metal.add(band.chart, cloth_tape)
     flap = Chart("antibiotics_flap", 0.034, 0.0145, lambda u, v: np.stack([0.045 + u * 0.034, 0.0245 + v * 0.0145, np.zeros_like(u) + d / 2 + 0.003], -1), 1.0)
 
@@ -794,28 +827,30 @@ def make_first_aid():
     top, under = flat("aid_top", w, d, 0.9, 0.0684), flat("aid_under", w, d, 0.22, 0.0)
     can.plate(m, top, 0.0684, -0.0100, True, warp, (1.0, 0.8, 0.55, 0.28, 0.0), 0.0012)
     can.plate(m, under, 0.0, -0.008, False, warp, (1.0, 0.0))
-    white = rgb(0.43, 0.42, 0.355)
+    white = rgb(0.335, 0.315, 0.245)
 
     def paint_side(c):
         ht = c.P[..., 1]
         near = smooth(0.020, 0.0, np.hypot(np.abs(c.P[..., 0]) - w / 2, np.abs(c.P[..., 2]) - d / 2))
-        enamel(c, white, 0.0, edges_of(ht, ((0.0015, 0.003, 0.75), (0.0452, 0.0016, 0.62), (0.0665, 0.004, 0.32))) + near * 0.22, 41, rough=0.34)
+        enamel(c, white, 0.13, edges_of(ht, ((0.0015, 0.003, 0.75), (0.0452, 0.0016, 0.62), (0.0665, 0.004, 0.32))) + near * 0.34 + smooth(0.018, 0.0, ht + c.n1 * 0.008) * 0.20, 41, rough=0.38)
         rr = random.Random(6)
         for _ in range(22):
-            c.stain(c.drip(rr.uniform(0, c.wm), c.hm * rr.choice([0.58, 0.58, 0.9]), rr.uniform(0.012, 0.04), rr.uniform(0.0010, 0.0035), rr.randint(0, 90)) * 0.85, (0.55, 0.28, 0.12))
-        c.dust(0.35)
+            c.stain(c.drip(rr.uniform(0, c.wm), c.hm * rr.choice([0.58, 0.58, 0.9]), rr.uniform(0.012, 0.04), rr.uniform(0.0010, 0.0035), rr.randint(0, 90)) * 0.85, (0.50, 0.25, 0.11))
+        filth(c, 0.34, 0.014)
+        c.dust(0.3)
     metal.add(can.side.chart, paint_side)
 
     def paint_top(c):
-        left = enamel(c, white, -0.05, corner_wear(c, w, d, r, 0.018) * 0.50 + np.exp(-((np.hypot(c.x - 0.13, c.y - 0.081) / 0.017) ** 2)) * 0.42, 47, rough=0.34)
-        fade = smooth(-0.9, -0.1, fbm(c.P, 40, 3, 19)) * left
-        green = rgb(0.028, 0.095, 0.055)
+        left = enamel(c, white, 0.09, corner_wear(c, w, d, r, 0.018) * 0.55 + np.exp(-((np.hypot(c.x - 0.13, c.y - 0.081) / 0.017) ** 2)) * 0.42, 47, rough=0.34)
+        fade = smooth(-0.6, 0.25, fbm(c.P, 40, 3, 19)) * left
+        green = rgb(0.034, 0.068, 0.046)
         c.layer(cross(c, w / 2, d / 2, 0.036, 0.0122) * fade * 0.92, green, 0.4, None, 0.00006)
         rim = np.minimum(np.minimum(c.x, w - c.x), np.minimum(c.y, d - c.y))
         c.layer(smooth(0.0010, 0.0006, np.abs(rim - 0.0155)) * fade * 0.8, green, 0.4)
         c.layer(c.scratches(70, 0.045, 0.00035, 19) * left * 0.5, rgb(0.13, 0.10, 0.08), 0.6, 0.1, -0.00006)
         c.stain(smooth(0.05, 0.45, fbm(c.P, 26, 4, 71)) * 0.5, (0.66, 0.50, 0.33))
-        c.dust(0.72)
+        filth(c, 0.36)
+        c.dust(0.66)
     metal.add(top, paint_top)
     under.occlude = False
     metal.add(under, lambda c: enamel(c, white * 0.8, 0.25, corner_wear(c, w, d, r), 53) is None)
@@ -858,8 +893,8 @@ def make_lamp_oil():
     top, under = flat("oil_top", w, d, 0.9, h - 0.0026), flat("oil_under", w, d, 0.25, 0.0014)
     can.plate(m, top, h - 0.0026, -0.0030, True, warp, (1.0, 0.7, 0.35, 0.0), 0.0014)
     can.plate(m, under, 0.0014, -0.006, False, warp, (1.0, 0.0))
-    red = rgb(0.165, 0.030, 0.020)
-    cream = rgb(0.36, 0.30, 0.19)
+    red = rgb(0.112, 0.030, 0.021)
+    cream = rgb(0.255, 0.205, 0.128)
     spout = 0.040          # where the cap stands, to the right of the middle
 
     def paint_side(c):
@@ -867,8 +902,8 @@ def make_lamp_oil():
         near = smooth(0.016, 0.0, np.hypot(np.abs(x) - w / 2, np.abs(z) - d / 2))
         foot = smooth(0.030, 0.0, y + c.n1 * 0.012)
         front = (c.N[..., 2] > 0.7).astype(F)
-        left = enamel(c, red, -0.02, edges_of(y, ((0.002, 0.0035, 0.8), (h - 0.002, 0.0035, 0.55))) + near * 0.16 + foot * 0.22, 61, rough=0.36)
-        fade = smooth(-0.8, 0.0, fbm(c.P, 34, 4, 29)) * left * front * (0.75 + 0.25 * smooth(-0.3, 0.2, c.n3))
+        left = enamel(c, red, 0.17, edges_of(y, ((0.002, 0.0035, 0.8), (h - 0.002, 0.0035, 0.55))) + near * 0.26 + foot * 0.34, 61, rough=0.42)
+        fade = smooth(-0.42, 0.35, fbm(c.P, 34, 4, 29) + 0.3 * c.n2) * left * front * (0.75 + 0.25 * smooth(-0.3, 0.2, c.n3))
         # An oval with a lamp flame in it, a band under it and lines of print, all in one tired cream.
         e = np.hypot(x / 0.041, (y - 0.122) / 0.047)
         c.layer(smooth(1.0, 0.985, e) * fade * 0.9, cream, 0.45)
@@ -900,12 +935,13 @@ def make_lamp_oil():
         c.rough = lerp(c.rough, 0.24, run * 0.85)
         c.layer(run * smooth(0.0, 0.5, c.n3 + c.n2) * 0.45, DIRT * 0.9, 0.9)
         c.h += run * 0.00025
-        c.layer(c.scratches(80, 0.04, 0.00035, 3) * left * 0.35, STEEL * 0.6, 0.5, 0.3, -0.00005)
-        c.dust(0.4)
+        c.layer(c.scratches(80, 0.04, 0.00035, 3) * left * 0.35, rgb(0.11, 0.05, 0.03), 0.8, 0.0, -0.00005)
+        filth(c, 0.34, 0.03)
+        c.dust(0.35)
     metal.add(can.side.chart, paint_side)
 
     def paint_top(c):
-        enamel(c, red, 0.04, corner_wear(c, w, d, r) * 0.6, 67, rough=0.4)
+        enamel(c, red, 0.20, corner_wear(c, w, d, r) * 0.6, 67, rough=0.45)
         e = np.hypot(c.x - w / 2 - spout, c.y - d / 2)
         oil = smooth(0.034, 0.017, e + c.n1 * 0.010)
         c.stain(oil * 0.85, (0.22, 0.16, 0.11))
@@ -963,7 +999,7 @@ def make_battery():
         ht, r_ = c.P[..., 1], np.hypot(c.P[..., 0], c.P[..., 2])
         side = smooth(0.0166, 0.0169, r_)
         c.base(STEEL, 0.45, 0.6)
-        col = np.where((ht > 0.036)[..., None], rgb(0.30, 0.245, 0.135), rgb(0.030, 0.060, 0.052))
+        col = np.where((ht > 0.036)[..., None], rgb(0.200, 0.150, 0.080), rgb(0.032, 0.045, 0.036))
         gone = 0.05 + c.n2 * 0.5 + c.n3 * 0.25 + edges_of(ht, ((0.003, 0.003, 0.6), (0.0565, 0.0025, 0.45))) + smooth(0.030, 0.0, ht) * 0.12
         left = (1 - smooth(0.40, 0.44, gone)) * side
         c.rust(0.36 + (1 - left) * 0.22 + 0.25 * smooth(0.02, 0.0, ht) * side, 83, 1.3, 0.0003)
@@ -982,9 +1018,10 @@ def make_battery():
         c.layer(split, rgb(0.012, 0.009, 0.007), 0.9, 0, -0.0004)
         # What came out of it: white salt, blue-green where it found copper, brown where it ate the steel.
         leak = smooth(-0.05, 0.35, fbm(c.P, 120, 4, 7) + smooth(0.046, 0.060, ht) * 0.55 + 0.9 * np.exp(-((c.dx(c.wm * 0.143) / 0.0030) ** 2)) * (ht < 0.045) - 0.32)
-        c.layer(leak, lerp(rgb(0.46, 0.47, 0.43), rgb(0.155, 0.285, 0.265), smooth(-0.1, 0.5, c.n1 + c.n3 * 0.4)[..., None]), 0.95, 0, 0.0005)
+        c.layer(leak, lerp(rgb(0.46, 0.47, 0.43), rgb(0.150, 0.215, 0.185), smooth(0.0, 0.6, c.n1 + c.n3 * 0.4)[..., None]), 0.95, 0, 0.0005)
         c.h += leak * c.n3 * 0.0005
-        c.dust(0.3)
+        filth(c, 0.30)
+        c.dust(0.25)
     metal.add(t.chart, paint)
 
     # The crust itself, thick enough to pick at.
@@ -1010,9 +1047,9 @@ def make_battery():
     m.sheet(crust, 30, 13, grow, crust_at, 0.0006, seed=9, jitter=0.5)
 
     def paint_crust(c):
-        c.base(rgb(0.47, 0.475, 0.43), 0.96)
-        c.layer(smooth(-0.15, 0.4, fbm(c.P, 170, 3, 5)), rgb(0.17, 0.315, 0.29))
-        c.layer(smooth(0.2, 0.6, fbm(c.P, 210, 3, 15)) * 0.8, rgb(0.24, 0.155, 0.075))
+        c.base(rgb(0.37, 0.36, 0.30), 0.96)
+        c.layer(smooth(0.05, 0.55, fbm(c.P, 170, 3, 5)) * 0.85, rgb(0.155, 0.225, 0.190))
+        c.layer(smooth(0.0, 0.45, fbm(c.P, 210, 3, 15)) * 0.85, rgb(0.165, 0.095, 0.045))
         d1, d2, who = cells(c.P, 900, 2)
         c.h += np.clip(d2 - d1, 0, 0.5) * 0.0007 + c.n3 * 0.0004
         c.col *= (0.7 + 0.6 * np.clip(d2 - d1, 0, 0.5) + 0.2 * who)[..., None]
@@ -1048,13 +1085,14 @@ def make_keys():
         def go(c):
             c.base(np.asarray(col, F) * (1 + 0.1 * c.n1[..., None]), 0.42, 0.55)
             # Hands polished the high places; the rest went dull.
-            c.layer(smooth(-0.3, 0.5, c.n1 + c.n2 * 0.6) * 0.75, np.asarray(col, F) * rgb(0.30, 0.25, 0.20), 0.8, 0.15)
+            c.layer(smooth(-0.75, 0.35, c.n1 + c.n2 * 0.6) * 0.88, np.asarray(col, F) * rgb(0.24, 0.20, 0.16), 0.75, 0.15)
             c.rust(worn + 0.1 * c.n1, seed, 1.6, 0.00018)
             for x0, y0, x1, y1, gw, deep in grooves:
                 g_ = blur(c.lines([(x0, y0, x1, y1)], gw), 1)
                 c.layer(g_ * 0.7, np.asarray(col, F) * 0.10, 0.95, 0, -deep)
-            c.layer(c.scratches(60, 0.012, 0.00016, seed) * 0.4, np.asarray(col, F) * 1.35, 0.35, 0.6)
-            c.dust(0.18)
+            c.layer(c.scratches(60, 0.012, 0.00016, seed) * 0.3, np.asarray(col, F) * 0.9, 0.4, 0.5)
+            filth(c, 0.34)
+            c.dust(0.2)
         return go
     brass, steel, dull = rgb(0.36, 0.25, 0.095), rgb(0.34, 0.33, 0.31), rgb(0.25, 0.20, 0.14)
 
@@ -1065,7 +1103,7 @@ def make_keys():
     m.slab(ch, outer, [circle(0, 0.0035, 0.0066, 0.0055, 14)], -0.0018, 0.0018, 0.0007, xf, uv)
     m.tube(ch, [xf(np.array([0, 0, z])) for z in (0.0118, 0.0135, 0.0136, 0.0160, 0.0161, 0.030, 0.050, 0.0610, 0.0625)], [0.0024, 0.0024, 0.0036, 0.0036, 0.0025, 0.0024, 0.0024, 0.0023, 0.0014], 9)
     m.slab(ch, [(0.0015, 0.0455), (0.0118, 0.0455), (0.0118, 0.0490), (0.0085, 0.0490), (0.0085, 0.0508), (0.0118, 0.0508), (0.0118, 0.0545), (0.0070, 0.0545), (0.0070, 0.0562), (0.0118, 0.0562), (0.0118, 0.0590), (0.0015, 0.0590)], [], -0.0014, 0.0014, 0.0003, xf, uv)
-    metal.add(ch, paint_key(steel, 5, 0.36))
+    metal.add(ch, paint_key(steel, 5, 0.48))
 
     # Two: a flat brass cylinder key, its cuts worn round.
     ch2, uv2 = key_chart("key_flat", 0.024, 0.056, -0.012, -0.007)
@@ -1091,7 +1129,7 @@ def make_keys():
     head3 = circle(0, 0.0028, 0.0078, 0.0070, 18)
     m.slab(ch3, head3, [circle(0, 0, 0.0022, None, 8)], -0.0008, 0.0008, 0.0003, bent, uv3)
     m.slab(ch3, [(-0.0021, 0.0088), (0.0021, 0.0088), (0.0021, 0.0180), (0.0012, 0.0186), (0.0012, 0.0202), (0.0030, 0.0208), (0.0030, 0.0226), (0.0014, 0.0232), (0.0014, 0.0250), (0.0030, 0.0258), (0.0030, 0.0280), (0.0006, 0.0312), (-0.0016, 0.0308), (-0.0026, 0.0282), (-0.0021, 0.0250)], [], -0.0008, 0.0008, 0.0002, bent, uv3)
-    metal.add(ch3, paint_key(dull, 17, 0.20, ((0.009, 0.004, 0.009, 0.026, 0.0008, 0.0003),)))
+    metal.add(ch3, paint_key(dull, 17, 0.36, ((0.009, 0.004, 0.009, 0.026, 0.0008, 0.0003),)))
 
     # The ring they hang on: wire wound twice, sprung a little open.
     wire = Chart("key_ring", 0.010, 0.060, lambda u, v: np.stack([np.sin(v * TAU) * 0.021, np.sin(u * TAU) * 0.001 + 0.003, np.cos(v * TAU) * 0.021], -1), 0.8)
@@ -1101,7 +1139,7 @@ def make_keys():
         a = i / 48 * TAU * 1.86 + 2.2
         loop.append((math.sin(a) * (0.0208 + 0.0003 * math.sin(a * 3)), 0.0026 + 0.0021 * i / 48 + 0.0012 * math.sin(a + 0.5), math.cos(a) * 0.0208))
     m.tube(wire, loop, 0.00105, 6, 12)
-    metal.add(wire, paint_key(steel, 23, 0.33))
+    metal.add(wire, paint_key(steel, 23, 0.47))
 
     # A tag of card in a tin rim, and on it, in somebody's hand, what they open.
     tag = Chart("key_tag", 0.030, 0.030, lambda u, v: np.stack([(u - 0.5) * 0.030, np.zeros_like(u) + 0.002, (0.5 - v) * 0.030], -1), 2.2)
@@ -1121,7 +1159,8 @@ def make_keys():
         segs, _ = K.write("store", 0.0052, 0.0135, 0.0042, 3, width=0.00062)
         c.layer(c.lines(segs, 0.0006) * (0.75 + 0.25 * c.n2), rgb(0.045, 0.04, 0.06), 0.8)
         c.stain(smooth(0.0095, 0.0140, np.hypot(c.x - 0.015, c.y - 0.015)) * 0.75, (0.36, 0.22, 0.13))
-        c.dust(0.25)
+        filth(c, 0.28)
+        c.dust(0.15)
     metal.add(tag, paint_tag)
 
 
@@ -1197,6 +1236,7 @@ def make_bandage():
         c.layer(c.lines(K.greek(c, mid - 0.055, mid - 0.018, h_ * 0.70, 6, 0.0042, 0.0020, 13), 0.0004) * fade * 0.75, ink)
         c.h += ridged(c.P, 75, 3, 81) * 0.0007
         torn_edge(c, inside, 0.0012)
+        filth(c, 0.26)
         c.dust(0.3)
     cloth.add(lab, paint_wrap)
 
@@ -1320,7 +1360,8 @@ def make_rope():
         c.layer(groove, rgb(0.030, 0.022, 0.014), 0.98)
         c.h += up * 0.0017 + yarn * 0.00030 * up + hair * 0.00016
         c.ao = np.clip(0.35 + up * 0.7, 0, 1).astype(F)
-        c.stain(smooth(0.1, 0.6, fbm(np.stack([np.sin(c.u * TAU) * 0.0056, np.cos(c.u * TAU) * 0.0056, np.sin(c.v * TAU) * 0.014], -1), 90, 3, 5)) * 0.6, (0.50, 0.42, 0.32))
+        c.stain(smooth(0.1, 0.6, fbm(np.stack([np.sin(c.u * TAU) * 0.0056, np.cos(c.u * TAU) * 0.0056, np.sin(c.v * TAU) * 0.014], -1), 90, 3, 5)) * 0.6, (0.40, 0.33, 0.25))
+        c.layer(smooth(0.0, 0.5, fbm(np.stack([np.sin(c.u * TAU) * 0.0056, np.cos(c.u * TAU) * 0.0056, np.sin(c.v * TAU) * 0.014], -1), 55, 3, 15)) * 0.5, DIRT * 0.8, 0.98)
     cloth.add(ch, paint)
     cloth.add(seat, lambda c: (c.base(rgb(0.27, 0.20, 0.115), 0.97), c.stain(smooth(-0.2, 0.5, c.n3) * 0.4, (0.5, 0.4, 0.3))) and None)
 
@@ -1384,7 +1425,7 @@ def make_reception():
         return max(abs(x - 0.151) - (0.030 - (h - y)) * 0.10, y - h + 0.012 + 0.0) if y > h - 0.030 else 1.0
 
     def front(c):
-        old_paper(c, PAPER * 1.12, damp=0.8, seed=71)
+        old_paper(c, PAPER * 1.0, damp=0.95, seed=71)
         # Torn from a ruled pad.
         c.layer(c.lines([(0.0, 0.010 + i * 0.0118, w, 0.010 + i * 0.0118) for i in range(9)], 0.00035) * 0.42, rgb(0.13, 0.17, 0.24))
         c.layer(c.lines([(0.017, 0, 0.017, h)], 0.0004) * 0.4, rgb(0.30, 0.09, 0.07))
@@ -1397,7 +1438,8 @@ def make_reception():
         e = np.abs(np.hypot(c.x - 0.140, c.y - 0.062) - 0.036 - c.n1 * 0.0008)
         c.stain(np.exp(-((e / 0.0014) ** 2)) * (0.6 + 0.5 * c.n1), (0.42, 0.25, 0.12))
         c.stain(smooth(0.010, 0.0, np.minimum(np.minimum(c.x, w - c.x), np.minimum(c.y, h - c.y)) + c.n2 * 0.004) * 0.6, (0.55, 0.40, 0.25))
-        c.dust(0.32)
+        filth(c, 0.24)
+        c.dust(0.2)
     m = paper("note_reception", w, h, bend, ragged(w, h, 5, tear), front, None, 18, 13, seed=4)
     # Tape across the top corners: gone brown, one end let go.
     tape = Chart("note_tape", 0.052, 0.019, lambda u, v: np.stack([(u - 0.5) * 0.052, np.zeros_like(u), (0.5 - v) * 0.019], -1), 0.8)
@@ -1446,7 +1488,8 @@ def make_kitchen_note():
         crease(c, 0, h * 0.36, w, h * 0.34, 0.0004)
         c.stain(smooth(0.012, 0.0, np.minimum(np.minimum(c.x, w - c.x), np.minimum(c.y, h - c.y)) + c.n2 * 0.005) * 0.6, (0.52, 0.38, 0.23))
         c.stain(smooth(0.030, 0.0, c.y + c.n1 * 0.014) * 0.45, (0.60, 0.46, 0.30))
-        c.dust(0.16)
+        filth(c, 0.26)
+        c.dust(0.12)
     m = paper("note_kitchen", w, h, bend, ragged(w, h, 15, tear), front, None, 13, 16, 0.0005, seed=14)
     pin = Turned("pin_head", [(0.0046, 0.0006), (0.0050, 0.0012), (0.0044, 0.0024), (0.0026, 0.0033), (0.0, 0.0036)], 2.0)
     m.turned(pin, 12, lambda q: q + np.array([0, 0.0004 + 0.05 * q[0], -h / 2 + 0.0135]))
@@ -1496,7 +1539,7 @@ def make_polaroid():
         return img
 
     def front(c):
-        old_paper(c, rgb(0.46, 0.425, 0.325), damp=0.45, fox=0.35, seed=91)
+        old_paper(c, rgb(0.37, 0.325, 0.225), damp=0.55, fox=0.5, seed=91)
         c.rough *= 0.62
         px, py = (c.x - x0) / side, (c.y - y0) / side
         on = smooth(-0.004, 0.004, px) * smooth(1.004, 0.996, px) * smooth(-0.004, 0.004, py) * smooth(1.004, 0.996, py)
@@ -1505,25 +1548,26 @@ def make_polaroid():
         img = img * vig[..., None]
         # Fifty years in the light: the blacks went to rust, the whites to cream, the blue went altogether.
         img = lerp(img, (img @ rgb(0.35, 0.5, 0.15))[..., None] * rgb(1.12, 0.96, 0.70), 0.55)
-        img = 0.175 * rgb(1.12, 0.92, 0.66) + img * 0.62
+        img = 0.085 * rgb(1.15, 0.90, 0.62) + np.clip((img - 0.20) * 1.25 + 0.20, 0.01, 1) * 0.66
         burn = smooth(0.95, 0.25, py + 0.35 * (1 - px) + c.n1 * 0.06)
-        img = lerp(rgb(0.50, 0.45, 0.32), img, (0.45 + 0.55 * burn)[..., None])
+        img = lerp(rgb(0.42, 0.36, 0.24), img, (0.66 + 0.34 * burn)[..., None])
         c.layer(on, img, 0.24, 0.0, -0.00010)
         # The gelatine cracked, and lifted where thumbs held it.
         d1, d2, _w = cells(c.P + 0.0006 * np.stack([c.n2, c.n2 * 0, c.n1], -1), 330, 4)
         crackle = smooth(0.055, 0.015, d2 - d1) * smooth(0.02, 0.35, fbm(c.P, 45, 3, 14)) * on
         c.layer(crackle * 0.8, rgb(0.13, 0.085, 0.045), 0.8, 0, -0.00012)
         # Down by the marks it has been touched so often that the picture is worn through to the paper.
-        tx, ty = x0 + 0.405 * side, y0 + 0.36 * side
-        e = np.hypot((c.x - tx) / 0.0072, (c.y - ty) / 0.0125) + c.n2 * 0.30 + c.n3 * 0.12
+        tx, ty = x0 + 0.405 * side, y0 + 0.375 * side
+        e = np.hypot((c.x - tx) / 0.0058, (c.y - ty) / 0.0068) + c.n2 * 0.30 + c.n3 * 0.12
         c.layer(smooth(1.0, 0.62, e) * 0.80, rgb(0.47, 0.42, 0.31), 0.9, 0, -0.00008)
         c.stain(smooth(1.6, 1.0, e) * smooth(0.6, 1.0, e) * 0.5, (0.6, 0.45, 0.3))
         c.layer(c.scratches(40, 0.03, 0.00018, 6) * on * 0.5, rgb(0.44, 0.38, 0.27), 0.7)
         for fx, fy, s in ((0.016, 0.0125, 1.0), (0.070, 0.0185, 1.1)):
             q = np.hypot((c.x - fx) / 0.0085, (c.y - fy) / 0.0110) / s
-            c.stain(smooth(1.1, 0.6, q) * (0.35 + 0.3 * np.sin(q * 26 + c.n2)) * 0.8, (0.52, 0.38, 0.25))
+            c.stain(smooth(1.15, 0.5, q + c.n2 * 0.15) * (0.45 + 0.12 * np.sin(q * 34 + c.n1 * 3 + (c.x - fx) * 500)) * smooth(-0.5, 0.2, c.n2) * 0.8, (0.56, 0.42, 0.28))
         c.stain(smooth(0.0035, 0.0, np.minimum(np.minimum(c.x, w - c.x), np.minimum(c.y, h - c.y)) + c.n2 * 0.0015) * 0.7, (0.50, 0.36, 0.23))
-        c.dust(0.16)
+        filth(c, 0.15)
+        c.dust(0.1)
 
     def back(c):
         c.base(rgb(0.055, 0.050, 0.046), 0.75)
@@ -1544,47 +1588,4 @@ def finish():
         page.pack()
         trees = {}
         for item in {p[0] for p in pieces if p[2] is page}:
-            tree = K.tree_of([p[3] for p in pieces if p[0] == item and p[1] == "solid"])
-            for _i, kind, _pg, m in [p for p in pieces if p[0] == item]:
-                for c, _u, _v in m.uv:
-                    if kind == "solid":
-                        trees[c.name] = tree
-        cache = os.path.join(A.cache, "items_%s.npz" % page.name) if A.cache else None
-        diff, nor, arm = page.render(only, trees, cache)
-        K.save(K.to_srgb(diff), os.path.join(OUT, "items_%s_diff.jpg" % page.name))
-        K.save(nor, os.path.join(OUT, "items_%s_nor.jpg" % page.name), 95)
-        K.save(arm, os.path.join(OUT, "items_%s_arm.jpg" % page.name))
-        print("painted %s in %.0f s" % (page.name, time.time() - t0))
-    for o in list(bpy.data.objects):
-        bpy.data.objects.remove(o)
-    mats = {}
-    total = {}
-    for item, kind, page, m in pieces:
-        key = "%s_%s" % (page.name, kind)
-        if key not in mats:
-            mats[key] = bpy.data.materials.new(key)
-        m.to_blender(mats[key], lambda q, page=page: page.uv(*q))
-        total.setdefault(item, []).append("%s %d" % (kind, m.tris()))
-    for item in total:
-        print("tris", item, ", ".join(total[item]))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "items.glb"), export_format="GLB", export_yup=True, export_apply=False, export_normals=True,
-                              export_tangents=False, export_materials="EXPORT", export_vertex_color="ACTIVE", export_all_vertex_colors=False,
-                              export_active_vertex_color_when_no_material=True, export_animations=False)
-
-
-if __name__ == "__main__":
-    make_bottle()
-    make_jar()
-    make_antiseptic()
-    make_water()
-    make_antibiotics()
-    make_first_aid()
-    make_lamp_oil()
-    make_battery()
-    make_keys()
-    make_bandage()
-    make_rope()
-    make_reception()
-    make_kitchen_note()
-    make_polaroid()
-    finish()
+        

@@ -277,6 +277,7 @@ func _run() -> void:
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
 	_check_held_torch()
 	_check_ivy()
+	TestItems.run(self)
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 
 	print("\n== rooms")

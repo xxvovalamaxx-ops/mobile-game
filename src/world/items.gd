@@ -11,11 +11,11 @@ const DB := {
 	},
 	&"bottle": {
 		"name": "Glass bottle", "material": &"glass", "tags": [&"throwable", &"fragile"],
-		"shape": &"bottle", "color": Color(0.18, 0.32, 0.2), "value": 0,
+		"shape": &"bottle", "color": Color(0.17, 0.23, 0.11), "value": 0,
 	},
 	&"jar_peaches": {
 		"name": "Jar of peaches", "material": &"glass", "tags": [&"food", &"throwable", &"fragile", &"heavy"],
-		"shape": &"jar", "color": Color(0.6, 0.38, 0.12), "value": 4,
+		"shape": &"jar", "color": Color(0.42, 0.5, 0.45), "value": 4,
 	},
 	&"can_beans": {
 		"name": "Tin of beans", "material": &"metal", "tags": [&"food", &"throwable"],
@@ -35,7 +35,7 @@ const DB := {
 	},
 	&"antiseptic": {
 		"name": "Antiseptic", "material": &"glass", "tags": [&"medical", &"fragile", &"flammable"],
-		"shape": &"vial", "color": Color(0.45, 0.3, 0.12), "value": 5,
+		"shape": &"vial", "color": Color(0.3, 0.13, 0.03), "value": 5,
 	},
 	&"battery": {
 		"name": "Battery", "material": &"metal", "tags": [&"conductive", &"powered"],
@@ -66,7 +66,7 @@ const DB := {
 	&"polaroid": {
 		"name": "Photograph", "material": &"paper", "tags": [&"readable", &"flammable", &"rare"],
 		"shape": &"paper", "color": Color(0.74, 0.72, 0.66), "value": 2,
-		"text": "A photograph, nearly white with age.\n\nEleven people stand in a row on the front steps of this building.\n\nEvery face has been touched so many times that the paper has worn through.",
+		"text": "A photograph, nearly white with age.\n\nAn open door, and a made bed under a window. Up the side of the frame somebody has marked how tall, and when. The marks stop a little above the door handle.\n\nThat corner has been touched so many times that the paper has worn through.",
 	},
 }
 
@@ -120,7 +120,7 @@ static func build_visual(id: StringName) -> Node3D:
 		_load_pieces()
 	var of: Dictionary = _pieces.get(id, {})
 	if of.has(&"solid"):
-		_part(root, "Solid", of[&"solid"][0], material_of(of[&"solid"][1], id))
+		_part(root, "Solid", of[&"solid"][0], material_of(of[&"solid"][1]))
 	if of.has(&"glass"):
 		# Far wall, then near wall: two passes over the same few triangles.
 		for near: bool in [false, true]:
@@ -151,6 +151,14 @@ static func _load_pieces() -> void:
 	scene.free()
 
 
+## One piece of an item: &"solid", &"glass", or what is left of it when the
+## glass breaks: &"lid", &"label", &"peach". Null if it has none.
+static func piece_mesh(id: StringName, kind: StringName) -> Mesh:
+	if _pieces.is_empty():
+		_load_pieces()
+	return (_pieces.get(id, {}) as Dictionary).get(kind, [null])[0]
+
+
 static func _part(root: Node3D, called: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	var mi := _mesh(root, mesh, Vector3.ZERO, mat)
 	mi.name = called
@@ -158,7 +166,7 @@ static func _part(root: Node3D, called: String, mesh: Mesh, mat: Material) -> Me
 
 
 ## One material per page of texture: everything on it shares it.
-static func material_of(page: String, _id: StringName = &"") -> ShaderMaterial:
+static func material_of(page: String) -> ShaderMaterial:
 	if not _mats.has(page):
 		_mats[page] = _paged(SOLID, page)
 	return _mats[page]

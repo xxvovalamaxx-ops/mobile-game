@@ -1198,7 +1198,7 @@ func _build_corridor() -> void:
 		shaft.rotation = Vector3(0.0, PI * 0.5, 0.0)
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_put(shaft)
-	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
+	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(PI * 0.5, PI, 0.06)     # pinned right way up, not quite straight
 
 
 func _build_exam() -> void:

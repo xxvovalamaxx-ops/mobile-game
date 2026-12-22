@@ -19,12 +19,19 @@ const MASK := 1               # shards land on the building, not on each other
 ## tall the unbroken base is, where the unbroken neck starts (0: no neck), and
 ## the rows its wall is cut into.
 const CUTS := {
-	&"bottle": {"profile": [[0.0, 0.035], [0.2, 0.035], [0.215, 0.029], [0.29, 0.014]], "base": 0.026, "neck": 0.222, "rows": [0.09, 0.158], "around": 5},
-	&"jar": {"profile": [[0.0, 0.05], [0.12, 0.05], [0.13, 0.046]], "base": 0.02, "neck": 0.0, "rows": [0.072], "around": 6},
-	&"vial": {"profile": [[0.0, 0.022], [0.09, 0.022], [0.095, 0.012]], "base": 0.014, "neck": 0.0, "rows": [0.055], "around": 4},
+	&"bottle": {"profile": [[0.0, 0.0352], [0.17, 0.0358], [0.186, 0.0325], [0.205, 0.0238], [0.222, 0.0168], [0.243, 0.0142], [0.264, 0.0136], [0.266, 0.0159], [0.29, 0.0150]],
+		"base": 0.026, "neck": 0.222, "rows": [0.09, 0.158], "around": 5},
+	&"jar": {"profile": [[0.0, 0.0480], [0.012, 0.05], [0.0985, 0.0496], [0.1105, 0.0460], [0.1165, 0.0430], [0.13, 0.0425]], "base": 0.02, "neck": 0.0, "rows": [0.072], "around": 6},
+	&"vial": {"profile": [[0.0, 0.0212], [0.006, 0.0220], [0.061, 0.0219], [0.0715, 0.0165], [0.0765, 0.0113], [0.088, 0.0108]], "base": 0.014, "neck": 0.0, "rows": [0.044], "around": 4},
+}
+## What the glass was holding together: the item's own lid, label and fruit.
+const KEEPS := {
+	&"bottle": {"item": &"bottle", "pieces": [[&"label", 0.004]]},
+	&"jar": {"item": &"jar_peaches", "pieces": [[&"lid", 0.03], [&"label", 0.003]], "peaches": 5},
+	&"vial": {"item": &"antiseptic", "pieces": [[&"lid", 0.012], [&"label", 0.003]]},
 }
 
-static var _cut: Dictionary = {}        # item shape -> Array of { mesh, size, at, mass, kind }
+static var _cut: Dictionary = {}        # item shape -> Array of { mesh, size, at, mass, kind }; the kinds are glass, lid, label, peach
 static var _mats: Dictionary = {}
 
 var item_id: StringName
@@ -79,7 +86,7 @@ func _ready() -> void:
 		body.linear_damp = 0.05
 		var pm := PhysicsMaterial.new()
 		pm.friction = 0.5
-		pm.bounce = 0.22 if p.kind != &"filling" else 0.0
+		pm.bounce = 0.0 if p.kind == &"peach" or p.kind == &"label" else 0.22
 		body.physics_material_override = pm
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
@@ -102,7 +109,7 @@ func _ready() -> void:
 		var out := (at.origin - middle).normalized() + _jitter(0.55)
 		out -= away * minf(out.dot(away), 0.0)
 		var v := along * randf_range(0.2, 0.62) + away * into * randf_range(0.06, 0.32) + out * hardness * randf_range(0.08, 0.3)
-		if p.kind == &"filling":
+		if p.kind == &"peach" or p.kind == &"label":
 			v *= 0.45
 		# Pushed off centre, so each one leaves turning.
 		body.apply_impulse(v * body.mass, at.basis * ((p.size as Vector3) * _jitter(0.2)))
@@ -216,14 +223,8 @@ static func _jitter(amount: float) -> Vector3:
 
 static func _mat(kind: StringName, def: Dictionary) -> Material:
 	var color: Color = def.get("color", Color(0.3, 0.36, 0.32))
-	match kind:
-		&"lid":
-			return Mats.flat(Color(0.5, 0.42, 0.2), 0.5, 0.7)
-		&"filling":
-			return Mats.flat(color * 1.1, 0.28)
-	# A jar is the colour of what is in it; its glass is not.
-	if def.get("shape", &"") == &"jar":
-		color = Color(0.42, 0.5, 0.45)
+	if kind != &"glass":
+		return Items.material_of("wares")
 	var key := color.to_html()
 	if not _mats.has(key):
 		_mats[key] = Mats._shader_mat(preload("res://src/shaders/shard.gdshader"), {"color": color})
@@ -275,23 +276,12 @@ static func cut(shape: StringName) -> Array:
 	_add_ring(out, profile, seams[0], true)
 	if spec.neck > 0.0:
 		_add_ring(out, profile, seams[seams.size() - 1], false)
-	if shape == &"jar":
-		var lid := CylinderMesh.new()
-		lid.top_radius = 0.046
-		lid.bottom_radius = 0.046
-		lid.height = 0.02
-		lid.radial_segments = 12
-		lid.rings = 1
-		out.append({"mesh": _plain(lid), "size": Vector3(0.09, 0.02, 0.09), "at": Transform3D(Basis.IDENTITY, Vector3(0, 0.14, 0)), "mass": 0.03, "kind": &"lid"})
-		for k in 5:
-			var half := SphereMesh.new()
-			half.radius = 0.023
-			half.height = 0.026
-			half.radial_segments = 8
-			half.rings = 4
-			var a := TAU * k / 5.0
-			out.append({"mesh": _plain(half), "size": Vector3(0.036, 0.022, 0.036),
-				"at": Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.02, 0.03 + 0.018 * k, sin(a) * 0.02)), "mass": 0.05, "kind": &"filling"})
+	var keeps: Dictionary = KEEPS.get(shape, {})
+	for k: Array in keeps.get("pieces", []):
+		_add_whole(out, keeps.item, k[0], Transform3D.IDENTITY, k[1])
+	for k in int(keeps.get("peaches", 0)):
+		var a := TAU * k / 5.0
+		_add_whole(out, keeps.item, &"peach", Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.02, 0.032 + 0.016 * k, sin(a) * 0.02)), 0.05)
 	_cut[shape] = out
 	return out
 
@@ -417,9 +407,13 @@ static func _finish(out: Array, st: SurfaceTool, frame: Transform3D, density: fl
 	out.append({"mesh": moved.commit(), "size": box.size, "at": frame * Transform3D(Basis.IDENTITY, box.get_center()), "mass": mass, "kind": &"glass"})
 
 
-## A primitive as a plain mesh the pile can be merged from.
-static func _plain(mesh: PrimitiveMesh) -> ArrayMesh:
+## A piece of the item itself that the breaking leaves whole.
+static func _add_whole(out: Array, id: StringName, kind: StringName, where: Transform3D, mass: float) -> void:
+	var from := Items.piece_mesh(id, kind)
+	if from == null:
+		return
+	var box := from.get_aabb()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(mesh, 0, Transform3D.IDENTITY)
-	return st.commit()
+	st.append_from(from, 0, Transform3D(Basis.IDENTITY, -box.get_center()))
+	out.append({"mesh": st.commit(), "size": box.size, "at": where * Transform3D(Basis.IDENTITY, box.get_center()), "mass": mass, "kind": kind})

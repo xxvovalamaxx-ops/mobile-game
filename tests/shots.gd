@@ -148,6 +148,7 @@ func _ready() -> void:
 	await view("x_floor_back", Vector3(9.5, 0.05, 6.8), PI * 0.5, -0.25, true, 1.0)
 
 	await _physics_views()
+	await _item_views()
 	await _door_views()
 
 	# Close by the corridor's walls, the torch raking along them, without the plants in front.
@@ -314,6 +315,41 @@ func _door_views() -> void:
 	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+
+
+## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
+func _item_views() -> void:
+	await view("x_items_shelf", Vector3(12.35, 0.05, 0.55), 0.0, -0.32, true, 1.0)
+	await view("x_items_shelf_low", Vector3(15.0, 0.05, 2.75), -PI * 0.5, -0.62, true, 1.0)
+	await view("x_items_note", Vector3(10.75, 0.05, 7.05), PI, -0.12, true, 1.0)
+	await view("x_items_desk", Vector3(6.75, 0.05, 10.75), 0.0, -0.62, true, 1.0)
+	await view("x_items_locker", Vector3(1.25, Building.UP + 0.05, 2.75), PI * 0.5, -0.72, true, 1.0)
+	var held := Node3D.new()
+	add_child(held)
+	for id: StringName in [&"bottle", &"jar_peaches", &"note_reception", &"first_aid"]:
+		if not wants("x_items_hand_" + String(id)):
+			continue
+		player.place(Vector3(3.2, 0.05, 6.3), -PI * 0.5)
+		var thing := Items.build_visual(id)
+		held.add_child(thing)
+		player._pitch = -0.12
+		player._head.rotation.x = -0.12
+		await wait(3)
+		held.global_transform = player.cam.global_transform * Transform3D(Basis.from_euler(Vector3(1.1 if id == &"note_reception" else 0.25, 0.3, 0.12)), Vector3(-0.12, -0.17, -0.42))
+		await view("x_items_hand_" + String(id), Vector3(3.2, 0.05, 6.3), -PI * 0.5, -0.12, true, 1.0)
+		thing.queue_free()
+	held.queue_free()
+	if wants("x_items_flight"):
+		var flying: Array = []
+		for toss: Array in [[&"bottle", Vector3(4.5, 1.45, 6.1)], [&"jar_peaches", Vector3(4.7, 1.2, 6.65)], [&"can_beans", Vector3(4.6, 1.75, 6.5)]]:
+			var t := Thrown.create(toss[0])
+			Game.building.add_child(t)
+			t.freeze = true
+			t.global_transform = Transform3D(Basis.from_euler(Vector3(1.0, 0.4, 0.9) * (1.0 + flying.size())), toss[1])
+			flying.append(t)
+		await view("x_items_flight", Vector3(3.2, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+		for t: Thrown in flying:
+			t.queue_free()
 
 
 ## Where the triangles are: per room, the heaviest things in it.
