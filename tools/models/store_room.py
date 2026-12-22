@@ -1,9 +1,9 @@
 """The storeroom itself: plaster that came away from brick, wallpaper hanging off the back wall, a ceiling of fibre
 boards on steel bars half of which are on the floor, a desk with its drawers out and the cabinet that fell on it.
 
-    blender -b --factory-startup -P tools/models/store_room.py -- [walls] [paper] [ceiling] [debris] [desk] [cabinet]
+    blender -b --factory-startup -P tools/models/store_room.py -- [walls] [paper] [debris] [desk] [cabinet]
 
-Walls, paper, ceiling and debris are written where they belong in the building (Godot metres).
+Walls, paper and debris are written where they belong in the building (Godot metres).
 """
 import math
 import os
@@ -323,202 +323,6 @@ def paper():
     kit.export("paper")
 
 
-# ---------------------------------------------------------------- ceiling
-
-CELL = 0.6
-COLS, ROWS = 7, 9            # x from X0 - 0.1, z from Z0 - 0.05
-
-
-def cell_at(i, j):
-    return X0 - 0.1 + i * CELL, Z0 - 0.05 + j * CELL
-
-
-def hung(x, z):
-    """How far the whole grid has come down: worst round the hole."""
-    d = math.hypot(x - HOLE[0], z - HOLE[1])
-    return -0.13 * math.exp(-(d / 0.75) ** 2) - 0.03 * (1 + wobble((x * 0.5, 0, z * 0.5), 1.0, 4)) * smooth(0.0, 0.6, min(x - X0, X1 - x, z - Z0, Z1 - z))
-
-
-def ceiling():
-    kit.fresh()
-    r = random.Random(21)
-    bars, boards, rest = Shape("bars").use("tee"), Shape("boards").use("board"), Shape("above").use("void")
-
-    def tee(points, twist=lambda t: 0.0):
-        """A pressed T-bar: 24 mm face, 30 mm web."""
-        prof = [(-0.012, 0.0), (0.012, 0.0), (0.012, 0.0012), (0.0008, 0.0014), (0.0008, 0.03), (-0.0008, 0.03), (-0.0008, 0.0014), (-0.012, 0.0012)]
-        ps = [Vector(p) for p in points]
-        rows, run = [], 0.0
-        for k, p in enumerate(ps):
-            d = (ps[min(k + 1, len(ps) - 1)] - ps[max(k - 1, 0)]).normalized()
-            side = UP.cross(d).normalized() * -1
-            top = side.cross(d) * 1.0
-            if top.y < 0:
-                top = -top
-            a = twist(k / max(1, len(ps) - 1))
-            side, top = side * math.cos(a) + top * math.sin(a), top * math.cos(a) - side * math.sin(a)
-            if k:
-                run += (p - ps[k - 1]).length
-            row, q = [], 0.0
-            for m, (x, y) in enumerate(prof + prof[:1]):
-                if m:
-                    q += math.hypot(x - prof[m - 1][0], y - prof[m - 1][1])
-                w = 0.35 + 0.4 * wobble(p * 1.7, 1.0, 3) + 0.35 * smooth(0.9, 0.2, math.hypot(p.x - HOLE[0], p.z - HOLE[1])) + (0.25 if m in (0, 1, 2, 7) else 0)
-                row.append(bars.p(p + side * x + top * y, (run, q + ps[0].x), w))
-            rows.append(row)
-        flip = (ps[-1] - ps[0]).normalized().cross(UP).dot(UP.cross((ps[-1] - ps[0]).normalized())) < 2
-        bars.strip(rows, flip=flip)
-    gone = {(3, 2), (3, 3), (3, 4), (2, 3), (4, 2), (1, 1), (5, 4), (0, 4), (5, 0), (2, 6), (4, 7), (1, 7), (6, 2)}
-    # Boards that hold on by one side: (which edge, how steep).
-    hangs = {(2, 2): ("x0", 0.95), (4, 3): ("x1", 0.7), (2, 4): ("z1", 0.62), (4, 4): ("x1", 1.15), (1, 3): ("z0", 0.45), (3, 5): ("z1", 0.4), (5, 2): ("x1", 0.55), (3, 1): ("z0", 0.85), (5, 6): ("x1", 0.5), (1, 5): ("x0", 0.7)}
-    for i in range(COLS + 1):           # main bars run away from the door
-        x, _ = cell_at(i, 0)
-        if not X0 < x < X1:
-            continue
-        run = []
-        for k in range(int((Z1 - Z0) / 0.15) + 1):
-            z = min(Z0 + k * 0.15, Z1)
-            run.append(Vector((x + 0.004 * wobble((x, 0, z), 1.0, 6), DROP + hung(x, z), z)))
-        near = [k for k, p in enumerate(run) if abs(x - HOLE[0]) < 0.36 and abs(p.z - HOLE[1]) < 0.5]
-        if near:                        # one is through, and both ends hang
-            a, b = run[:near[0] + 1], run[near[-1]:]
-            for q in range(1, 4):
-                a.append(a[-1] + Vector((0.02 * q, -0.05 * q, 0.09)))
-            b = [b[0] + Vector((-0.05, -0.2, -0.12)), b[0] + Vector((-0.02, -0.08, -0.07))] + b
-            tee(a, lambda t: 0.7 * smooth(0.8, 1.0, t))
-            tee(b, lambda t: -0.5 * smooth(0.2, 0.0, t))
-        else:
-            tee(run)
-    for j in range(ROWS + 1):
-        for i in range(COLS):
-            x, z = cell_at(i, j)
-            if not (Z0 < z < Z1) or x > X1 - 0.05:
-                continue
-            a, b = max(x, X0), min(x + CELL, X1)
-            open_both = (i, j) in gone and (i, j - 1) in gone
-            if open_both and r.random() < 0.75:
-                continue
-            slip = r.random() < 0.13 or ((i, j) in gone and r.random() < 0.4)
-            pts = [Vector((lerp(a, b, t), DROP + 0.001 + hung(lerp(a, b, t), z) - (0.17 * t * t if slip else 0), z + (0.05 * t if slip else 0))) for t in (0, 0.25, 0.5, 0.75, 1)]
-            tee(pts, (lambda t: 0.5 * t) if slip else (lambda t: 0.0))
-    # The boards.
-    for j in range(ROWS):
-        for i in range(COLS):
-            x, z = cell_at(i, j)
-            a, b, c, d = max(x, X0) + 0.004, min(x + CELL, X1) - 0.004, max(z, Z0) + 0.004, min(z + CELL, Z1) - 0.004
-            if (i, j) in gone or b - a < 0.05 or d - c < 0.05:
-                continue
-            sd = r.random() * 80
-            wet = r.random()
-            belly = r.uniform(0.002, 0.012) if wet < 0.5 else r.uniform(0.02, 0.07)
-            hinge = hangs.get((i, j))
-            quarter, fu, fv = r.randint(0, 3), r.random() < 0.5, r.random() < 0.5
-            pic = 0 if wet < 0.5 else 1
-            bites = [(r.random(), r.choice((0.0, 1.0)), r.uniform(0.05, 0.16)) for _ in range(r.randint(1, 4))]
-
-            def at(u, v):
-                px, pz = lerp(a, b, u), lerp(c, d, v)      # this way round it faces the floor and is thick upwards
-                y = DROP + 0.0035 + hung(px, pz)
-                if not hinge:
-                    return Vector((px, y - belly * 16 * u * (1 - u) * v * (1 - v) * (1 + 0.4 * wobble((u * 2, v * 2, sd), 1.0, sd)), pz))
-                edge, steep = hinge
-                t = {"x0": u, "x1": 1 - u, "z0": v, "z1": 1 - v}[edge]
-                size = (b - a) if edge[0] == "x" else (d - c)
-                along, down = 0.0, 0.0
-                for q in range(6):           # soaked board does not swing like a door, it bends on the way down
-                    ang = steep * min(1.0, 0.45 + 0.9 * t * (q + 0.5) / 6) * (1 + 0.12 * wobble((u * 2, v * 2, sd), 1.0, sd))
-                    along += math.cos(ang) * t * size / 6
-                    down += math.sin(ang) * t * size / 6
-                if edge == "x0":
-                    px = a + along
-                elif edge == "x1":
-                    px = b - along
-                elif edge == "z0":
-                    pz = c + along
-                else:
-                    pz = d - along
-                return Vector((px, y - down, pz))
-
-            def whole(u, v):
-                """Crumbled along every edge, bitten at a few, and what hangs has lost its far corner."""
-                f = min(u, 1 - u, v, 1 - v) * 1.6 + 0.012 + 0.05 * wobble((u * 8, v * 8, sd), 1.0, sd, 2) - 0.02 * (wet > 0.3)
-                for along, side, size in bites:
-                    p, q = (u, v) if side else (v, u)
-                    f = min(f, math.hypot((p - along) * 0.8, q - (0.0 if along < 0.5 else 1.0)) - size + 0.09 * wobble((u * 7, v * 7, sd), 1.0, sd + 1, 2))
-                if hinge:
-                    t = {"x0": u, "x1": 1 - u, "z0": v, "z1": 1 - v}[hinge[0]]
-                    w = v if hinge[0][0] == "x" else u
-                    f = min(f, 1.32 - t - 0.62 * (w if sd % 2 < 1 else 1 - w) + 0.2 * wobble((u * 3, v * 3, sd), 1.0, sd, 4))
-                return f
-
-            def skin(u, v):
-                u, v = (1 - u if fu else u), (1 - v if fv else v)
-                for _ in range(quarter):
-                    u, v = v, 1 - u
-                return atlas(pic * 1024 + 6, 6, pic * 1024 + 1018, 1018, u, v)
-            boards.sheet(9, 9, whole, at, 0.02, skin, lambda u, v: (0.05, 0.0, 0.0), True if hinge else "rim", 0.95, None, 0.18, i * 20 + j, 0.0, 0.0165)
-    # Above it: dark, joists, a slab with a hole, wool hanging down.
-    rest.box((X0, 2.955, Z0), (X1, 2.985, Z1), 0.1, 0.0, 0.0, 0.7)
-    for k in range(6):
-        x = X0 + 0.3 + k * 0.66
-        if abs(x - HOLE[0]) < 0.3:
-            continue
-        rest.box((x, 2.83, Z0), (x + 0.05, 2.96, Z1), 0.35 + 0.2 * r.random(), 0.004, 0.0, 0.9)
-    rest.use("sky")
-    hx, hz = HOLE
-
-    def ragged(k, grow=0.0):
-        a = k / 28 * math.tau
-        q = 0.36 + grow + 0.13 * wobble((math.cos(a) * 1.4, math.sin(a) * 1.4, 0), 1.0, 5, 4)
-        return Vector((hx + math.cos(a) * q * 1.15, 0, hz + math.sin(a) * q * 0.85))
-    mid = rest.p((hx, 2.952, hz))
-    ring = [rest.p(ragged(k) + UP * 2.952) for k in range(28)]
-    for k in range(28):
-        rest.face(mid, ring[k], ring[(k + 1) % 28])
-    rest.use("crumb")
-    lip = [[rest.p(ragged(k, g) + UP * (y + 0.02 * wobble((k * 1.3, g * 9, 1), 1.0, 2)), (k * 0.09, g + y), 0.3 + 0.4 * r.random()) for k in range(29)] for g, y in ((0.2, 2.952), (0.13, 2.925), (0.05, 2.9), (0.0, 2.905), (-0.012, 2.952))]
-    for k in range(5):
-        lip[k][28] = rest.p(rest.v[lip[k][0]], (28 * 0.09, 0), 0.4)
-    rest.strip(lip, flip=True)
-    rest.use("lath")
-    for k in range(7):                 # laths over the hole, some snapped
-        z = hz - 0.33 + k * 0.105
-        a, b = hx - 0.62, hx + 0.62
-        if k in (2, 3, 5):
-            cut = r.uniform(-0.28, 0.02)
-            q = Shape("q").use("lath")
-            q.box((0, 0, 0), (0.5 + cut, 0.007, 0.03), 0.5, 0.0, 0.0, 0.15)
-            rest.add(q, move(a, 2.925, z) @ Matrix.Rotation(r.uniform(-0.5, -0.1), 4, 'Z'))
-            a = hx + r.uniform(0.0, 0.25)
-        q = Shape("q").use("lath")
-        q.box((0, 0, 0), (b - a, 0.007, 0.03), 0.5, 0.0, 0.0, 0.2)
-        rest.add(q, move(a, 2.93, z, r.uniform(-0.05, 0.05)))
-    rest.use("wool")
-    for k in range(7):                  # rock wool: a batt that slid through the gap and hangs by its own fibres, thick and frayed
-        a, sd = 6.283 * (k + r.uniform(-0.3, 0.3)) / 7, r.random() * 70
-        cx, cz = hx + math.cos(a) * r.uniform(0.42, 0.75), hz + math.sin(a) * r.uniform(0.36, 0.66)
-        w, h, turn = r.uniform(0.12, 0.3), r.uniform(0.14, 0.38), r.uniform(0, 3.14)
-        dx, dz = math.cos(turn), math.sin(turn)
-
-        def fray(u, v):
-            return min(min(u, 1 - u) * (1.2 - 0.6 * v), (1 - v) * 0.7) - 0.02 + 0.22 * wobble((u * 3.2, v * 2.6, sd), 1.0, sd, 3) * min(1.0, v * 4) + 0.07 * wobble((u * 14, v * 14, sd), 1.0, sd, 2)
-
-        def droop(u, v):
-            n = 0.035 * wobble((u * 2.2, v * 2.2, sd), 1.0, sd + 1, 2) + 0.016 * wobble((u * 8, v * 8, sd), 1.0, sd + 2, 3)
-            off = (u - 0.5) * w * (1 - 0.35 * v)
-            return Vector((cx + dx * off - dz * n, 2.955 - v * h - 0.03 * abs(math.sin(sd + u * 5)), cz + dz * off + dx * n))
-        rest.sheet(9, 11, fray, droop, 0.022, lambda u, v: (u * w + sd, v * h), lambda u, v: (0.35 + 0.6 * wobble((u * 7, v * 7, sd), 1.0, sd, 2), 0.0, 0.0), True, 0.2, None, 0.3, k, 0.0, 0.02)
-    rest.use("cable")
-    for x, z, ln in ((12.45, 2.35, 0.42), (14.75, 0.5, 0.6), (13.05, 0.15, 0.3)):
-        pts = [Vector((x + 0.02 * math.sin(k), 2.95 - k * (ln + 0.33) / 9, z + 0.012 * math.cos(k * 1.4))) for k in range(10)]
-        pts += [pts[-1] + Vector((0.02, -0.02, 0.01)), pts[-1] + Vector((0.05, -0.01, 0.02)), pts[-1] + Vector((0.06, 0.03, 0.02))]
-        rest.tube(pts, 0.0035, 6, 0.4)
-    bars.finish(angle=30, shade=0.2, rays=16)
-    boards.finish(angle=50, shade=0.25, rays=20, among=(bars,))
-    rest.finish(angle=45, shade=0.3, rays=16)
-    kit.export("ceiling")
-
-
 # ---------------------------------------------------------------- on the floor
 
 def slab_piece(s, sd, w, d, thick=0.02, mat="fallen", pic=0, fine=9, chew=1.0):
@@ -803,5 +607,5 @@ def cabinet():
 
 
 if __name__ == "__main__":
-    for job in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or ("walls", "paper", "ceiling", "debris", "desk", "cabinet"):
+    for job in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or ("walls", "paper", "debris", "desk", "cabinet"):
         globals()[job]()
