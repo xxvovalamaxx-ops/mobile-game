@@ -10,9 +10,9 @@ shader_type spatial;
 uniform bool street = false;          // joinery of the front (hero_front.gd): lit by the open sky on its outer side
 uniform sampler2D street_data : repeat_disable, filter_linear_mipmap;      // the wall's own map of how much sky it sees
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D plank_tex : source_color, repeat_enable, filter_linear_mipmap;      // rgb bare wood, a hold of the paint
-uniform sampler2D plank_normal : hint_normal, repeat_enable, filter_linear_mipmap;    // relief of the wood
-uniform sampler2D coat_tex : repeat_enable, filter_linear_mipmap;                     // rg relief of the paint, b its cracks
+uniform sampler2D plank_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;      // rgb bare wood, a hold of the paint
+uniform sampler2D plank_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;    // relief of the wood
+uniform sampler2D coat_tex : repeat_enable, filter_linear_mipmap_anisotropic;                     // rg relief of the paint, b its cracks
 uniform vec3 casing_paint = vec3(0.262, 0.274, 0.233);     // linear: grey-white gone green
 uniform vec3 door_paint = vec3(0.138, 0.156, 0.143);
 uniform vec3 casing_under = vec3(0.135, 0.143, 0.119);      // the coat before the last one

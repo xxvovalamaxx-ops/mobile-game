@@ -6,7 +6,7 @@ render_mode unshaded, shadows_disabled;
 // You see that it goes on; you do not see where.
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 mist : source_color = vec3(0.235, 0.239, 0.218);
+uniform vec3 mist : source_color = vec3(0.190, 0.194, 0.178);
 uniform vec3 deep : source_color = vec3(0.078, 0.084, 0.078);
 uniform float power = 1.0;
 uniform vec2 opening = vec2(6.3, 0.70);          // z of its middle, half its width

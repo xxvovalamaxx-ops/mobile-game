@@ -10,13 +10,13 @@ render_mode cull_disabled;
 #include "res://src/shaders/planar.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D paint_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D stone_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;          // cracks, order of falling, chips
-uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D paint_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stone_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap_anisotropic;          // cracks, order of falling, chips
+uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float room_top = 3.0;
 uniform float gain = 1.0;
 
@@ -38,12 +38,13 @@ vec3 pattern(vec3 scan, vec3 mean, float colour) {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(FRONT_FACING ? wnrm : -wnrm);
-	int kind = int(COLOR.r * 8.0 + 0.5);
-	float edge = COLOR.g;
+	int kind = int(vcol.r * 8.0 + 0.5);
+	float edge = vcol.g;
 	float torn = smoothstep(0.86, 0.96, edge);       // on the broken side itself
-	float own = COLOR.b;
-	float lift = COLOR.a;
+	float own = vcol.b;
+	float lift = vcol.a;
 	vec2 p;
 	vec3 t;
 	vec3 b;

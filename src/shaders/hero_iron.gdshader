@@ -22,6 +22,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec2 uv;
 	vec3 t;
 	vec3 b;
@@ -34,8 +35,8 @@ void fragment() {
 	float fine = texture(noise_tex, fuv).r;
 	// Scale and pits: rust is never smooth.
 	vec2 rough_at = vec2(texture(noise_tex, fuv + vec2(0.012, 0.0)).r, texture(noise_tex, fuv - vec2(0.0, 0.012)).r) - fine;
-	float brass = COLOR.r;
-	float mossy = COLOR.b;
+	float brass = vcol.r;
+	float mossy = vcol.b;
 
 	// Deep brown rust, orange where it is newest, a little grey steel still under it.
 	float young = smoothstep(0.52, 0.72, fine * 0.5 + broad * 0.5);
@@ -45,11 +46,11 @@ void fragment() {
 	vec3 col = mix(rust, steel, plated * 0.85);
 	float shine = plated * 0.4;
 	// Brass: brown with age, yellow where palms went.
-	float worn = smoothstep(0.35, 0.95, fine * 0.5 + COLOR.g * 0.5);
+	float worn = smoothstep(0.35, 0.95, fine * 0.5 + vcol.g * 0.5);
 	col = mix(col, mix(vec3(0.06, 0.044, 0.026), vec3(0.24, 0.16, 0.066), worn) * (0.7 + 0.6 * fine), brass);
 	shine = mix(shine, 0.5 + 0.4 * worn, brass);
 	float rough = mix(mix(0.92, 0.6, plated), mix(0.62, 0.36, worn), brass);
-	col *= 1.0 - 0.88 * COLOR.a;                      // the slot of a screw, the ring it sits in
+	col *= 1.0 - 0.88 * vcol.a;                      // the slot of a screw, the ring it sits in
 
 	// Moss: cushions where the mesh has them, a green breath on the iron round about.
 	float moss = max(step(0.9, mossy), smoothstep(0.62, 0.74, broad * 0.75 + fine * 0.25 + (mossy - 0.35) * 0.4) * step(0.01, mossy) * 0.6);

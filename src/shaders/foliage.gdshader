@@ -25,6 +25,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec4 tex = texture(atlas, UV);
 	// A card seen from its edge is a comb of streaks: drop it. And leaves thin
 	// out in the smaller mip levels, so ask for less of them far off.
@@ -35,8 +36,8 @@ void fragment() {
 	}
 	float lum = dot(tex.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 green = mix(tex.rgb, vec3(lum), 0.25) * tint;
-	vec3 col = mix(green * vec3(0.32, 0.52, 0.44), green * vec3(2.1, 1.75, 0.75), COLOR.g);
-	float open = COLOR.r;
+	vec3 col = mix(green * vec3(0.32, 0.52, 0.44), green * vec3(2.1, 1.75, 0.75), vcol.g);
+	float open = vcol.r;
 	vec3 n = normalize(wn + vec3(lum - 0.15, 0.0, 0.15 - lum) * 0.8);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = col * mix(0.45, 1.0, open);
@@ -48,7 +49,7 @@ void fragment() {
 	float through = max(dot(normalize(wpos - CAMERA_POSITION_WORLD), to_sun), 0.0);
 	through *= through;
 	// (and the thin yellow ones let some of the sky through whichever way you look).
-	EMISSION = col * sun_color * (through * through * open * open * 1.3 + 0.55 * COLOR.g * COLOR.g * open);
+	EMISSION = col * sun_color * (through * through * open * open * 1.3 + 0.55 * vcol.g * vcol.g * open);
 	// Crisp close by, then the mist takes over.
 	float far = length(VERTEX);
 	FOG = vec4(mist, 1.0 - exp(-far * 0.012 - max(far - 11.0, 0.0) * 0.042));
