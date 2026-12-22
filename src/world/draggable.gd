@@ -453,3 +453,28 @@ func _blocked(candidate: float) -> bool:
 			if absf(local.z) < absf(now_local.z):
 				return true
 	return false
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func to_save() -> Dictionary:
+	return {
+		"value": value, "locked": locked, "free": _free, "state": state, "swing": _vel if _coasting else 0.0,
+		"blame": _player_until if Game.now() < _player_until else -1.0,
+	}
+
+
+func from_save(d: Dictionary) -> void:
+	value = clampf(SaveFile.field(d, "value", value), min_value, max_value)
+	locked = SaveFile.field(d, "locked", locked)
+	_free = SaveFile.field(d, "free", _free)
+	state = SaveFile.field(d, "state", state)
+	_vel = SaveFile.field(d, "swing", 0.0)
+	_coasting = _vel != 0.0
+	_player_until = SaveFile.field(d, "blame", -1.0)
+	_apply()
+	# Put there, not swung there: a door that arrives within one step throws
+	# whatever leans on it across the room.
+	for mode_now: int in [PhysicsServer3D.BODY_MODE_STATIC, PhysicsServer3D.BODY_MODE_KINEMATIC]:
+		PhysicsServer3D.body_set_mode(get_rid(), mode_now)
+		PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, global_transform)

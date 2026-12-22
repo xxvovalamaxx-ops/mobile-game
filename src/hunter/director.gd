@@ -137,3 +137,22 @@ func _point_in(room_id: StringName, hunter: Hunter) -> Vector3:
 	if best.distance_to(hunter.global_position) < 1.0 and pts.size() > 1:
 		best = pts[(pts.find(best) + 1) % pts.size()]
 	return best
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func to_save() -> Dictionary:
+	return {
+		"breather": breather, "calm": calm, "menace": menace, "woke_staged": woke_staged, "pressed": pressed,
+		"retreat": _retreat, "heard_you": _heard_you,
+	}
+
+
+func from_save(d: Dictionary) -> void:
+	breather = SaveFile.field(d, "breather", 0.0)
+	calm = SaveFile.field(d, "calm", 0.0)
+	menace = SaveFile.field(d, "menace", 0.0)
+	woke_staged = SaveFile.field(d, "woke_staged", false)
+	pressed = SaveFile.field(d, "pressed", 0.0)
+	_retreat = SaveFile.field(d, "retreat", false)
+	_heard_you = SaveFile.field(d, "heard_you", -100.0)
