@@ -45,3 +45,20 @@ func label() -> String:
 	if is_pack:
 		return "Your pack"
 	return Items.display_name(item_id)
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func _init() -> void:
+	add_to_group(SaveGame.GROUP)
+
+
+func to_save() -> Dictionary:
+	var d := {"item": item_id, "at": global_transform}
+	if is_pack:
+		d["pack"] = pack_items.duplicate()
+	return d
+
+
+func from_save(d: Dictionary) -> void:
+	global_transform = SaveFile.field(d, "at", global_transform)
