@@ -40,6 +40,8 @@ func _ready() -> void:
 	_grid(b, info)
 	info["windows"] = b.window_spots.map(func(w: Dictionary) -> Dictionary:
 		return {"center": _v(w.center), "normal": _v(w.normal), "size": [w.size.x, w.size.y], "dir": _v(w.dir), "power": w.power, "boards": w.boards, "color": [w.color.r, w.color.g, w.color.b]})
+	info["lights"] = b.bake_lights.map(func(l: Dictionary) -> Dictionary:
+		return {"at": _v(l.at), "facing": _v(l.facing), "size": [l.size.x, l.size.y], "level": l.level, "color": [l.color.r, l.color.g, l.color.b]})
 	var door := b.entry_door
 	info["door"] = {"hinge": _v(door.global_position), "yaw": door.base_yaw, "open": door.max_value}
 	var f := FileAccess.open(out.path_join("scene.json"), FileAccess.WRITE)
@@ -137,7 +139,7 @@ func _faces_room(b: Building, boxes: Array[AABB], f: Dictionary) -> String:
 	for i in 7:
 		for k in 7:
 			var p: Vector3 = f.corner + f.u * ((i + 0.5) / 7.0) + f.v * ((k + 0.5) / 7.0) + f.normal * 0.02
-			if p.x < 0.0 or p.x > 16.0 or p.z < 0.0 or p.z > 14.0 or p.y < -0.01 or p.y > Building.TOP + 0.21:
+			if p.x < 0.0 or p.x > 16.0 or p.z < -0.9 or p.z > 14.0 or p.y < -0.01 or p.y > Building.TOP + 0.21:
 				continue
 			var buried := false
 			for box in boxes:
@@ -209,8 +211,8 @@ func _under(n: Node, kind: String) -> bool:
 
 ## Cells of air between the floors and the roof; 1 = open air, 0 = inside a wall.
 func _grid(b: Building, info: Dictionary) -> void:
-	var origin := Vector3(-0.05, -0.1, -0.05)
-	var cells := Vector3i(ceili(16.1 / CELL), ceili(6.4 / CELL), ceili(14.4 / CELL))
+	var origin := Vector3(-0.05, -0.1, -0.95)
+	var cells := Vector3i(ceili(16.1 / CELL), ceili(6.4 / CELL), ceili(15.3 / CELL))
 	var open := PackedByteArray()
 	open.resize(cells.x * cells.y * cells.z)
 	open.fill(1)
