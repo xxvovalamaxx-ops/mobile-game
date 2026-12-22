@@ -76,19 +76,19 @@ static func _floor(b: Building) -> void:
 	slab.set_shader_parameter(&"arm_tex", load(DIR + "floor_arm.jpg"))
 	slab.set_shader_parameter(&"detail_albedo", Mats.tex("grey_plaster_02", "diff"))
 	slab.set_shader_parameter(&"detail_normal", Mats.tex("grey_plaster_02", "nor_gl"))
-	slab.set_shader_parameter(&"tint", Color(0.36, 0.35, 0.325).linear_to_srgb())      # washed, never cleaned: dull even in the light
+	slab.set_shader_parameter(&"tint", Color(0.78, 0.76, 0.70).linear_to_srgb())      # washed, never cleaned: dull even in the light
 	slab.set_shader_parameter(&"detail_size", 0.33)
 	slab.set_shader_parameter(&"detail_mean", 0.25)
 	slab.set_shader_parameter(&"detail_colour", 0.3)
 	slab.set_shader_parameter(&"detail_bump", 0.45)
-	var soil := Mats._organic("mud_forest", {"tint": Color(0.36, 0.32, 0.27), "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
-	var silt := Mats._organic("mud_forest", {"tint": Color(0.40, 0.41, 0.38), "tex_size": 1.6, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
+	var soil := Mats._organic("mud_forest", {"tint": Color(0.52, 0.47, 0.40), "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
+	var silt := Mats._organic("mud_forest", {"tint": Color(0.60, 0.60, 0.55), "tex_size": 1.6, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
 	for id: String in parts:
 		_stand(b, parts[id], soil if id == "soil" else silt if id == "silt" else slab).lod_bias = 0.26
 	# Rain water over silt: brown, and the bottom just to be seen.
 	var under := b.floors[&"lobby"] as ShaderMaterial
-	under.set_shader_parameter(&"murk", Vector3(2.5, 2.9, 3.9))
-	under.set_shader_parameter(&"tint", Color(0.52, 0.50, 0.44))
+	under.set_shader_parameter(&"murk", Vector3(1.1, 1.3, 1.8))
+	under.set_shader_parameter(&"tint", Color(0.74, 0.71, 0.62))
 	under.set_shader_parameter(&"moss_amount", 0.0)       # it grows on the slabs now
 	# The flat floor lies in the shadow of its own slabs, and so would its baked light: read the air above it instead.
 	var lit := under.shader.code.replace("shell_light_at(UV2, n, bumped)", "air_light_at(wpos, n)")
@@ -172,7 +172,7 @@ static func _undergrowth(b: Building) -> void:
 		mm.instance_count = spots.size()
 		for i in spots.size():
 			mm.set_instance_transform(i, spots[i])
-			mm.set_instance_custom_data(i, Color(rng.randf_range(0.72, 1.0), 0.10 * rng.randf() ** 2.0, rng.randf() * TAU, rng.randf()))
+			mm.set_instance_custom_data(i, Color(rng.randf_range(1.35, 1.8), 0.10 * rng.randf() ** 2.0, rng.randf() * TAU, rng.randf()))
 		var bed := MultiMeshInstance3D.new()
 		bed.multimesh = mm
 		bed.material_override = Greens.material()

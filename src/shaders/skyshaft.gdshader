@@ -8,7 +8,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.7, 0.75, 0.66);
-uniform float strength = 0.1;
+uniform float strength = 0.2;
 
 global uniform vec4 light_levels;    // x: daylight, breathing with the clouds
 
