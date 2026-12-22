@@ -118,13 +118,8 @@ def stone():
         dent = np.exp(-((xx ** 2 + yy ** 2 + 1.2 * q * q) / (r * r)) ** 1.5) * (0.12 + 0.07 * r)
         iy, ix = np.ix_((y + yy[:, 0]) % n, (x + xx[0]) % n)
         pits[iy, ix] = np.maximum(pits[iy, ix], dent)
-    # Hairlines: the zero line of a noise, only where another says so.
-    hair = np.zeros((n, n), np.float32)
-    for s, keep in ((22, 1.0),):
-        g = noise(n, 2.0, 2, 260, s)
-        slope = np.hypot(np.roll(g, -1, 1) - g, np.roll(g, -1, 0) - g) + 1e-4
-        hair = np.maximum(hair, np.exp(-(g / slope / 1.1) ** 2) * step(keep, keep + 0.3, noise(n, 2.0, 2, 24, s + 50)))
-    h -= pits + hair * 0.45
+    # No painted cracks: they close into loops that read as handwriting. The real ones are cut in corridor_floor.py.
+    h -= pits
     h -= blur(h, 260)
 
     cav = h - blur(h, 9)
