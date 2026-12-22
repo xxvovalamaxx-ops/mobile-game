@@ -63,11 +63,13 @@ void fragment() {
 	float open = COLOR.r * mix(1.0, map.a, 0.75);
 	seen = open * mix(1.0, open, fluff * 0.7);
 	ALBEDO = mix(tex.rgb, dead, COLOR.g);
-	through = map.b * (1.0 - 0.6 * COLOR.g) * (1.0 - fluff);
-	ROUGHNESS = mix(0.92, 0.48, COLOR.a);
+	// The sheet marks beads of water with all the light let through.
+	float wet = smoothstep(0.90, 0.97, map.b);
+	through = map.b * (1.0 - 0.6 * COLOR.g) * (1.0 - fluff) * (1.0 - wet);
+	ROUGHNESS = mix(mix(0.92, 0.48, COLOR.a), 0.16, wet);
 	SPECULAR = 0.5;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	IRRADIANCE = vec4(day * mix(0.12, 1.0, open) * (0.75 + 0.25 * n.y), inside);
+	IRRADIANCE = vec4(day * mix(0.18, 1.0, sqrt(open)) * (0.75 + 0.25 * n.y), inside);
 }
 
 void light() {
@@ -83,6 +85,6 @@ void light() {
 		float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
 		float d = nh * nh * (a * a - 1.0) + 1.0;
 		float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
-		SPECULAR_LIGHT += lit * nl * SPECULAR_AMOUNT * min(a * a / (d * d) * 0.25 / max(lh * lh * (ROUGHNESS + 0.5), 0.1), 12.0) * (0.04 + 0.96 * pow(1.0 - lh, 5.0));
+		SPECULAR_LIGHT += lit * nl * SPECULAR_AMOUNT * min(a * a / (d * d) * 0.25 / max(lh * lh * (ROUGHNESS + 0.5), 0.1), 24.0) * (0.04 + 0.96 * pow(1.0 - lh, 5.0));
 	}
 }
