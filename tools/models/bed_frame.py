@@ -20,7 +20,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bed_kit import OUT, blur, fbm, mix, normal, save, seg_dist, srgb, step      # noqa: E402
-from home_kit import V, look, reset      # noqa: E402
+from bed_forms import V, look, reset      # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--look", default="")

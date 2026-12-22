@@ -28,7 +28,7 @@ var notches := 0                    ## wound and not yet played
 var playing := false
 var body: Loose
 
-var _key: Key
+var _key: Winder
 var _turned: Node3D                 ## what the works turn: the drum, and the figure on the lid
 var _tune: AudioStreamPlayer3D
 var _wind: AudioStreamPlayer3D
@@ -51,7 +51,7 @@ static func fit(l: Loose) -> MusicBox:
 
 
 func _ready() -> void:
-	_key = Key.new()
+	_key = Winder.new()
 	_key.box = self
 	# The key is in the front, so what it turns about points out at you.
 	var stem := Node3D.new()
@@ -167,7 +167,7 @@ func _physics_process(delta: float) -> void:
 
 ## The winding key. A Draggable, so a thumb can twist it like any other thing that
 ## turns; a short tap is one notch.
-class Key extends Draggable:
+class Winder extends Draggable:
 	var box: MusicBox
 	var _since := 0.0
 	var _done := 0              ## notches given since it was taken hold of

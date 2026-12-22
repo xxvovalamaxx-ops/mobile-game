@@ -8,7 +8,7 @@ The child's bed is iron, painted white, older than all of it. Real joinery at tr
 Two UV sets: the first is metres along the grain of each board, for the tiling veneer
 or scan; the second is each surface's own patch of shape.jpg: r open to the air (what
 the sun and the torch cannot reach), g outer edges, b where dust can lie. The game puts
-wear, grime and dust on from that (src/shaders/home.gdshader).
+wear, grime and dust on from that (src/shaders/bed_wood.gdshader).
 
 Standing pieces are modelled where they stand (game metres, floor at y 0). Doors and
 drawers have their own origin: the hinge, or the middle of the front's foot.
@@ -17,6 +17,7 @@ import argparse
 import math
 import os
 import sys
+import tempfile
 
 import bpy
 import numpy as np
@@ -24,9 +25,10 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bed_kit import OUT, blur, mix, normal, save, srgb, step      # noqa: E402
-from home_kit import Shape, V, look, pick, reset      # noqa: E402
+from bed_forms import Shape, V, look, pick, reset      # noqa: E402
 
 rng = np.random.default_rng(1948)
+WORK = tempfile.gettempdir()          # halfway house for pieces that only ship joined
 MATS = ["wood", "inside", "paint", "brass", "mirror", "cushion", "iron"]
 
 
@@ -416,6 +418,14 @@ def radiator():
     p.lathe([(0.016, 0.0), (0.021, 0.004), (0.021, 0.02), (0.012, 0.026), (0.010, 0.040), (0.026, 0.044), (0.028, 0.052), (0.026, 0.060), (0.008, 0.064), (0.0, 0.065)], "brass", 14, (xr + 0.085, 0.150, zc))
     # The window board over it: swollen, its front lip split.
     p.along('x').box((12.16, 0.566, -0.80), (13.84, 0.592, -0.60), "paint", 0.004)
+    # The window's own joinery: casing, two sashes, their bars, and putty gone hard.
+    for lo, hi in (((12.20, 0.592, -0.80), (12.305, 2.40, -0.738)), ((13.695, 0.592, -0.80), (13.80, 2.40, -0.738)), ((12.20, 2.295, -0.80), (13.80, 2.405, -0.736)), ((12.17, 2.405, -0.80), (13.83, 2.430, -0.722))):
+        p.along('y' if hi[1] - lo[1] > 0.5 else 'x').box(lo, hi, "paint", 0.004)
+    for x0, x1, z in ((12.305, 12.345, -0.746), (12.962, 13.038, -0.740), (13.655, 13.695, -0.746), (12.634, 12.666, -0.750), (13.334, 13.366, -0.750)):
+        p.along('y').box((x0, 0.592, -0.80), (x1, 2.295, z), "paint", 0.005)
+    for y in (0.612, 0.919, 1.45, 1.981, 2.278):
+        p.along('x').box((12.345, y - 0.016, -0.80), (13.655, y + 0.016, -0.751), "paint", 0.005)
+    p.tube([(13.0, 1.30, -0.738), (13.0, 1.30, -0.712), (13.0, 1.22, -0.706), (13.0, 1.20, -0.708)], [0.008, 0.007, 0.0065, 0.008], "brass", 8)
     # And the rail for the curtain.
     p.along('x').tube([(11.98, 2.500, -0.700), (12.6, 2.492, -0.700), (13.3, 2.488, -0.700), (14.02, 2.500, -0.700)], 0.0105, "brass", 10)
     for x in (11.98, 14.02):
@@ -477,7 +487,7 @@ def shape_material():
     ao = t.nodes.new('ShaderNodeAmbientOcclusion')
     ao.samples, ao.inputs['Distance'].default_value = 16, 0.32
     rim = t.nodes.new('ShaderNodeAmbientOcclusion')
-    rim.samples, rim.inside, rim.only_local, rim.inputs['Distance'].default_value = 16, True, True, 0.010
+    rim.samples, rim.inside, rim.only_local, rim.inputs['Distance'].default_value = 16, True, True, 0.0042
     inv = t.nodes.new('ShaderNodeMath')
     inv.operation, inv.inputs[0].default_value = 'SUBTRACT', 1.0
     t.links.new(rim.outputs['AO'], inv.inputs[1])
@@ -601,7 +611,9 @@ def main():
     bake_shape([standing] + [[o] for o in moving], "shape.jpg")
     for o in moving:
         o.location = (0, 0, 0)
-    export(everything, "furniture.glb")
+    # What stands still goes on to bed_still.py, which joins it with the cloth.
+    export(standing, os.path.join(WORK, "bed_standing.glb"))
+    export(moving, "furniture.glb")
     if A.look:
         L = lambda f: os.path.join(A.look, f)
         for o, at, turn in ((moving[0], (WX, 0.103, WZ0), 1.75), (moving[1], (WX, 0.103, WZ1), -1.35)):

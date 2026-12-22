@@ -1,4 +1,4 @@
-"""Everything woven in the bedroom (assets/models/own/bedroom/cloth.glb, folds.jpg, *_print.jpg).
+"""Everything woven in the bedroom (assets/models/own/bedroom/folds.jpg, *_print.jpg; the cloth itself goes on to bed_still.py).
 
   blender -b --factory-startup -P tools/models/bed_cloth.py -- [--look DIR]
 
@@ -19,7 +19,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bed_furniture as F      # noqa: E402
 from bed_kit import OUT, fbm, mix, normal, printed, save, srgb, step, wrap      # noqa: E402
-from home_kit import Shape, V, drape, look, reset, thicken, wob      # noqa: E402
+from bed_forms import Shape, V, drape, look, reset, thicken, wob      # noqa: E402
 
 rng = np.random.default_rng(1974)
 BED = dict(x0=10.17, x1=12.10, z0=1.60, z1=2.94, top=0.545)
@@ -248,10 +248,10 @@ def main():
         obs.append(garment(name, mats, mat, 15.60, z, rail, long, wide, deep, seed, sl, waist, flare))
     # And what was pulled out of it and dropped.
     plinth = [((15.30, 0.0, 0.30), (15.90, 0.125, 1.86)), floor]
-    for name, mat, w, d, at, turn, sq, seed in (("heap_a", "dress", 1.30, 0.95, (14.98, 0.34, 0.92), 0.5, 0.70, 21), ("heap_b", "wool", 1.25, 0.90, (15.10, 0.50, 1.40), -0.7, 0.66, 22), ("heap_c", "shirt", 1.10, 0.85, (15.22, 0.66, 1.22), 0.2, 0.66, 23),
-                                                ("heap_d", "cream", 0.95, 0.72, (14.46, 0.24, 0.86), 1.2, 0.72, 24)):
-        obs.append(fell(name, mats[mat], w, d, at, plinth, frames=80, res=50, faces=1900, squeeze=sq, turn=turn, stiff=0.08, seed=seed,
-                        start=lambda x, y: 0.10 * math.sin(x * 7 + y * 3) + 0.10))
+    for name, mat, w, d, at, turn, sq, seed in (("heap_a", "dress", 1.25, 0.92, (14.92, 0.34, 0.70), 0.5, 0.50, 21), ("heap_b", "wool", 1.20, 0.86, (15.02, 0.36, 1.36), -0.7, 0.49, 22), ("heap_c", "shirt", 1.05, 0.80, (15.46, 0.44, 0.98), 0.35, 0.50, 23),
+                                                ("heap_d", "cream", 0.95, 0.70, (14.34, 0.26, 1.02), 1.2, 0.51, 24)):
+        obs.append(fell(name, mats[mat], w, d, at, plinth, frames=80, res=50, faces=1900, squeeze=sq, turn=turn, stiff=0.40, seed=seed,
+                        start=lambda x, y: 0.16 * abs(math.sin(x * 6 + y * 2.5)) + 0.05 * math.sin(y * 9) + 0.08))
     # Folded linen on the wardrobe's shelves.
     pile_ = Shape("linen", ["sheet", "cream", "stripe"])
     r = np.random.default_rng(31)
@@ -287,7 +287,7 @@ def main():
     F.ground()
     F.atlas(obs, {"rug": 0.35, "net_a": 0.25, "net_b": 0.25, "sheet": 0.9, "linen": 0.7, "coat": 0.8, "blouse": 0.8}, 0.002)
     bake_folds(obs, stands)
-    F.export(obs, "cloth.glb")
+    F.export(obs, os.path.join(F.WORK, "bed_cloth.glb"))
     if A.look:
         for s in stands:
             s.data.materials.clear()

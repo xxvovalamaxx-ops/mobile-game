@@ -1,4 +1,4 @@
-"""Shared bits for what the family left behind (living_*.py): shape builders,
+"""Shape builders for the bedroom (bed_*.py), from the living room team's home_kit.py: shape builders,
 node maths, matter recipes, cloth that really falls, and baking a set of objects
 onto one atlas. Grown from the kitchen team's kitchen_kit.py; everything here is
 made from scratch, nothing is scanned.

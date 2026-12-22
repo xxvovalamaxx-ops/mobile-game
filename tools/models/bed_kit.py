@@ -1,6 +1,6 @@
 """Pictures worked out as numbers, for the bedroom and the hall of the flat (bed_*.py):
 noise in metres, strokes, blurs, and heights turned into normal maps. The shapes come
-from home_kit.py, which the living room's scripts share.
+from bed_forms.py, which the living room's scripts share.
 """
 import math
 import os
@@ -8,7 +8,7 @@ import os
 import bpy
 import numpy as np
 
-from home_kit import ROOT
+from bed_forms import ROOT
 
 OUT = os.path.join(ROOT, "assets", "models", "own", "bedroom")
 os.makedirs(OUT, exist_ok=True)

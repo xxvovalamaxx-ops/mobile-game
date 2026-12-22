@@ -20,7 +20,7 @@ uniform vec3 bare : source_color = vec3(0.5, 0.42, 0.32);      // what shows whe
 uniform float wear = 0.5;
 uniform float cloud = 0.5;            // varnish gone milky with damp
 uniform float dust = 0.8;
-uniform vec3 dust_tint = vec3(0.285, 0.252, 0.200);
+uniform vec3 dust_tint = vec3(0.205, 0.182, 0.146);
 uniform float rough = 0.42;
 uniform float metallic = 0.0;
 
@@ -39,7 +39,8 @@ void fragment() {
 	vec3 tex = texture(albedo_tex, UV / tex_size).rgb;
 	float lum = dot(tex, vec3(0.3, 0.59, 0.11));
 	// Rubbed through first along the edges, then in long patches.
-	float w = form.g * 1.15 + (fine - 0.5) * 0.75 + (broad - 0.5) * 0.7 + wear * 0.5 - 0.1;
+	float grain = texture(noise_tex, UV * vec2(1.3, 19.0) + 0.7).r;      // it lets go along the grain
+	float w = form.g * 0.95 + (fine - 0.5) * 0.30 + (grain - 0.5) * 0.55 + (broad - 0.5) * 0.62 + wear * 0.5 - 0.1;
 	float aa = clamp(fwidth(w), 0.01, 0.12);
 	float gone = smoothstep(0.62 - aa, 0.62 + aa, w);
 	vec3 finish = mix(tex * tint, coat.rgb * (0.86 + 0.24 * broad), coat.a);

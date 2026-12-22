@@ -16,7 +16,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bed_kit import OUT, fbm, mix, save, srgb, step      # noqa: E402
-from home_kit import (DUST, Shape, V, bake, baked_look, cloth, look, material, pick, reset, settle, stained, tin, unwrap,      # noqa: E402
+from bed_forms import (DUST, Shape, V, bake, baked_look, cloth, look, material, pick, reset, settle, stained, tin, unwrap,      # noqa: E402
                       varnished, wob)
 
 ap = argparse.ArgumentParser()
@@ -68,7 +68,7 @@ def carton(seed=0.0):
     def recipe(g):
         n = g.wide(g.noise(9, 5, 0.6, offset=seed))
         rib = g.sin(g.x * 1050.0)
-        col = g.mix(n * 0.6, (0.285, 0.195, 0.115), (0.185, 0.12, 0.066))
+        col = g.mix(n * 0.6, (0.205, 0.138, 0.080), (0.125, 0.080, 0.044))
         col = g.shade(stained(g, col, 0.9, 5.0, seed), 0.97 + rib * 0.03)
         soft = g.step(g.edge(0.008), 0.4, 0.8)
         col = g.mix(soft * 0.5, col, (0.36, 0.28, 0.19))
@@ -186,7 +186,7 @@ def keep(name, col):
 # ---------------------------------------------------------------- shapes
 
 class Thing(Shape):
-    def blob(self, c, r, mat, spin=None, n=14, m=9, seed=0.0, lump=0.05, sag=0.0):
+    def blob(self, c, r, mat, spin=None, n=18, m=12, seed=0.0, lump=0.05, sag=0.0):
         """A stuffed shape: an ellipsoid that is not quite one."""
         first = len(self.bm.verts)
         rings = []
@@ -208,20 +208,21 @@ class Thing(Shape):
         return first
 
 
-def bear():
-    s = Thing("toy_bear", ["bear", "pale", "button"])
+def dog():
+    """The bear of this family is not here. This is the dog that sat beside it."""
+    s = Thing("toy_dog", ["bear", "pale", "button"])
     s.blob((0, 0.070, 0), (0.058, 0.070, 0.050), "bear", seed=1, sag=0.3)
     s.blob((0.004, 0.160, 0.008), (0.048, 0.045, 0.044), "bear", ((0, 0, 1), 0.16), seed=2)
-    s.blob((0.006, 0.150, 0.047), (0.021, 0.017, 0.020), "pale", n=12, m=7, seed=3)
+    s.blob((0.006, 0.148, 0.054), (0.020, 0.016, 0.028), "pale", n=16, m=9, seed=3)
     for k in (-1, 1):
-        s.blob((0.004 + k * 0.040, 0.196 + k * 0.006, 0.002), (0.018, 0.018, 0.009), "bear", ((0, 0, 1), -k * 0.4), 10, 6, 4 + k)
+        s.tube([(0.004 + k * 0.026, 0.196 + k * 0.004, -0.002), (0.004 + k * 0.050, 0.194 + k * 0.004, 0.002), (0.004 + k * 0.064, 0.168, 0.008), (0.004 + k * 0.062, 0.138, 0.014)], [0.010, 0.017, 0.020, 0.012], "bear", 12, 0.42, (0, 0, 1))
         s.blob((k * 0.058, 0.092, 0.020), (0.020, 0.043, 0.021), "bear", ((0.4, 0, 1), k * 0.75), 10, 7, 6 + k)
         s.blob((k * 0.040, 0.026, 0.062), (0.024, 0.025, 0.052), "bear", ((0, 1, 0), k * 0.28), 10, 7, 8 + k)
         s.blob((k * 0.054, 0.028, 0.110), (0.021, 0.023, 0.008), "pale", ((0, 1, 0), k * 0.28), 10, 5, 9 + k)
     s.blob((-0.012, 0.172, 0.047), (0.0055, 0.0055, 0.004), "button", n=8, m=5, lump=0)
-    s.tube([(0.022, 0.171, 0.049), (0.024, 0.160, 0.058), (0.021, 0.153, 0.062)], 0.0007, "button", 4)      # the other eye hangs by a thread
+    s.tube([(0.022, 0.171, 0.049), (0.024, 0.160, 0.058), (0.022, 0.153, 0.062)], 0.0007, "button", 4)      # the other eye hangs by a thread
     s.blob((0.021, 0.150, 0.063), (0.0055, 0.0055, 0.004), "button", n=8, m=5, lump=0)
-    s.blob((0.006, 0.157, 0.066), (0.008, 0.0055, 0.005), "button", n=8, m=5, lump=0)
+    s.blob((0.006, 0.156, 0.081), (0.0085, 0.006, 0.005), "button", n=10, m=6, lump=0)
     return s
 
 
@@ -686,6 +687,49 @@ def book(name, w, h, t, mat):
     return s
 
 
+def fur(ob, many, long_, seed):
+    """Mohair, a thread at a time: slivers that take their colour from where they are rooted.
+    None on the bald places, which are the ones a hand has been."""
+    me = ob.data
+    me.calc_loop_triangles()
+    lay = me.uv_layers.active.data
+    hairy = {i for i, m in enumerate(me.materials) if m and m.name.split(".")[0] in ("bear", "rabbit")}
+    tris = [t for t in me.loop_triangles if t.material_index in hairy]
+    area = np.array([t.area for t in tris])
+    r = np.random.default_rng(seed)
+    vs, fs, uvs, ns = [], [], [], []
+    for t in r.choice(len(tris), many, p=area / area.sum()):
+        t = tris[t]
+        a, b = sorted(r.random(2))
+        w = (a, b - a, 1 - b)
+        p = sum((me.vertices[v].co * k for v, k in zip(t.vertices, w)), V(0, 0, 0))
+        n = sum((me.vertices[v].normal * k for v, k in zip(t.vertices, w)), V(0, 0, 0)).normalized()
+        if n.z < -0.75 and p.z < 0.02:
+            continue
+        uv = sum((np.array(lay[l].uv) * k for l, k in zip(t.loops, w)), np.zeros(2))
+        lie = V(*(r.normal(0, 0.62, 3))) - V(0, 0.42, 0)
+        d = (n + lie * 0.75).normalized()
+        side = d.cross(n)
+        side = (side if side.length > 0.05 else d.cross(V(1, 0, 0))).normalized() * long_ * 0.11
+        k = len(vs)
+        end = p + d * long_ * r.uniform(0.5, 1.25)
+        vs += [p - side - n * 0.0006, p + side - n * 0.0006, end]
+        fs.append((k, k + 1, k + 2))
+        uvs += [uv, uv, uv]
+        ns += [n, n, n]      # lit like the pelt it stands in, not like a splinter of its own
+    hair = bpy.data.meshes.new("fur")
+    hair.from_pydata(vs, [], fs)
+    hair.uv_layers.new(name=me.uv_layers.active.name).data.foreach_set("uv", np.array(uvs, np.float32).ravel())
+    hair.materials.append(me.materials[sorted(hairy)[0]])
+    hair.shade_smooth()
+    hair.normals_split_custom_set([tuple(n) for n in ns])
+    o = bpy.data.objects.new("fur", hair)
+    bpy.context.scene.collection.objects.link(o)
+    pick([ob, o])
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.join()
+
+
 def main():
     reset(20)
     photo, scene, draw = family_photo(), landscape(), drawing()
@@ -707,9 +751,9 @@ def main():
         "drawing": pictured(draw, lambda g: (g.x + 0.0525) / 0.105, lambda g: 0.5 - g.z / 0.084, None, 0.95, 0.15),
     }
     mats = {k: material(k, v, 0.06) for k, v in r.items()}
-    shapes = [bear(), rabbit(), elephant(), doll(), shoe(-1), shoe(1), music_box(), turns(), key(), jewel_box(), locket(), folded_drawing(), gloves(), torch_battery(), hairbrush(), lamp(), photo_frame(), wall_picture(), scent("a"), scent("b"),
+    shapes = [dog(), rabbit(), elephant(), doll(), shoe(-1), shoe(1), music_box(), turns(), key(), jewel_box(), locket(), folded_drawing(), gloves(), torch_battery(), hairbrush(), lamp(), photo_frame(), wall_picture(), scent("a"), scent("b"),
               powder(), clock(), dolls_house(), carton_box(), hat_box(), hanger(), pot(), book("book_a", 0.19, 0.25, 0.018, "blue"), book("book_b", 0.14, 0.20, 0.026, "green")]
-    obs = [s.finish(mats, 48) for s in shapes]
+    obs = [s.finish(mats, 100 if s.name.startswith("toy_") else 48) for s in shapes]
     for o in obs:
         bpy.context.view_layer.objects.active = o
         used = {f.material_index for f in o.data.polygons}
@@ -718,7 +762,7 @@ def main():
                 o.active_material_index = i
                 bpy.ops.object.material_slot_remove()
     unwrap(obs, {"music_box": 1.9, "turns": 2.2, "music_box_key": 2.0, "silver_locket": 1.8, "child_drawing": 1.6, "photo_frame": 1.5, "wall_picture": 0.8, "carton": 0.33, "hat_box": 0.5, "dolls_house": 0.85, "hanger": 0.5, "torch_battery": 1.4, "hairbrush": 1.2,
-                 "book_a": 0.7, "book_b": 0.7, "lamp": 0.9, "dead_plant": 0.8, "shoe_l": 1.3, "shoe_r": 1.3}, 0.002)
+                 "book_a": 0.7, "book_b": 0.7, "lamp": 0.9, "dead_plant": 0.8, "shoe_l": 1.3, "shoe_r": 1.3, "toy_dog": 1.15, "toy_rabbit": 1.15, "toy_elephant": 1.15, "toy_doll": 1.15}, 0.003, 78)
     # Spread out, so that none throws its shade on another.
     for i, o in enumerate(obs):
         o.location = ((i % 6) * 2.0, (i // 6) * 2.0, 0)
@@ -727,6 +771,8 @@ def main():
     bake(obs, prefix, 1024, 20, tag="")
     for o in obs:
         o.location = (0, 0, 0)
+    for i, (toy, many, long_) in enumerate((("toy_dog", 4200, 0.0036), ("toy_rabbit", 3500, 0.0034))):
+        fur(next(o for o in obs if o.name == toy), many, long_, 70 + i)
     pick(obs)
     bpy.ops.export_scene.gltf(filepath=prefix + ".glb", export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='NONE', export_attributes=False, export_yup=True, export_apply=True)
     for o in obs:
@@ -741,7 +787,7 @@ def main():
         t.use_nodes = True
         t.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.12, 0.08, 0.05, 1)
         tab.finish({"t": t})
-        spots = {"toy_bear": (-0.30, 0), "toy_rabbit": (-0.13, 0), "toy_elephant": (0.12, 0.0), "toy_doll": (0.29, 0), "shoe_l": (-0.06, 0.26), "shoe_r": (0.03, 0.27)}
+        spots = {"toy_dog": (-0.30, 0), "toy_rabbit": (-0.13, 0), "toy_elephant": (0.12, 0.0), "toy_doll": (0.29, 0), "shoe_l": (-0.06, 0.26), "shoe_r": (0.03, 0.27)}
         for o in obs:
             o.hide_render = o.name not in spots
             if o.name in spots:
