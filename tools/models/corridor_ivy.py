@@ -6,7 +6,7 @@
 Writes into assets/models/own/corridor/ (Godot metres, Y up, true position):
   ivy_leaf.png   4 x 2 cells of leaf: colour, and in alpha the distance to the edge
   ivy_map.png    the same cells: normal x, normal y, how much light comes through, roughness
-  ivy.glb        the stems: knotted and hairy (near) and plain (far) per 2 m of corridor, plain ones per 4 m for shadows
+  ivy.glb        the stems: knotted and hairy (near) and plain (far) per 2 m of corridor, thick ones per 8 m for shadows
   ivy.tres       the leaves: shapes of the eight kinds, then one record per leaf (src/world/hero_ivy.gd)
 
 The plant: runners root by the pillars where water comes down, climb, and creep along the top of the
@@ -317,13 +317,13 @@ def draw_leaf(kind, seed):
         rough = rough + 0.32 * burn
     if look != "dead":
         # It drips in here: beads of water sit on the wax.
-        for k in range({"live": (150, 70, 35)[seed % 3], "eaten": 60}.get(look, 30)):
+        for k in range({"live": (190, 150, 110)[seed % 3], "eaten": 110}.get(look, 45)):
             if k % 3:       # mostly in the creases, where it gathers
                 i = int(r.integers(0, main_n))
                 c0 = a[i] + r.normal(0, 0.035, 2)
             else:
                 c0 = np.array([r.uniform(-0.5, 0.5), r.uniform(-0.15, 0.9)])
-            size = 0.0050 + 0.0155 * r.random() ** 2.4
+            size = 0.0050 + 0.0190 * r.random() ** 2.6
             dx, dy = (q[:, 0] - c0[0]) / size, (q[:, 1] - c0[1]) * r.uniform(0.75, 1.0) / size
             d = dx * dx + dy * dy
             bead = d < 1
@@ -530,7 +530,7 @@ BEDS = [
     # out of the torn ceiling and over the beam
     ((5.80, 2.90, 5.46), (0.16, 0.16, 0.17), 0.95, 0.25, (0.08, 0.40)),
     # by the camera: heavy on the right, a trace on the left
-    ((2.42, 2.86, 7.80), (0.27, 0.20, 0.16), 1.00, 0.44, (0.30, 1.50)),
+    ((2.30, 2.86, 7.80), (0.27, 0.20, 0.16), 1.00, 0.44, (0.30, 1.50)),
     ((2.35, 2.95, 4.78), (0.40, 0.08, 0.14), 0.42, 0.18, (0.08, 0.35)),
     # over the heads of the doorways
     ((4.05, 2.62, 4.76), (0.55, 0.28, 0.10), 0.34, 0.14, (0.06, 0.24)),
@@ -694,24 +694,27 @@ def hang(p, d, n, length, thick, phase, lush=1.0, twist=1.0, clear=None, dead=Fa
     if dead:
         # Bare twigs fork off it, brittle and angular.
         for i in range(3, len(s.pts) - 1):
-            if rng.random() < 0.34:
+            if rng.random() < 0.26:
                 a = rng.uniform(0, TAU)
-                fork(s.pts[i], [math.cos(a) * 0.8, -0.6, math.sin(a) * 0.8], int(rng.uniform(3, 13)), s.depth[i], thick * (1 - 0.6 * i / len(s.pts)) * 0.62, phase, 0)
+                fork(s.pts[i], [math.cos(a) * 0.8, -0.6, math.sin(a) * 0.8], int(rng.uniform(4, 11)), s.depth[i], thick * (1 - 0.6 * i / len(s.pts)) * 0.70, phase, 0)
     return s
 
 
 def fork(p, d, count, depth, thick, phase, level):
-    """A dead side shoot: short straight pieces, a knee at every node, smaller ones off it."""
-    twig = Strand("dead", thick, 0.0004, phase)
+    """A dead side shoot: it bends a little at every node, forks at some, and ends in broken stubs."""
+    twig = Strand("dead", max(thick, 0.0008), 0.0005, phase)
     strands.append(twig)
     p, d = np.array(p, float), unit(d)
+    turn = rng.normal(0, 0.16, 3)
     for j in range(count):
         twig.add(p, depth)
-        if j % 2 and rng.random() < 0.75:
-            d = unit(d + rng.normal(0, 0.42, 3) - UP * 0.14)
-        if level < 2 and j > 1 and rng.random() < 0.30:
-            fork(p, d + rng.normal(0, 0.8, 3), max(count - j - 1, 3), depth, thick * 0.6, phase, level + 1)
-        p = p + d * STEP * 0.8
+        d = unit(d + turn + rng.normal(0, 0.13, 3) - UP * 0.05)
+        if level < 3 and 0 < j < count - 1 and rng.random() < (0.42 if level == 0 else 0.30):
+            side = unit(np.cross(d, rng.normal(0, 1, 3)))
+            fork(p, d + side * rng.uniform(0.7, 1.3), int(rng.uniform(2, max(count - j, 3))), depth, thick * 0.68, phase, level + 1)
+            d = unit(d - side * 0.28)
+            turn = rng.normal(0, 0.16, 3)
+        p = p + d * STEP * rng.uniform(0.45, 0.85)
 
 
 def garland(x, z, length, count, y=2.71, spread=0.09, lush=1.0):
@@ -726,6 +729,21 @@ def garland(x, z, length, count, y=2.71, spread=0.09, lush=1.0):
         dist, n = surface(at)
         at += n * (0.012 - dist)
         hang(at, face * 0.5 - along * shift * 6, n, length * part, rng.uniform(0.0017, 0.0024), phase + rng.normal(0, 0.12), lush, 0.8, rng.uniform(0.015, 0.05))
+
+
+def curtain(x0, x1, wall, count, shortest, longest, heavy=0.5):
+    """Runners that filled the corner under the ceiling and came down again in front of the wall, one
+    layer over the other. `heavy` is where along it the longest hang, 0 at x0 and 1 at x1."""
+    out = 1.0 if wall == NORTH else -1.0
+    for i in range(count):
+        t = (i + rng.uniform(0, 1)) / count
+        full = math.exp(-((t - heavy) / 0.42) ** 2)
+        p = np.array([x0 + (x1 - x0) * t, TOP - rng.uniform(0.02, 0.24), wall + out * rng.uniform(0.02, 0.05)])
+        dist, n = surface(p)
+        if dist < 0.012:
+            p += n * (0.012 - dist)
+        length = shortest + (longest - shortest) * full * rng.uniform(0.35, 1.0)
+        hang(p, [rng.normal(0, 0.5), 0.15, out * 0.6], n, length, rng.uniform(0.0015, 0.0024), rng.uniform(0, TAU), 1.05, 1.0, rng.uniform(0.012, 0.13))
 
 
 def catenary(a, b, slack, thick, bare=1.0):
@@ -798,9 +816,16 @@ def grow():
                 continue
             a = rng.uniform(0, TAU)
             creep(p, [math.cos(a), 0.2 * (c[1] > 1), math.sin(a)], rng.uniform(0.35, 0.95) * (0.5 + 0.5 * strength), rng.uniform(0.0018, 0.0032), 0, 0.0)
+    curtain(4.92, 5.80, NORTH, 25, 0.25, 1.72, 0.62)
+    curtain(5.00, 5.80, SOUTH, 21, 0.25, 1.62, 0.55)
+    curtain(6.20, 6.44, NORTH, 7, 0.30, 1.30, 0.3)
+    curtain(6.20, 6.52, SOUTH, 8, 0.30, 1.45, 0.4)
+    curtain(2.06, 2.56, SOUTH, 15, 0.35, 1.60, 0.45)
+    curtain(9.40, 9.80, SOUTH, 8, 0.20, 1.10, 0.7)
+    curtain(14.4, 15.5, NORTH, 10, 0.20, 1.20, 0.6)
     # Off the first beam. Each ends in a thread.
     a, b = 6.0 - PILLAR[0] / 2 - 0.01, 6.0 + PILLAR[0] / 2 + 0.01
-    for x, z, length, count in [(a, 5.44, 1.02, 9), (a, 7.06, 1.08, 8), (a, 5.12, 0.66, 5), (a, 7.42, 0.85, 5), (b, 7.32, 0.92, 5), (b, 5.18, 0.80, 4), (b, 6.05, 0.32, 2), (a, 7.66, 0.55, 4)]:
+    for x, z, length, count in [(a, 5.44, 1.08, 12), (a, 7.06, 1.14, 11), (a, 5.12, 0.66, 5), (a, 7.42, 0.85, 5), (b, 7.32, 0.92, 5), (b, 5.18, 0.80, 4), (b, 6.05, 0.32, 2), (a, 7.66, 0.55, 4)]:
         garland(x, z, length, count)
     # Through the hole from upstairs, into the light.
     x0, x1, z0, z1 = HOLES[0]
@@ -989,20 +1014,21 @@ def tubes():
         if len(s.pts) < 3:
             continue
         pts = weathered(np.array(s.pts), s)
-        for name, plain, wide in (("near", False, CHUNK), ("far", True, CHUNK), ("shade", True, 4.0)):
+        for name, plain, wide in (("near", False, CHUNK), ("far", True, CHUNK), ("shade", True, 8.0)):
             tube(parts, s, pts, plain, "%s_%d" % (name, np.clip(pts[:, 0].mean() // wide, 0, 15.9 // wide)))
     return parts
 
 
 def tube(parts, s, pts, plain, key):
-    if plain and s.thick < 0.0012 and s.kind == "dead":
+    # Threads are lost among the leaves from a few metres, and throw no shadow worth drawing.
+    if (plain and s.thick < 0.0013) or (key.startswith("shade") and s.thick < 0.0026):
         return
     count = len(pts)
     t = np.linspace(0, 1, count)
     rad = s.thick * (1 - t) + s.thin * t if s.kind != "climb" else s.thick * (1 - 0.45 * t)
-    woody = s.thick > 0.0025 and not plain
-    keep = thin_out(pts, 0.0080 if plain else (0.0020 if woody else (0.0022 if s.kind in ("dead", "loop") else 0.0032)))
-    sides = (4 if s.thick > 0.0042 else 3) if plain else (6 if s.thick > 0.0042 else (5 if woody else (4 if s.kind in ("loop", "dead") else 3)))
+    woody = s.thick > 0.0028 and not plain
+    keep = thin_out(pts, 0.0110 if plain else (0.0022 if woody else (0.0012 if s.kind in ("dead", "loop") else 0.0032)))
+    sides = 3 if plain else (6 if s.thick > 0.0042 else (5 if woody else (4 if s.kind in ("loop", "dead") else 3)))
     ref = unit(np.cross(pts[1] - pts[0], [0.3, 0.2, 0.9]))
     shade = rng.uniform(0.75, 1.2)
     old, new = np.array([0.050, 0.039, 0.028]) * shade, np.array([0.058, 0.066, 0.028]) * shade
@@ -1017,7 +1043,7 @@ def tube(parts, s, pts, plain, key):
             ang = TAU * k / sides
             v = ref * math.cos(ang) + other * math.sin(ang)
             # Never round: two flutes and a flat side that wind up the stem.
-            bump = 1 + 0.15 * math.sin(ang * 2 + s.phase + along * 14) + 0.09 * math.sin(ang * 3 - along * 23)
+            bump = 1 + 0.10 * math.sin(ang * 2 + s.phase + along * 14) + 0.07 * math.sin(ang * 3 - along * 23)
             pos.append(at + v * r * bump)
             nrm.append(v)
             uv.append((k / sides, along / 0.06))
@@ -1053,7 +1079,7 @@ def tube(parts, s, pts, plain, key):
             if dist > 0.05:
                 continue
             d = unit(pts[i + 1] - pts[i])
-            for _ in range(rng.poisson(3.4 if s.kind == "climb" else 1.6)):
+            for _ in range(rng.poisson(2.4 if s.kind == "climb" else 0.8)):
                 out = unit(np.cross(d, rng.normal(0, 1, 3)) - n * 1.5)
                 root = pts[i] + d * rng.uniform(0, STEP) + out * rad[i] * 0.8
                 tip = root + unit(out + d * rng.normal(0, 0.8) - n * 0.5) * rng.uniform(0.003, 0.010)

@@ -55,15 +55,61 @@ func _ready() -> void:
 	ivy._zone = &"corridor"
 	HeroIvy.build(ivy)
 	walls.visible = true
-	await look("strand", Vector3(7.55, 2.10, 6.25), Vector3(7.90, 2.35, 6.79))
-	await look("strand_near", Vector3(7.80, 2.20, 6.52), Vector3(7.90, 2.28, 6.79))
+	if OS.get_cmdline_user_args().has("--cost"):
+		await _cost()
+		get_tree().quit()
+		return
+	# Under the open sky, as the hole shows them.
+	env.background_color = Color(0.62, 0.68, 0.70)
+	await look("strand", Vector3(8.24, 1.72, 7.34), Vector3(8.20, 2.58, 6.79))
+	await look("strand_near", Vector3(8.22, 2.05, 7.08), Vector3(8.20, 2.40, 6.79))
 	await look("cluster", Vector3(7.75, 2.05, 6.15), Vector3(8.20, 2.65, 6.79))
+	env.background_color = Color(0.03, 0.03, 0.03)
 	await look("mat", Vector3(5.25, 2.10, 5.45), Vector3(5.40, 2.35, 4.75))
 	await look("mat_near", Vector3(5.30, 2.30, 5.15), Vector3(5.38, 2.40, 4.75))
 	await look("climb", Vector3(6.30, 0.95, 5.45), Vector3(6.28, 0.80, 4.75))
 	await look("stem", Vector3(5.62, 1.42, 5.04), Vector3(5.74, 1.38, 4.74))
-	await look("twig", Vector3(5.42, 2.30, 5.72), Vector3(5.83, 2.42, 5.66))
+	await look("twig", Vector3(5.52, 2.42, 5.86), Vector3(5.80, 2.50, 5.64))
 	get_tree().quit()
+
+
+## What each kind of piece costs from where the game looks: triangles, shadows included.
+func _cost() -> void:
+	torch.position = Vector3(0.166, -0.166, -0.38)
+	torch.rotation = Vector3.ZERO
+	for eye: Array in [["07", Vector3(0.7, 1.7, 6.3)], ["08", Vector3(4.0, 1.7, 6.3)], ["24", Vector3(4.9, 1.7, 6.3)]]:
+		cam.position = eye[1]
+		cam.rotation = Vector3(0, -PI * 0.5, 0)
+		var kinds := {}
+		for n in get_tree().get_nodes_in_group(HeroIvy.GROUP):
+			var g := n as GeometryInstance3D
+			var label := "stems " if n is MeshInstance3D else "leaves %d tris " % ((n as MultiMeshInstance3D).multimesh.mesh.surface_get_array_index_len(0) / 3 if n is MultiMeshInstance3D else 0)
+			label += "shadow" if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else ("%.1f to %.1f m" % [g.visibility_range_begin, g.visibility_range_end])
+			if not kinds.has(label):
+				kinds[label] = []
+			(kinds[label] as Array).append(g)
+			g.visible = false
+		var bare := await _count()
+		var line := "%s:" % eye[0]
+		for label: String in kinds:
+			for g: GeometryInstance3D in kinds[label]:
+				g.visible = true
+			var got := await _count()
+			line += "\n    %s: %d tris, %d draws" % [label, got.x - bare.x, got.y - bare.y]
+			for g: GeometryInstance3D in kinds[label]:
+				g.visible = false
+		print("saved ", line)
+		for label: String in kinds:
+			for g: GeometryInstance3D in kinds[label]:
+				g.visible = true
+		var all := await _count()
+		print("saved all: %d tris, %d draws" % [all.x - bare.x, all.y - bare.y])
+
+
+func _count() -> Vector2i:
+	for i in 5:
+		await get_tree().process_frame
+	return Vector2i(int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 
 
 func look(name_: String, from: Vector3, to: Vector3) -> void:
@@ -95,7 +141,7 @@ func shot(name_: String, from: Vector3, turn: Vector3) -> void:
 func _room() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.028, 0.030, 0.026)
+	env.background_color = Color(0.10, 0.11, 0.095)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.72, 0.68)
 	env.ambient_light_energy = 0.02

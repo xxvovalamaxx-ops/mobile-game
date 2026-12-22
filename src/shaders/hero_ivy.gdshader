@@ -21,6 +21,7 @@ varying vec3 wt;
 varying vec2 leaf_uv;
 varying float stalk;
 varying flat vec4 leaf;         // kind, youth, light that reaches it, tone
+varying flat float wet;         // some hang in the drip, some in the dry
 varying flat vec3 air_plus;
 varying flat vec3 air_minus;
 varying flat vec3 air_tone;
@@ -33,6 +34,8 @@ void vertex() {
 	leaf = vec4(kind, INSTANCE_CUSTOM.x - kind, COLOR.w, INSTANCE_CUSTOM.w);
 	float phase = INSTANCE_CUSTOM.z;
 	float own = phase * 5.0 + MODEL_MATRIX[3].x * 31.0 + MODEL_MATRIX[3].y * 47.0;
+	wet = fract(own * 0.377);
+	wet = (1.0 - leaf.y) * wet * wet;
 	vec3 p;
 	vec3 n;
 	if (UV.y == 0.0) {
@@ -42,6 +45,10 @@ void vertex() {
 		p = a.xyz;
 		n = b.xyz;
 		leaf_uv = vec2(a.w, b.w);
+		// No two alike: each is twisted, cupped and curled a little in its own way.
+		vec3 bend = (fract(vec3(own, own * 1.71, own * 2.93) * 0.618) - 0.5) * vec3(0.62, 0.70, 0.50);
+		p.z += bend.x * p.x * p.y + bend.y * p.x * p.x + bend.z * p.y * p.y;
+		n = normalize(n - vec3(bend.x * p.y + 2.0 * bend.y * p.x, bend.x * p.x + 2.0 * bend.z * p.y, 0.0));
 		stalk = 0.0;
 		// The blade nods on its stalk.
 		p.z += sin(TIME * 2.6 + own) * p.y * sway * 0.9;
@@ -75,6 +82,7 @@ void fragment() {
 	vec3 n = normalize(wn);
 	float face = FRONT_FACING ? 1.0 : -1.0;
 	vec3 dry = n;
+	float drop = 0.0;
 	vec3 col;
 	float through = 0.0;
 	float rough = 0.8;
@@ -88,15 +96,16 @@ void fragment() {
 		// The underside has no water on it and duller veins: read it blurred.
 		vec4 map = texture(map_tex, at, face > 0.0 ? -0.3 : 1.6);
 		vec2 lean = map.xy * 2.0 - 1.0;
-		float drop = face > 0.0 ? smoothstep(0.16, 0.09, map.w) : 0.0;
+		drop = face > 0.0 ? smoothstep(0.16, 0.09, map.w) : 0.0;
 		vec3 across = normalize(wt - n * dot(wt, n));
 		vec3 along = cross(n, across);
 		dry = normalize(n + (across * lean.x + along * lean.y) * mix(0.9, 0.12, drop));
 		n = normalize(n + across * lean.x + along * lean.y);
-		rough = map.w;
+		// A film of water fills the fine grain.
+		rough = mix(map.w, map.w * 0.62, wet);
 		through = map.z;
 		// Old leaves are blue-black, young ones yellow-green.
-		vec3 tint = leaf.x > 5.5 ? vec3(leaf.w) : mix(vec3(0.74, 0.86, 0.90), vec3(2.0, 1.75, 0.95), leaf.y) * leaf.w;
+		vec3 tint = leaf.x > 5.5 ? vec3(leaf.w) : mix(vec3(0.54, 0.66, 0.66), vec3(2.0, 1.75, 0.95), leaf.y) * leaf.w;
 		col = tex.rgb * tint;
 		if (face < 0.0) {
 			// The underside is paler and has no wax.
@@ -107,6 +116,8 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALPHA_ANTIALIASING_EDGE = 0.35;
 	ALPHA_TEXTURE_COORDINATE = leaf_uv * 512.0;
+	// Far off a leaf is smaller than its own ripples: they blur the gleam.
+	rough = mix(rough, 0.85, smoothstep(1.2, 5.0, -VERTEX.z));
 	n *= face;
 	dry *= face;
 	ALBEDO = col;
@@ -128,12 +139,16 @@ void fragment() {
 	float bright = ivy_air_from(mirrored, air_plus, air_minus);
 	bright *= 0.4 + 1.3 * bright / max(all, 1e-4);
 	float shine = 1.0 - rough;
-	EMISSION = air_tone * seen * on * (col * glow * ivy_air_from(-dry, air_plus, air_minus) + fresnel * shine * shine * 1.15 * bright);
+	// A blade scatters what falls on it from anywhere, so light from straight
+	// overhead still fills a leaf that hangs upright.
+	vec3 top = max(air_plus, air_minus);
+	float behind = mix(ivy_air_from(-dry, air_plus, air_minus), max(top.x, max(top.y, top.z)), 0.45);
+	EMISSION = air_tone * seen * on * (col * glow * behind + fresnel * shine * shine * (mix(0.8, 0.4, leaf.y) + 2.6 * wet + 3.0 * drop) * bright);
 }
 
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	vec3 lit = LIGHT_COLOR * ATTENUATION * mix(0.35, 1.0, seen);
+	vec3 lit = LIGHT_COLOR * ATTENUATION * mix(0.12, 1.0, seen);
 	float on_skin = dot(skin, LIGHT);
 	DIFFUSE_LIGHT += lit * (max(on_skin, 0.0) + max(-on_skin, 0.0) * glow) / PI;
 	if (nl > 0.0) {

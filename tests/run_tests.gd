@@ -61,7 +61,7 @@ func _check_ivy() -> void:
 	for n in get_tree().get_nodes_in_group(HeroIvy.GROUP):
 		draws += 1
 		var mmi := n as MultiMeshInstance3D
-		if mmi == null or mmi.visibility_range_end != HeroIvy.NEAR:
+		if mmi == null or mmi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or mmi.visibility_range_begin != HeroIvy.NEAR:
 			continue
 		blade = mmi.material_override
 		leaves += mmi.multimesh.instance_count
@@ -72,7 +72,7 @@ func _check_ivy() -> void:
 			for side: Array in [[4.7, 3.5], [4.7, 6.6], [4.7, 8.5], [4.7, 12.5], [7.9, 3.5], [7.9, 11.0]]:
 				if absf(p.z - float(side[0])) < 0.3 and p.x > float(side[1]) + 0.1 and p.x < float(side[1]) + 1.0:
 					in_the_way += 1
-	check(leaves > 4000 and draws <= 56, "the ivy is there, a few draws in all", "%d leaves, %d pieces" % [leaves, draws])
+	check(leaves > 4000 and draws <= 110, "the ivy is there, a few draws in all", "%d leaves, %d pieces" % [leaves, draws])
 	check(in_the_way == 0, "no ivy hangs across a doorway at head height", "%d leaves" % in_the_way)
 	Mats.set_wind(1.0)
 	var blown: float = blade.get_shader_parameter(&"sway") if blade != null else 0.0

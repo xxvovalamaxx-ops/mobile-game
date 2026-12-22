@@ -28,7 +28,7 @@ void fragment() {
 	float grain = dot(texture(bark_tex, at).rgb, vec3(0.3, 0.59, 0.11));
 	ALBEDO = bark * (0.30 + 4.4 * grain);
 	NORMAL_MAP = texture(bark_normal, at).rgb;
-	NORMAL_MAP_DEPTH = 1.6;
+	NORMAL_MAP_DEPTH = 0.9;
 	ROUGHNESS = 0.78;
 	SPECULAR = 0.3;
 	// Under the leaves it is darker than the air around them.

@@ -14,11 +14,16 @@ const SHADER := preload("res://src/shaders/hero_ivy.gdshader")
 const STEM := preload("res://src/shaders/hero_ivy_stem.gdshader")
 const GROUP := &"hero_ivy"
 
-const CLOSE := 1.7           ## Curled leaves up to here (camera to the middle of the chunk),
-const NEAR := 3.7            ## folded ones up to here, two triangles beyond.
-const STEMS := 2.8           ## Knotted stems are drawn up to here.
-const SHADOWS := 7.5         ## Leaves cast the torch's shadows up to here.
-const FAR_SHARE := 0.8       ## Of the leaves drawn far off: the last ones are buried under the others.
+## Distances run from the camera to the middle of a chunk (its half of the corridor, close by).
+const CLOSE := 1.15          ## Curled leaves up to here,
+const NEAR := 3.0            ## folded ones up to here, two triangles beyond.
+const STEMS := 2.0           ## Knotted stems are drawn up to here.
+## Leaves are sorted by how much you see of them, so the buried ones get the cheap mesh.
+const CLOSE_SHARE := 0.25    ## Up close: curled up to here in the order,
+const NEAR_SHARE := 0.65     ## folded up to here, two triangles for the rest.
+const FAR_SHARE := 0.8       ## Far off the last ones are left out,
+const SHADOW_SHARE := 0.5    ## and half of them throw the shadow of all. (Shadows ignore visibility ranges.)
+const FEW := 150             ## Fewer leaves than this on one side are not worth more than one draw.
 const SWAY := 0.03
 const FLOATS := 20           ## Per leaf: transform 12, colour 4, custom 4.
 
@@ -56,7 +61,7 @@ static func build(b: Building) -> void:
 	var close := _close_mesh(table)
 	var near := _near_mesh(table)
 	var far := _far_mesh(table)
-	var off := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shade := PackedFloat32Array()
 	for c in plant.chunks.size() / 4:
 		var at := Vector3(plant.middles[c * 3], plant.middles[c * 3 + 1], plant.middles[c * 3 + 2])
 		var most := PackedFloat32Array()
@@ -66,26 +71,34 @@ static func build(b: Building) -> void:
 			if count == 0:
 				continue
 			var floats := plant.unpack(first, count)
-			most.append_array(floats.slice(0, ceili(count * FAR_SHARE) * FLOATS))
+			most.append_array(_part(floats, 0.0, FAR_SHARE))
+			var some := _part(floats, 0.0, SHADOW_SHARE)
+			for i in some.size() / FLOATS:
+				some[i * FLOATS + 3] += (c % 2) * 2.0      # two chunks share one shadow
+			shade.append_array(some)
 			var room := AABB(Vector3(-1.2, -1.7, -1.75 + side * 1.65), Vector3(2.4, 3.6, 1.85))
-			_show(b, _swarm(close, floats, count), blade, at, room, 0.0, CLOSE, off)
-			_show(b, _swarm(near, floats, count), blade, at, room, CLOSE, NEAR, off)
-		if most.is_empty():
-			continue
-		var away := _swarm(far, most, most.size() / FLOATS)
-		var whole := AABB(Vector3(-1.2, -1.7, -1.75), Vector3(2.4, 3.6, 3.5))
-		_show(b, away, blade, at, whole, NEAR, 0.0, off)
-		_show(b, away, blade, at, whole, 0.0, SHADOWS, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+			if count < FEW:
+				_show(b, near, floats, blade, at, room, 0.0, NEAR)
+				continue
+			_show(b, close, _part(floats, 0.0, CLOSE_SHARE), blade, at, room, 0.0, CLOSE)
+			_show(b, near, _part(floats, CLOSE_SHARE, NEAR_SHARE), blade, at, room, 0.0, CLOSE)
+			_show(b, near, _part(floats, 0.0, NEAR_SHARE), blade, at, room, CLOSE, NEAR)
+			_show(b, far, _part(floats, NEAR_SHARE, 1.0), blade, at, room, 0.0, NEAR)
+		_show(b, far, most, blade, at, AABB(Vector3(-1.2, -1.7, -1.75), Vector3(2.4, 3.6, 3.5)), NEAR, 0.0)
+		if c % 2 == 1:
+			var dark := _show(b, far, shade, blade, at - Vector3(2, 0, 0), AABB(Vector3(-1.2, -1.7, -1.75), Vector3(4.4, 3.6, 3.5)), 0.0, 0.0)
+			if dark != null:
+				dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			shade.clear()
 	# Stems: knots and hair roots within reach, plain ones beyond, and a third set for shadows.
 	for mi in Hero.place(b, "corridor", "ivy", {"stem": stem}):
 		var bits := String(mi.name).split("_")      # stems_near_3
 		mi.layers = Building.PLANT_LAYER
 		mi.add_to_group(GROUP)
-		mi.cast_shadow = off
 		if bits[1] == "shade":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			mi.visibility_range_end = SHADOWS
 			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# The same box for both, so one goes exactly where the other comes.
 		mi.custom_aabb = AABB(Vector3(int(bits[2]) * 2.0 - 0.2, 0.0, 4.6), Vector3(2.4, 3.4, 3.4))
 		if bits[1] == "near":
@@ -119,18 +132,27 @@ static func _blade(corners: PackedVector4Array) -> ShaderMaterial:
 	return m
 
 
-static func _show(b: Building, mm: MultiMesh, mat: Material, at: Vector3, room: AABB, from: float, to: float, shadow: GeometryInstance3D.ShadowCastingSetting) -> void:
+## The records from one share of the way down the list to another.
+static func _part(floats: PackedFloat32Array, from: float, to: float) -> PackedFloat32Array:
+	var count := floats.size() / FLOATS
+	return floats.slice(roundi(count * from) * FLOATS, roundi(count * to) * FLOATS)
+
+
+static func _show(b: Building, mesh: ArrayMesh, floats: PackedFloat32Array, mat: Material, at: Vector3, room: AABB, from: float, to: float) -> MultiMeshInstance3D:
+	if floats.is_empty():
+		return null
 	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
+	mmi.multimesh = _swarm(mesh, floats, floats.size() / FLOATS)
 	mmi.material_override = mat
 	mmi.position = at
 	mmi.layers = Building.PLANT_LAYER
-	mmi.cast_shadow = shadow
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.visibility_range_begin = from
 	mmi.visibility_range_end = to
 	mmi.custom_aabb = room
 	mmi.add_to_group(GROUP)
 	b._put(mmi)
+	return mmi
 
 
 static func _swarm(mesh: ArrayMesh, floats: PackedFloat32Array, count: int) -> MultiMesh:
