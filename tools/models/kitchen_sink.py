@@ -358,7 +358,7 @@ def enamel(g):
     # Rust starts where the lip cracked and runs from there, narrower as it goes.
     src = g.wide(g.fnoise(13, 0.0, 3, 0.6, 31))
     src2 = g.wide(g.fnoise(41, 0.0, 3, 0.6, 37))
-    length = src * src * src * 0.13 + src2 * src2 * src * 0.13 + tapside * (0.045 + src2 * 0.10) - 0.036
+    length = src * src * src * 0.18 + src2 * src2 * src * 0.20 + tapside * (0.055 + src2 * 0.11) - 0.030
     run = g.step(length - below + (n2 - 0.5) * 0.02, -0.006, 0.02) * g.step(below, -0.012, 0.006) * (0.45 + 0.55 * g.step(n2, 0.2, 0.7))
     core = g.step(length * 0.62 - below + (n2 - 0.5) * 0.03, -0.004, 0.012) * g.step(below, -0.010, 0.006)
     # Where the enamel has gone: round the plate of the tap, at the lip, and one good piece out of the back wall.
@@ -366,10 +366,10 @@ def enamel(g):
     piece = 1.0 - g.math('SQRT', bx * bx + by * by) + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.7 - g.step(g.z, 0.24, 0.26) * 9.0
     ring = 1.0 - g.step(g.abs(below - 0.004), 0.0, 0.03)
     field = n1 * 0.40 + n2 * 0.30 + src * 0.09 * ring * bowl + tapside * 0.17 * g.step(n1, 0.2, 0.6) + ring * 0.03 + g.edge(0.012) * 0.1
-    gone = g.max(g.step(field, 0.735, 0.745), g.step(piece, 0.0, 0.035))
-    rim = g.max(g.step(field, 0.69, 0.735), g.step(piece, -0.16, 0.0)) * (1.0 - gone)
+    gone = g.max(g.step(field, 0.715, 0.725), g.step(piece, 0.0, 0.035))
+    rim = g.max(g.step(field, 0.665, 0.715), g.step(piece, -0.16, 0.0)) * (1.0 - gone)
     # The colour of the enamel itself, and the brown the water put into it.
-    col = g.mix(n1, (0.330, 0.312, 0.262), (0.165, 0.148, 0.112))
+    col = g.mix(n1, (0.300, 0.282, 0.235), (0.135, 0.118, 0.086))
     craze = (1.0 - g.step(g.cells(26, 'DISTANCE_TO_EDGE', 5, 0.012), 0.0, 0.02)) * g.step(n1, 0.3, 0.7)
     col = g.mix(craze * 0.4 * n1, col, (0.10, 0.07, 0.04))
     level = y + (n1 - 0.5) * 0.012 + (n2 - 0.5) * 0.006
@@ -377,8 +377,11 @@ def enamel(g):
     tide = g.step(level, WATER - 0.006, WATER + 0.004) * (1.0 - g.step(level, WATER + 0.006, WATER + 0.022))
     grime = g.lerp(bowl, n2 * 0.6 + n1 * 0.4, g.wide(g.fnoise(26, 5, 6, 0.65, 44)))
     soot = g.wide(g.noise(7, 7, 0.68, offset=58))
-    col = g.mix(g.step(soot * 0.75 + n2 * 0.25, 0.36, 0.66) * 0.72, col, (0.086, 0.066, 0.042))
+    col = g.mix(g.step(soot * 0.75 + n2 * 0.25, 0.32, 0.60) * 0.82, col, (0.074, 0.054, 0.033))
     col = g.mix((0.35 + g.step(below, -0.01, 0.09) * 0.6) * grime, col, (0.080, 0.049, 0.025))
+    # What the rust let go of dried on the flat in rings and splashes.
+    splash = g.step(n1 * 0.42 + n2 * 0.33 + g.wide(g.noise(19, 5, 0.6, offset=91)) * 0.35, 0.50, 0.70)
+    col = g.mix(splash * 0.55, col, g.mix(n2, (0.046, 0.026, 0.014), (0.105, 0.052, 0.023)))
     # Along the steel frame it was never wiped: black there, and orange where the frame weeps.
     bank = (1.0 - g.step(v + (n2 - 0.5) * 0.016, 0.014, 0.034)) * (0.55 + n1 * 0.45)
     col = g.mix(bank * 0.8, col, g.mix(g.step(n1 * 0.6 + n2 * 0.4, 0.45, 0.62), (0.036, 0.025, 0.016), (0.100, 0.046, 0.019)))
@@ -388,7 +391,7 @@ def enamel(g):
     pit = (1.0 - g.step(pock, 0.05, 0.13)) * g.step(n1 * 0.5 + src * 0.3 + tapside * 0.3, 0.42, 0.7)
     halo = (1.0 - g.step(pock, 0.10, 0.42)) * g.step(n1 * 0.5 + src * 0.3 + tapside * 0.3, 0.42, 0.7)
     col = g.mix(halo * 0.45, col, (0.115, 0.058, 0.026))
-    col = g.mix(run * (0.45 + n2 * 0.45), col, (0.098, 0.046, 0.019))
+    col = g.mix(run * (0.60 + n2 * 0.40), col, g.mix(n2, (0.066, 0.031, 0.014), (0.138, 0.058, 0.020)))
     col = g.mix(core * 0.88, col, (0.043, 0.021, 0.012))
     col = g.mix(pit * 0.9, col, (0.028, 0.015, 0.010))
     col = g.mix(soak * 0.85, col, g.mix(n2, (0.034, 0.021, 0.011), (0.066, 0.041, 0.021)))
@@ -418,7 +421,7 @@ def leaf_skin(g):
 
 def chip(g):
     n = g.wide(g.noise(70, 5, 0.65, offset=2))
-    return dict(color=g.mix(n, (0.165, 0.145, 0.110), (0.055, 0.038, 0.022)), rough=0.5, height=n * 0.0002)
+    return dict(color=g.mix(n, (0.105, 0.090, 0.066), (0.040, 0.027, 0.016)), rough=0.5, height=n * 0.0002)
 
 
 def stone(g):
@@ -435,8 +438,11 @@ def stone(g):
     col = g.mix(pebble * side * 0.7, col, g.mix(n1, (0.10, 0.10, 0.10), (0.30, 0.27, 0.22)))
     stain = g.step(g.wide(g.noise(3.1, 6, 0.6, offset=21)), 0.4, 0.75)
     col = g.mix(stain * 0.6, col, (0.045, 0.034, 0.022))
+    beside = 1.0 - g.step(g.abs(g.x - SX), 0.40, 0.95)
+    rusty = g.step(n1 * 0.45 + n2 * 0.30 + beside * 0.28, 0.50, 0.72)
+    col = g.mix(rusty * 0.80, col, g.mix(n2, (0.040, 0.021, 0.011), (0.118, 0.054, 0.022)))
     col = g.mix(g.math('MINIMUM', g.crease(0.03) * 0.9, 0.85), col, (0.03, 0.025, 0.018))
-    return dict(color=col, rough=0.92 - stain * 0.3, height=lum * 0.0016 + pebble * 0.0012 + n2 * 0.0008)
+    return dict(color=col, rough=0.92 - stain * 0.3 - rusty * 0.25, height=lum * 0.0016 + pebble * 0.0012 + n2 * 0.0008)
 
 
 def laminate(g):
@@ -457,6 +463,8 @@ def laminate(g):
     col = g.mix(tarry * 0.75, col, (0.038, 0.024, 0.014))
     leak = (1.0 - g.step(g.abs(g.x - SX), 0.41, 0.62)) * g.step(n1 * 0.5 + n2 * 0.5, 0.35, 0.65)
     col = g.mix(leak * 0.7, col, (0.085, 0.043, 0.021))
+    old = g.step(g.wide(g.noise(2.3, 6, 0.62, offset=47)) * 0.7 + n2 * 0.3, 0.50, 0.62)
+    col = g.mix(old * 0.72, col, g.mix(n2, (0.036, 0.021, 0.012), (0.098, 0.050, 0.022)))
     # Water got in at the edge and rose through it; the lifted rim dried out pale.
     col = g.mix(near * (0.45 + n2 * 0.5) * (1.0 - lift * 0.6), col, (0.085, 0.052, 0.027))
     col = g.mix(crack * 0.75, col, (0.03, 0.022, 0.014))

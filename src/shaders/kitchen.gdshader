@@ -15,7 +15,7 @@ uniform float detail_mean = 0.2;        // how bright the scan is on average, so
 uniform float detail_colour = 0.35;
 uniform float detail_bump = 0.6;
 uniform bool detail_turn = false;       // the scan's grain lies down, ours stands up
-uniform vec3 tint = vec3(1.0);
+uniform vec3 tint : source_color = vec3(1.0);
 uniform float rough_scale = 1.0;
 
 varying vec3 wpos;

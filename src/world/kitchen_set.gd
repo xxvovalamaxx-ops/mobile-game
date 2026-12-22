@@ -67,7 +67,8 @@ static func material(set_name: String) -> ShaderMaterial:
 		var g: Array = GRAIN[set_name]
 		m.set_shader_parameter(&"detail_albedo", Mats.tex(g[0], "diff"))
 		m.set_shader_parameter(&"detail_normal", Mats.tex(g[0], "nor_gl"))
-		m.set_shader_parameter(&"tint", Vector3.ONE * float(GAIN[set_name]))
+		var g0 := float(GAIN[set_name])
+		m.set_shader_parameter(&"tint", Color(g0, g0, g0).linear_to_srgb())     # a colour, because the light bake reads it
 		m.set_shader_parameter(&"detail_size", g[1])
 		m.set_shader_parameter(&"detail_turn", g.size() > 5)
 		m.set_shader_parameter(&"detail_mean", g[2])

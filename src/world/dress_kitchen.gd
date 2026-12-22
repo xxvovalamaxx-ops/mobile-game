@@ -432,23 +432,28 @@ static func _batch_lump(b: Building, pos: Vector3, size: Vector3, mat: StringNam
 ## that dropped it, a leaning door and the boards it was pulled out with.
 static func _fallen(b: Building) -> void:
 	var rng := b._rng
-	for i in 74:
+	for i in 150:
 		# Thick along the units, thinning out into the room.
 		var out := 0.62 + absf(rng.randfn(0.0, 0.5))
 		var p := UNITS * Vector3(rng.randf_range(-0.1, 4.0), 0.0, minf(out, 2.4))
 		var flat := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.16, 0.16)) * Basis(Vector3.BACK, rng.randf_range(-0.16, 0.16))
 		if rng.randf() < 0.35:
 			flat = flat * Basis(Vector3.RIGHT, PI)       # face down
+		if i >= 80:        # crumbs of them
+			flat = flat.scaled_local(Vector3.ONE * rng.randf_range(0.22, 0.6))
 		_lay(KitchenSet.parts("tiles")["piece_%d" % (rng.randi() % 12)][0], Transform3D(flat, p + Vector3(0, 0.006 + rng.randf() * 0.006, 0)), &"ks_tiles")
 	for i in 7:
 		_lay(KitchenSet.parts("tiles")["piece_%d" % (rng.randi() % 12)][0], UNITS * Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.1)),
 			Vector3([0.2, 0.45, 0.75, 0.95, 2.3, 2.55, 2.8][i], TOP + 0.006, rng.randf_range(0.08, 0.3))), &"ks_tiles")
-	for i in 46:
+	for i in 110:
 		var id := "slab_%d" % (rng.randi() % 10)
-		var p := Vector3(rng.randf_range(9.6, 13.0), 0.006 + i * 0.0002, rng.randf_range(8.7, 13.7))
+		var p := Vector3(rng.randf_range(9.6, 13.0), 0.006 + i * 0.0001, rng.randf_range(8.7, 13.7))
 		if rng.randf() < 0.55:
 			p = UNITS * Vector3(rng.randf_range(0.3, 5.4), p.y, rng.randf_range(0.7, 1.7))
-		_lay(KitchenSet.parts("ceiling")[id][0], Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.09, 0.09)), p), &"ks_ceiling")
+		var lie := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.09, 0.09))
+		if i >= 46:
+			lie = lie.scaled_local(Vector3(0.45, 0.8, 0.45) * rng.randf_range(0.4, 1.0))
+		_lay(KitchenSet.parts("ceiling")[id][0], Transform3D(lie, p), &"ks_ceiling")
 	for s: Array in [[Vector3(12.05, 0.02, 9.0), 1.25, 1.2, 0.045], [Vector3(12.25, 0.045, 9.15), 0.5, 0.8, 0.035], [Vector3(11.7, 0.018, 9.35), 2.2, 0.55, 0.05], [Vector3(12.3, 0.02, 12.4), 0.3, 0.7, 0.06], [Vector3(11.6, 0.018, 12.9), 1.9, 0.9, 0.05]]:
 		b._trim_at(Transform3D(Basis(Vector3.UP, s[1]) * Basis(Vector3.BACK, rng.randf_range(-0.03, 0.03)), s[0]), Vector3(s[2], 0.018, s[3]), &"kit_inside")
 	# A door from somewhere else, leaned here out of the way, and a plank beside it.
@@ -492,7 +497,6 @@ static func _growth(b: Building) -> void:
 	_leaves(b, Rect2(12.05, 8.3, 0.7, 2.6), 60, 0.05, Vector3(1, 0, 0))
 	_leaves(b, Rect2(9.6, 9.4, 3.2, 3.8), 34)
 	_leaves(b, Rect2(13.9, 12.6, 1.8, 1.1), 20)
-	b._scatter("fern_02", Building.FERNS, Rect2(12.4, 11.95, 0.5, 0.3), 0.0, 2, 0.4, 0.6)
 	b._scatter("shrub_sorrel_01", Building.SORRELS, Rect2(10.8, 13.2, 2.2, 0.5), 0.0, 5, 1.0, 1.6)
 
 
