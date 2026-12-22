@@ -6,7 +6,10 @@ extends CharacterBody3D
 ## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
+const TORCH := 15.0            # the torch at full strength, a few metres off
+const SPILL := 1.65            # what leaves its glass sideways
 const AIM_DOWN := -0.13
+const HAND_REST := Vector3(0.144, -0.157, -0.365)     # the lens, seen from the eye; LENS in build_hand_torch.py
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
 const REACH := 2.4
@@ -98,11 +101,12 @@ func _ready() -> void:
 	# Its origin is the middle of the lens, which is where the model's is too
 	# (tools/models/build_hand_torch.py poses the hand for exactly this spot).
 	_rig = Node3D.new()
-	_rig.position = Vector3(0.166, -0.166, -0.365)
+	_rig.position = HAND_REST
 	cam.add_child(_rig)
 	_held = HeldTorch.new()
 	_held.build(_beam_mesh(0.023, 0.15, 0.62))
 	_rig.add_child(_held)
+	cam.add_child(_held.left)
 
 	# A hot centre with a wide, soft falloff, so the edges of the frame are dim
 	# rather than black.
@@ -113,7 +117,7 @@ func _ready() -> void:
 	_light.spot_angle = 40.0
 	_light.spot_angle_attenuation = 0.9
 	_light.spot_attenuation = 0.85
-	_light.light_energy = 15.0
+	_light.light_energy = TORCH
 	_light.light_color = Color(1.0, 0.97, 0.9)
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.06
@@ -123,14 +127,16 @@ func _ready() -> void:
 	_spill = SpotLight3D.new()
 	_spill.position.z = -0.012
 	_spill.spot_range = 9.0
-	_spill.rotation.x = AIM_DOWN
+	_spill.rotation = Vector3(AIM_DOWN, 0.13, 0.0)     # the hand is on the right: turned in, both walls get their share
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
-	_spill.light_energy = 2.6
+	_spill.light_energy = SPILL
 	_spill.light_color = Color(1.0, 0.97, 0.9)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
+	for lamp: Light3D in [_light, _spill]:      # what is held has a lamp of its own
+		lamp.light_cull_mask &= ~HeldTorch.LAYER
 	# Light the walls throw back: a soft lamp that sits wherever the beam lands,
 	# so the torch fills a room the way a real one does.
 	_bounce = OmniLight3D.new()
@@ -212,6 +218,7 @@ func _set_flashlight(on: bool, silent: bool) -> void:
 	_bounce.visible = on
 	_held.lit = on
 	if not silent:
+		_held.click()
 		Sfx.play(&"flashlight_click", -6.0, 1.0 if on else 0.9)
 		NoiseBus.emit_noise(head_position(), 6.0, &"click", self, true)
 
@@ -244,16 +251,33 @@ func _update_bounce(delta: float) -> void:
 	if not flashlight_on:
 		return
 	var from := _light.global_position
-	var dir := -_light.global_basis.z
-	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 12.0, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var at := from + dir * 6.0
+	var aim := _light.global_basis
+	var space := get_world_3d().direct_space_state
+	var at := from - aim.z * 6.0
 	var energy := 0.5
-	if not hit.is_empty():
-		var far := from.distance_to(hit.position)
-		at = (hit.position as Vector3) + (hit.normal as Vector3) * minf(0.7, far * 0.4)
-		energy = 3.2 / (1.0 + far * far * 0.07)
+	# The eye stops down for a wall in its face: the spot stays readable, never burnt white. It looks at the
+	# middle of the beam and four places round it, so a door frame beside a dark doorway counts too.
+	var least := 1.0
+	var mean := 0.0
+	for side: Vector2 in [Vector2.ZERO, Vector2(0.24, 0.0), Vector2(-0.24, 0.0), Vector2(0.0, 0.2), Vector2(0.0, -0.2)]:
+		var way := (aim.x * side.x + aim.y * side.y - aim.z).normalized()
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * 12.0, 1))
+		var most := 1.0
+		if not hit.is_empty():
+			var far := from.distance_to(hit.position)
+			# How much light should land there, against how much would.
+			most = clampf(lerpf(2.4, 9.0, smoothstep(0.6, 5.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, 1.0)
+			if side == Vector2.ZERO:
+				var off := minf(0.7, far * 0.4)
+				at = (hit.position as Vector3) + (hit.normal as Vector3) * off
+				# The closer this lamp has to sit to the wall, the fainter, or it burns a white patch of its own.
+				energy = 3.2 / (1.0 + far * far * 0.07) * pow(off / 0.7, 1.4)
+		least = minf(least, most)
+		mean += most * 0.2
+	var glare := lerpf(least, mean, 0.35)
 	var k := 1.0 - exp(-delta * 14.0)
+	_light.light_energy = lerpf(_light.light_energy, TORCH * glare, 1.0 - exp(-delta * 7.0))
+	_spill.light_energy = lerpf(_spill.light_energy, SPILL * lerpf(0.35, 1.0, glare), 1.0 - exp(-delta * 7.0))
 	_bounce.global_position = _bounce.global_position.lerp(at, k) if _bounce.global_position.distance_to(at) < 6.0 else at
 	_bounce.light_energy = lerpf(_bounce.light_energy, energy, k)
 
@@ -414,13 +438,23 @@ func _process(delta: float) -> void:
 	_move_camera(delta)
 	# Flashlight lag.
 	_rig_basis = _rig_basis.orthonormalized().slerp(cam.global_basis.orthonormalized(), clampf(delta * 13.0, 0.0, 1.0))
-	_rig.global_basis = _rig_basis
+	_carry(delta)
 
 	_focus_timer -= delta
 	if _focus_timer <= 0.0:
 		_focus_timer = 0.08
 		_update_focus()
 	_sense_stillness(delta)
+
+
+## The hands: the rig moves as one, so the beam always leaves the lens.
+func _carry(delta: float) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var crouched := clampf(inverse_lerp(EYE_STAND, EYE_CROUCH, _eye), 0.0, 1.0)
+	_held.move(delta, speed, clampf(_step_dist / _stride, 0.0, 1.0), _sway._side, crouched, grabbed != null, Game.tension,
+			1.0 if Game.camera_motion else 0.25)
+	_rig.position = HAND_REST + _held.shift
+	_rig.global_basis = _rig_basis * Basis.from_euler(_held.turn)
 
 
 ## Steps, turns, stops and breath, on the camera only: the neck above carries
@@ -628,6 +662,7 @@ func _collect(p: Pickup) -> void:
 		Game.say("No room" if has_pack else "No pack - hands full")
 		return
 	inventory.append(p.item_id)
+	_held.reach(cam.to_local(p.global_position))
 	Sfx.play(&"pickup", -6.0, Sfx.rpitch())
 	NoiseBus.emit_noise(p.global_position, 3.0, &"pickup", self, true)
 	Game.say(Items.display_name(p.item_id))
@@ -642,6 +677,7 @@ func _collect_loose(l: Loose) -> void:
 		Game.say("No room" if has_pack else "No pack - hands full")
 		return
 	inventory.append(l.item_id)
+	_held.reach(cam.to_local(l.global_position))
 	Sfx.play(&"pickup", -6.0, Sfx.rpitch())
 	NoiseBus.emit_noise(l.global_position, 3.0, &"pickup", self, true)
 	Game.say(Items.display_name(l.item_id))
@@ -670,6 +706,7 @@ func throw_item() -> void:
 		return
 	var id: StringName = inventory[idx]
 	inventory.remove_at(idx)
+	_held.fling()
 	var t := Thrown.create(id)
 	get_parent().add_child(t)
 	t.global_position = cam.global_position + cam.global_basis * Vector3(0.12, -0.12, -0.45)
