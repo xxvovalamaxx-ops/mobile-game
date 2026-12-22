@@ -39,13 +39,14 @@ def main():
             list(pool.map(lambda layer: run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", os.path.join(HERE, "bake.py"),
                 "--", d, "--layer", layer, "--samples", str(args.samples)]), ("day", "door")))
         run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", os.path.join(HERE, "pack.py"), "--", d])
+        run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", os.path.join(HERE, "age.py"), "--", d])
         run([godot, "--headless", "--script", "res://tools/bake/build_res.gd", "--", f"--in={d}"])
 
 
 def run(cmd):
     p = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf8", errors="replace")
     for line in p.stdout.splitlines():
-        if any(k in line for k in ("lightmap", "still things", "tracing", " day:", " door:", "packed", ".res:", "ERROR", "Error", "Traceback")):
+        if any(k in line for k in ("lightmap", "still things", "tracing", " day:", " door:", "packed", "aged", ".res:", "ERROR", "Error", "Traceback")):
             print(line, flush=True)
     if p.returncode:
         sys.exit(p.stdout[-3000:] + f"\nfailed: {cmd[0]}")

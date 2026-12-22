@@ -455,9 +455,21 @@ func _blocking_door(dir: Vector3) -> Draggable:
 		if absf(to.y - 1.0) > 1.6:
 			continue
 		to.y = 0.0
-		if to.length() < 1.3 and to.normalized().dot(dir) > 0.35:
+		if to.length() < 1.3 and to.normalized().dot(dir) > 0.35 and _path_goes_through(d.portal.pos):
 			return d
 	return null
+
+
+## Only doors on its way: walking past a locked one must not open it.
+func _path_goes_through(at: Vector3) -> bool:
+	var from := global_position
+	for i in range(_path_i, mini(_path_i + 4, _path.size())):
+		var to := _path[i]
+		var near := Geometry3D.get_closest_point_to_segment(Vector3(at.x, from.y, at.z), from, Vector3(to.x, from.y, to.z))
+		if Vector2(near.x - at.x, near.z - at.z).length() < 0.45:
+			return true
+		from = Vector3(to.x, from.y, to.z)
+	return false
 
 
 ## It opens doors itself: a rattle at the handle, then a slow creak.

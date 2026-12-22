@@ -310,11 +310,11 @@ def spot(at, towards, level, distance, half_angle, radius, color, blend=0.25):
 
 
 def light_day(windows):
-    pane = glow("pane", (0.8, 0.93, 0.86), 1.25)
+    boarded, bare = glow("pane", (0.8, 0.93, 0.86), 1.25), glow("bare", (0.9, 0.96, 0.92), 9.0)
     for w in windows:
         n, right, up = window_axes(w)
         c = np.array(w["center"])
-        ob = mesh_object("pane", quad(c - n * 0.004, right, up, *w["size"]), 4, mat=pane)
+        ob = mesh_object("pane", quad(c - n * 0.004, right, up, *w["size"]), 4, mat=boarded if w.get("boards", True) else bare)
         ob.visible_shadow = False       # the low light from behind passes through
         if w["power"] > 0.0:
             d = np.array(w["dir"])

@@ -39,7 +39,7 @@ const SEEN_FROM := {
 	&"corridor": [&"corridor", &"lobby", &"exam", &"stairs", &"kitchen", &"store", &"upper_hall"],
 	&"exam": [&"exam", &"corridor", &"lobby", &"stairs"],
 	&"stairs": [&"stairs", &"corridor", &"lobby", &"exam", &"upper_hall", &"kitchen", &"store"],
-	&"upper": [&"upper_hall", &"ward", &"lobby", &"stairs"],
+	&"upper": [&"upper_hall", &"ward", &"lobby", &"stairs", &"flat_hall"],
 	&"ward": [&"ward", &"upper_hall", &"lobby"],
 }
 ## What shows through the front door from the yard.
@@ -108,6 +108,7 @@ func assemble() -> void:
 	_build_kitchen()
 	_build_store()
 	_build_upstairs()
+	_build_flat()
 	_build_outside()
 	if not for_baking:
 		baked = BakedLight.load_for(shell_layout())
@@ -151,9 +152,13 @@ func _build_graph() -> void:
 	_room(&"kitchen", [_aabb(9, -0.5, 8, 16, 3.1, 14)], [Vector3(11.5, 0, 9.2), Vector3(14.0, 0, 11.9), Vector3(10.4, 0, 12.4)])
 	_room(&"store", [_aabb(10, -0.5, 0, 16, 3.1, 5.5)], [Vector3(13.0, 0, 3.4), Vector3(11.6, 0, 1.8)])
 	_room(&"stairs", [_aabb(6, -0.5, 0, 10, 3.1, 5.5), _aabb(6, 3.1, 1.15, 8, TOP, 5.5)], [Vector3(9.0, 0, 3.2), Vector3(8.8, 0, 1.7)])
-	_room(&"upper_hall", [_aabb(0, 3.1, 5.5, 16, TOP, 8), _aabb(6, 3.1, 0, 10, TOP, 1.15), _aabb(8, 3.1, 1.15, 10, TOP, 5.5)],
-		[Vector3(3.0, UP, 6.8), Vector3(7.0, UP, 6.9), Vector3(12.0, UP, 6.8), Vector3(9.0, UP, 3.2), Vector3(8.6, UP, 0.6)], true)
+	_room(&"upper_hall", [_aabb(0, 3.1, 5.5, 10.2, TOP, 8), _aabb(6, 3.1, 0, 10, TOP, 1.15), _aabb(8, 3.1, 1.15, 10, TOP, 5.5)],
+		[Vector3(3.0, UP, 6.8), Vector3(7.0, UP, 6.9), Vector3(9.4, UP, 6.8), Vector3(9.0, UP, 3.2), Vector3(8.6, UP, 0.6)], true)
 	_room(&"ward", [_aabb(0, 3.1, 0, 6, TOP, 5.5)], [Vector3(1.8, UP, 1.9), Vector3(3.2, UP, 3.0), Vector3(3.0, UP, 4.5)], true)
+	# The apartment at the end of the upper hall: a family's home, left in an hour.
+	_room(&"flat_hall", [_aabb(10.2, 3.1, 5.5, 16, TOP, 8)], [Vector3(11.4, UP, 6.6), Vector3(12.8, UP, 6.8)], true)
+	_room(&"flat_living", [_aabb(9, 3.1, 8, 16, TOP, 14)], [Vector3(11.5, UP, 9.6), Vector3(13.4, UP, 11.0)], true)
+	_room(&"flat_bed", [_aabb(10, 3.1, 0, 16, TOP, 5.5)], [Vector3(12.1, UP, 4.4), Vector3(13.0, UP, 3.0)], true)
 	(g.rooms[&"store"] as RoomGraph.Room).wanderable = false
 
 	g.add_portal(&"entry", &"outside", &"lobby", Vector3(4.5, 1.0, 14.0), 22.0)
@@ -164,6 +169,9 @@ func _build_graph() -> void:
 	g.add_portal(&"corridor_stairs", &"corridor", &"stairs", Vector3(8.0, 1.0, 5.5))
 	g.add_portal(&"stairs_upper", &"stairs", &"upper_hall", Vector3(7.0, UP + 1.0, 0.9), 0.0, true, 2.0)
 	g.add_portal(&"upper_ward", &"upper_hall", &"ward", Vector3(3.0, UP + 1.0, 5.5))
+	g.add_portal(&"flat_front", &"upper_hall", &"flat_hall", Vector3(10.2, UP + 1.0, 6.75), 22.0)
+	g.add_portal(&"flat_living", &"flat_hall", &"flat_living", Vector3(11.55, UP + 1.0, 8.0), 20.0)
+	g.add_portal(&"flat_bed", &"flat_hall", &"flat_bed", Vector3(12.05, UP + 1.0, 5.5), 20.0)
 	# The balcony: sound passes freely between the upper hall and the lobby.
 	g.add_portal(&"atrium", &"upper_hall", &"lobby", Vector3(4.5, UP + 1.0, 8.0), 0.0, false)
 
@@ -488,25 +496,33 @@ func _slab(room: StringName, x0: float, z0: float, x1: float, z1: float) -> void
 
 ## Moulded casing around a doorway in a wall that runs along X: flat boards with
 ## a bead inside and out, a capped head, and blocks for the trolleys to hit.
-func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"casing", layers: int = 1) -> void:
+func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"casing", layers: int = 1, turned: bool = false) -> void:
 	var half := T * 0.5
 	var top := y0 + height
 	# The lining of the opening itself.
-	_trim(Vector3(x0 - 0.01, y0, z - half - 0.004), Vector3(x0 + 0.014, top, z + half + 0.004), mat, layers)
-	_trim(Vector3(x1 - 0.014, y0, z - half - 0.004), Vector3(x1 + 0.01, top, z + half + 0.004), mat, layers)
-	_trim(Vector3(x0, top - 0.014, z - half - 0.004), Vector3(x1, top + 0.01, z + half + 0.004), mat, layers)
+	_casing_bit(turned, Vector3(x0 - 0.01, y0, z - half - 0.004), Vector3(x0 + 0.014, top, z + half + 0.004), mat, layers)
+	_casing_bit(turned, Vector3(x1 - 0.014, y0, z - half - 0.004), Vector3(x1 + 0.01, top, z + half + 0.004), mat, layers)
+	_casing_bit(turned, Vector3(x0, top - 0.014, z - half - 0.004), Vector3(x1, top + 0.01, z + half + 0.004), mat, layers)
 	for s: float in [-1.0, 1.0]:
 		var face := z + s * half
 		# [inner edge, outer edge, how far it stands proud], measured from the opening.
 		for part: Array in [[-0.008, 0.125, 0.026], [-0.012, 0.02, 0.038], [0.1, 0.132, 0.044]]:
 			var out := face + s * float(part[2])
-			_trim(Vector3(x0 - part[1], y0, face), Vector3(x0 - part[0], top + part[1], out), mat, layers)
-			_trim(Vector3(x1 + part[0], y0, face), Vector3(x1 + part[1], top + part[1], out), mat, layers)
-			_trim(Vector3(x0 - part[0], top + part[0], face), Vector3(x1 + part[0], top + part[1], out), mat, layers)
-		_trim(Vector3(x0 - 0.17, top + 0.132, face), Vector3(x1 + 0.17, top + 0.158, face + s * 0.062), mat, layers)
-		_trim(Vector3(x0 - 0.14, y0, face), Vector3(x0 + 0.004, y0 + 0.17, face + s * 0.05), mat, layers)
-		_trim(Vector3(x1 - 0.004, y0, face), Vector3(x1 + 0.14, y0 + 0.17, face + s * 0.05), mat, layers)
-	_trim(Vector3(x0, y0 - 0.01, z - half - 0.01), Vector3(x1, y0 + 0.012, z + half + 0.01), &"metal", layers)
+			_casing_bit(turned, Vector3(x0 - part[1], y0, face), Vector3(x0 - part[0], top + part[1], out), mat, layers)
+			_casing_bit(turned, Vector3(x1 + part[0], y0, face), Vector3(x1 + part[1], top + part[1], out), mat, layers)
+			_casing_bit(turned, Vector3(x0 - part[0], top + part[0], face), Vector3(x1 + part[0], top + part[1], out), mat, layers)
+		_casing_bit(turned, Vector3(x0 - 0.17, top + 0.132, face), Vector3(x1 + 0.17, top + 0.158, face + s * 0.062), mat, layers)
+		_casing_bit(turned, Vector3(x0 - 0.14, y0, face), Vector3(x0 + 0.004, y0 + 0.17, face + s * 0.05), mat, layers)
+		_casing_bit(turned, Vector3(x1 - 0.004, y0, face), Vector3(x1 + 0.14, y0 + 0.17, face + s * 0.05), mat, layers)
+	_casing_bit(turned, Vector3(x0, y0 - 0.01, z - half - 0.01), Vector3(x1, y0 + 0.012, z + half + 0.01), &"metal", layers)
+
+
+## `turned` swaps x and z, so one set of casings serves walls that run either way.
+func _casing_bit(turned: bool, a: Vector3, b: Vector3, mat: StringName, layers: int) -> void:
+	if turned:
+		a = Vector3(a.z, a.y, a.x)
+		b = Vector3(b.z, b.y, b.x)
+	_trim(a.min(b), a.max(b), mat, layers)
 
 
 ## Skirting board along a wall, from `a` to `b` at floor level; `out` faces the room.
@@ -774,7 +790,7 @@ func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float,
 
 ## A window boarded up from the inside: daylight in the gaps, blades of it
 ## hanging in the dust. `normal` points into the room.
-func _window(center: Vector3, normal: Vector3, width: float, height: float, light_energy: float = 0.0, beams: bool = true) -> void:
+func _window(center: Vector3, normal: Vector3, width: float, height: float, light_energy: float = 0.0, beams: bool = true, boards: bool = true) -> void:
 	var frame := Basis.looking_at(-normal, Vector3.UP)     # local +Z = into the room
 	var right := frame.x
 	var root := Node3D.new()
@@ -792,7 +808,7 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 	# Boards: uneven, never quite level, with gaps between them.
 	var place := Transform3D(frame, center)
 	var y := -height * 0.5
-	while y < height * 0.5 - 0.05:
+	while boards and y < height * 0.5 - 0.05:
 		var bh := _rng.randf_range(0.17, 0.26)
 		var local := Transform3D(Basis(Vector3.BACK, _rng.randf_range(-0.035, 0.035)), Vector3(_rng.randf_range(-0.05, 0.05), y + bh * 0.5, 0.03))
 		_trim_at(place * local, Vector3(width + _rng.randf_range(0.1, 0.3), bh, 0.024), &"wood")
@@ -800,6 +816,12 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 	for edge in [[Vector3(0, height * 0.5 + 0.04, 0.02), Vector3(width + 0.16, 0.08, 0.04)], [Vector3(0, -height * 0.5 - 0.04, 0.03), Vector3(width + 0.22, 0.08, 0.07)],
 			[Vector3(-width * 0.5 - 0.04, 0, 0.02), Vector3(0.08, height, 0.04)], [Vector3(width * 0.5 + 0.04, 0, 0.02), Vector3(0.08, height, 0.04)]]:
 		_trim_at(place * Transform3D(Basis.IDENTITY, edge[0]), edge[1], &"door")
+	if not boards:
+		# A plain casement: two leaves of three panes each.
+		for x: float in [-width * 0.25, 0.0, width * 0.25]:
+			_trim_at(place * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0.022)), Vector3(0.07 if x == 0.0 else 0.028, height, 0.036), &"casing")
+		for k in 3:
+			_trim_at(place * Transform3D(Basis.IDENTITY, Vector3(0, -height * 0.5 + height * (k + 0.6) / 3.2, 0.022)), Vector3(width, 0.028, 0.03), &"casing")
 	# The beam: where it lands, and the dust it lights on the way.
 	var dir := (normal + Vector3.DOWN * 0.62 + right * _rng.randf_range(-0.12, 0.12)).normalized()
 	var length := clampf(fposmod(center.y, UP) / maxf(-dir.y, 0.1), 1.5, 4.0)
@@ -816,7 +838,7 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 		var face := side.cross(up).normalized()
 		shaft.transform = Transform3D(Basis(side, up, face), center + normal * 0.06 + dir * length * 0.5)
 		_put(shaft)
-	window_spots.append({"center": center, "normal": normal, "size": Vector2(width, height), "dir": dir, "power": light_energy, "color": Color(0.86, 0.94, 0.86)})
+	window_spots.append({"center": center, "normal": normal, "size": Vector2(width, height), "dir": dir, "power": light_energy, "color": Color(0.86, 0.94, 0.86), "boards": boards})
 	if light_energy > 0.0 and baked == null and not for_baking:
 		var lamp := SpotLight3D.new()
 		lamp.position = center + normal * 0.1
@@ -853,15 +875,21 @@ func _build_shell() -> void:
 	var entry := [Vector3(3.95, 5.05, 2.1)]
 	_wall_x(14.0, -0.1, 16.1, 0.0, 6.4, &"facade", entry, SUN_LAYERS, 0.1, 0.05)
 	_wall_x(14.0, 0.0, 9.0, 0.0, 6.4, &"wall", entry, 1, 0.1, -0.05)
-	_wall_x(14.0, 9.0, 16.0, 0.0, 6.4, &"wall_kitchen", [], 1, 0.1, -0.05)
-	_wall_x(0.0, -0.1, 16.1, 0.0, 6.4, &"wall")
+	_wall_x(14.0, 9.0, 16.0, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, -0.05)
+	_wall_x(14.0, 9.0, 16.0, 3.1, 6.4, &"wall_living", [], 1, 0.1, -0.05)
+	_wall_x(0.0, -0.1, 10.0, 0.0, 6.4, &"wall")
+	_wall_x(0.0, 10.0, 16.1, 0.0, 3.1, &"wall")
+	_wall_x(0.0, 10.0, 16.1, 3.1, 6.4, &"wall_bedroom")
 	_wall_z(0.0, 0.0, 14.0, 0.0, 6.4, &"facade", [], SUN_LAYERS, 0.1, -0.05)
 	_wall_z(0.0, 0.0, 5.5, 0.0, UP, &"wall", [], 1, 0.1, 0.05)
 	_wall_z(0.0, 0.0, 5.5, UP, 6.4, &"wall_ward", [], 1, 0.1, 0.05)
 	_wall_z(0.0, 5.5, 14.0, 0.0, 6.4, &"wall", [], 1, 0.1, 0.05)
 	_wall_z(16.0, 0.0, 14.0, 0.0, 6.4, &"facade", [], SUN_LAYERS, 0.1, 0.05)
-	_wall_z(16.0, 0.0, 8.0, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
-	_wall_z(16.0, 8.0, 14.0, 0.0, 6.4, &"wall_kitchen", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 0.0, 8.0, 0.0, 3.1, &"wall", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 0.0, 5.5, 3.1, 6.4, &"wall_bedroom", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 5.5, 8.0, 3.1, 6.4, &"wall_flat", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 8.0, 14.0, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 8.0, 14.0, 3.1, 6.4, &"wall_living", [], 1, 0.1, -0.05)
 
 	# Corridor walls (ground).
 	_wall_x(8.0, 0.1, 9.0, 0.0, H, &"wall", [Vector3(2.5, 4.5, 2.4)])
@@ -878,11 +906,14 @@ func _build_shell() -> void:
 	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
 	# Room dividers.
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
-	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall_kitchen", [], 1, 0.1, 0.05)
+	_wall_z(9.0, 8.1, 13.9, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, 0.05)
+	_wall_z(9.0, 8.1, 13.9, 3.1, 6.4, &"wall_living", [], 1, 0.1, 0.05)
 	_wall_z(6.0, 0.1, 5.4, 0.0, UP, &"wall")
 	_wall_z(6.0, 0.1, 5.4, UP, TOP, &"wall_ward", [], 1, 0.1, -0.05)
 	_wall_z(6.0, 0.1, 5.4, UP, TOP, &"wall", [], 1, 0.1, 0.05)
-	_wall_z(10.0, 0.1, 5.4, 0.0, TOP, &"wall")
+	_wall_z(10.0, 0.1, 5.4, 0.0, 3.1, &"wall")
+	_wall_z(10.0, 0.1, 5.4, 3.1, TOP, &"wall", [], 1, 0.1, -0.05)
+	_wall_z(10.0, 0.1, 5.4, 3.1, TOP, &"wall_bedroom", [], 1, 0.1, 0.05)
 	_wall_z(8.0, 1.15, 5.4, 0.0, UP + 1.0, &"wall")
 
 	# Upper storey walls.
@@ -890,8 +921,17 @@ func _build_shell() -> void:
 	_zone = &"upper"
 	_frame_x(5.5, 2.4, 3.6, 2.1, UP)
 	_box(Vector3(6.0, UP, 5.45), Vector3(8.0, UP + 1.0, 5.55), &"wood")              # guard over the stair hole
-	_wall_x(5.5, 10.0, 15.9, UP, TOP, &"wall")
-	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall")
+	# The apartment: papered walls inside, clinic plaster on the hall side.
+	_wall_x(5.5, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
+	_wall_x(5.5, 10.0, 15.9, UP, TOP, &"wall_bedroom", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, -0.05)
+	_wall_x(8.0, 9.0, 10.2, H, 6.4, &"wall", [], 1, 0.1, -0.05)
+	_wall_x(8.0, 10.2, 15.9, H, 6.4, &"wall_flat", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, -0.05)
+	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
+	_wall_z(10.2, 5.6, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
+	_wall_z(10.2, 5.6, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
+	_frame_x(10.2, 6.2, 7.3, 2.1, UP, &"casing", 1, true)
+	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
+	_frame_x(5.5, 11.5, 12.6, 2.1, UP)
 	# Balcony rail over the lobby: see-through, so whatever walks up there shows.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
@@ -960,6 +1000,13 @@ func _build_doors() -> void:
 	entry_door.resistance = 1.25
 	entry_door.display_name = "Front door"
 	entry_door.pitch = 0.85
+	# Nobody stopped to shut the apartment's front door.
+	var flat := _door(&"flat_front", Vector3(10.2, UP, 7.3), PI * 0.5, 1.1, &"flat_front", &"door_pale")
+	flat.display_name = "Apartment door"
+	flat.value = 0.3
+	flat._apply()
+	_door(&"flat_living", Vector3(12.1, UP, 8.0), PI, 1.1, &"flat_living", &"door_pale").display_name = "Living room door"
+	_door(&"flat_bed", Vector3(11.5, UP, 5.5), 0.0, 1.1, &"flat_bed", &"door_pale").display_name = "Bedroom door"
 	var kitchen := _door(&"kitchen", Vector3(12.1, 0.0, 8.0), PI, 1.1, &"corridor_kitchen", &"door_pale")
 	kitchen.display_name = "Kitchen door"
 	var store := _door(&"store", Vector3(12.5, 0.0, 5.5), 0.0, 1.1, &"corridor_store")
@@ -1075,6 +1122,17 @@ func _build_lobby() -> void:
 	_leaf_fall.position = Vector3(4.5, TOP + 0.1, 11.25)
 	_leaf_fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_put(_leaf_fall)
+
+
+## The apartment upstairs. Its walls are in _build_shell; the life in it, and
+## the hour it was left in, belong to dress_flat.gd.
+func _build_flat() -> void:
+	_zone = &"flat_living"
+	_window(Vector3(11.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
+	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
+	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, true, false)
+	_zone = &"flat_bed"
+	_window(Vector3(13.0, UP + 1.45, 0.105), Vector3.BACK, 1.4, 1.7, 2.6, true, false)
 
 
 func _build_corridor() -> void:
@@ -1507,7 +1565,10 @@ func _build_lights() -> void:
 	_probe(Vector3(12.5, 1.5, 11.0), Vector3(7.0, 3.1, 6.0))      # kitchen
 	_probe(Vector3(13.0, 1.5, 2.75), Vector3(6.0, 3.1, 5.5))      # store
 	_probe(Vector3(8.0, 3.1, 2.75), Vector3(4.0, 6.3, 5.5))       # stairs
-	_probe(Vector3(8.0, 4.7, 6.75), Vector3(16.0, 3.0, 2.6))      # upper hall
+	_probe(Vector3(5.1, 4.7, 6.75), Vector3(10.2, 3.0, 2.6))      # upper hall
+	_probe(Vector3(13.1, 4.7, 6.75), Vector3(5.8, 3.0, 2.6))      # apartment: hall
+	_probe(Vector3(12.5, 4.7, 11.0), Vector3(7.0, 3.0, 6.0))      # living room
+	_probe(Vector3(13.0, 4.7, 2.75), Vector3(6.0, 3.0, 5.5))      # bedroom
 	_probe(Vector3(3.0, 4.7, 2.75), Vector3(6.0, 3.0, 5.5))       # ward
 
 
@@ -1590,6 +1651,8 @@ func _update_zones() -> void:
 		var on := true
 		if zone == &"outside":
 			on = not inside or front_open
+		elif FLAT.has(zone):
+			on = _flat_seen(zone, room)
 		elif zone == &"kitchen" or zone == &"store":
 			on = room == zone or (inside and _door_open(zone))
 		elif not inside:
@@ -1597,6 +1660,18 @@ func _update_zones() -> void:
 		elif SEEN_FROM.has(zone) and graph.rooms.has(room):
 			on = (SEEN_FROM[zone] as Array).has(room)
 		_show(zone, on)
+
+
+const FLAT: Array[StringName] = [&"flat_hall", &"flat_living", &"flat_bed"]
+
+
+## The apartment is only drawn through its open doors, one behind the other.
+func _flat_seen(zone: StringName, room: StringName) -> bool:
+	if zone == room:
+		return true
+	if zone == &"flat_hall":
+		return (room == &"upper_hall" and _door_open(&"flat_front")) or (FLAT.has(room) and _door_open(room))
+	return _door_open(zone) and (room == &"flat_hall" or _flat_seen(&"flat_hall", room))
 
 
 func _show(zone: StringName, on: bool) -> void:

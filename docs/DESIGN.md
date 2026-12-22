@@ -3,7 +3,8 @@
 Working title. This file is the source of truth for decisions. Short on purpose.
 
 ## The hook
-1,000 years after everything stopped, you walk into ONE overgrown building and get shivers.
+You, from today, are put down a hundred years from now. It all ended fifty years ago, and nobody has touched
+anything since. You walk into ONE overgrown building and get shivers.
 No scripted scares: a living thing that hears, objects that make noise, and your own thumbs.
 
 ## Locked (do not re-litigate)
@@ -29,6 +30,18 @@ Pass/fail: chills with headphones inside 5 minutes, or nothing else gets built.
   (hum, footsteps, dust falling from the ceiling) before it ever comes down.
 - Forcing the front door wakes it straight away. The game never says so.
 
+### The apartment, and who hunts you (owner's direction, 2026-12-22)
+The feeling to chase: you step into a home whose people had one hour to leave. Boxes half packed, a suitcase open, a table
+laid for four, coats still on the hooks. You can touch and take anything, and you feel you should not.
+- The apartment is at the end of the upper hall (`flat_hall`, `flat_living`, `flat_bed`): the only bright rooms in the building.
+- **It is the child of this family.** They could not find it in time, and it never left. Nothing ever says so. You can work it out:
+  - Height marks on the bedroom door frame. The pencil stops at 1.20 m. Scratches carry on alone: 1.60, 2.00, 2.40.
+  - One toy is missing from the row on the small bed. It is in the nest, worn smooth.
+  - The nest is laid out like that bed. The spoons in a row are the family's; the laid table is one short.
+  - It hums the tune of the music box on the dressing table.
+- **The music box** is the one thing in the game it will come to without hunting. Wind it and it stops, listens, and comes slowly.
+  When the tune runs out, it remembers that you are there.
+
 ## Rules of the world
 **Noise** is a number 0-100 that travels through doorways and (weakly) through walls and floors.
 
@@ -51,7 +64,8 @@ Switch in the pause menu. No microphone.
 **Silent twins.** Everything important is also felt or seen: heartbeat haptics, ceiling dust.
 
 ## Hunter #1: one of "the ones who stayed"
-Blind descendants of the people who never left. Not a zombie; the word is not used.
+Someone who never left, after fifty years in the dark. Blind now, far too tall, half overgrown, and still in some way a child.
+It should be hard to understand and impossible to laugh at. Not a zombie; the word is not used. Not a fungus.
 - **Senses:** hearing only. The torch is safe. It walks to where a sound WAS, and guesses wrong
   when the sound was faint.
 - **Tell:** it hums while it wanders. The hum stopping is the warning.

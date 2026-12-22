@@ -63,12 +63,20 @@ func _ready() -> void:
 	await view("12_kitchen_wide", Vector3(10.0, 0.05, 8.8), -2.3, -0.08, true, 1.0)
 	await view("13_exam", Vector3(3.0, 0.05, 5.0), 0.2, -0.1, true, 1.0)
 	await view("14_stairs", Vector3(9.0, 0.05, 4.8), 0.0, 0.25, true, 1.0)
-	await view("15_upper_hall", Vector3(11.0, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
+	await view("15_upper_hall", Vector3(9.6, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
 	await view("16_balcony_down", Vector3(4.5, Building.UP + 0.05, 7.4), PI, -0.6, false, 1.0)
 	await view("17_ward_nest", Vector3(4.2, Building.UP + 0.05, 3.9), 0.85, -0.2, true, 1.0)
 	place_hunter(Vector3(4.5, Building.UP + 0.02, 7.3), PI, Hunter.State.WANDER)
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
 	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
+
+	for id: StringName in [&"flat_front", &"flat_living", &"flat_bed"]:
+		Game.building.doors[id].value = 1.5
+		Game.building.doors[id]._apply()
+	await view("30_flat_door", Vector3(8.6, Building.UP + 0.05, 6.8), -PI * 0.5, -0.03, true, 1.0)
+	await view("31_flat_hall", Vector3(10.6, Building.UP + 0.05, 7.2), -PI * 0.5 + 0.12, -0.05, false, 1.0)
+	await view("32_flat_living", Vector3(11.5, Building.UP + 0.05, 8.5), PI + 0.35, -0.06, false, 1.0)
+	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 5.1), -0.2, -0.06, false, 1.0)
 
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)

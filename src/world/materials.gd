@@ -109,6 +109,12 @@ static func get_mat(id: StringName) -> Material:
 			m = _wall("blue_plaster_weathered", {"tint": Color(0.74, 0.77, 0.68), "paint_tint": Color(0.5, 0.56, 0.48), "peel": 0.72, "damp": 0.7})
 		&"wall_ward":
 			m = _wall("blue_plaster_weathered", {"tint": Color(0.84, 0.76, 0.6), "paint_tint": Color(0.62, 0.52, 0.4), "peel": 0.62, "damp": 0.85})
+		&"wall_flat":
+			m = _wall("grey_plaster_02", {"tint": Color(0.95, 0.88, 0.7), "dado": 0.0, "peel": 0.35, "damp": 0.5, "fade": 0.2, "paper": 0.5, "paper_tint": Color(0.5, 0.42, 0.28)})
+		&"wall_living":
+			m = _wall("grey_plaster_02", {"tint": Color(1.0, 0.92, 0.72), "dado": 0.0, "peel": 0.3, "damp": 0.4, "fade": 0.2, "paper": 0.75, "paper_tint": Color(0.52, 0.4, 0.2)})
+		&"wall_bedroom":
+			m = _wall("grey_plaster_02", {"tint": Color(0.82, 0.88, 0.88), "dado": 0.0, "peel": 0.35, "damp": 0.4, "fade": 0.2, "paper": 0.7, "paper_tint": Color(0.3, 0.42, 0.48)})
 		&"wall_kitchen":
 			m = _wall("blue_plaster_weathered", {"tint": Color(0.86, 0.82, 0.64), "paint_tint": Color(0.66, 0.62, 0.42), "peel": 0.45, "damp": 0.6, "dado": 1.5})
 		&"ceiling":
@@ -129,11 +135,11 @@ static func get_mat(id: StringName) -> Material:
 		&"wood_pale":
 			m = _prop("weathered_brown_planks", {"tint": Color(0.95, 0.9, 0.8), "tex_size": 1.1})
 		&"door":
-			m = _prop("wood_peeling_paint_weathered", {"tint": Color(0.75, 0.95, 0.85), "tex_size": 1.5, "grime": 0.4, "upright_grain": true})
+			m = _prop("wood_peeling_paint_weathered", {"tint": Color(0.72, 0.95, 0.8), "tex_size": 1.6, "grime": 0.7, "upright_grain": true, "even": 0.5})
 		&"casing":
 			m = _prop("wood_peeling_paint_weathered", {"tint": Color(1.18, 1.16, 1.04), "tex_size": 1.3, "grime": 0.95, "upright_grain": true, "fade": 0.7, "even": 0.42, "roughness_scale": 0.85})
 		&"door_pale":
-			m = _prop("wood_peeling_paint_weathered", {"tint": Color(1.5, 1.4, 1.1), "tex_size": 1.5, "grime": 0.4, "upright_grain": true})
+			m = _prop("wood_peeling_paint_weathered", {"tint": Color(1.35, 1.28, 1.08), "tex_size": 1.6, "grime": 0.7, "upright_grain": true, "fade": 0.6, "even": 0.5})
 		&"metal":
 			m = _prop("green_metal_rust", {"tint": Color(0.75, 0.78, 0.74), "tex_size": 1.0, "metallic": 0.35})
 		&"enamel":

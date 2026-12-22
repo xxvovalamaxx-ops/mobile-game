@@ -74,8 +74,8 @@ func _run() -> void:
 
 	print("\n== boot")
 	check(Game.state == Game.State.PLAYING, "run starts after the intro")
-	check(g.rooms.size() == 9 and g.portals.size() == 9, "9 rooms, 9 openings", "%d / %d" % [g.rooms.size(), g.portals.size()])
-	check(b.doors.size() == 3 and b.draggables.size() >= 7, "3 doors, fridge and drawers exist", "%d draggables" % b.draggables.size())
+	check(g.rooms.size() == 12 and g.portals.size() == 12, "12 rooms, 12 openings", "%d / %d" % [g.rooms.size(), g.portals.size()])
+	check(b.doors.size() == 6 and b.draggables.size() >= 10, "6 doors, fridge and drawers exist", "%d draggables" % b.draggables.size())
 	check(player.is_on_floor() and absf(player.global_position.y) < 0.2, "player stands on the street", str(player.global_position))
 	check(absf(hunter.global_position.y - Building.UP) < 0.25, "hunter rests on the ward floor", str(hunter.global_position))
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
@@ -86,6 +86,7 @@ func _run() -> void:
 		&"lobby": Vector3(4.5, 1, 11), &"corridor": Vector3(3, 1, 6.8), &"exam": Vector3(3, 1, 3),
 		&"kitchen": Vector3(12, 1, 11), &"store": Vector3(13, 1, 3), &"stairs": Vector3(9, 1, 3),
 		&"upper_hall": Vector3(7, 4.2, 6.8), &"ward": Vector3(2, 4.2, 2),
+		&"flat_hall": Vector3(12, 4.2, 6.8), &"flat_living": Vector3(12, 4.2, 11), &"flat_bed": Vector3(13, 4.2, 3),
 	}
 	for id: StringName in spots:
 		check(g.room_at(spots[id]) == id, "point lands in %s" % id, String(g.room_at(spots[id])))
@@ -390,6 +391,9 @@ func _run() -> void:
 	check(not main.overlays._note.visible and not get_tree().paused, "and it can be put down again")
 
 	var store: Draggable = b.doors[&"store"]
+	hunter._path = PackedVector3Array([Vector3(11.4, 0.0, 6.3), Vector3(14.6, 0.0, 6.3)])
+	hunter._path_i = 0
+	check(not hunter._path_goes_through(store.portal.pos), "a door it only walks past is none of its business")
 	check(store.locked, "storeroom starts locked")
 	check(not store.begin_grab(store.handle_world(), false), "it stays shut without the key")
 	check(store.begin_grab(store.handle_world(), player.has_item(&"keys")) and not store.locked, "the keys open it")
