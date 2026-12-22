@@ -31,6 +31,9 @@ const vec3 PLASTER_MEAN = vec3(0.423, 0.402, 0.319);
 const vec3 STONE_MEAN = vec3(0.060, 0.050, 0.042);
 
 const float DADO = 1.25;
+uniform float foot = 0.0;           // the height of the floor these walls stand on
+uniform float verdure = 1.0;        // how much of the green there is
+uniform vec4 climb = vec4(0.0);      // or of the stairs: rise per metre of z, z where they start, z where they end, 1 = there are any
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -52,6 +55,10 @@ vec3 pattern(vec3 scan, vec3 mean, float colour) {
 }
 
 void fragment() {
+	float high = wpos.y - foot;           // above the floor, or above the step beside it
+	if (climb.w > 0.0 && wpos.z < climb.y && wpos.z > climb.z && wpos.x < 8.0) {
+		high -= (climb.y - wpos.z) * climb.x;
+	}
 	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(wnrm);
 	float back = FRONT_FACING ? 0.0 : 1.0;
@@ -87,11 +94,11 @@ void fragment() {
 		vec2 q = p / 2.1;
 		vec3 scan = pattern(textureGrad(paint_albedo, q, dx / 2.1, dy / 2.1).rgb, PAINT_MEAN, 0.1);
 		m = normal_from_rg(textureGrad(paint_normal, q, dx / 2.1, dy / 2.1).rg, 1.2);
-		float band = smoothstep(DADO + 0.006, DADO - 0.006, wpos.y + (noise.z - 0.5) * 0.02);
+		float band = smoothstep(DADO + 0.006, DADO - 0.006, high + (noise.z - 0.5) * 0.02);
 		vec3 upper = mix(vec3(0.185, 0.187, 0.148), vec3(0.272, 0.268, 0.217), smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5));
 		vec3 lower = mix(vec3(0.12, 0.126, 0.095), vec3(0.185, 0.184, 0.142), smoothstep(0.36, 0.66, noise.y * 0.6 + noise.x * 0.4));
 		col = mix(upper, lower, band * 0.65) * mix(vec3(1.0), scan * scan, 0.8);
-		col *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(wpos.y - DADO + 0.045)) * band;
+		col *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(high - DADO + 0.045)) * band;
 		// Chips have dropped out of the top coat, most of them near a tear, and an older coat shows.
 		vec2 cq = p / 0.8;
 		vec2 cx = dx / 0.8;
@@ -175,9 +182,9 @@ void fragment() {
 		vec3 wood = mix(vec3(0.045, 0.039, 0.032), vec3(0.115, 0.103, 0.086), smoothstep(0.3, 0.7, g));
 		vec2 cq = p.yx / 0.62;
 		vec3 cz = textureGrad(craze_tex, cq, dx.yx / 0.62, dy.yx / 0.62).rgb;
-		float low = smoothstep(0.1, 0.0, wpos.y);
+		float low = smoothstep(0.1, 0.0, high);
 		float ledge = smoothstep(0.35, 0.8, n.y);
-		float worn = 0.16 + 0.45 * smoothstep(0.45, 0.7, noise.y) + 0.28 * low + 0.22 * smoothstep(0.1, 0.13, wpos.y);
+		float worn = 0.16 + 0.45 * smoothstep(0.45, 0.7, noise.y) + 0.28 * low + 0.22 * smoothstep(0.1, 0.13, high);
 		float gone = smoothstep(-0.03, 0.03, worn - cz.g);
 		float gx = smoothstep(-0.03, 0.03, worn - textureGrad(craze_tex, cq + vec2(0.0, 0.002), dx.yx / 0.62, dy.yx / 0.62).g);
 		float gy = smoothstep(-0.03, 0.03, worn - textureGrad(craze_tex, cq + vec2(0.002, 0.0), dx.yx / 0.62, dy.yx / 0.62).g);
@@ -238,11 +245,11 @@ void fragment() {
 	rough = mix(rough, 0.42, wet * 0.6 * (1.0 - 0.5 * vcol.g));
 	// Green film first, then moss.
 	// Green keeps low, where the wall dries last; higher up a run leaves only its dark streak.
-	float low = smoothstep(1.45, 0.25, wpos.y + (noise.x - 0.5) * 1.1);
+	float low = smoothstep(1.45, 0.25, high + (noise.x - 0.5) * 1.1);
 	float green = max(low, smoothstep(0.05, 0.3, mask.g)) * smoothstep(0.34, 0.74, wet * 0.8 + (noise.z - 0.5) * 0.8 + noise.y * 0.35) * (kind >= 5 ? 0.0 : 1.0);
-	col = mix(col, col * vec3(0.44, 0.47, 0.2) + vec3(0.013, 0.015, 0.0035), green * 0.85 * (1.0 - 0.5 * vcol.g));
+	col = mix(col, col * vec3(0.44, 0.47, 0.2) + vec3(0.013, 0.015, 0.0035), green * verdure * 0.85 * (1.0 - 0.5 * vcol.g));
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
-	float moss = smoothstep(0.2, 0.5, mask.g * 0.9 + (noise.z - 0.5) * 0.9 + (tuft - 0.16) * 2.2 + (texture(noise_tex, p * 7.0).r - 0.5) * 0.7 - 0.14) * step(0.02, mask.g) * (bar || kind == 8 ? 0.0 : (kind == 7 ? 0.6 : 1.0));
+	float moss = smoothstep(0.2, 0.5, mask.g * 0.9 + (noise.z - 0.5) * 0.9 + (tuft - 0.16) * 2.2 + (texture(noise_tex, p * 7.0).r - 0.5) * 0.7 - 0.14 - 0.22 * (1.0 - verdure)) * step(0.02, mask.g) * (bar || kind == 8 ? 0.0 : (kind == 7 ? 0.6 : 1.0));
 	vec3 cushion = mix(vec3(0.02, 0.024, 0.008), vec3(0.072, 0.077, 0.025), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35));
 	col = mix(col, cushion, moss * 0.92);
 	rough = mix(rough, 0.97, moss);
