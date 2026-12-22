@@ -43,8 +43,8 @@ static func build(b: Building) -> void:
 	var stones := {"stone": stone(), "iron": iron(), "zinc": zinc(), "moss": moss(), "glass": _simple("glass", "hero_front_glass"), "void": Mats._shader_mat(load("res://src/shaders/street_void.gdshader"), {}), "sign": _sign()}
 	for mi in Hero.place(b, "front", "stone", stones, &"outside"):
 		_plain(mi)
-		if mi.name == &"stone":
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if mi.name == &"stone" or mi.name == &"moss":
+			mi.lod_bias = 0.6
 	var green := wood(Color(0.128, 0.156, 0.098), Color(0.175, 0.158, 0.105))
 	var pale := wood(Color(0.235, 0.228, 0.175), Color(0.150, 0.148, 0.110))
 	for mi in Hero.place(b, "front", "wood", {"wood": pale, "iron": HeroDoors.iron()}, &"outside"):
@@ -135,7 +135,7 @@ static func iron() -> ShaderMaterial:
 
 static func zinc() -> ShaderMaterial:
 	return _solid("zinc", "green_metal_rust", {"raw_albedo": Mats.tex("rusty_metal_sheet", "diff"), "raw_normal": Mats.tex("rusty_metal_sheet", "nor_gl"), "base_mean": Vector3(0.050, 0.076, 0.035), "raw_mean": Vector3(0.186, 0.159, 0.093),
-		"base_tone": Vector3(0.200, 0.215, 0.205), "raw_tone": Vector3(0.140, 0.066, 0.034), "base_size": 0.8, "raw_size": 0.6, "bump": 0.5, "smoothness": 0.35})
+		"base_tone": Vector3(0.165, 0.172, 0.160), "raw_tone": Vector3(0.140, 0.066, 0.034), "base_size": 0.8, "raw_size": 0.6, "bump": 0.5, "smoothness": 0.35})
 
 
 static func moss() -> ShaderMaterial:
@@ -153,6 +153,7 @@ static func wood(top: Color, under: Color) -> ShaderMaterial:
 		m.set_shader_parameter(who + "_paint", Vector3(top.r, top.g, top.b))
 		m.set_shader_parameter(who + "_under", Vector3(under.r, under.g, under.b))
 	m.set_shader_parameter("street", true)
+	m.set_shader_parameter("wood_tone", Vector3(0.80, 0.69, 0.55))
 	m.set_shader_parameter("street_data", load(DIR + "wall_data.png"))
 	return m
 
@@ -176,7 +177,11 @@ static func _ivy(b: Building) -> void:
 		Mats._plants.append([m, HeroIvy.SWAY])
 	var near := HeroIvy._near_mesh(table)
 	var far := HeroIvy._far_mesh(table)
-	var room := AABB(Vector3(-1.3, -1.9, -0.6), Vector3(2.6, 3.8, 1.4))
+	var room := AABB(Vector3(-1.3, -1.9, -0.6), Vector3(2.6, 3.8, 1.6))
+	var hang := func(mesh: ArrayMesh, floats: PackedFloat32Array, at: Vector3, from: float, to: float) -> void:
+		var mmi := HeroIvy._show(b, mesh, floats, blade, at, room, from, to)
+		mmi.layers = Building.SUN_LAYERS
+		mmi.remove_from_group(HeroIvy.GROUP)      # that one is the corridor's
 	for c in plant.chunks.size() / 4:
 		var count := plant.chunks[c * 4 + 1]
 		if count == 0:
@@ -184,15 +189,14 @@ static func _ivy(b: Building) -> void:
 		var at := Vector3(plant.middles[c * 3], plant.middles[c * 3 + 1], plant.middles[c * 3 + 2])
 		var floats := plant.unpack(plant.chunks[c * 4], count)
 		if at.y > 3.2 or count < 40:
-			HeroIvy._show(b, far, floats, blade, at, room, 0.0, 0.0).layers = Building.SUN_LAYERS
+			hang.call(far, floats, at, 0.0, 0.0)
 			continue
-		HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, 0.55), blade, at, room, 0.0, LEAF_NEAR).layers = Building.SUN_LAYERS
-		HeroIvy._show(b, far, HeroIvy._part(floats, 0.55, 1.0), blade, at, room, 0.0, LEAF_NEAR).layers = Building.SUN_LAYERS
-		HeroIvy._show(b, far, floats, blade, at, room, LEAF_NEAR, 0.0).layers = Building.SUN_LAYERS
+		hang.call(near, HeroIvy._part(floats, 0.0, 0.55), at, 0.0, LEAF_NEAR)
+		hang.call(far, HeroIvy._part(floats, 0.55, 1.0), at, 0.0, LEAF_NEAR)
+		hang.call(far, floats, at, LEAF_NEAR, 0.0)
 	for mi in Hero.place(b, "front", "ivy", {"stem": stem}, &"outside"):
 		var bits := String(mi.name).split("_")
 		_plain(mi)
-		mi.add_to_group(HeroIvy.GROUP)
 		mi.custom_aabb = AABB(Vector3(int(bits[2]) * 4.0, -0.2, 13.9), Vector3(4.0, 6.8, 1.0))
 		# The stout stems near the ground come close by, over the plain ones that are always there.
 		if bits[1] == "near":
@@ -212,7 +216,7 @@ static func _ground(b: Building) -> void:
 	var forest := _simple("forest", "hero_front_ground", maps)
 	var leaf := _simple("litter", "hero_litter", {"albedo_tex": load(HeroFloor.TEX % "leaves_diff"), "normal_tex": load(HeroFloor.TEX % "leaves_nor")})
 	leaf.set_shader_parameter("pools", false)      # the corridor's water is not out here
-	leaf.set_shader_parameter("bright", 1.35)
+	leaf.set_shader_parameter("bright", 2.1)
 	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
 	var far := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
 	for mi in Hero.place(b, "front", "ground", {"ground": near, "forest": forest, "twigs": bark("bark")}, &"outside"):
@@ -313,7 +317,7 @@ static func _greens(b: Building) -> void:
 	rng.seed = 877
 	b._zone = &"outside"
 	# [where, ferns, grass, ground ivy]
-	for bed: Array in [[Rect2(-1.6, 14.5, 2.4, 1.6), 9, 6, 5], [Rect2(0.6, 14.35, 2.0, 0.55), 5, 5, 6], [Rect2(6.5, 14.4, 2.6, 1.0), 9, 7, 9], [Rect2(8.6, 14.8, 2.0, 2.6), 13, 6, 9], [Rect2(1.4, 16.4, 1.5, 1.5), 5, 7, 5],
+	for bed: Array in [[Rect2(-1.6, 14.4, 2.4, 1.7), 13, 6, 5], [Rect2(0.6, 14.35, 2.0, 0.6), 8, 5, 6], [Rect2(6.4, 14.4, 2.7, 1.3), 13, 7, 9], [Rect2(8.6, 14.8, 2.0, 2.6), 13, 6, 9], [Rect2(0.9, 16.5, 1.7, 1.9), 8, 7, 5], [Rect2(6.7, 15.9, 1.6, 2.3), 8, 6, 5],
 			[Rect2(-1.8, 17.2, 3.0, 3.4), 10, 9, 6], [Rect2(7.0, 16.4, 2.4, 3.8), 9, 10, 7], [Rect2(9.2, 18.6, 3.6, 3.4), 12, 8, 6], [Rect2(-4.6, 14.6, 3.0, 6.0), 15, 8, 5], [Rect2(-3.0, 21.0, 5.6, 3.6), 13, 9, 4], [Rect2(6.6, 21.8, 7.0, 3.4), 13, 9, 4]]:
 		var area: Rect2 = bed[0]
 		for kind in 3:

@@ -79,12 +79,13 @@ void fragment() {
 		float f = 0.03 + 0.97 * pow(1.0 - clamp(dot(look, n), 0.0, 1.0), 5.0);
 		shine = mix(shine, seen * f, water);
 	}
+	float mist = max(street_mist(wpos), 0.0);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
-	ALBEDO = col;
+	ALBEDO = col * (1.0 - mist);
 	ROUGHNESS = mix(mix(0.93, 0.5, gloss), 0.06, water);
 	SPECULAR = mix(0.3, 0.5, water);
 	AO = data.r;
 	AO_LIGHT_AFFECT = 0.7;
 	IRRADIANCE = vec4(street_light(vec3(0.0, 1.0, 0.0), n, 1.0), 1.0);
-	EMISSION = shine;
+	EMISSION = shine * (1.0 - mist) + STREET_MIST * mist;
 }

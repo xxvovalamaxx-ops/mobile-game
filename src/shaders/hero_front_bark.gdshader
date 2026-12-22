@@ -31,8 +31,8 @@ void fragment() {
 	vec3 col = texture(albedo_tex, UV).rgb * tone * (0.72 + 0.5 * COLOR.b) * (0.6 + 0.8 * big);
 	vec3 m = normal_from_rg(texture(normal_tex, UV).rg, 1.3);
 	// The foot of an old birch is black and split; higher up only the scars are.
-	float foot = birch * smoothstep(1.5, 0.1, wpos.y + (big - 0.5) * 1.6 + (fine - 0.5) * 0.6);
-	col = mix(col, vec3(0.030, 0.026, 0.021) * (0.5 + fine), foot * 0.85);
+	float foot = birch * smoothstep(1.25, 0.15, wpos.y + (big - 0.5) * 2.6 + (fine - 0.5) * 1.3 + (dot(col, vec3(0.33)) - 0.25) * 1.2);
+	col = mix(col, vec3(0.040, 0.034, 0.027) * (0.4 + 1.2 * fine), foot * 0.92);
 	// Rain comes down the trunk in dark lanes.
 	float lane = smoothstep(0.42, 0.66, texture(noise_tex, vec2(UV.x * 1.3 + COLOR.b, wpos.y * 0.07)).r);
 	float wet = COLOR.g * lane;
@@ -45,11 +45,12 @@ void fragment() {
 	NORMAL = bumped;
 	vec3 wb = (INV_VIEW_MATRIX * vec4(bumped, 0.0)).xyz;
 	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	ALBEDO = col;
+	float mist = max(street_mist(wpos), 0.0);
+	ALBEDO = col * (1.0 - mist);
 	ROUGHNESS = mix(0.88, 0.45, wet);
 	SPECULAR = 0.35;
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = 0.6;
 	IRRADIANCE = vec4(street_light(n, wb, 1.0), 1.0);
-	EMISSION = street_gleam(look, wb, 0.45 * wet, COLOR.a);
+	EMISSION = street_gleam(look, wb, 0.45 * wet, COLOR.a) * (1.0 - mist) + STREET_MIST * mist;
 }

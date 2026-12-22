@@ -198,7 +198,7 @@ def colour():
     # The last coat of paint: a pale green lime wash, bleached where rain washes it, gone olive where it stays damp.
     tone = S.noise(2.4, 0.12, 51, slope=0.8)
     spots = S.noise(0.22, 0.012, 52, slope=0.4)
-    paint = mix(np.broadcast_to(v(0.262, 0.262, 0.172), (S.h, S.w, 3)), v(0.430, 0.405, 0.300), smooth(tone + 0.35 * spots, -0.7, 1.3))
+    paint = mix(np.broadcast_to(v(0.268, 0.268, 0.178), (S.h, S.w, 3)), v(0.430, 0.405, 0.300), smooth(tone + 0.35 * spots, -0.7, 1.3))
     paint = mix(paint, v(0.155, 0.160, 0.076), 0.75 * smooth(0.6 * low + 0.45 * wet + 0.3 * tone + 0.22 * spots, 0.35, 1.2))
     paint = paint * (0.35 + 0.65 * gray(pm, 0.4)) * (0.90 + 0.2 * v1[..., None])
     paint *= (1 - 0.5 * fine[..., None])
@@ -238,7 +238,10 @@ def colour():
     # Earth thrown up by the rain.
     col = mix(col, v(0.055, 0.044, 0.030), 0.7 * smooth(0.30 + 0.09 * spots - y, 0.0, 0.32))
     col = mix(col, v(0.012, 0.011, 0.009), split * has_r * 0.9)
-    return col * shade[..., None]
+    # Two great tides over the whole face: brown where the gutters failed, bleached where rain still beats on it.
+    tide2 = S.noise(3.0, 0.25, 57, sx=1.3, sy=0.8, slope=0.9)
+    col = col * (1 - 0.34 * smooth(tide2, 0.1, 1.5)[..., None] * v(0.75, 0.95, 1.35)) * (1 + 0.10 * smooth(tide2, -0.2, -1.6))[..., None]
+    return col * v(1.05, 0.985, 0.86) * shade[..., None]
 
 
 def big_shade():

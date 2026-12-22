@@ -117,8 +117,8 @@ void fragment() {
 	float under_sky = leaf.z;
 	if (street > 0.5) {
 		// Out here there is a hundred times the light: old leaves are nearly black-green, and what is behind them black.
-		col *= vec3(0.62, 0.59, 0.44);
-		under_sky = leaf.z * mix(0.30, 1.0, leaf.z);
+		col *= vec3(1.02, 0.90, 0.56);
+		under_sky = leaf.z * mix(0.22, 1.0, leaf.z);
 		through *= 0.35;
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

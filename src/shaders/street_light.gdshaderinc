@@ -5,12 +5,18 @@
 // spot sees, and this says what that sky sends. Brightest overhead, warmer where the mist glows on the left.
 
 const vec3 STREET_GLOW = vec3(-0.622, 0.502, 0.602);
-const vec3 STREET_MIST = vec3(0.60, 0.645, 0.625);     // the far end of everything (main.gd's fog is the same)
+const vec3 STREET_MIST = vec3(0.665, 0.672, 0.620);     // the far end of everything (main.gd's fog is the same)
+
+// How much of what stands at `p` the mist has taken: nothing in the yard, a grey shape at 20 m, white at 35.
+float street_mist(vec3 p) {
+	float deep = clamp((length(p.xz - vec2(5.0, 19.0)) - 8.5) / 26.0, 0.0, 1.0);
+	return min(0.98 * smoothstep(-0.12, 0.88, deep) + 0.22 * smoothstep(0.02, 0.3, deep) * smoothstep(2.6, -0.2, p.y) - 0.05, 0.98);
+}
 
 vec3 street_sky(vec3 n) {
 	float up = n.y * 0.5 + 0.5;
-	vec3 sky = mix(vec3(0.075, 0.076, 0.060), vec3(0.80, 0.87, 0.88), up * up * (1.9 - 0.9 * up));
-	return sky + vec3(0.30, 0.275, 0.215) * smoothstep(-0.35, 1.0, dot(n, STREET_GLOW));
+	vec3 sky = mix(vec3(0.165, 0.152, 0.112), vec3(0.96, 0.965, 0.90), up * up * (1.9 - 0.9 * up));
+	return sky + vec3(0.52, 0.445, 0.29) * smoothstep(-0.35, 1.0, dot(n, STREET_GLOW));
 }
 
 // Light on a surface that faces `n` and is roughened to `bumped`, seeing `open` of its share of the sky.

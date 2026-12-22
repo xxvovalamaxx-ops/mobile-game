@@ -243,23 +243,23 @@ def birch_sheet():
     rim = np.clip(peel - np.roll(peel, 5, 0), 0, 1)
     # Black: a few old boughs' brows, and torn plates.
     scar = np.zeros_like(pores)
-    for _ in range(3):
+    for _ in range(6):
         cx, cy, w = rng.random() * 0.5, rng.random(), rng.uniform(0.035, 0.07)
         dx = (S.x - cx + 0.25) % 0.5 - 0.25
         dy = (S.y - cy + 0.5) % 1.0 - 0.5
         brow = np.abs(dy + np.abs(dx) * 0.42 - 0.010) / (0.012 * np.clip(1 - np.abs(dx) / w, 0.02, 1)) + 0.25 * fine
         scar = np.maximum(scar, (1 - smooth(brow, 0.6, 1.2)) * (np.abs(dx) < w))
         scar = np.maximum(scar, 1 - smooth(np.hypot(dx / 0.013, dy / 0.010) + 0.2 * fine, 0.7, 1.1))
-    torn = smooth(S.noise(0.17, 0.003, 6, sx=1.0, sy=1.5, slope=0.75) + 0.12 * fine, 1.75, 1.95)
+    torn = np.maximum(smooth(S.noise(0.17, 0.003, 6, sx=1.0, sy=1.5, slope=0.75) + 0.12 * fine, 1.25, 1.5), smooth(S.noise(0.05, 0.003, 8, sx=1.4, slope=0.6) + 0.5 * S.noise(0.3, 0.03, 9), 1.7, 1.95))
     black = np.maximum(scar, torn)
-    col = mix(np.broadcast_to(v(0.46, 0.44, 0.375), (S.h, S.w, 3)), v(0.66, 0.64, 0.575), smooth(broad * 0.6 + band * 0.5, -1.2, 1.3))
+    col = mix(np.broadcast_to(v(0.46, 0.44, 0.375), (S.h, S.w, 3)), v(0.66, 0.64, 0.575), smooth(broad * 0.8 + band * 0.18, -1.2, 1.3))
     col = mix(col, v(0.30, 0.31, 0.235), 0.55 * smooth(S.noise(0.22, 0.004, 7), 0.4, 1.8))        # algae, soot
     col = mix(col, v(0.44, 0.335, 0.235) * (0.85 + 0.15 * band)[..., None], 0.8 * peel)
     col = mix(col, v(0.10, 0.082, 0.066), 0.85 * rim)
     col = mix(col, v(0.135, 0.105, 0.082), 0.82 * pores)
     col = mix(col, v(0.032, 0.028, 0.024) * (1.0 + 0.45 * fine)[..., None], black)
     col *= (1 + 0.05 * fine)[..., None]
-    h = 0.0010 * np.clip(band, -2, 2) * 0.5 - 0.0009 * pores - 0.0045 * black * (1 + 0.35 * fine) - 0.0012 * peel + 0.0012 * rim + 0.00025 * fine
+    h = 0.0002 * np.clip(band, -2, 2) - 0.0009 * pores - 0.0045 * black * (1 + 0.35 * fine) - 0.0012 * peel + 0.0012 * rim + 0.00025 * fine
     gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * S.cell), (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * S.cell)
     ln = np.sqrt(1 + gx * gx + gy * gy)
     kit.write_jpg(os.path.join(kit.OUT, "birch_albedo.jpg"), kit.to_srgb(col[::-1]), 3)

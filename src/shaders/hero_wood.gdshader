@@ -7,6 +7,7 @@ shader_type spatial;
 #include "res://src/shaders/hero_light.gdshaderinc"
 #include "res://src/shaders/street_light.gdshaderinc"
 
+uniform vec3 wood_tone = vec3(1.0);     // rain and sun turn a board browner or greyer
 uniform bool street = false;          // joinery of the front (hero_front.gd): lit by the open sky on its outer side
 uniform sampler2D street_data : repeat_disable, filter_linear_mipmap;      // the wall's own map of how much sky it sees
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -111,7 +112,7 @@ void fragment() {
 	skin *= mix(0.6, 1.08, smoothstep(0.28, 0.66, broad * 0.75 + runs * 0.25));     // hands, damp, soot: never evenly
 	float iron = clamp(told_.a * (0.45 + 1.1 * runs), 0.0, 1.0);
 	skin *= 1.0 + 0.28 * brink * brink * close;                          // the broken edge is clean
-	vec3 bare = wood.rgb * (0.68 + 0.2 * board.x);
+	vec3 bare = wood.rgb * wood_tone * (0.68 + 0.2 * board.x);
 	bare = mix(bare, bare * vec3(0.86, 0.66, 0.47), clamp(told_.a * 1.2, 0.0, 0.55));      // brown under the hinges
 	bare *= 1.0 - (0.25 + 0.5 * close) * shade;                         // in the shadow of the lip
 	bare = mix(bare, mix(under, top, 0.35) * 0.5, side);                 // the coats, end on
