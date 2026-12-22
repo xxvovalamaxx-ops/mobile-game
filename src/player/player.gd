@@ -42,6 +42,7 @@ var _eye := EYE_STAND
 var _step_dist := 0.0
 var _focus_timer := 0.0
 var _breath_cd := 0.0
+var _looked_at := -10.0            # when the view was last swiped
 var _motion := 0.0
 var _mouse_travel := 0.0
 var _mouse_grab := false
@@ -190,6 +191,7 @@ func place(pos: Vector3, yaw: float) -> void:
 func look(delta_px: Vector2, gain: float = 1.0) -> void:
 	if input_locked:
 		return
+	_looked_at = Game.now()
 	var k := 0.0042 * Game.look_sensitivity * gain
 	rotation.y -= delta_px.x * k
 	_pitch = clampf(_pitch - delta_px.y * k, -1.45, 1.45)
@@ -375,7 +377,9 @@ func _footsteps(distance: float) -> void:
 	else:
 		loud = remap(hspeed, 2.6, 3.9, 21.0, 38.0)
 	if crouching:
-		loud *= 0.55
+		loud *= 0.8
+	else:
+		loud += glass_carried()
 	var surface: StringName = &"tile"
 	if Game.building != null:
 		surface = Game.building.surface_at(global_position)
@@ -394,6 +398,15 @@ func _footsteps(distance: float) -> void:
 	loud = maxf(loud, 1.0)
 	Sfx.play(clip, lerpf(-27.0, -3.0, clampf(loud / 45.0, 0.0, 1.0)), Sfx.rpitch(1.0, 0.1))
 	NoiseBus.emit_noise(global_position + Vector3.UP * 0.1, loud, &"step", self, true)
+
+
+## Bottles and jars knock together in the pack, unless you go carefully.
+func glass_carried() -> float:
+	var n := 0
+	for id in inventory:
+		if Items.def(id).get("material", &"") == &"glass":
+			n += 1
+	return minf(n * 1.5, 6.0)
 
 
 func _process(delta: float) -> void:
@@ -422,6 +435,8 @@ func _move_camera(delta: float) -> void:
 	if absf(turned) > 0.7:      # put somewhere else, not turned
 		turned = 0.0
 		push = 0.0
+	if _sway.breathe(delta, Vector2(flat.x, flat.z).length(), Game.tension) and not input_locked:
+		_breathe_out()
 	if Game.camera_motion:
 		var crouched := clampf(inverse_lerp(EYE_STAND, EYE_CROUCH, _eye), 0.0, 1.0)
 		_sway.update(delta, clampf(_step_dist / _stride, 0.0, 1.0), Vector2(flat.x, flat.z).length(), crouched,
@@ -436,6 +451,13 @@ func _move_camera(delta: float) -> void:
 	cam.rotation = _sway.tilt + (jolt if Game.camera_motion else Vector3.ZERO)
 
 
+## Nobody can stop breathing. At rest it carries less than a metre, and only to
+## something that is already listening; out of breath it carries across a room.
+func _breathe_out() -> void:
+	var loud := lerpf(lerpf(5.0, 7.0, Game.tension), 16.0, _sway.winded)
+	NoiseBus.emit_noise(head_position(), loud, &"breath", self, loud >= 10.0)
+
+
 func shake(amount: float) -> void:
 	_shake = amount
 
@@ -443,7 +465,8 @@ func shake(amount: float) -> void:
 # ------------------------------------------------------------ hold still
 
 ## Moving the phone is moving your body: a flinch is a breath it can hear.
-## The events are quiet, so they only matter when something is close.
+## It counts only while it is close by and listening: a bus going over a bump is
+## nobody's fault. A swipe to look round does not count either.
 func _sense_stillness(delta: float) -> void:
 	_breath_cd -= delta
 	var raw := 0.0
@@ -453,12 +476,21 @@ func _sense_stillness(delta: float) -> void:
 		raw = (_mouse_travel / maxf(delta, 0.001)) * 0.0004
 	_mouse_travel = 0.0
 	_motion = lerpf(_motion, raw, clampf(delta * 12.0, 0.0, 1.0))
-	if not Game.hold_still_enabled or input_locked:
+	if not Game.hold_still_enabled or input_locked or not must_hold_still() or Game.now() - _looked_at < 0.35:
 		return
 	var flinch := _motion - FLINCH_THRESHOLD
 	if flinch > 0.0 and _breath_cd <= 0.0:
 		_breath_cd = 0.3
-		NoiseBus.emit_noise(head_position(), clampf(9.0 + flinch * 16.0, 9.0, 30.0), &"breath", self, true)
+		NoiseBus.emit_noise(head_position(), clampf(9.0 + flinch * 16.0, 9.0, 16.0), &"breath", self, true)
+
+
+## Something near on this floor has stopped to listen, or is feeling about for you.
+func must_hold_still() -> bool:
+	var h := Game.hunter
+	if h == null or not is_instance_valid(h) or not (h.state == Hunter.State.LISTEN or h.state == Hunter.State.SEARCH):
+		return false
+	var to := h.global_position - global_position
+	return absf(to.y) < 1.5 and Vector2(to.x, to.z).length() < 6.0
 
 
 # ------------------------------------------------------------ interaction

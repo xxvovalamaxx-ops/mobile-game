@@ -47,18 +47,27 @@ laid for four, coats still on the hooks. You can touch and take anything, and yo
 
 | Sound | Loudness |
 |---|---|
-| Crouched step / slow step / walk / run | 6 / 12 / 20 / 38 |
+| Crouched step / slow step / walk / run | up to 9 / 12 / 20 / 38 |
+| Each bottle or jar in the pack, unless crouched | +1.5 (6 at most) |
+| Breath: at rest / afraid / out of breath | 5 / 7 / 16 |
 | Door eased / door forced | 0 / up to 55 |
 | Fridge seal eased / yanked | ~16 / 72 |
 | Bottle smashing | 85 |
-| Flinching (phone moved) | 9-30 |
+| Flinching (phone moved, while it listens close by) | 9-16 |
 
 Glass underfoot is louder, dead leaves quieter, water slightly louder. Shut doors muffle.
 
 **Thumbs.** Doors, drawers and the fridge follow your finger. Speed is volume: slow is silent,
 fast screams. The fridge is rusted shut and has to break loose first.
 
-**Hold still.** The gyroscope reads flinches as breath noise. It only matters when it is close.
+**Wind.** A gust is heard coming for a moment, then covers sound for a few seconds. Walk when it blows.
+
+**Running** is a decision: the thumb has to go well past the stick's ring and stay there.
+
+**It lets go.** At the height of a hunt, once you have been quiet for a while, it loses the thread and leaves for
+the far end of the building. It never learns from having caught you: that would punish whoever is struggling.
+
+**Hold still.** The gyroscope reads flinches as breath noise, but only while it listens or searches within six metres.
 Switch in the pause menu. No microphone.
 
 **Silent twins.** Everything important is also felt or seen: heartbeat haptics, ceiling dust.
