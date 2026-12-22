@@ -1,7 +1,7 @@
 class_name HeroFloor
 extends RefCounted
 ## The corridor's floor: crooked stone tiles, the water in the low places, and
-## fifty years of leaves, roots and plaster along the walls. All of it is made by
+## fifty years of leaves, twigs and plaster along the walls (the roots are HeroRoots'). All of it is made by
 ## tools/models/corridor_floor.py; where each leaf and crumb lies comes from there
 ## too, as points, and is turned into instances here.
 
@@ -54,14 +54,7 @@ static func build(b: Building) -> void:
 			mi.queue_free()
 		elif kind == "soil":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_first_roots(b, mats["bark"])
 	_grow(b)
-
-
-## A first set of roots at the pillars' feet, in a file of its own: drop this call
-## when HeroRoots brings the real ones. Nothing else here rests on them.
-static func _first_roots(b: Building, bark: Material) -> void:
-	Hero.place(b, "corridor", "roots", {"": bark})
 
 
 ## It takes over from the flat floor's material: the water, the ripples and the

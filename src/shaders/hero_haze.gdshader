@@ -6,8 +6,8 @@ render_mode unshaded, shadows_disabled;
 // You see that it goes on; you do not see where.
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 mist : source_color = vec3(0.225, 0.262, 0.272);
-uniform vec3 deep : source_color = vec3(0.060, 0.078, 0.088);
+uniform vec3 mist : source_color = vec3(0.270, 0.292, 0.290);
+uniform vec3 deep : source_color = vec3(0.074, 0.085, 0.088);
 uniform float power = 1.0;
 uniform vec2 opening = vec2(6.3, 0.70);          // z of its middle, half its width
 
@@ -35,7 +35,7 @@ void fragment() {
 	float m3 = texture(noise_tex, p3 * vec2(0.10, 0.17) + vec2(0.61, TIME * 0.002)).r;
 	// Far off a little light lies on the mist, low down and to one side.
 	float glow = smoothstep(-1.6, 0.9, p3.y) * smoothstep(4.6, 0.9, p3.y) * smoothstep(3.0, 0.2, abs(p3.x - 0.5));
-	vec3 col = mix(deep * 0.55, mist, clamp(glow * (0.25 + 1.0 * m3), 0.0, 1.0));
+	vec3 col = mix(deep * 0.55, mist, clamp(glow * (0.40 + 1.0 * m3), 0.0, 1.0));
 	// What stands in it: a stump of wall, a bent post, a fallen beam.
 	float things = max(post(p3, -1.25, 0.30, 0.02) * smoothstep(3.0, 2.4, p3.y + m3), post(p3, 1.15, 0.075, 0.12));
 	things = max(things, smoothstep(0.10, 0.04, abs(p3.y - 1.75 + p3.x * 0.42)) * smoothstep(1.4, 1.1, abs(p3.x)));
