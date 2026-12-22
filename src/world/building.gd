@@ -94,6 +94,9 @@ var baked: BakedLight                 # null: no bake for this layout, live lamp
 var shell: Array[Dictionary] = []     # { mesh: MeshInstance3D, a: Vector3, b: Vector3, room_mat: bool }
 var hero_meshes: Array[MeshInstance3D] = []   # sculpted stand-ins for flat faces (hero.gd)
 var hero_kinds: Array = []            # [room, &"wall" / &"floor" / &"ceiling"] they stand in for
+## Skylight through holes that are not windows: { at, facing, size: Vector2, level, color }.
+## Only the path tracer sees them (tools/bake); the game shows what it worked out.
+var bake_lights: Array[Dictionary] = []
 var window_spots: Array[Dictionary] = []   # what the path tracer needs to know about each window
 var _open_frames := 90                # draw every room at first, while the reflection captures are taken
 

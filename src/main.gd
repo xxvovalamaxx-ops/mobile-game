@@ -200,7 +200,7 @@ func _update_mix(delta: float) -> void:
 	var m := smoothstep(0.0, 1.0, _inside_mix)
 	var door := building.entry_door.open_fraction() if building.entry_door != null else 0.0
 	_env.ambient_light_energy = lerpf(OUTSIDE_AMBIENT, INSIDE_AMBIENT, m)
-	_env.fog_light_color = STREET_FOG.lerp(Color(0.012, 0.018, 0.016), m)
+	_env.fog_light_color = STREET_FOG.lerp(Color(0.024, 0.034, 0.035), m)
 	_env.fog_density = lerpf(STREET_FOG_DENSITY, 0.05, m)
 	_env.fog_sky_affect = lerpf(STREET_FOG_ON_SKY, 0.0, m)
 	# The street is only drawn (and shadowed) while it can be seen.

@@ -8,8 +8,10 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform float vignette = 0.55;
 uniform float grain = 0.05;
 uniform float split = 0.0009;
-uniform vec3 shadow_tint = vec3(0.93, 1.02, 1.03);
-uniform vec3 light_tint = vec3(1.03, 1.0, 0.95);
+uniform vec3 balance = vec3(0.95, 1.0, 1.17);   // cold morning air: measured against the look target
+uniform vec3 air = vec3(0.016, 0.02, 0.019);     // damp air is never quite black
+uniform vec3 shadow_tint = vec3(0.95, 1.01, 1.03);
+uniform vec3 light_tint = vec3(1.02, 1.0, 0.97);
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -25,6 +27,7 @@ void fragment() {
 	col.g = texture(screen, SCREEN_UV).g;
 	col.r = texture(screen, SCREEN_UV + off).r;
 	col.b = texture(screen, SCREEN_UV - off).b;
+	col = col * balance * (1.0 - air) + air;
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
 	col *= mix(shadow_tint, light_tint, smoothstep(0.05, 0.6, lum));
 	col *= 1.0 - smoothstep(0.3, 0.95, length(c * vec2(1.0, 0.82)) * 1.35) * vignette;

@@ -73,6 +73,8 @@ def main():
     build_door(args.scene, info["door"], 0.0 if day else info["door"]["open"] * 0.92)
     if day:
         light_day(windows)
+        for hole in info.get("lights", []):
+            sky_hole(hole)
     else:
         plug(windows)
     air = build_air(args.scene, info["grid"], air_img)
@@ -323,6 +325,19 @@ def spot(at, towards, level, distance, half_angle, radius, color, blend=0.25):
     ob = bpy.data.objects.new("spot", lamp)
     d = Vector(towards).normalized()
     ob.matrix_world = Matrix.Translation(Vector(at)) @ d.to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    bpy.context.scene.collection.objects.link(ob)
+
+
+def sky_hole(hole):
+    """A patch of open sky seen through a hole: `level` is its brightness."""
+    lamp = bpy.data.lights.new("hole", "AREA")
+    lamp.shape = "RECTANGLE"
+    lamp.size, lamp.size_y = hole["size"]
+    lamp.energy = hole["level"] * math.pi * hole["size"][0] * hole["size"][1]
+    lamp.color = hole["color"]
+    ob = bpy.data.objects.new("hole", lamp)
+    d = Vector(hole["facing"]).normalized()
+    ob.matrix_world = Matrix.Translation(Vector(hole["at"])) @ d.to_track_quat("-Z", "Y").to_matrix().to_4x4()
     bpy.context.scene.collection.objects.link(ob)
 
 

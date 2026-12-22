@@ -40,6 +40,8 @@ func _ready() -> void:
 	_grid(b, info)
 	info["windows"] = b.window_spots.map(func(w: Dictionary) -> Dictionary:
 		return {"center": _v(w.center), "normal": _v(w.normal), "size": [w.size.x, w.size.y], "dir": _v(w.dir), "power": w.power, "boards": w.boards, "color": [w.color.r, w.color.g, w.color.b]})
+	info["lights"] = b.bake_lights.map(func(l: Dictionary) -> Dictionary:
+		return {"at": _v(l.at), "facing": _v(l.facing), "size": [l.size.x, l.size.y], "level": l.level, "color": [l.color.r, l.color.g, l.color.b]})
 	var door := b.entry_door
 	info["door"] = {"hinge": _v(door.global_position), "yaw": door.base_yaw, "open": door.max_value}
 	var f := FileAccess.open(out.path_join("scene.json"), FileAccess.WRITE)
