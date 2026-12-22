@@ -124,11 +124,11 @@ func _ready() -> void:
 	_spill = SpotLight3D.new()
 	_spill.position.z = -0.012
 	_spill.spot_range = 9.0
-	_spill.rotation.x = AIM_DOWN
+	_spill.rotation = Vector3(AIM_DOWN, 0.13, 0.0)     # the hand is on the right: turned in, both walls get their share
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
-	_spill.light_energy = 2.6
+	_spill.light_energy = 1.65
 	_spill.light_color = Color(1.0, 0.97, 0.9)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)

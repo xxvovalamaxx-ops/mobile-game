@@ -1195,7 +1195,6 @@ func _build_corridor() -> void:
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_put(shaft)
 	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
-	_window(Vector3(0.105, 1.7, 6.3), Vector3.RIGHT, 1.2, 1.3, 1.5)
 
 
 func _build_exam() -> void:

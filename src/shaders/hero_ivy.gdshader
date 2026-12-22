@@ -106,7 +106,8 @@ void fragment() {
 		through = map.z;
 		// Old leaves are blue-black, young ones yellow-green.
 		vec3 tint = leaf.x > 5.5 ? vec3(leaf.w) : mix(vec3(0.54, 0.66, 0.66), vec3(2.0, 1.75, 0.95), leaf.y) * leaf.w;
-		col = tex.rgb * tint;
+		col = tex.rgb * tint * 1.9;
+		col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.82);      // measured against the picture: greyer, paler
 		if (face < 0.0) {
 			// The underside is paler and has no wax.
 			col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.0, 1.12, 0.78), 0.35) * 1.4;
