@@ -803,7 +803,7 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 			[Vector3(-width * 0.5 - 0.04, 0, 0.02), Vector3(0.08, height, 0.04)], [Vector3(width * 0.5 + 0.04, 0, 0.02), Vector3(0.08, height, 0.04)]]:
 		if plain:
 			_trim_at(place * Transform3D(Basis.IDENTITY, edge[0]), edge[1], &"door")
-	if not boards:
+	if not boards and plain:
 		# A plain casement: two leaves of three panes each.
 		for x: float in [-width * 0.25, 0.0, width * 0.25]:
 			_trim_at(place * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0.022)), Vector3(0.07 if x == 0.0 else 0.028, height, 0.036), &"casing")
@@ -1045,9 +1045,9 @@ func _build_lobby() -> void:
 ## the hour it was left in, belong to dress_flat.gd.
 func _build_flat() -> void:
 	_zone = &"flat_living"
-	_window(Vector3(11.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
-	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
-	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, true, false)
+	_window(Vector3(11.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, false, false, true)
+	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, false, false, true)
+	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, false, false, true)
 	_zone = &"flat_bed"
 	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false)
 	DressFlatLiving.dress(self)

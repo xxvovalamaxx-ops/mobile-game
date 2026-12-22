@@ -21,7 +21,7 @@ const TABLE := Vector3(12.98, F, 12.32)
 const TABLE_TOP := F + 0.762
 const SOFA := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.60, F, 10.36))
 const DRESSER := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.345, F, 12.58))
-const RACK := Transform3D(Basis(Vector3.UP, PI), Vector3(12.74, F + 1.66, 7.898))
+const RACK := Transform3D(Basis(Vector3.UP, PI), Vector3(12.74, F + 1.66, 7.882))
 const W_WINDOW := 11.35      # still whole
 const BROKEN := 14.35        # and the one the rain comes through
 const HUSH := Color(0.0, 0.0, 0.0, 0.55)
@@ -32,9 +32,10 @@ static func dress(b: Building) -> void:
 	var kept := b._rng.state
 	b._rng.seed = 1974
 	_materials()
+	HeroLiving.build(b)
 	b._zone = &"flat_living"
 	var marks := Home.Marks.new()
-	_walls(b, marks)
+	_walls(b)
 	_windows(b)
 	_supper(b, marks)
 	_sofa(b, marks)
@@ -42,28 +43,30 @@ static func dress(b: Building) -> void:
 	_packing(b, marks)
 	_kitchenette(b, marks)
 	_rain(b)
+	_litter(b)
 	marks.build()
 	b._put(marks)
 	b._zone = &"flat_hall"
 	var hall := Home.Marks.new()
 	_hall(b, hall)
+	_hall_litter(b)
 	hall.build()
 	b._put(hall)
 	b._rng.state = kept
 
 
 static func _materials() -> void:
-	if Mats._cache.has(&"home_moss"):
+	if Mats._cache.has(&"home_top"):
 		return
-	Mats._cache[&"home_moss"] = Mats._organic("bark_brown_02", {"tint": Color(0.3, 0.29, 0.18), "tex_size": 0.2, "moss_amount": 1.0, "moss_tint": Color(0.36, 0.42, 0.2), "roughness": 1.0})
 	Mats._cache[&"home_top"] = Mats._prop("grey_plaster_02", {"tint": Color(0.95, 0.92, 0.84), "tex_size": 1.1, "roughness_scale": 0.6, "grime": 0.75})
+	Mats._cache[&"home_deal"] = Mats._prop("weathered_brown_planks", {"tint": Color(0.55, 0.5, 0.44), "tex_size": 0.8, "fade": 0.35})
 	Mats._cache[&"home_paint"] = Mats._prop("wood_peeling_paint_weathered", {"tint": Color(1.5, 1.46, 1.32), "tex_size": 1.2, "grime": 0.7, "upright_grain": true, "fade": 0.8, "even": 0.3})
 
 
 # ---------------------------------------------------------------- placing
 
 ## Something with a body, put down asleep. `tilt` leans it about its middle.
-static func _set(b: Building, vis: Node3D, size: Vector3, pos: Vector3, yaw: float, mat: StringName, mass: float, small: bool, called: String, round: bool = false, tilt: Basis = Basis.IDENTITY) -> Loose:
+static func _stand(b: Building, vis: Node3D, size: Vector3, pos: Vector3, yaw: float, mat: StringName, mass: float, small: bool, called: String, round: bool = false, tilt: Basis = Basis.IDENTITY) -> Loose:
 	var l := b._add_loose(vis, size, pos, yaw, mat, mass, small, round)
 	l.basis = Basis(Vector3.UP, yaw) * tilt
 	l.display_name = called
@@ -130,24 +133,14 @@ static func _bar(b: Building, from: Vector3, to: Vector3, radius: float, mat: St
 
 # ---------------------------------------------------------------- walls
 
-static func _walls(b: Building, marks: Home.Marks) -> void:
-	for side: Array in [[Vector3(WEST, F, NORTH), Vector3(WEST, F, SOUTH), Vector3.RIGHT], [Vector3(EAST, F, NORTH), Vector3(EAST, F, SOUTH), Vector3.LEFT],
-			[Vector3(WEST, F, SOUTH), Vector3(EAST, F, SOUTH), Vector3.FORWARD], [Vector3(WEST, F, NORTH), Vector3(10.83, F, NORTH), Vector3.BACK], [Vector3(12.27, F, NORTH), Vector3(EAST, F, NORTH), Vector3.BACK]]:
-		b._skirting(side[0], side[1], side[2])
-		b._trim(side[0] + Vector3.UP * 2.42, side[1] + side[2] * 0.03 + Vector3.UP * 2.45, &"casing")      # picture rail
+static func _walls(b: Building) -> void:
 	# Two still hang. The rest were taken down in a minute, nails and all.
-	var gilt := _hung(b, "frame_gilt", &"landscape", Vector2(0.626, 0.47), Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.035), Vector3(WEST + 0.004, F + 1.78, 10.28)))
+	var gilt := _hung(b, "frame_gilt", &"landscape", Vector2(0.626, 0.47), Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.035), Vector3(WEST + 0.020, F + 1.78, 10.28)))
 	gilt.name = "Landscape"
-	_hung(b, "frame_oval", &"ancestor", Vector2(0.222, 0.28), Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.02), Vector3(12.86, F + 1.72, SOUTH - 0.004)))
-	var pale := Color(0.47, 0.41, 0.31, 0.62)
-	for gap: Array in [[Vector3(WEST, F + 1.86, 9.42), Vector3.RIGHT, Vector2(0.38, 0.50)], [Vector3(WEST, F + 1.62, 11.02), Vector3.RIGHT, Vector2(0.30, 0.24)], [Vector3(WEST, F + 2.02, 11.06), Vector3.RIGHT, Vector2(0.26, 0.33)],
-			[Vector3(EAST, F + 1.70, 12.28), Vector3.LEFT, Vector2(0.42, 0.34)], [Vector3(10.05, F + 1.78, SOUTH), Vector3.FORWARD, Vector2(0.34, 0.46)]]:
-		var size: Vector2 = gap[2]
-		# Soot and sun drew round each of them; the paper behind never saw either.
-		marks.add(gap[0], gap[1], size + Vector2(0.05, 0.05), Color(0.10, 0.075, 0.05, 0.34), 0.16, true, 0.02)
-		marks.add((gap[0] as Vector3) + (gap[1] as Vector3) * 0.0008, gap[1], size, pale, 0.03, true, 0.02)
-		var nail := (gap[0] as Vector3) + Vector3.UP * (size.y * 0.5 - 0.02)
-		_bar(b, nail, nail + (gap[1] as Vector3) * 0.022 + Vector3.UP * 0.006, 0.0016, &"metal")
+	_hung(b, "frame_oval", &"ancestor", Vector2(0.222, 0.28), Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.02), Vector3(12.86, F + 1.72, SOUTH - 0.020)))
+	# The nails stayed. (The paler paper where the pictures hung is in living_shell.gdshader, GAPS.)
+	for nail: Array in [[Vector3(WEST, F + 2.09, 9.42), Vector3.RIGHT], [Vector3(WEST, F + 1.72, 11.02), Vector3.RIGHT], [Vector3(WEST, F + 2.17, 11.06), Vector3.RIGHT], [Vector3(EAST, F + 1.85, 12.28), Vector3.LEFT], [Vector3(10.05, F + 1.99, SOUTH), Vector3.FORWARD]]:
+		_bar(b, nail[0], (nail[0] as Vector3) + (nail[1] as Vector3) * 0.038 + Vector3.UP * 0.007, 0.0017, &"metal")
 
 
 static func _hung(b: Building, frame: String, cell: StringName, size: Vector2, xf: Transform3D) -> Node3D:
@@ -182,7 +175,7 @@ static func _windows(b: Building) -> void:
 			b._batch(ball, Transform3D(Basis.IDENTITY, end), &"metal")
 	# The wireless, on the sill where the reception was; behind it a plant that did not wait.
 	_thing(b, &"radio", Vector3(11.12, F + 0.604, 13.772), PI + 0.10)
-	var pot := _set(b, Home.build("living/things", ["pot"]), Vector3(0.138, 0.115, 0.138), Vector3(11.72, F + 0.604, 13.77), 0.4, &"glass", 1.1, true, "Flowerpot", true)
+	var pot := _stand(b, Home.build("living/things", ["pot"]), Vector3(0.138, 0.115, 0.138), Vector3(11.72, F + 0.604, 13.77), 0.4, &"glass", 1.1, true, "Flowerpot", true)
 	pot.loud_scale = 0.9
 	for i in 7:
 		var a := b._rng.randf() * TAU
@@ -213,7 +206,7 @@ static func _supper(b: Building, marks: Home.Marks) -> void:
 			if who == &"older" and tool[0] == "fork":
 				lie = at + face * Vector3(0.02, 0.022, 0.13)       # put down on the plate, half a mouthful on it
 				turn += 0.7
-			var piece := _set(b, Home.build("living/things", [tool[0]]), Vector3(0.024, 0.012, 0.21), lie, turn, &"metal", 0.05, true, (tool[0] as String).capitalize())
+			var piece := _stand(b, Home.build("living/things", [tool[0]]), Vector3(0.024, 0.012, 0.21), lie, turn, &"metal", 0.05, true, (tool[0] as String).capitalize())
 			(piece.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if who == &"smallest":
 			_thing(b, &"cup", at + face * Vector3(-0.13, 0.0, 0.31), 2.2)      # a cup: glasses got broken
@@ -221,12 +214,12 @@ static func _supper(b: Building, marks: Home.Marks) -> void:
 			_thing(b, &"tumbler", at + face * Vector3(-0.17, 0.0, 0.33), 1.0, Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, 0.4)).position.y = TABLE_TOP + 0.034
 		else:
 			_thing(b, &"tumbler", at + face * Vector3(-0.15, 0.0, 0.32))
-	_set(b, Home.build("living/things", ["jug"]), Vector3(0.15, 0.22, 0.15), Vector3(13.10, TABLE_TOP, 12.27), 2.3, &"metal", 0.7, true, "Enamel jug", true)
+	_stand(b, Home.build("living/things", ["jug"]), Vector3(0.15, 0.22, 0.15), Vector3(13.10, TABLE_TOP, 12.27), 2.3, &"metal", 0.7, true, "Enamel jug", true)
 	_thing(b, &"road_map", Vector3(12.86, TABLE_TOP + 0.001, 12.40), 0.62)
 	# Chairs: three pushed back, one that went over with whoever was on it.
 	for c: Array in [["chair_a", Vector3(12.70, F, 11.46), 0.42], ["chair_b", Vector3(13.32, F, 13.24), PI + 0.24], ["chair_a", Vector3(14.16, F, 12.24), -PI * 0.5 - 0.36]]:
-		marks.under(_set(b, Home.build("living/wood", [c[0]]), Vector3(0.40, 0.87, 0.46), c[1], c[2], &"wood", 4.2, false, "Chair"), F, 0.5, 1.15)
-	var fallen := _set(b, Home.build("living/wood", ["chair_b"]), Vector3(0.40, 0.87, 0.46), Vector3(11.92, F, 12.02), 1.15, &"wood", 4.2, false, "Chair", false, Basis(Vector3.RIGHT, -PI * 0.5 - 0.05))
+		marks.under(_stand(b, Home.build("living/wood", [c[0]]), Vector3(0.40, 0.87, 0.46), c[1], c[2], &"wood", 4.2, false, "Chair"), F, 0.5, 1.15)
+	var fallen := _stand(b, Home.build("living/wood", ["chair_b"]), Vector3(0.40, 0.87, 0.46), Vector3(11.92, F, 12.02), 1.15, &"wood", 4.2, false, "Chair", false, Basis(Vector3.RIGHT, -PI * 0.5 - 0.05))
 	fallen.position.y = F + 0.249
 	marks.under(fallen, F, 0.5, 1.0)
 	# A plate went with it.
@@ -267,10 +260,10 @@ static func _sofa(b: Building, marks: Home.Marks) -> void:
 	var lid := case_.get_node("lid") as Node3D
 	lid.position = Vector3(0.0, 0.135, -0.215)
 	lid.rotation.x = -deg_to_rad(101.0)
-	var l := _set(b, case_, Vector3(0.64, 0.14, 0.43), SOFA * Vector3(-0.30, 0.476, 0.09), PI * 0.5 + 0.13, &"wood", 6.5, true, "Suitcase", false, Basis(Vector3.RIGHT, 0.03))
+	var l := _stand(b, case_, Vector3(0.64, 0.14, 0.43), SOFA * Vector3(-0.30, 0.476, 0.09), PI * 0.5 + 0.13, &"wood", 6.5, true, "Suitcase", false, Basis(Vector3.RIGHT, 0.03))
 	_hollow(l, [[Vector3(-0.32, 0.0, -0.215), Vector3(0.32, 0.12, 0.215)], [Vector3(-0.32, 0.135, -0.30), Vector3(0.32, 0.55, -0.235)]])
 	l.as_item(&"suitcase")
-	_set(b, Home.build("living/sofa", ["cushion"]), Vector3(0.40, 0.16, 0.40), SOFA * Vector3(-0.60, 0.60, -0.10), PI * 0.5, &"cloth", 0.5, true, "Cushion", false, Basis(Vector3.BACK, 0.5) * Basis(Vector3.RIGHT, 1.15)).position.y = F + 0.655
+	_stand(b, Home.build("living/sofa", ["cushion"]), Vector3(0.40, 0.16, 0.40), SOFA * Vector3(-0.60, 0.60, -0.10), PI * 0.5, &"cloth", 0.5, true, "Cushion", false, Basis(Vector3.BACK, 0.5) * Basis(Vector3.RIGHT, 1.15)).position.y = F + 0.655
 
 
 # ---------------------------------------------------------------- the dresser
@@ -285,7 +278,7 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 	marks.add(DRESSER.origin + Vector3(0.05, 0, 0), Vector3.UP, Vector2(0.86, 1.6), Color(0, 0, 0, 0.7), 0.6, false)
 	for d: Array in [["door_l", Vector3(-0.605, 0.104, 0.23), false, 0.578, 0.0], ["door_r", Vector3(0.605, 0.104, 0.23), true, 0.578, 0.34], ["glazed_l", Vector3(-0.605, 1.132, 0.08), false, 0.80, 0.0], ["glazed_r", Vector3(0.605, 1.132, 0.08), true, 0.80, 0.95]]:
 		var glazed: bool = (d[0] as String).begins_with("glazed")
-		var leaf := _leaf(b, body, Home.part("living/wood", d[0]), d[1], d[2], Vector3(0.585, d[3], 0.02), "Glass door" if glazed else "Cupboard")
+		var leaf := _hinged(b, body, Home.part("living/wood", d[0]), d[1], d[2], Vector3(0.585, d[3], 0.02), "Glass door" if glazed else "Cupboard")
 		leaf.value = d[4]
 		if glazed:
 			leaf.tags = [&"fragile"]
@@ -309,11 +302,11 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 	var box := Home.part("living/wood", "drawer")
 	box.position.z = 0.20
 	out.add_child(box)
-	var dropped := _set(b, out, Vector3(0.584, 0.158, 0.42), Vector3(10.42, F, 12.02), PI * 0.5 + 0.52, &"wood", 2.1, true, "Drawer")
+	var dropped := _stand(b, out, Vector3(0.584, 0.158, 0.42), Vector3(10.42, F, 12.02), PI * 0.5 + 0.52, &"wood", 2.1, true, "Drawer")
 	_hollow(dropped, [[Vector3(-0.29, 0.0, -0.20), Vector3(0.29, 0.02, 0.20)], [Vector3(-0.29, 0.0, 0.18), Vector3(0.29, 0.155, 0.20)], [Vector3(-0.29, 0.0, -0.20), Vector3(0.29, 0.13, -0.188)],
 		[Vector3(-0.29, 0.0, -0.20), Vector3(-0.268, 0.135, 0.20)], [Vector3(0.268, 0.0, -0.20), Vector3(0.29, 0.135, 0.20)]])
 	marks.under(dropped, F, 0.6, 1.15)
-	var fork := _set(b, Home.build("living/things", ["knife"]), Vector3(0.02, 0.012, 0.21), Vector3(10.47, F + 0.022, 11.98), 0.9, &"metal", 0.05, true, "Table knife")
+	var fork := _stand(b, Home.build("living/things", ["knife"]), Vector3(0.02, 0.012, 0.21), Vector3(10.47, F + 0.022, 11.98), 0.9, &"metal", 0.05, true, "Table knife")
 	fork.loud_scale = 0.7
 	# What was not worth taking, and what nobody noticed.
 	var at := func(x: float, y: float, z: float) -> Vector3: return DRESSER * Vector3(x, y, z)
@@ -322,39 +315,18 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 		_thing(b, &"cup", at.call(c[0], c[1], c[2]), c[3])
 	for c: Array in [[0.32, 1.403, -0.12], [0.40, 1.403, -0.06], [0.47, 1.403, -0.13]]:
 		_thing(b, &"tumbler", at.call(c[0], c[1], c[2]))
-	var books := _set(b, Home.build("living/things", ["books"]), Vector3(0.24, 0.20, 0.13), at.call(-0.38, 1.403, -0.11), PI * 0.5, &"wood", 3.4, true, "Books")
+	var books := _stand(b, Home.build("living/things", ["books"]), Vector3(0.24, 0.20, 0.13), at.call(-0.38, 1.403, -0.11), PI * 0.5, &"wood", 3.4, true, "Books")
 	books.loud_scale = 0.8
 	_photo(b, "photo_small", &"wedding", Vector2(0.08, 0.096), at.call(-0.42, 0.909, -0.10), PI * 0.5 + 0.35, 0.16)
 	_photo(b, "photo_big", &"", Vector2(0.15, 0.1125), at.call(-0.06, 0.909, -0.02), PI * 0.5 - 0.3, 1.45)      # its picture taken out in a hurry
 	_thing(b, &"family_photo", at.call(0.16, 0.909, 0.10), PI * 0.5 + 0.5)                                       # and then put down here, and left
 	# It stood up there for years before; since then it has had the room to itself.
-	var green := _set(b, Home.build("living/things", ["pot"]), Vector3(0.138, 0.115, 0.138), at.call(0.20, 2.024, -0.06), 1.0, &"glass", 1.3, true, "Flowerpot", true)
+	var green := _stand(b, Home.build("living/things", ["pot"]), Vector3(0.138, 0.115, 0.138), at.call(0.20, 2.024, -0.06), 1.0, &"glass", 1.3, true, "Flowerpot", true)
 	green.loud_scale = 0.9
-	for i in 15:
-		var a := b._rng.randf() * TAU
-		var from: Vector3 = at.call(0.20 + cos(a) * 0.05, 2.13, -0.06 + sin(a) * 0.05)
-		var over: Vector3 = at.call(clampf(0.20 + b._rng.randfn(0.0, 0.26), -0.6, 0.6), 2.032, 0.125 + b._rng.randf() * 0.03)
-		_runner(b, from, over)
-		b._strand(over, 0.16 + 0.95 * pow(b._rng.randf(), 1.6), false)
-
-
-## A stem that lies along the top before it goes over the edge.
-static func _runner(b: Building, from: Vector3, to: Vector3) -> void:
-	var p := from
-	for i in 6:
-		var next := from.lerp(to, (i + 1) / 6.0) + Vector3(b._rng.randf_range(-0.02, 0.02), 0.03 * sin(PI * (i + 1) / 6.0), b._rng.randf_range(-0.02, 0.02))
-		var along := next - p
-		var side := along.cross(Vector3.UP).normalized()
-		b._push_leaf(Basis(side * 0.006, along, side.cross(along.normalized())), p, Color(0.07, 0.075, 0.04), -1.0)
-		for k in 2:
-			var s := b._rng.randf_range(0.04, 0.066)
-			var turn := Basis(Vector3.UP, b._rng.randf() * TAU) * Basis(Vector3.RIGHT, b._rng.randf_range(-1.3, -0.3))
-			b._push_leaf(turn.scaled_local(Vector3(s, s, 1.0)), p.lerp(next, b._rng.randf()), b._leaf_color(false), b._cell(Building.IVY_CELLS), 0.08, b._rng.randf() * TAU)
-		p = next
 
 
 ## A hinged leaf on a piece of furniture. `right`: hung on its right-hand side.
-static func _leaf(b: Building, on: Node3D, vis: Node3D, at: Vector3, right: bool, size: Vector3, called: String) -> Draggable:
+static func _hinged(b: Building, on: Node3D, vis: Node3D, at: Vector3, right: bool, size: Vector3, called: String) -> Draggable:
 	var d := Draggable.new()
 	d.name = vis.name.capitalize().replace(" ", "")
 	d.mode = Draggable.Mode.HINGE
@@ -415,7 +387,7 @@ static func _photo(b: Building, frame: String, cell: StringName, size: Vector2, 
 		var pic := Home.print_of(cell, size)
 		pic.position = Vector3(0.0, tall * 0.5, 0.0045)
 		vis.add_child(pic)
-	var l := _set(b, vis, Vector3(size.x + 0.034, tall, 0.026), pos, yaw, &"wood", 0.22, true, "Empty frame" if cell == &"" else "Photograph", false, Basis(Vector3.RIGHT, -lean))
+	var l := _stand(b, vis, Vector3(size.x + 0.034, tall, 0.026), pos, yaw, &"wood", 0.22, true, "Empty frame" if cell == &"" else "Photograph", false, Basis(Vector3.RIGHT, -lean))
 	l.position.y = pos.y + cos(lean) * tall * 0.5 + sin(lean) * 0.013 + 0.002
 	return l
 
@@ -426,7 +398,7 @@ static func _packing(b: Building, marks: Home.Marks) -> void:
 	var half := Vector3(0.25, 0.33, 0.18)
 	var at := Vector3(10.92, F, 11.34)
 	var turn := PI - 0.26
-	var open := _set(b, Home.build("cardboard_box/cardboard_box", ["open", "packing"]), Vector3(0.50, 0.33, 0.36), at, turn, &"wood", 3.0, false, "Box, half packed")
+	var open := _stand(b, Home.build("cardboard_box/cardboard_box", ["open", "packing"]), Vector3(0.50, 0.33, 0.36), at, turn, &"wood", 3.0, false, "Box, half packed")
 	open.material = &"cloth"       # card thuds and slides like cloth, not like a plank
 	_hollow(open, [[Vector3(-half.x, 0.0, -half.z), Vector3(half.x, 0.178, half.z)], [Vector3(-half.x, 0.0, half.z - 0.008), Vector3(half.x, half.y, half.z)], [Vector3(-half.x, 0.0, -half.z), Vector3(half.x, half.y, -half.z + 0.008)],
 		[Vector3(-half.x, 0.0, -half.z), Vector3(-half.x + 0.008, half.y, half.z)], [Vector3(half.x - 0.008, 0.0, -half.z), Vector3(half.x, half.y, half.z)]])
@@ -436,13 +408,13 @@ static func _packing(b: Building, marks: Home.Marks) -> void:
 	_photo(b, "photo_big", &"family", Vector2(0.15, 0.1125), into * Vector3(0.135, 0.186, -0.075), turn - 0.12, 0.42)
 	_photo(b, "photo_mid", &"children", Vector2(0.105, 0.105), into * Vector3(0.115, 0.192, 0.035), turn + 0.35, 1.05)
 	_photo(b, "photo_small", &"house", Vector2(0.080, 0.096), into * Vector3(0.18, 0.190, 0.10), turn - 0.9, 1.25)
-	var taped := _set(b, Home.build("cardboard_box/cardboard_box", ["taped"]), Vector3(0.50, 0.335, 0.37), Vector3(11.55, F, 11.66), PI + 0.38, &"wood", 11.0, false, "Box, taped shut")
+	var taped := _stand(b, Home.build("cardboard_box/cardboard_box", ["taped"]), Vector3(0.50, 0.335, 0.37), Vector3(11.55, F, 11.66), PI + 0.38, &"wood", 11.0, false, "Box, taped shut")
 	taped.material = &"cloth"
 	marks.under(taped, F, 0.75, 1.3)
 	# Put ready, on the thing nearest the door, so that it would not be forgotten.
 	_thing(b, &"child_scarf", Vector3(11.52, F + 0.326, 11.65), PI + 0.75)
 	for wad: Array in [[Vector3(10.58, F, 10.98), 0.4], [Vector3(11.20, F, 10.92), 2.0], [Vector3(10.98, F, 11.86), 4.0]]:
-		marks.under(_set(b, Home.build("cardboard_box/cardboard_box", ["wad"]), Vector3(0.12, 0.09, 0.12), wad[0], wad[1], &"cloth", 0.03, true, "Newspaper"), F, 0.5, 1.2)
+		marks.under(_stand(b, Home.build("cardboard_box/cardboard_box", ["wad"]), Vector3(0.12, 0.09, 0.12), wad[0], wad[1], &"cloth", 0.03, true, "Newspaper"), F, 0.5, 1.2)
 	for sheet: Array in [[Vector3(10.52, F + 0.004, 11.50), 0.5, 0.012], [Vector3(11.30, F + 0.004, 11.28), 2.6, 0.018]]:
 		var news := Home.print_of(&"news", Vector2(0.29, 0.3625), sheet[2])
 		b._deco(news, Transform3D(Basis(Vector3.UP, sheet[1]) * Basis(Vector3.RIGHT, -PI * 0.5), sheet[0]))
@@ -451,16 +423,25 @@ static func _packing(b: Building, marks: Home.Marks) -> void:
 # ---------------------------------------------------------------- the kitchen corner
 
 static func _kitchenette(b: Building, marks: Home.Marks) -> void:
-	# TODO: the KITCHEN specialist's base units belong here once they are merged.
-	b._box(Vector3(15.33, F, 8.14), Vector3(EAST, F + 0.86, 9.28), &"home_paint")
-	b._box(Vector3(15.28, F + 0.86, 8.12), Vector3(EAST, F + 0.90, 9.30), &"home_top")
-	b._trim(Vector3(15.38, F, 8.14), Vector3(15.40, F + 0.09, 9.28), &"black")
-	for z: float in [8.17, 8.735]:
-		b._trim(Vector3(15.313, F + 0.12, z), Vector3(15.33, F + 0.82, z + 0.525), &"home_paint")
-		b._trim(Vector3(15.308, F + 0.17, z + 0.05), Vector3(15.314, F + 0.77, z + 0.475), &"home_paint")
-		_bar(b, Vector3(15.30, F + 0.66, z + 0.46), Vector3(15.30, F + 0.74, z + 0.46), 0.005, &"metal")
-	b._model("electric_stove", Vector3(15.57, F, 9.62), -PI * 0.5)
-	b._loose("pot_enamel_01", Vector3(15.50, F + 0.875, 9.52), 0.7, &"metal", 1.4, true, true).display_name = "Saucepan"
+	# The same district works made this as the staff kitchen downstairs: its doors, its drawers, its cooker.
+	b._box(Vector3(15.37, F + 0.09, 8.16), Vector3(EAST, F + 0.86, 9.28), &"home_deal")
+	b._trim(Vector3(15.43, F, 8.16), Vector3(15.45, F + 0.09, 9.28), &"black")
+	b._box(Vector3(15.30, F + 0.86, 8.13), Vector3(EAST, F + 0.895, 9.30), &"home_top")
+	var fronts := KitchenSet.parts("base")
+	var turned := Basis(Vector3.UP, -PI * 0.5)
+	for f: Array in [["door_2", Vector3(15.365, F + 0.10, 8.18), 0.0], ["door_4", Vector3(15.365, F + 0.10, 8.77), -0.42], ["drawer_2", Vector3(15.365, F + 0.695, 8.18), 0.0], ["drawer_4", Vector3(15.33, F + 0.695, 8.77), 0.0]]:
+		var front := MeshInstance3D.new()
+		front.mesh = fronts[f[0]][0]
+		front.material_override = KitchenSet.material("base")
+		front.lod_bias = 0.6
+		b._deco(front, Transform3D(turned * Basis(Vector3.UP, f[2]), f[1]))
+	var cooker := MeshInstance3D.new()
+	cooker.mesh = KitchenSet.parts("cooker")["cooker"][0]
+	cooker.material_override = KitchenSet.material("cooker")
+	cooker.lod_bias = 0.6
+	cooker.position = Vector3(-3.37, 0.0, 0.0)
+	_fixed(b, cooker, Transform3D(Basis(Vector3.UP, -PI * 0.5 + 0.02), Vector3(15.87, F, 9.64)), [[Vector3(-0.29, 0.0, 0.0), Vector3(0.29, 0.90, 0.58)]])
+	b._loose("pot_enamel_01", Vector3(15.50, F + 0.905, 9.52), 0.7, &"metal", 1.4, true, true).display_name = "Saucepan"
 	marks.add(Vector3(15.52, F, 9.02), Vector3.UP, Vector2(0.95, 2.0), Color(0, 0, 0, 0.6), 0.5, false)
 	b._trim(Vector3(15.68, F + 1.42, 8.2), Vector3(EAST, F + 1.445, 9.25), &"wood")
 	b._box(Vector3(15.68, F + 1.42, 8.2), Vector3(EAST, F + 1.444, 9.25), &"wood", true, 1, false)
@@ -526,54 +507,24 @@ static func _fridge(b: Building, marks: Home.Marks) -> void:
 
 # ---------------------------------------------------------------- where the rain came in
 
-## Two panes gone, fifty winters. Under them the boards have cupped and moss has
-## the wall; three steps away there is only dust.
+## Three panes gone and the ceiling after them. Under it all the boards have gone black and
+## cupped (living_shell.py) and moss has the wall; three steps away there is only dust.
 static func _rain(b: Building) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var z := 13.872
-	for pane: Rect2 in [Rect2(-0.375, 0.0, 0.375, 0.53), Rect2(0.0, -0.531, 0.375, 0.531), Rect2(0.0, 0.53, 0.375, 0.32)]:
-		var middle := pane.get_center()
-		var edge: Array[Vector2] = []
-		for i in 18:
-			var a := TAU * i / 18.0
-			var ray := Vector2(cos(a), sin(a))
-			edge.append(middle + ray * minf(pane.size.x * 0.5 / maxf(absf(ray.x), 0.001), pane.size.y * 0.5 / maxf(absf(ray.y), 0.001)))
-		for i in 18:
-			if b._rng.randf() < 0.22:
-				continue
-			var tip := edge[i].lerp(edge[(i + 1) % 18], b._rng.randf()).lerp(middle, b._rng.randf_range(0.12, 0.62))
-			for p: Vector2 in [edge[i], tip, edge[(i + 1) % 18]]:
-				st.set_normal(Vector3.FORWARD)
-				st.add_vertex(Vector3(BROKEN - p.x, F + 1.45 + p.y, z))
-	var jagged := MeshInstance3D.new()
-	jagged.mesh = st.commit()
-	jagged.material_override = Home.glass(0.66)
-	jagged.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	b._put(jagged)
 	_shards(b, Rect2(13.62, 13.64, 1.4, 0.2), F + 0.606, 14)
 	_shards(b, Rect2(13.5, 12.95, 1.7, 0.9), F + 0.007, 34)
-	# Boards that swelled, cupped and pulled their nails.
-	for board: Array in [[Vector3(14.05, F + 0.012, 13.44), 0.9, 0.030, 0.02], [Vector3(14.75, F + 0.016, 13.30), 0.7, -0.045, -0.03], [Vector3(14.25, F + 0.010, 13.62), 1.1, 0.020, 0.0], [Vector3(14.62, F + 0.022, 13.56), 0.5, 0.075, 0.05]]:
-		for s: float in [-1.0, 1.0]:
-			b._trim_at(Transform3D(Basis(Vector3.UP, board[3]) * Basis(Vector3.BACK, board[2]) * Basis(Vector3.RIGHT, 0.10 * s), (board[0] as Vector3) + Vector3(0, 0, 0.027 * s)), Vector3(board[1], 0.014, 0.056), &"wood")
-	# TODO: the GREEN specialist's moss cushions, when they are merged.
-	for i in 46:
-		var near := pow(b._rng.randf(), 1.7)
-		var p := Vector3(BROKEN + b._rng.randfn(0.0, 0.34), F + 0.002, SOUTH - 0.03 - near * 1.0)
-		var r := b._rng.randf_range(0.025, 0.085) * (1.15 - near * 0.6)
-		b._batch(b._lump(), Transform3D(Basis(Vector3.UP, b._rng.randf() * TAU).scaled(Vector3(r, r * 0.22, r * 0.8)), p), &"home_moss")
-	for i in 22:
-		var p := Vector3(BROKEN + b._rng.randf_range(-0.8, 0.8), F + 0.606 if b._rng.randf() < 0.45 else F + b._rng.randf() * 0.5, 0.0)
-		p.z = SOUTH - 0.12 if p.y > F + 0.6 else SOUTH - 0.006
-		var r := b._rng.randf_range(0.02, 0.055)
-		b._batch(b._lump(), Transform3D(Basis.from_scale(Vector3(r * 1.3, r * (0.3 if p.y > F + 0.6 else 1.1), r * (0.9 if p.y > F + 0.6 else 0.25))), p), &"home_moss")
-	b._litter(Rect2(13.4, 12.6, 2.0, 1.25), 34, false, F)
-	b._litter(Rect2(13.62, 13.67, 1.4, 0.18), 12, false, F + 0.604)
-	# One creeper found the hole.
-	b._ivy(Vector3(14.94, F + 0.6, SOUTH - 0.03), Vector3(0.26, 0, 0), Vector3(0, 1.75, 0), Vector3.FORWARD, 7, false)
-	for i in 5:
-		b._strand(Vector3(14.42 + i * 0.13, F + 0.606, 13.655), 0.16 + b._rng.randf() * 0.42, false)
+	for i in 13:
+		var near := pow(b._rng.randf(), 1.8)
+		Greens.moss(b, Vector3(BROKEN + b._rng.randfn(0.0, 0.42), F + 0.002, SOUTH - 0.05 - near * 1.05), Vector3.UP)
+	for i in 6:
+		Greens.moss(b, Vector3(BROKEN + b._rng.randf_range(-0.75, 0.75), F + 0.05 + b._rng.randf() * 0.42, SOUTH - 0.014), Vector3.FORWARD)
+	for i in 4:
+		Greens.moss(b, Vector3(BROKEN + b._rng.randf_range(-0.7, 0.7), F + 0.604, 13.78), Vector3.UP, "moss_b" if i % 2 else "moss_a")
+	Greens.ledge(b, Vector3(14.62, F + 0.604, 13.662), Vector3.FORWARD)
+	Greens.ledge(b, Vector3(14.05, F + 0.604, 13.662), Vector3.FORWARD, "moss_d", 0.8)
+	Greens.on(b, "fern_b", Vector3(14.86, F + 0.604, 13.80), Vector3.UP, 1.0)
+	Greens.on(b, "ivy_b", Vector3(13.95, F + 0.004, 13.62), Vector3.UP, 2.0)
+	Greens.on(b, "fern_c", Vector3(14.78, F - 0.01, 13.66), Vector3.UP, 0.4, 0.8)
+	Greens.on(b, "grass_a", Vector3(13.86, F, 13.40), Vector3.UP, 0.9)
 
 
 static func _shards(b: Building, rect: Rect2, y: float, count: int) -> void:
@@ -603,11 +554,11 @@ static func _hall(b: Building, marks: Home.Marks) -> void:
 	for c: Array in [[&"coat_man", Vector3(-0.285, 0.0, 0.018)], [&"scarf", Vector3(-0.09, 0.01, 0.075)], [&"coat_woman", Vector3(0.075, 0.0, 0.020)], [&"coat_small", Vector3(0.315, 0.0, 0.018)]]:
 		_hang(b, c[0], RACK * Transform3D(Basis.IDENTITY, c[1]))
 	# The low one, put up at the height of somebody of five. Nothing has hung there for fifty years.
-	b._deco(Home.part("living/wood", "low_hook"), Transform3D(Basis(Vector3.UP, PI), Vector3(12.42, F + 0.93, 7.898)))
+	b._deco(Home.part("living/wood", "low_hook"), Transform3D(Basis(Vector3.UP, PI), Vector3(12.42, F + 0.93, 7.882)))
 	# Shoes in a row, toes out: a man's, a woman's, a bigger child's.
 	for s: Array in [["boot_r", 13.09, 0.05, Vector3(0.105, 0.17, 0.30)], ["boot_l", 12.97, -0.12, Vector3(0.105, 0.17, 0.30)], ["shoe_r", 12.835, 0.03, Vector3(0.085, 0.085, 0.25)], ["shoe_l", 12.745, 0.0, Vector3(0.085, 0.085, 0.25)],
 			["small_r", 12.635, -0.06, Vector3(0.075, 0.09, 0.22)], ["small_l", 12.555, 0.08, Vector3(0.075, 0.09, 0.22)]]:
-		var shoe := _set(b, Home.build("living/worn", [s[0]]), s[3], Vector3(s[1], F, 7.715 - (0.03 if s[0] == "shoe_l" else 0.0)), PI + float(s[2]), &"cloth", 0.4, true, "Shoe")
+		var shoe := _stand(b, Home.build("living/worn", [s[0]]), s[3], Vector3(s[1], F, 7.715 - (0.03 if s[0] == "shoe_l" else 0.0)), PI + float(s[2]), &"cloth", 0.4, true, "Shoe")
 		shoe.material = &"wood"
 		marks.under(shoe, F, 0.6, 1.25)
 	# And where the last pair stood: two clean places in the dust.
@@ -615,8 +566,6 @@ static func _hall(b: Building, marks: Home.Marks) -> void:
 		marks.add(Vector3(x, F + 0.001, 7.74), Vector3.UP, Vector2(0.058, 0.165), Color(0.075, 0.052, 0.034, 0.6), 0.35, true, 0.04)
 	var rabbit := _thing(b, &"rabbit", Vector3(10.96, F, 6.36), 0.9)
 	marks.under(rabbit, F, 0.62, 1.05)
-	b._skirting(Vector3(12.27, F, 7.9), Vector3(13.2, F, 7.9), Vector3.FORWARD)
-	b._skirting(Vector3(10.3, F, 7.9), Vector3(10.83, F, 7.9), Vector3.FORWARD)
 
 
 ## Hanging: it stays where it is until a hand takes it.
@@ -630,3 +579,85 @@ static func _hang(b: Building, id: StringName, xf: Transform3D) -> void:
 		(g as GeometryInstance3D).lod_bias = 0.7
 	b._put(l)
 	b.loose.append(l)
+
+
+# ---------------------------------------------------------------- what fell, blew in and was trodden
+
+const CHALK := [Color(0.30, 0.272, 0.215), Color(0.215, 0.19, 0.148), Color(0.165, 0.145, 0.112), Color(0.33, 0.29, 0.20), Color(0.10, 0.076, 0.052), Color(0.115, 0.06, 0.042)]
+
+
+## One leaf for HeroWard._lay: [place, up, turn, size, kind, curl, fold, wet, light, face down].
+static func _leaf(r: RandomNumberGenerator, p: Vector3, tilt: float, wet: float) -> Array:
+	var up := Vector3(r.randfn(0.0, tilt), 1.0, r.randfn(0.0, tilt)).normalized()
+	return [p, up, r.randf() * TAU, r.randf_range(0.045, 0.105), r.randi() % 8, r.randf_range(-0.6, 1.8), r.randf_range(0.05, 0.7), wet, r.randf_range(0.6, 1.0), r.randf() < 0.4]
+
+
+static func _drop_leaves(b: Building, beds: Array) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = HeroFloor.LITTER
+	m.set_shader_parameter(&"albedo_tex", load(HeroFloor.TEX % "leaves_diff"))
+	m.set_shader_parameter(&"normal_tex", load(HeroFloor.TEX % "leaves_nor"))
+	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
+	var far := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
+	for rows: Array in beds:
+		HeroWard._lay(b, m, rows, close, 1, 0.0, 2.4, false)
+		HeroWard._lay(b, m, rows, far, 1, 2.4, 12.0, false)
+
+
+## Heaps of crumbs: [middle, spread along x and z, how many, biggest, which of CHALK it mostly is].
+static func _drop_crumbs(b: Building, heaps: Array, lo: Vector3, hi: Vector3) -> void:
+	var bits: Array = []
+	for h: Array in heaps:
+		for i in int(h[2]):
+			var off := Vector2(b._rng.randfn(0.0, 0.6), b._rng.randfn(0.0, 0.6)) * (h[1] as Vector2)
+			var p: Vector3 = (h[0] as Vector3) + Vector3(off.x, 0.0, off.y)
+			p.x = clampf(p.x, lo.x, hi.x)
+			p.z = clampf(p.z, lo.z, hi.z)
+			var size := lerpf(0.005, float(h[3]), pow(b._rng.randf(), 4.0))
+			var tone: Color = CHALK[h[4] if b._rng.randf() < 0.6 else b._rng.randi() % CHALK.size()]
+			bits.append([p + Vector3(0, size * 0.16, 0), size, b._rng.randf_range(0.2, 0.7), tone, 0.8])
+	HeroWard.crumbs(b, bits, b._rng)
+
+
+static func _litter(b: Building) -> void:
+	var r := b._rng
+	var wet_end: Array = []
+	var dry_end: Array = []
+	# Through the broken panes: a bank under the sill, more against the fridge and the skirting, a trail inwards.
+	for i in 210:
+		var off := absf(r.randfn(0.0, 0.42))
+		var x := BROKEN + r.randfn(0.0, 0.52)
+		wet_end.append(_leaf(r, Vector3(clampf(x, 12.6, 15.1), F + 0.006 + 0.06 * exp(-off * 5.0) * r.randf(), SOUTH - 0.05 - off), 0.35, 0.7 * exp(-off * 1.5)))
+	for i in 60:
+		wet_end.append(_leaf(r, Vector3(15.10 - absf(r.randfn(0.0, 0.10)), F + 0.008 + 0.04 * r.randf(), r.randf_range(12.8, 13.8)), 0.6, 0.5))
+	for i in 26:
+		wet_end.append(_leaf(r, Vector3(BROKEN + r.randf_range(-0.7, 0.7), F + 0.612, r.randf_range(13.69, 13.84)), 0.5, 0.6))
+	for i in 70:
+		wet_end.append(_leaf(r, Vector3(r.randf_range(11.6, 15.7), F + 0.007, 13.84 - absf(r.randfn(0.0, 0.10))), 0.45, 0.2))
+	for i in 95:
+		var t := pow(r.randf(), 0.8)
+		dry_end.append(_leaf(r, Vector3(lerpf(14.2, 9.4, t) + r.randfn(0.0, 0.7), F + 0.006, lerpf(13.0, 9.2, t * r.randf()) + r.randfn(0.0, 0.5)).clamp(Vector3(9.2, F, 8.25), Vector3(15.6, F + 0.02, 13.8)), 0.2, 0.0))
+	for i in 44:          # and what the draught swept under things
+		var foot: Vector3 = [Vector3(10.06, F, 10.4), Vector3(9.7, F, 11.6), Vector3(13.0, F, 12.5), Vector3(15.3, F, 10.4)][r.randi() % 4]
+		dry_end.append(_leaf(r, foot + Vector3(r.randfn(0.0, 0.16), 0.007 + 0.02 * r.randf(), r.randfn(0.0, 0.5)), 0.4, 0.0))
+	_drop_leaves(b, [wet_end, dry_end])
+	_drop_crumbs(b, [[Vector3(14.75, F, 13.15), Vector2(0.55, 0.62), 420, 0.055, 0], [Vector3(15.0, F, 12.6), Vector2(0.5, 0.4), 130, 0.035, 1], [Vector3(BROKEN, F + 0.604, 13.77), Vector2(0.7, 0.05), 90, 0.018, 1],
+		[Vector3(12.6, F, 13.82), Vector2(1.6, 0.05), 150, 0.026, 0], [Vector3(9.18, F, 9.0), Vector2(0.06, 0.6), 90, 0.03, 3], [Vector3(15.8, F, 11.0), Vector2(0.06, 0.9), 120, 0.028, 1], [Vector3(14.1, F, 8.2), Vector2(0.9, 0.06), 120, 0.03, 0],
+		[Vector3(10.1, F, 9.1), Vector2(0.45, 0.35), 90, 0.03, 0], [Vector3(12.5, F, 10.6), Vector2(2.6, 2.0), 190, 0.012, 2], [Vector3(12.2, F, 13.4), Vector2(0.4, 0.3), 70, 0.028, 0]],
+		Vector3(9.14, F, 8.15), Vector3(15.85, F, 13.85))
+
+
+static func _hall_litter(b: Building) -> void:
+	var r := b._rng
+	var rows: Array = []
+	for i in 260:
+		var far := pow(r.randf(), 0.6)
+		var x := lerpf(12.0, 15.8, far) + r.randfn(0.0, 0.25)
+		var side := 1.0 if r.randf() < 0.5 else -1.0
+		var z := 6.3 + side * (1.52 - absf(r.randfn(0.0, lerpf(0.18, 0.75, far))))
+		rows.append(_leaf(r, Vector3(clampf(x, 10.5, 15.8), F + 0.006 + 0.03 * r.randf() * far, clampf(z, 4.78, 7.84)), 0.35, 0.6 * far * far))
+	for i in 26:
+		rows.append(_leaf(r, Vector3(r.randf_range(10.4, 12.6), F + 0.006, r.randf_range(4.8, 7.8)), 0.2, 0.0))
+	_drop_leaves(b, [rows])
+	_drop_crumbs(b, [[Vector3(14.6, F, 6.5), Vector2(1.0, 1.1), 420, 0.06, 0], [Vector3(14.7, F, 7.82), Vector2(1.0, 0.05), 130, 0.035, 1], [Vector3(14.6, F, 4.8), Vector2(1.1, 0.06), 140, 0.035, 1], [Vector3(10.4, F, 5.4), Vector2(0.07, 0.6), 60, 0.022, 3],
+		[Vector3(11.5, F, 6.3), Vector2(1.2, 1.2), 90, 0.011, 2]], Vector3(10.34, F, 4.74), Vector3(15.85, F, 7.86))
