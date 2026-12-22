@@ -34,7 +34,10 @@ void vertex() {
 	// A leaf hung in the air takes light from all round: read the room where the
 	// plant opens, half the way it faces and half from above.
 	vec4 air = air_light_at(wp, normalize(wn + vec3(0.0, 0.55, 0.0)));
-	day = air.rgb;
+	// Right under a hole in the roof the air is some ten times brighter than the
+	// room, and full on it would bleach a leaf to mint. The plant's own leaves
+	// share that light out between them, so it rises ever more slowly.
+	day = air.rgb * vec3(1.04, 1.0, 0.84) / (1.0 + 0.55 * max(air.g, 0.0));
 	inside = air.a;
 	// A plot drawn as one mesh has no custom data: nothing but noughts.
 	COLOR.r *= INSTANCE_CUSTOM.x > 0.0 ? INSTANCE_CUSTOM.x : 0.94;
