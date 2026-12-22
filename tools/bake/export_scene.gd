@@ -10,7 +10,9 @@ extends Node
 ## plus scene.json: windows, skylight, chart sizes, light grid and its cells.
 
 const TEXELS := 20.0        # lightmap texels per metre
-const ATLAS := 1024
+const ATLAS := 2048
+## Rooms that are looked at closest get light traced at photo density.
+const FINE := {"corridor": 90.0}
 const CELL := 0.25          # light grid spacing
 const PAD := 2
 
@@ -68,8 +70,9 @@ func _shell(b: Building, info: Dictionary) -> void:
 		var w := 0
 		var h := 0
 		if zones[i] != "":
-			w = maxi(2, ceili((f.u as Vector3).length() * TEXELS) + 1)
-			h = maxi(2, ceili((f.v as Vector3).length() * TEXELS) + 1)
+			var density: float = FINE.get(zones[i], TEXELS)
+			w = maxi(2, ceili((f.u as Vector3).length() * density) + 1)
+			h = maxi(2, ceili((f.v as Vector3).length() * density) + 1)
 		charts.append([i, w, h, 0, 0])
 	# Shelf packing, tallest first: plain, and always the same answer.
 	var order := charts.filter(func(c: Array) -> bool: return c[1] > 0)
@@ -97,8 +100,36 @@ func _shell(b: Building, info: Dictionary) -> void:
 			data.append_array([p.x, p.y, p.z])
 		data.append_array([charts[i][3], charts[i][4], charts[i][1], charts[i][2], col.r, col.g, col.b])
 	_store("shell.f32", data)
+	_hero(b, faces, charts, zones, info)
 	info["faces"] = faces.size()
 	info["zones"] = Array(zones)
+
+
+## Sculpted walls and floors: give each its place in the lightmap, keep that copy
+## for the game, and hand its triangles to the tracer instead of the flat faces.
+func _hero(b: Building, faces: Array[Dictionary], charts: Array, zones: PackedStringArray, info: Dictionary) -> void:
+	var data := PackedFloat32Array()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/baked/hero"))
+	for mi in b.hero_meshes:
+		var lit := Hero.with_light_uv(b, mi, faces, charts, zones, ATLAS)
+		ResourceSaver.save(lit, Hero.LIT % mi.get_meta(&"hero"), ResourceSaver.FLAG_COMPRESS)
+		for s in lit.get_surface_count():
+			var arrays := lit.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var col := _albedo(mi.get_active_material(s))
+			for i in index.size() / 3:
+				for k in 3:
+					var p := mi.global_transform * verts[index[i * 3 + k]]
+					data.append_array([p.x, p.y, p.z])
+				for k in 3:
+					data.append_array([uv2[index[i * 3 + k]].x, uv2[index[i * 3 + k]].y])
+				data.append_array([col.r, col.g, col.b])
+	_store("hero.f32", data)
+	info["hero_tris"] = data.size() / 18
+	info["hero"] = range(faces.size()).filter(func(i: int) -> bool: return b.hero_covers(zones[i], faces[i].normal))
+	print("sculpted: %d triangles stand in for %d flat faces" % [data.size() / 18, (info["hero"] as Array).size()])
 
 
 ## The room a face looks into, or "" if it is buried or looks outdoors.
@@ -132,7 +163,7 @@ func _solids(b: Building, info: Dictionary) -> void:
 		shell_meshes[s.mesh] = true
 	for n in b.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.mesh == null or shell_meshes.has(mi) or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		if mi.mesh == null or mi.has_meta(&"hero") or shell_meshes.has(mi) or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			continue
 		if _under(mi, "Loose") or _under(mi, "Pickup"):
 			continue

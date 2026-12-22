@@ -90,6 +90,8 @@ var _rng := RandomNumberGenerator.new()
 var for_baking := false               # the exporter wants the bare building, no light at all
 var baked: BakedLight                 # null: no bake for this layout, live lamps instead
 var shell: Array[Dictionary] = []     # { mesh: MeshInstance3D, a: Vector3, b: Vector3, room_mat: bool }
+var hero_meshes: Array[MeshInstance3D] = []   # sculpted stand-ins for flat faces (hero.gd)
+var hero_kinds: Array = []            # [room, &"wall" / &"floor" / &"ceiling"] they stand in for
 var window_spots: Array[Dictionary] = []   # what the path tracer needs to know about each window
 var _open_frames := 90                # draw every room at first, while the reflection captures are taken
 
@@ -113,6 +115,7 @@ func assemble() -> void:
 	if baked != null:
 		baked.publish()
 		_dress_shell()
+		Hero.light(self)
 	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
 	_build_lights()
 	_flush_trims()
@@ -267,6 +270,14 @@ func shell_faces() -> Array[Dictionary]:
 	return out
 
 
+## True if sculpted geometry stands in for the flat faces of this kind in this zone.
+func hero_covers(zone: String, normal: Vector3) -> bool:
+	for entry: Array in hero_kinds:
+		if String(zone_of(entry[0])) == zone and entry[1] == Hero.kind_of(normal):
+			return true
+	return false
+
+
 ## The draw zone that owns what can be seen of a room.
 func zone_of(room: StringName) -> StringName:
 	return &"upper" if room == &"upper_hall" else room
@@ -281,7 +292,7 @@ func _dress_shell() -> void:
 	for i in faces.size():
 		var f: Dictionary = faces[i]
 		var chart := baked.charts[i]
-		if f.facade or chart.z <= 0.0:
+		if f.facade or chart.z <= 0.0 or hero_covers(baked.zones[i], f.normal):
 			continue
 		var key := [StringName(baked.zones[i]), f.material]
 		if not tools.has(key):

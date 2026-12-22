@@ -67,7 +67,8 @@ def main():
     shell_img = image("shell", info["atlas"], info["atlas"])
     air_img = image("air", AIR_W, AIR_H)
     windows = info["windows"]
-    shell = build_shell(args.scene, windows, shell_img)
+    shell = build_shell(args.scene, windows, shell_img, set(info.get("hero", [])))
+    hero = build_hero(args.scene, shell_img)
     build_solids(args.scene, day)
     build_door(args.scene, info["door"], 0.0 if day else info["door"]["open"] * 0.92)
     if day:
@@ -76,18 +77,21 @@ def main():
         plug(windows)
     air = build_air(args.scene, info["grid"], air_img)
 
-    for name, ob, img, margin in (("shell", shell, shell_img, 0), ("air", air, air_img, 0)):
+    for name, ob, img, margin in (("shell", shell, shell_img, 0), ("hero", hero, shell_img, 0), ("air", air, air_img, 0)):
+        if ob is None:
+            continue
         if args.only and args.only != name:
             continue
         t = time.time()
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=margin, use_clear=True)
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=margin, use_clear=name != "hero")
         px = np.empty(img.size[0] * img.size[1] * 4, np.float32)
         img.pixels.foreach_get(px)
         px = px.reshape(img.size[1], img.size[0], 4)[:, :, :3]
-        np.save(os.path.join(args.scene, f"{name}_{args.layer}.npy"), px)
+        # The sculpted parts share the walls' picture: saving again adds them to it.
+        np.save(os.path.join(args.scene, f"{'shell' if name == 'hero' else name}_{args.layer}.npy"), px)
         print(f"{name} {args.layer}: {time.time() - t:.0f} s, mean {px.mean():.4f}, max {px.max():.2f}", flush=True)
 
 
@@ -184,13 +188,26 @@ def window_axes(w):
 
 # ------------------------------------------------------------------- geometry
 
-def build_shell(folder, windows, img):
+def build_hero(folder, img):
+    """Sculpted walls and floors, already carrying their place in the lightmap."""
+    path = os.path.join(folder, "hero.f32")
+    t = np.fromfile(path, np.float32).reshape(-1, 18) if os.path.exists(path) else np.empty((0, 18), np.float32)
+    if len(t) == 0:
+        return None
+    # Godot winds the other way round.
+    t = t[:, [0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 13, 14, 11, 12, 15, 16, 17]]
+    return mesh_object("hero", t[:, :9].reshape(-1, 3), 3, t[:, 15:18], t[:, 9:15].reshape(-1, 2), surface("hero", img))
+
+
+def build_shell(folder, windows, img, covered=frozenset()):
     """Every face of the shell, with real holes cut where the windows are."""
     f = np.fromfile(os.path.join(folder, "shell.f32"), np.float32).reshape(-1, 19).astype(np.float64)
     size = img.size[0]
     seen = ([], [], [])
     buried = ([], [])
-    for row in f:
+    for number, row in enumerate(f):
+        if number in covered:
+            continue
         corner, u, v, n = row[0:3], row[3:6], row[6:9], row[9:12]
         x, y, w, h = row[12:16]
         col = row[16:19]

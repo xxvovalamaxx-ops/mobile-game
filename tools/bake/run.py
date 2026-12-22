@@ -46,7 +46,7 @@ def main():
 def run(cmd):
     p = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf8", errors="replace")
     for line in p.stdout.splitlines():
-        if any(k in line for k in ("lightmap", "still things", "tracing", " day:", " door:", "packed", "aged", ".res:", "ERROR", "Error", "Traceback")):
+        if any(k in line for k in ("lightmap", "sculpted", "still things", "tracing", " day:", " door:", "packed", "aged", ".res:", "ERROR", "Error", "Traceback")):
             print(line, flush=True)
     if p.returncode:
         sys.exit(p.stdout[-3000:] + f"\nfailed: {cmd[0]}")

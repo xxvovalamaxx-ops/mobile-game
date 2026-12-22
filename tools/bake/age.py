@@ -35,6 +35,8 @@ def main():
     info = json.load(open(os.path.join(folder, "scene.json")))
     f = np.fromfile(os.path.join(folder, "shell.f32"), np.float32).reshape(-1, 19).astype(np.float64)
     size = info["atlas"]
+    real, real_size = f, size
+    f, size = coarse(f)          # the weather is worked out at 5 cm whatever the light's density
     faces = Faces(f, size)
 
     water = np.zeros((size, size))
@@ -53,8 +55,8 @@ def main():
     rise = np.where(faces.kind == WALL, 0.42 * np.exp(-foot / 0.28) * (faces.pos[..., 1] < 3.1), 0.0)
     w = np.maximum(w, rise)
 
-    light = np.fromfile(os.path.join(folder, "atlas.rgbah"), np.float16).reshape(size, size, 4).astype(np.float64)
-    light = light[..., :3] @ LUM + light[..., 3] * 0.5
+    light = np.fromfile(os.path.join(folder, "atlas.rgbah"), np.float16).reshape(real_size, real_size, 4).astype(np.float64)
+    light = resample(light[..., :3] @ LUM + light[..., 3] * 0.5, real, f, size)
     sun = np.clip(light / 0.35, 0, 1) ** 0.6
 
     loss = np.clip((w - 0.16) / 0.5, 0, 1) ** 1.1
@@ -63,10 +65,46 @@ def main():
     dust = np.clip(1.0 - w * 3.0, 0, 1) * np.where(faces.kind == FLOOR, 1.0, 0.35)
 
     out = np.stack([w, loss, growth, dust], -1)
-    out = grow_edges(out, faces.owner >= 0, faces.grown)
+    out = np.stack([resample(out[..., k], f, real, real_size) for k in range(4)], -1)
+    big = Faces(real, real_size)
+    out = grow_edges(out, big.owner >= 0, big.grown)
     (np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8).tofile(os.path.join(folder, "age.rgba8"))
     on = faces.owner >= 0
     print(f"aged: water {w[on].mean():.3f}, plaster lost {loss[on].mean():.3f}, growth {growth[on].mean():.3f}, still dry {100 * (w[on] < 0.08).mean():.0f}%")
+
+
+def coarse(f, texels=20.0, size=1024):
+    """The same faces, packed again at an even 5 cm."""
+    f = f.copy()
+    seen = np.nonzero(f[:, 14] > 0)[0]
+    w = np.maximum(2, np.ceil(np.linalg.norm(f[:, 3:6], axis=1) * texels).astype(int) + 1)
+    h = np.maximum(2, np.ceil(np.linalg.norm(f[:, 6:9], axis=1) * texels).astype(int) + 1)
+    x, y, shelf = 2, 2, 0
+    for i in sorted(seen, key=lambda i: (-h[i], -w[i], i)):
+        if x + w[i] + 2 > size:
+            x, y, shelf = 2, y + shelf + 4, 0
+        f[i, 12:16] = x, y, w[i], h[i]
+        x += w[i] + 4
+        shelf = max(shelf, h[i])
+    assert y + shelf + 2 <= size, "the ageing map is too small for the building"
+    return f, size
+
+
+def resample(a, source, target, size):
+    """Carry a map from one packing of the faces to another, face by face."""
+    out = np.zeros((size, size))
+    for s, t in zip(source[:, 12:16].astype(int), target[:, 12:16].astype(int)):
+        if s[2] <= 0 or t[2] <= 0:
+            continue
+        u = np.linspace(0, s[2] - 1, t[2])
+        v = np.linspace(0, s[3] - 1, t[3])
+        u0, v0 = np.minimum(u.astype(int), s[2] - 2), np.minimum(v.astype(int), s[3] - 2)
+        fu, fv = u - u0, (v - v0)[:, None]
+        p = a[s[1]:s[1] + s[3], s[0]:s[0] + s[2]]
+        top = p[v0][:, u0] * (1 - fu) + p[v0][:, u0 + 1] * fu
+        low = p[v0 + 1][:, u0] * (1 - fu) + p[v0 + 1][:, u0 + 1] * fu
+        out[t[1]:t[1] + t[3], t[0]:t[0] + t[2]] = top * (1 - fv) + low * fv
+    return out
 
 
 FLOOR, WALL, CEILING = 0, 1, 2
