@@ -160,7 +160,7 @@ def mask(u, w, fine):
     hang = np.stack([np.arctan2(q[:, 0], -(q[:, 1] + 0.02)) * 0.115, np.zeros(len(q)), q[:, 2]], 1)
     lean = hang[:, 0] + 0.30 * (q[:, 2] - 1.60) * -np.sign(q[:, 0])
     bent = np.stack([lean, np.full(len(q), 0.013), q[:, 2] * 0.30], 1) + 0.0085 * np.stack([F(big), 0 * F(big), F(mid) * 0.4], 1)
-    w1, l1 = cells(bent, 0.0155, 0.21)
+    w1, l1 = cells(bent, 0.0205, 0.21)
     w2, _ = cells(np.stack([lean, np.full(len(q), 0.004), q[:, 2] * 0.20], 1) + 0.0032 * np.stack([F(mid), 0 * F(mid), F(small) * 0.4], 1), 0.0062, 0.77)
     w1, l1, w2 = R(w1), R(l1), R(w2)
     cheek = smooth(0.37, 0.47, Wm) * smooth(1.0, 0.93, Wm) * smooth(0.28, 0.55, side + 0.10 * big)
@@ -170,14 +170,14 @@ def mask(u, w, fine):
     chin = smooth(0.40, 0.50, Wm) * smooth(0.95, 0.78, Wm) * smooth(0.80, 0.45, side) * smooth(0.6, 0.9, low)
     inside = smooth(0.24, 0.17, Wm)
     crease = np.abs(np.sin(ang * 46 + 2.2 * mid * 3 + big * 4))      # the lips are cracked across
-    h = cheek * (0.0050 * cord ** 1.3 - 0.0130 * hole + 0.0016 * (fibre - 0.4)) + chin * (0.0040 * mid + 0.0008 * small)
+    h = cheek * (0.0050 * cord ** 1.3 - 0.0130 * hole + 0.0007 * (fibre - 0.4)) + chin * (0.0040 * mid + 0.0008 * small)
     h = h + lip * (0.0018 * mid + 0.0003 * small - 0.0009 * smooth(0.35, 0.0, crease)) + 0.0004 * small + 0.0002 * tiny + inside * 0.0022 * mid
     P = P + n * h[..., None]
     col = mix(np.tile(v3(0.250, 0.145, 0.098), (len(q), 1)), (0.150, 0.066, 0.046), F(smooth(-0.3, 0.45, big + 0.4 * mid)))
     col = mix(col, (0.355, 0.192, 0.136), F(cheek * smooth(0.40, 0.95, cord) * (0.45 + 0.4 * fibre)))
-    col = mix(col, (0.190, 0.040, 0.034), F(cheek * smooth(0.60, 0.10, cord) * 0.75))
+    col = mix(col, (0.170, 0.030, 0.030), F(cheek * smooth(0.75, 0.15, cord) * 0.85))
     col = mix(col, (0.036, 0.004, 0.005), F(cheek * hole * 0.96))
-    col = mix(col, (0.110, 0.035, 0.025), F(cheek * smooth(0.45, 0.10, fibre) * 0.40))
+    col = mix(col, (0.110, 0.035, 0.025), F(cheek * smooth(0.45, 0.10, fibre) * 0.18))
     raw = mix(np.tile(v3(0.250, 0.034, 0.034), (len(q), 1)), (0.110, 0.012, 0.018), F(smooth(-0.2, 0.45, mid)))
     raw = mix(raw, (0.360, 0.120, 0.095), F(smooth(0.1, 0.6, small) * 0.45))
     col = col + (raw - col) * F(np.clip(chin * smooth(-0.75, -0.05, big + 0.5 * mid), 0, 1) * 0.94)[:, None]
