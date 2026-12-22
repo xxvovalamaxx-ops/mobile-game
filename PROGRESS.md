@@ -23,17 +23,17 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
-## Now (2026-12-22, 19:45)
+## Now (2026-12-22, 20:10)
 - The owner's rule for everything: AS IS, like a scan of a real ruin (`docs/DESIGN.md`, `docs/swarm/WAVE4.md`). "Much more photorealistic, all in."
-- Joined on this branch, baked, 284 checks, 0 failed: corridor, kitchen, storeroom, creature round 2, hand and torch round 2 (with a free hand), first ferns and moss.
+- Joined on this branch, baked, 322 checks, 0 failed: corridor, kitchen, storeroom, exam room, stairs and upper hall, all pickup items, plants, creature round 2, hand and torch round 2 (with a free hand).
 - Look: grade in `lens.gdshader` measured on all 15 pictures; big surfaces use anisotropic samplers; the torch eases off near walls (five rays, `_update_bounce`); MSAA 4x (cost on a phone not measured).
-- Running, one worktree each (`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`): front a3ae78b1f203e653d, lobby afcbbd639a1e6f924, exam ab2b681d0fa97a9e2, stairs and upper hall ac24cc235060c746f, plants af813ab28f4c08905,
-  items a3d150414095888fc, creature's head a6e18b41b0883d174, ward a3c6287961b06e9a6. Next: iron aea2a17d29bf811c4 (hinges done, rust too orange), living room, bedroom, then systems (save, matter, comfort, light size, speed).
+- Running, one worktree each (`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`): front a3ae78b1f203e653d, lobby afcbbd639a1e6f924 (it has its own balcony rail: keep only the one from the upper hall),
+  creature's head a6e18b41b0883d174, ward a3c6287961b06e9a6. Next: iron aea2a17d29bf811c4 (hinges done, rust too orange), living room, bedroom, then systems (save, matter, comfort, light size, speed).
 - On each report: look at the pictures, check the diff, `git checkout HEAD --` the noisy .import files, merge, import, bake in steps, tests and pictures together, show the owner.
 - Tools: `tests/shots.tscn -- --void` paints the outside pink to find cracks; the bake's ageing step keeps its rain simulation while the building stays the same.
 - Known weak: creature's frills look like petals head-on; gouge beside the near left door looks like crumpled paper; kitchen ceiling crumples, worktop edge has facets, laths too regular; store's back wall too bright in the torch;
-  note card by the kitchen door is a blank rectangle (items team); wheelchair is bright turquoise plastic; the grey cable cabinet is too clean.
-- Weight: 07_ about 720k triangles and 700 draws (goal 350k and 260). Not run on a phone, not played by a person, not listened to.
+  exam: stiff coat, mirror without a reflection; items are not held in the hand yet. Baked light is held back softly above 0.45 (`layers_to_light`).
+- Weight: 07_ 1.08 million triangles and 650 draws now that the exam room shows through its door (goal 350k and 260), lobby 1.2 million. Not run on a phone, not played by a person, not listened to.
 
 ## Earlier the same day
 **18:20: the corridor's walls, ceiling, floor, doors and ivy are joined on this branch (a19a5fd, 252 checks, 0 failed).** Running again, each with its list of faults: walls, doors, floor, roots, creature. Everyone else is stopped,
