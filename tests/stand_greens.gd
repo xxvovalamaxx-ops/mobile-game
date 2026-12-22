@@ -57,8 +57,8 @@ func _ready() -> void:
 			add_child(old)
 		elif wall:
 			Greens.on(b, kind, at, Vector3.BACK)
-		elif kind == "fern_d":
-			Greens.on(b, kind, at, Vector3.UP, -PI * 0.5)
+		elif ledge:
+			Greens.ledge(b, at, Vector3.BACK, kind)
 		else:
 			Greens.put(b, kind, Transform3D(Basis.IDENTITY, at))
 		Greens.flush(b)

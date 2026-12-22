@@ -10,6 +10,7 @@ extends RefCounted
 ## To lay something on a wall, a ledge or a floor:
 ##     Greens.moss(b, Vector3(3.2, 1.1, 4.72), Vector3.BACK)
 ##     Greens.on(b, "lichen_a", at, normal)
+##     Greens.ledge(b, Vector3(3.2, 2.8, 15.5), Vector3.BACK)
 
 const DIR := "res://assets/models/own/greens/"
 const CELL := 3.6                         # metres a bed covers
@@ -116,12 +117,19 @@ static func on(b: Building, kind: String, pos: Vector3, normal: Vector3, turn: f
 
 
 ## Moss: `kind` a cushion, b a long seam, c a torn sheet, d over the lip of a ledge
-## (its open side along `turn`), e crumbs just starting. Left out, the place decides.
+## (see ledge()), e crumbs just starting. Left out, the place decides.
 static func moss(b: Building, pos: Vector3, normal: Vector3 = Vector3.UP, kind: String = "", turn: float = -1.0, scale: float = 1.0) -> void:
 	var k: String = kind if kind != "" else ["a", "c", "e", "a"][_pick(pos, 4)]
 	var wall := absf(normal.y) < 0.6
 	var spin := turn if turn >= 0.0 else float(_pick(pos * 1.7, 628)) * 0.01 * (0.08 if wall else 1.0)
 	on(b, "moss_" + k, pos, normal, spin, scale)
+
+
+## Over the lip of a ledge, a sill or a canopy: `pos` is on the edge itself, `out`
+## points away from the wall. Moss hangs 10 cm down the face; "fern_d" leans out.
+static func ledge(b: Building, pos: Vector3, out: Vector3, kind: String = "moss_d", scale: float = 1.0) -> void:
+	var turn := atan2(-out.z, out.x) if kind.begins_with("fern") else atan2(out.x, out.z)
+	on(b, kind, pos, Vector3.UP, turn, scale)
 
 
 ## The same place always gives the same plant, whatever was built before it.
