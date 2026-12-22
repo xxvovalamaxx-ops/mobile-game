@@ -28,24 +28,24 @@ UNDER = 0.90                            # how far back underneath the skin goes
 KEYS = "name x z fore dir long low high broad foot lean over lift hang lobe grow fat orange bone".split()
 SHELVES = [
     # his right (left in the picture), front to back
-    ("r1", -0.013, 0.017, 0.004, 183, 0.138, 0.026, 0.042, 0.62, 0.010, 0.95, 0, 0.24, 0.15, 0.044, 0.30, 0.0135, 0.55, 0),
-    ("r2", -0.013, 0.038, 0.032, 170, 0.108, 0.027, 0.024, 0.58, 0.011, 1.00, 0, 0.36, 0.17, 0.046, 0.24, 0.0115, 0.10, 1),
-    ("r3", -0.014, 0.060, 0.038, 145, 0.152, 0.038, 0.037, 0.68, 0.019, 0.74, 0, 0.30, 0.16, 0.050, 0.32, 0.0140, 0.62, 2),
-    ("r4", -0.014, 0.086, 0.036, 118, 0.140, 0.020, 0.022, 0.80, 0.013, 0.40, 0, 0.24, 0.14, 0.046, 0.34, 0.0125, 0.85, 3),
-    ("r5", -0.045, 0.056, -0.034, 179, 0.152, 0.042, 0.036, 0.66, 0.018, 0.85, 0, 0.10, 0.16, 0.046, 0.32, 0.0150, 1.00, 4),
-    ("r6", -0.058, 0.120, -0.050, 176, 0.126, 0.030, 0.030, 0.66, 0.014, 0.60, 0, 0.08, 0.16, 0.044, 0.30, 0.0140, 0.95, 5),
-    ("r7", -0.098, 0.132, -0.040, 128, 0.094, 0.050, 0.046, 0.74, 0.016, -0.30, 1, 0.05, 0.36, 0.070, 0.24, 0.0180, 0.90, 6),
-    ("r8", -0.034, 0.184, -0.040, 92, 0.090, 0.064, 0.062, 0.68, 0.030, -0.40, 1, 0.05, 0.46, 0.095, 0.17, 0.0290, 0.95, 6),
+    ("r1", -0.013, 0.017, 0.004, 183, 0.138, 0.026, 0.042, 0.62, 0.010, 0.95, 0, 0.24, 0.13, 0.036, 0.30, 0.0135, 0.55, 0),
+    ("r2", -0.013, 0.038, 0.032, 170, 0.108, 0.027, 0.024, 0.58, 0.011, 1.00, 0, 0.34, 0.13, 0.036, 0.14, 0.0115, 0.18, 1),
+    ("r3", -0.014, 0.060, 0.038, 145, 0.152, 0.038, 0.037, 0.68, 0.019, 0.74, 0, 0.30, 0.14, 0.039, 0.32, 0.0140, 0.75, 2),
+    ("r4", -0.014, 0.086, 0.036, 118, 0.140, 0.020, 0.022, 0.80, 0.013, 0.40, 0, 0.24, 0.12, 0.036, 0.34, 0.0125, 0.85, 3),
+    ("r5", -0.045, 0.056, -0.034, 179, 0.152, 0.042, 0.036, 0.66, 0.018, 0.85, 0, 0.10, 0.14, 0.038, 0.32, 0.0150, 1.00, 4),
+    ("r6", -0.058, 0.120, -0.050, 176, 0.126, 0.030, 0.030, 0.66, 0.014, 0.60, 0, 0.08, 0.14, 0.036, 0.30, 0.0140, 0.95, 5),
+    ("r7", -0.098, 0.132, -0.040, 128, 0.094, 0.050, 0.046, 0.74, 0.016, -0.30, 1, 0.05, 0.28, 0.060, 0.24, 0.0180, 0.90, 6),
+    ("r8", -0.026, 0.172, -0.044, 93, 0.100, 0.066, 0.064, 0.70, 0.042, -0.40, 1, 0.05, 0.34, 0.080, 0.20, 0.0260, 0.95, 6),
     ("r9", -0.086, 0.160, -0.030, 100, 0.066, 0.019, 0.018, 0.70, 0.009, 0.20, 0, 0.12, 0.20, 0.040, 0.20, 0.0150, 0.75, 5),
     # his left
-    ("l1", 0.012, 0.015, 0.004, 0, 0.110, 0.026, 0.036, 0.64, 0.010, 0.95, 0, 0.28, 0.15, 0.036, 0.32, 0.0125, 0.95, 7),
-    ("l2", 0.014, 0.040, 0.024, 27, 0.194, 0.039, 0.038, 0.55, 0.021, 0.84, 0, 0.24, 0.15, 0.044, 0.32, 0.0140, 0.70, 8),
+    ("l1", 0.012, 0.015, 0.004, 0, 0.110, 0.026, 0.036, 0.64, 0.010, 0.95, 0, 0.28, 0.13, 0.031, 0.32, 0.0125, 0.95, 7),
+    ("l2", 0.014, 0.040, 0.024, 27, 0.194, 0.039, 0.038, 0.55, 0.021, 0.84, 0, 0.24, 0.13, 0.038, 0.32, 0.0140, 0.80, 8),
     ("l3", 0.016, 0.072, 0.054, 37, 0.098, 0.010, 0.011, 0.60, 0.008, 0.60, 0, 0.20, 0.16, 0.055, 0.12, 0.0105, 0.18, 9),
-    ("l4", 0.034, 0.106, 0.024, 41, 0.150, 0.022, 0.040, 0.74, 0.018, 0.40, 0, 0.20, 0.14, 0.048, 0.32, 0.0135, 0.80, 10),
-    ("l5", 0.050, 0.096, -0.050, 20, 0.158, 0.036, 0.036, 0.68, 0.018, 0.60, 0, 0.08, 0.16, 0.046, 0.32, 0.0150, 1.00, 11),
-    ("l6", 0.050, 0.050, -0.046, 6, 0.146, 0.038, 0.034, 0.66, 0.018, 0.85, 0, 0.10, 0.16, 0.044, 0.32, 0.0145, 1.00, 11),
+    ("l4", 0.034, 0.106, 0.024, 41, 0.150, 0.022, 0.040, 0.74, 0.018, 0.40, 0, 0.20, 0.12, 0.039, 0.32, 0.0135, 0.80, 10),
+    ("l5", 0.050, 0.096, -0.050, 20, 0.158, 0.036, 0.036, 0.68, 0.018, 0.60, 0, 0.08, 0.14, 0.038, 0.32, 0.0150, 1.00, 11),
+    ("l6", 0.050, 0.050, -0.046, 6, 0.146, 0.038, 0.034, 0.66, 0.018, 0.85, 0, 0.10, 0.14, 0.037, 0.32, 0.0145, 1.00, 11),
 ]
-SHELVES = [dict(zip(KEYS, s), seed=i * 17 + 5) for i, s in enumerate(SHELVES)]
+SHELVES = [dict(zip(KEYS, s), seed=i * 17 + 5, dish=-0.10 if s[11] else 0.125) for i, s in enumerate(SHELVES)]
 
 
 def wave(x, seed, n=5):
@@ -100,7 +100,8 @@ def outline(s, u):
     lobe = (np.sqrt(np.sin(np.pi * turn) ** 2 + 0.05) - 0.22) / 0.80          # broad round lobes, soft notches
     small = (np.sin(np.pi * (turn * 2.7 + 0.5 * wave(u * 5.1, seed + 8))) ** 2 + 0.05) ** 0.5
     big = wave(u * 2.2, seed + 1, 3)
-    grow = free * (s["lobe"] * (0.29 + 0.12 * wave(u * 6.0, seed + 3)) * (lobe - 0.62) + s["lobe"] * 0.035 * (small - 0.7)) + 0.065 * s["long"] * big * smooth(0.0, 0.5, a / s["long"])
+    slim = smooth(0.0, 0.034, min(s["low"], s["high"]))              # a narrow one has no room for deep lobes
+    grow = free * slim * (s["lobe"] * (0.29 + 0.12 * wave(u * 6.0, seed + 3)) * (lobe - 0.62) + s["lobe"] * 0.035 * (small - 0.7)) + 0.065 * s["long"] * big * smooth(0.0, 0.5, a / s["long"])
     return a + na * grow, b + nb * grow, np.sin(np.pi * turn) ** 2, free, arc
 
 
@@ -118,10 +119,13 @@ def rest_sheet(s):
     L = s["long"]
     gap = np.hypot(a, b - foot) * (1 - V)
     up = np.clip(y / max(s["high"], s["low"]), -1, 1)           # +1 on its upper side
-    h = L * s["lift"] * (1 - (1 - np.clip(x / L, 0, 1)) ** 3.0)
-    h = h + 0.10 * L * np.clip(up, -1, 1) ** 2 * np.sin(np.pi * np.clip(x / L, 0, 1) ** 0.8)
-    h = h - L * s["hang"] * np.exp(-gap / 0.016) * (1 - 0.35 * up) * free + s["lobe"] * 0.17 * (lobe - 0.50) * np.exp(-gap / 0.017) * free
-    h = h - 0.0042 * np.exp(-((gap - 1.9 * s["fat"]) / (0.75 * s["fat"])) ** 2) * free                 # a hollow behind the lip, so that it reads as rolled
+    t = np.clip(x / L, 0, 1)
+    # out of the cleft in one swell, then a dish: hollow in the middle, its edge standing up
+    # towards you, and only the last centimetre rolls over
+    dish = s["dish"] * smooth(0.25, 1.0, V) ** 1.5 * free
+    h = L * s["lift"] * (1 - (1 - t) ** 2.4) * 0.80 + 0.10 * L * up ** 2 * np.sin(np.pi * t ** 0.8)
+    h = h + L * dish - L * s["hang"] * np.exp(-gap / 0.0105) * (1 - 0.35 * up) * free
+    h = h + s["lobe"] * 0.19 * smooth(0.0, 0.034, min(s["low"], s["high"])) * (lobe - 0.50) * np.exp(-gap / 0.0125) * free
     h = h - 0.030 * np.maximum(1 - V / 0.20, 0) ** 2 + L * 0.05 * wave(u * 1.9, s["seed"] + 14, 3)[:, None] * V ** 2 * free
     P = root + A * x[..., None] + B * y[..., None] + N * h[..., None]
     if "frame" not in s:                                        # it goes round the head
@@ -132,7 +136,7 @@ def rest_sheet(s):
 def relax(P0, gap, free, s, times=360):
     """Lengthen the rim and let the sheet find room for it."""
     P, V = P0.copy(), np.linspace(0, 1, GV)
-    g = 1 + 0.80 * s["grow"] * np.exp(-gap / 0.0125) * free
+    g = 1 + 0.62 * s["grow"] * np.exp(-gap / 0.0125) * free
     g = 0.5 * (g[1:] + g[:-1])
     eu, ev = P0[1:] - P0[:-1], P0[:, 1:] - P0[:, :-1]
     ru, rv = np.linalg.norm(eu, axis=-1) * g, np.linalg.norm(ev, axis=-1)
@@ -142,7 +146,7 @@ def relax(P0, gap, free, s, times=360):
     b = ev[1:]
     rd2 = np.sqrt(np.maximum((a * a).sum(-1) + (b * b).sum(-1) - 2 * (a * b).sum(-1), 1e-12))
     b2u, b2v = ru[1:] + ru[:-1], np.linalg.norm(P0[:, 2:] - P0[:, :-2], axis=-1)
-    hold = (0.30 * (1 - V) ** 3 + 0.0016)[None, :, None]
+    hold = (0.30 * (1 - V) ** 3 + 0.0040)[None, :, None]
     def pull(i, j, rest, k):
         """i, j: two views on P that do not share points."""
         d = j - i
@@ -175,6 +179,9 @@ def relax(P0, gap, free, s, times=360):
     k = (0.35 + 0.65 * smooth(0.45, 0.9, V))[None, :, None]
     for _ in range(6):
         P[1:-1] += k * (0.25 * (P[2:] + P[:-2]) - 0.5 * P[1:-1])
+    calm = (smooth(0.75, 0.15, free) * smooth(0.4, 0.8, V)[None])[1:-1, :, None]          # and where the lip runs back into the cleft it is plain
+    for _ in range(24):
+        P[1:-1] += calm * (0.25 * (P[2:] + P[:-2]) - 0.5 * P[1:-1])
     return P
 
 
@@ -300,7 +307,7 @@ def skin(s, u, w, fine):
     cream = mix(np.tile(v3(0.670, 0.550, 0.375), (U.size, 1)), (0.470, 0.380, 0.235), F(smooth(-0.1, 0.55, broad + 0.3 * mid)))
     cream = mix(cream, (0.740, 0.665, 0.520), F(smooth(0.55, 1.0, wrinkle) * patch * 0.55))
     cream = mix(cream, (0.300, 0.165, 0.090), F(smooth(0.42, 0.0, wrinkle) * (0.35 + 0.65 * patch) * (1 - 0.6 * swell) * 0.62))
-    rust = mix(np.tile(v3(0.560, 0.158, 0.038), (U.size, 1)), (0.330, 0.062, 0.016), F(smooth(0.0, 0.55, mid + 0.4 * grain)))
+    rust = mix(np.tile(v3(0.580, 0.140, 0.030), (U.size, 1)), (0.320, 0.050, 0.013), F(smooth(0.0, 0.55, mid + 0.4 * grain)))
     rust = mix(rust, (0.760, 0.400, 0.190), F(smooth(0.02, 0.50, grain - 0.4 * mid) * 0.70))
     far = gap + 0.012 * broad * size + 0.006 * mid + 0.004 * (wrinkle - 0.5)
     edge = smooth((0.026 + 0.032 * o) * size, 0.005 * size, far) * (0.20 + 0.80 * o ** 0.8) * smooth(-0.55 - 0.6 * o, 0.05, broad + 0.35 * mid + 0.35 * wave(U * 3.0, seed + 21))
@@ -337,7 +344,7 @@ def dense(s, scale=1.0):
 
 # The little ones on his shoulders and arms: modelled as big as the others, far from
 # the head, baked beside them and planted at a third of the size by build_hunter.py.
-SMALL = [dict(name="s%d" % i, long=0.120, low=lo, high=hi, broad=br, foot=0.034, lean=0, over=0, lift=0.10, hang=0.22, lobe=lb, grow=0.32, fat=0.0165, orange=o, bone=0, x=0, z=0, fore=0, dir=0,
+SMALL = [dict(name="s%d" % i, long=0.120, low=lo, high=hi, broad=br, foot=0.034, lean=0, over=0, lift=0.10, hang=0.18, dish=0.08, lobe=lb, grow=0.32, fat=0.0165, orange=o, bone=0, x=0, z=0, fore=0, dir=0,
               seed=401 + i * 13, frame=(v3(3.0 + i * 0.35, 0, 0), v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)))
          for i, (lo, hi, br, lb, o) in enumerate(((0.085, 0.070, 0.50, 0.050, 1.0), (0.066, 0.092, 0.54, 0.060, 0.8), (0.075, 0.075, 0.60, 0.042, 0.55)))]
 
