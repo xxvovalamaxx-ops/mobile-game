@@ -87,7 +87,7 @@ func _ready() -> void:
 	_head.position.y = EYE_STAND
 	add_child(_head)
 	cam = Camera3D.new()
-	cam.fov = 72.0
+	cam.fov = 62.0
 	cam.near = 0.05
 	cam.far = 90.0
 	_head.add_child(cam)

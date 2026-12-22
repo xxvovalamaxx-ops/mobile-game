@@ -4,11 +4,11 @@ extends Node3D
 ##
 ## Plan (north is -Z, the entrance faces south):
 ##
-##        +---------+----------+----------+   z = 0
+##        +---------+----------+----------+   z = -0.9
 ##        |  EXAM   |  STAIRS  |  STORE   |
-##        +--  -----+--      --+---D------+   z = 5.5
-##        |            CORRIDOR           |
-##        +---   -----------+----D--------+   z = 8
+##        +----  ---+-  ---  --+---D------+   z = 4.6
+##        |            CORRIDOR   (3.2 m) |
+##        +----  -----------+----D--------+   z = 8
 ##        |  LOBBY (atrium) |   KITCHEN   |
 ##        +------D----------+-------------+   z = 14
 ##               entrance
@@ -23,6 +23,8 @@ const T := 0.2      # wall thickness
 const H := 3.0      # ground-floor ceiling
 const UP := 3.2     # upper floor level
 const TOP := 6.2    # upper ceiling
+const COLLAPSE := Rect2(7.2, 5.8, 1.3, 1.0)        # (x, z) the hole through the upper hall into the corridor
+const COLLAPSE_ROOF := Rect2(6.9, 5.3, 2.0, 2.0)   # and the larger one in the roof above it
 const SUN_LAYERS := 3   # render layers 1+2: lit by the sun as well
 const SKY_ENERGY := 5.5
 const MOVING_LAYER := 4 # render layer for whatever can be pushed around
@@ -39,7 +41,7 @@ const SEEN_FROM := {
 	&"corridor": [&"corridor", &"lobby", &"exam", &"stairs", &"kitchen", &"store", &"upper_hall"],
 	&"exam": [&"exam", &"corridor", &"lobby", &"stairs"],
 	&"stairs": [&"stairs", &"corridor", &"lobby", &"exam", &"upper_hall", &"kitchen", &"store"],
-	&"upper": [&"upper_hall", &"ward", &"lobby", &"stairs", &"flat_hall"],
+	&"upper": [&"upper_hall", &"ward", &"lobby", &"stairs", &"flat_hall", &"corridor"],
 	&"ward": [&"ward", &"upper_hall", &"lobby"],
 	&"entry": [&"lobby", &"corridor", &"upper_hall"],
 }
@@ -65,7 +67,7 @@ var floors: Dictionary = {}           # room id -> ShaderMaterial of that room's
 var loose: Array[Loose] = []          # everything that can be knocked about
 var spawn_pos := Vector3(4.3, 0.05, 22.0)      # just inside the gate, the whole front in view
 var spawn_yaw := 0.0
-var nest_pos := Vector3(1.5, UP + 0.05, 1.6)
+var nest_pos := Vector3(1.5, UP + 0.05, 0.7)
 var exit_line_z := 17.4
 var nav_map: RID
 var gust := 0.0                       # 0..1, a draught moving through right now
@@ -153,31 +155,34 @@ func _build_graph() -> void:
 	var g := graph
 	g.add_room(&"outside", [AABB(Vector3(-40, -2, 14.1), Vector3(100, 30, 60))])
 	_room(&"lobby", [_aabb(0, -0.5, 8, 9, TOP, 14)], [Vector3(4.5, 0, 12.3), Vector3(2.2, 0, 9.4), Vector3(7.4, 0, 11.9), Vector3(4.6, 0, 8.9)])
-	_room(&"corridor", [_aabb(0, -0.5, 5.5, 16, 3.1, 8)], [Vector3(3, 0, 6.8), Vector3(8, 0, 6.9), Vector3(12.6, 0, 6.2), Vector3(14.6, 0, 7.2)])
-	_room(&"exam", [_aabb(0, -0.5, 0, 6, 3.1, 5.5)], [Vector3(3.1, 0, 3.6), Vector3(4.6, 0, 2.0), Vector3(2.0, 0, 4.7)])
+	_room(&"corridor", [_aabb(0, -0.5, 4.6, 16, 3.1, 8)], [Vector3(3, 0, 6.3), Vector3(8, 0, 6.5), Vector3(12.6, 0, 5.6), Vector3(14.6, 0, 7.2)])
+	_room(&"exam", [_aabb(0, -0.5, -0.9, 6, 3.1, 4.6)], [Vector3(3.1, 0, 2.7), Vector3(4.6, 0, 1.1), Vector3(2.0, 0, 3.8)])
 	_room(&"kitchen", [_aabb(9, -0.5, 8, 16, 3.1, 14)], [Vector3(11.5, 0, 9.2), Vector3(14.0, 0, 11.9), Vector3(10.4, 0, 12.4)])
-	_room(&"store", [_aabb(10, -0.5, 0, 16, 3.1, 5.5)], [Vector3(13.0, 0, 3.4), Vector3(11.6, 0, 1.8)])
-	_room(&"stairs", [_aabb(6, -0.5, 0, 10, 3.1, 5.5), _aabb(6, 3.1, 1.15, 8, TOP, 5.5)], [Vector3(9.0, 0, 3.2), Vector3(8.8, 0, 1.7)])
-	_room(&"upper_hall", [_aabb(0, 3.1, 5.5, 10.2, TOP, 8), _aabb(6, 3.1, 0, 10, TOP, 1.15), _aabb(8, 3.1, 1.15, 10, TOP, 5.5)],
-		[Vector3(3.0, UP, 6.8), Vector3(7.0, UP, 6.9), Vector3(9.4, UP, 6.8), Vector3(9.0, UP, 3.2), Vector3(8.6, UP, 0.6)], true)
-	_room(&"ward", [_aabb(0, 3.1, 0, 6, TOP, 5.5)], [Vector3(1.8, UP, 1.9), Vector3(3.2, UP, 3.0), Vector3(3.0, UP, 4.5)], true)
+	_room(&"store", [_aabb(10, -0.5, -0.9, 16, 3.1, 4.6)], [Vector3(13.0, 0, 2.5), Vector3(11.6, 0, 0.9)])
+	_room(&"stairs", [_aabb(6, -0.5, -0.9, 10, 3.1, 4.6), _aabb(6, 3.1, 0.25, 8, TOP, 4.6)], [Vector3(9.0, 0, 2.3), Vector3(8.8, 0, 0.8)])
+	_room(&"upper_hall", [_aabb(0, 3.1, 4.6, 10.2, TOP, 8), _aabb(6, 3.1, -0.9, 10, TOP, 0.25), _aabb(8, 3.1, 0.25, 10, TOP, 4.6)],
+		[Vector3(3.0, UP, 6.3), Vector3(6.4, UP, 6.4), Vector3(9.4, UP, 6.4), Vector3(9.0, UP, 2.3), Vector3(8.6, UP, -0.3)], true)
+	_room(&"ward", [_aabb(0, 3.1, -0.9, 6, TOP, 4.6)], [Vector3(1.8, UP, 1.0), Vector3(3.2, UP, 2.1), Vector3(3.0, UP, 3.6)], true)
 	# The apartment at the end of the upper hall: a family's home, left in an hour.
-	_room(&"flat_hall", [_aabb(10.2, 3.1, 5.5, 16, TOP, 8)], [Vector3(11.4, UP, 6.6), Vector3(12.8, UP, 6.8)], true)
+	_room(&"flat_hall", [_aabb(10.2, 3.1, 4.6, 16, TOP, 8)], [Vector3(11.4, UP, 6.6), Vector3(12.8, UP, 6.8)], true)
 	_room(&"flat_living", [_aabb(9, 3.1, 8, 16, TOP, 14)], [Vector3(11.5, UP, 9.6), Vector3(13.4, UP, 11.0)], true)
-	_room(&"flat_bed", [_aabb(10, 3.1, 0, 16, TOP, 5.5)], [Vector3(12.1, UP, 4.4), Vector3(13.0, UP, 3.0)], true)
+	_room(&"flat_bed", [_aabb(10, 3.1, -0.9, 16, TOP, 4.6)], [Vector3(12.1, UP, 3.5), Vector3(13.0, UP, 2.1)], true)
 	(g.rooms[&"store"] as RoomGraph.Room).wanderable = false
 
 	g.add_portal(&"entry", &"outside", &"lobby", Vector3(4.5, 1.0, 14.0), 22.0)
-	g.add_portal(&"lobby_corridor", &"lobby", &"corridor", Vector3(3.5, 1.0, 8.0))
-	g.add_portal(&"corridor_exam", &"corridor", &"exam", Vector3(3.0, 1.0, 5.5))
+	g.add_portal(&"lobby_corridor", &"lobby", &"corridor", Vector3(4.05, 1.0, 8.0))
+	g.add_portal(&"corridor_exam", &"corridor", &"exam", Vector3(4.05, 1.0, 4.6))
 	g.add_portal(&"corridor_kitchen", &"corridor", &"kitchen", Vector3(11.55, 1.0, 8.0), 24.0)
-	g.add_portal(&"corridor_store", &"corridor", &"store", Vector3(13.05, 1.0, 5.5), 24.0)
-	g.add_portal(&"corridor_stairs", &"corridor", &"stairs", Vector3(8.0, 1.0, 5.5))
-	g.add_portal(&"stairs_upper", &"stairs", &"upper_hall", Vector3(7.0, UP + 1.0, 0.9), 0.0, true, 2.0)
-	g.add_portal(&"upper_ward", &"upper_hall", &"ward", Vector3(3.0, UP + 1.0, 5.5))
+	g.add_portal(&"corridor_store", &"corridor", &"store", Vector3(13.05, 1.0, 4.6), 24.0)
+	g.add_portal(&"corridor_stairs", &"corridor", &"stairs", Vector3(7.15, 1.0, 4.6))
+	g.add_portal(&"corridor_nook", &"corridor", &"stairs", Vector3(9.05, 1.0, 4.6))
+	# Where the roof and the floor under it fell through.
+	g.add_portal(&"collapse", &"corridor", &"upper_hall", Vector3(7.85, 3.1, 6.3), 0.0, false)
+	g.add_portal(&"stairs_upper", &"stairs", &"upper_hall", Vector3(7.0, UP + 1.0, 0.0), 0.0, true, 2.0)
+	g.add_portal(&"upper_ward", &"upper_hall", &"ward", Vector3(3.0, UP + 1.0, 4.6))
 	g.add_portal(&"flat_front", &"upper_hall", &"flat_hall", Vector3(10.2, UP + 1.0, 6.75), 22.0)
 	g.add_portal(&"flat_living", &"flat_hall", &"flat_living", Vector3(11.55, UP + 1.0, 8.0), 20.0)
-	g.add_portal(&"flat_bed", &"flat_hall", &"flat_bed", Vector3(12.05, UP + 1.0, 5.5), 20.0)
+	g.add_portal(&"flat_bed", &"flat_hall", &"flat_bed", Vector3(12.05, UP + 1.0, 4.6), 20.0)
 	# The balcony: sound passes freely between the upper hall and the lobby.
 	g.add_portal(&"atrium", &"upper_hall", &"lobby", Vector3(4.5, UP + 1.0, 8.0), 0.0, false)
 
@@ -198,7 +203,7 @@ func _aabb(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> 
 ## it is drawn whenever that room is, and never hides with the room next door.
 func _shell_box(a: Vector3, b: Vector3, mat: StringName, solid: bool = true, layers: int = 1) -> void:
 	var mid := (a + b) * 0.5
-	for cut: Vector2 in [Vector2(2, 5.5), Vector2(2, 8.0), Vector2(1, 3.1), Vector2(0, 6.0 if mid.z < 5.6 else 9.0), Vector2(0, 10.0 if mid.z < 5.6 else 9.0)]:
+	for cut: Vector2 in [Vector2(2, 4.6), Vector2(2, 8.0), Vector2(1, 3.1), Vector2(0, 6.0 if mid.z < 4.7 else 9.0), Vector2(0, 10.0 if mid.z < 4.7 else 9.0)]:
 		var axis := int(cut.x)
 		if cut.y > a[axis] + 0.15 and cut.y < b[axis] - 0.15:
 			var near := b
@@ -492,9 +497,9 @@ func _wall_z(x: float, z0: float, z1: float, y0: float, y1: float, mat: StringNa
 
 ## One room's floor, with its own material so it can hold its own puddles,
 ## drips and drifts of leaves.
-func _floor_piece(room: StringName, x0: float, z0: float, x1: float, z1: float, kind: StringName, top: float = 0.0, thick: float = 0.25) -> ShaderMaterial:
+func _floor_piece(room: StringName, x0: float, z0: float, x1: float, z1: float, kind: StringName, top: float = 0.0, thick: float = 0.25, whole: Rect2 = Rect2()) -> ShaderMaterial:
 	var body := _box(Vector3(x0, top - thick, z0), Vector3(x1, top, z1), kind)
-	var inset := Rect2(x0, z0, x1 - x0, z1 - z0).grow(-0.1)
+	var inset := (whole if whole.has_area() else Rect2(x0, z0, x1 - x0, z1 - z0)).grow(-0.1)
 	var mat := Mats.room_floor(kind, inset)
 	_mesh_of(body).material_override = mat
 	if not floors.has(room):
@@ -503,9 +508,21 @@ func _floor_piece(room: StringName, x0: float, z0: float, x1: float, z1: float, 
 
 
 ## Floor slab between storeys: ceiling face below, floor face above.
-func _slab(room: StringName, x0: float, z0: float, x1: float, z1: float) -> void:
-	_box(Vector3(x0, H, z0), Vector3(x1, H + 0.08, z1), &"ceiling")
-	_floor_piece(room, x0, z0, x1, z1, &"floor_upper", UP, UP - H - 0.08)
+func _slab(room: StringName, x0: float, z0: float, x1: float, z1: float, hole: Rect2 = Rect2()) -> void:
+	var whole := Rect2(x0, z0, x1 - x0, z1 - z0)
+	for p: Rect2 in _around(whole, hole):
+		_box(Vector3(p.position.x, H, p.position.y), Vector3(p.end.x, H + 0.08, p.end.y), &"ceiling")
+		_floor_piece(room, p.position.x, p.position.y, p.end.x, p.end.y, &"floor_upper", UP, UP - H - 0.08, whole)
+
+
+## What is left of a rectangle (x, z) once a hole has been knocked in it.
+func _around(whole: Rect2, hole: Rect2) -> Array[Rect2]:
+	if not hole.has_area():
+		return [whole]
+	return [Rect2(whole.position, Vector2(hole.position.x - whole.position.x, whole.size.y)),
+		Rect2(hole.end.x, whole.position.y, whole.end.x - hole.end.x, whole.size.y),
+		Rect2(hole.position.x, whole.position.y, hole.size.x, hole.position.y - whole.position.y),
+		Rect2(hole.position.x, hole.end.y, hole.size.x, whole.end.y - hole.end.y)]
 
 
 ## Moulded casing around a doorway in a wall that runs along X: flat boards with
@@ -855,10 +872,10 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 func _build_shell() -> void:
 	# Ground floor, one piece per room.
 	_floor_piece(&"lobby", -0.1, 8.0, 9.0, 14.1, &"floor")
-	_floor_piece(&"corridor", -0.1, 5.5, 16.1, 8.0, &"floor")
-	_floor_piece(&"exam", -0.1, -0.1, 6.0, 5.5, &"floor")
-	_floor_piece(&"stairs", 6.0, -0.1, 10.0, 5.5, &"floor")
-	_floor_piece(&"store", 10.0, -0.1, 16.1, 5.5, &"floor")
+	_floor_piece(&"corridor", -0.1, 4.6, 16.1, 8.0, &"floor")
+	_floor_piece(&"exam", -0.1, -1.0, 6.0, 4.6, &"floor")
+	_floor_piece(&"stairs", 6.0, -1.0, 10.0, 4.6, &"floor")
+	_floor_piece(&"store", 10.0, -1.0, 16.1, 4.6, &"floor")
 	_floor_piece(&"kitchen", 9.0, 8.0, 16.1, 14.1, &"floor_kitchen")
 
 	# Outer walls: facade outside, plaster inside.
@@ -867,61 +884,62 @@ func _build_shell() -> void:
 	_wall_x(14.0, 0.0, 9.0, 0.0, 6.4, &"wall", entry, 1, 0.1, -0.05)
 	_wall_x(14.0, 9.0, 16.0, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, -0.05)
 	_wall_x(14.0, 9.0, 16.0, 3.1, 6.4, &"wall_living", [], 1, 0.1, -0.05)
-	_wall_x(0.0, -0.1, 10.0, 0.0, 6.4, &"wall")
-	_wall_x(0.0, 10.0, 16.1, 0.0, 3.1, &"wall")
-	_wall_x(0.0, 10.0, 16.1, 3.1, 6.4, &"wall_bedroom")
-	_wall_z(0.0, 0.0, 14.0, 0.0, 6.4, &"facade", [], SUN_LAYERS, 0.1, -0.05)
-	_wall_z(0.0, 0.0, 5.5, 0.0, UP, &"wall", [], 1, 0.1, 0.05)
-	_wall_z(0.0, 0.0, 5.5, UP, 6.4, &"wall_ward", [], 1, 0.1, 0.05)
-	_wall_z(0.0, 5.5, 14.0, 0.0, 6.4, &"wall", [], 1, 0.1, 0.05)
-	_wall_z(16.0, 0.0, 14.0, 0.0, 6.4, &"facade", [], SUN_LAYERS, 0.1, 0.05)
-	_wall_z(16.0, 0.0, 8.0, 0.0, 3.1, &"wall", [], 1, 0.1, -0.05)
-	_wall_z(16.0, 0.0, 5.5, 3.1, 6.4, &"wall_bedroom", [], 1, 0.1, -0.05)
-	_wall_z(16.0, 5.5, 8.0, 3.1, 6.4, &"wall_flat", [], 1, 0.1, -0.05)
+	_wall_x(-0.9, -0.1, 10.0, 0.0, 6.4, &"wall")
+	_wall_x(-0.9, 10.0, 16.1, 0.0, 3.1, &"wall")
+	_wall_x(-0.9, 10.0, 16.1, 3.1, 6.4, &"wall_bedroom")
+	_wall_z(0.0, -0.9, 14.0, 0.0, 6.4, &"facade", [], SUN_LAYERS, 0.1, -0.05)
+	_wall_z(0.0, -0.9, 4.6, 0.0, UP, &"wall", [], 1, 0.1, 0.05)
+	_wall_z(0.0, -0.9, 4.6, UP, 6.4, &"wall_ward", [], 1, 0.1, 0.05)
+	_wall_z(0.0, 4.6, 14.0, 0.0, 6.4, &"wall", [], 1, 0.1, 0.05)
+	_wall_z(16.0, -0.9, 14.0, 0.0, 6.4, &"facade", [], SUN_LAYERS, 0.1, 0.05)
+	_wall_z(16.0, -0.9, 8.0, 0.0, 3.1, &"wall", [], 1, 0.1, -0.05)
+	_wall_z(16.0, -0.9, 4.6, 3.1, 6.4, &"wall_bedroom", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 4.6, 8.0, 3.1, 6.4, &"wall_flat", [], 1, 0.1, -0.05)
 	_wall_z(16.0, 8.0, 14.0, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, -0.05)
 	_wall_z(16.0, 8.0, 14.0, 3.1, 6.4, &"wall_living", [], 1, 0.1, -0.05)
 
 	# Corridor walls (ground).
-	_wall_x(8.0, 0.1, 9.0, 0.0, H, &"wall", [Vector3(2.5, 4.5, 2.4)])
+	_wall_x(8.0, 0.1, 9.0, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1)])
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, -0.05)
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall_kitchen", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, 0.05)
-	_wall_x(5.5, 0.1, 15.9, 0.0, H, &"wall", [Vector3(2.4, 3.6, 2.1), Vector3(6.2, 9.8, 2.6), Vector3(12.5, 13.6, 2.1)])
+	_wall_x(4.6, 0.1, 15.9, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1), Vector3(6.6, 7.7, 2.1), Vector3(8.5, 9.6, 2.1), Vector3(12.5, 13.6, 2.1)])
 	_zone = &"corridor"
-	_frame_x(8.0, 2.5, 4.5, 2.4)
+	_frame_x(8.0, 3.5, 4.6, 2.1)
 	_frame_x(8.0, 11.0, 12.1, 2.1)
-	_frame_x(5.5, 2.4, 3.6, 2.1)
-	_frame_x(5.5, 6.2, 9.8, 2.6)
-	_frame_x(5.5, 12.5, 13.6, 2.1)
+	_frame_x(4.6, 3.5, 4.6, 2.1)
+	_frame_x(4.6, 6.6, 7.7, 2.1)
+	_frame_x(4.6, 8.5, 9.6, 2.1)
+	_frame_x(4.6, 12.5, 13.6, 2.1)
 	_zone = &"entry"
 	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
 	# Room dividers.
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
 	_wall_z(9.0, 8.1, 13.9, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, 0.05)
 	_wall_z(9.0, 8.1, 13.9, 3.1, 6.4, &"wall_living", [], 1, 0.1, 0.05)
-	_wall_z(6.0, 0.1, 5.4, 0.0, UP, &"wall")
-	_wall_z(6.0, 0.1, 5.4, UP, TOP, &"wall_ward", [], 1, 0.1, -0.05)
-	_wall_z(6.0, 0.1, 5.4, UP, TOP, &"wall", [], 1, 0.1, 0.05)
-	_wall_z(10.0, 0.1, 5.4, 0.0, 3.1, &"wall")
-	_wall_z(10.0, 0.1, 5.4, 3.1, TOP, &"wall", [], 1, 0.1, -0.05)
-	_wall_z(10.0, 0.1, 5.4, 3.1, TOP, &"wall_bedroom", [], 1, 0.1, 0.05)
-	_wall_z(8.0, 1.15, 5.4, 0.0, UP + 1.0, &"wall")
+	_wall_z(6.0, -0.8, 4.5, 0.0, UP, &"wall")
+	_wall_z(6.0, -0.8, 4.5, UP, TOP, &"wall_ward", [], 1, 0.1, -0.05)
+	_wall_z(6.0, -0.8, 4.5, UP, TOP, &"wall", [], 1, 0.1, 0.05)
+	_wall_z(10.0, -0.8, 4.5, 0.0, 3.1, &"wall")
+	_wall_z(10.0, -0.8, 4.5, 3.1, TOP, &"wall", [], 1, 0.1, -0.05)
+	_wall_z(10.0, -0.8, 4.5, 3.1, TOP, &"wall_bedroom", [], 1, 0.1, 0.05)
+	_wall_z(8.0, 0.25, 4.5, 0.0, UP + 1.0, &"wall")
 
 	# Upper storey walls.
-	_wall_x(5.5, 0.1, 6.0, UP, TOP, &"wall_ward", [Vector3(2.4, 3.6, 2.1)])
+	_wall_x(4.6, 0.1, 6.0, UP, TOP, &"wall_ward", [Vector3(2.4, 3.6, 2.1)])
 	_zone = &"upper"
-	_frame_x(5.5, 2.4, 3.6, 2.1, UP)
-	_box(Vector3(6.0, UP, 5.45), Vector3(8.0, UP + 1.0, 5.55), &"wood")              # guard over the stair hole
+	_frame_x(4.6, 2.4, 3.6, 2.1, UP)
+	_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")              # guard over the stair hole
 	# The apartment: papered walls inside, clinic plaster on the hall side.
-	_wall_x(5.5, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
-	_wall_x(5.5, 10.0, 15.9, UP, TOP, &"wall_bedroom", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, -0.05)
+	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
+	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_bedroom", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, -0.05)
 	_wall_x(8.0, 9.0, 10.2, H, 6.4, &"wall", [], 1, 0.1, -0.05)
 	_wall_x(8.0, 10.2, 15.9, H, 6.4, &"wall_flat", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, -0.05)
 	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
-	_wall_z(10.2, 5.6, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
-	_wall_z(10.2, 5.6, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
+	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
+	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
 	_frame_x(10.2, 6.2, 7.3, 2.1, UP, &"casing", 1, true)
 	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
-	_frame_x(5.5, 11.5, 12.6, 2.1, UP)
+	_frame_x(4.6, 11.5, 12.6, 2.1, UP)
 	# Balcony rail over the lobby: see-through, so whatever walks up there shows.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
@@ -931,15 +949,16 @@ func _build_shell() -> void:
 		_trim(Vector3(0.3 + i * 0.45, UP, 7.98), Vector3(0.34 + i * 0.45, UP + 1.0, 8.02), &"metal")
 
 	# Floor slabs between storeys.
-	_slab(&"upper_hall", 0.0, 5.4, 16.0, 8.1)     # corridor ceiling / upper hall floor
-	_slab(&"ward", 0.0, 0.0, 6.0, 5.4)            # exam ceiling / ward floor
-	_slab(&"store_roof", 10.0, 0.0, 16.0, 5.4)    # store ceiling
+	_slab(&"upper_hall", 0.0, 4.5, 16.0, 8.1, COLLAPSE)     # corridor ceiling / upper hall floor
+	_slab(&"ward", 0.0, -0.9, 6.0, 4.5)            # exam ceiling / ward floor
+	_slab(&"store_roof", 10.0, -0.9, 16.0, 4.5)    # store ceiling
 	_slab(&"kitchen_roof", 9.0, 8.1, 16.0, 14.0)  # kitchen ceiling
-	_slab(&"landing", 6.0, 0.0, 10.0, 1.15)       # stair landing
-	_slab(&"walkway", 8.0, 1.15, 10.0, 5.4)       # walkway beside the stair hole
+	_slab(&"landing", 6.0, -0.9, 10.0, 0.25)       # stair landing
+	_slab(&"walkway", 8.0, 0.25, 10.0, 4.5)       # walkway beside the stair hole
 
 	# Roof with the shattered skylight over the lobby.
-	_shell_box(Vector3(-0.1, TOP, -0.1), Vector3(16.1, TOP + 0.2, 10.0), &"ceiling", true, 1)
+	for piece: Rect2 in _around(Rect2(-0.1, -1.0, 16.2, 11.0), COLLAPSE_ROOF):
+		_shell_box(Vector3(piece.position.x, TOP, piece.position.y), Vector3(piece.end.x, TOP + 0.2, piece.end.y), &"ceiling", true, 1)
 	_shell_box(Vector3(-0.1, TOP, 12.5), Vector3(16.1, TOP + 0.2, 14.1), &"ceiling", true, 1)
 	_shell_box(Vector3(-0.1, TOP, 10.0), Vector3(3.0, TOP + 0.2, 12.5), &"ceiling", true, 1)
 	_shell_box(Vector3(6.0, TOP, 10.0), Vector3(16.1, TOP + 0.2, 12.5), &"ceiling", true, 1)
@@ -952,8 +971,8 @@ func _build_stairs() -> void:
 	_zone = &"stairs"
 	# One smooth ramp to walk on, visual steps on top.
 	var rise := UP
-	var z_bottom := 5.4
-	var z_top := 1.15
+	var z_bottom := 4.5
+	var z_top := 0.25
 	var run := z_bottom - z_top
 	var length := sqrt(run * run + rise * rise)
 	var angle := atan2(rise, run)
@@ -980,8 +999,8 @@ func _build_stairs() -> void:
 	for i in 5:
 		var f := (float(i) + 0.5) / 5.0
 		_trim(Vector3(6.155, rise * f, z_bottom - run * f - 0.015), Vector3(6.185, rise * f + 0.95, z_bottom - run * f + 0.015), &"metal")
-	_scatter("weed_plant_02", WEEDS, Rect2(8.2, 1.8, 1.6, 3.4), 0.0, 5, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(8.2, 0.3, 1.6, 5.0), 0.0, 6, 1.5, 2.4)
+	_scatter("weed_plant_02", WEEDS, Rect2(8.2, 0.9, 1.6, 3.4), 0.0, 5, 0.9, 1.5)
+	_scatter("shrub_sorrel_01", SORRELS, Rect2(8.2, -0.6, 1.6, 5.0), 0.0, 6, 1.5, 2.4)
 
 
 func _build_doors() -> void:
@@ -996,10 +1015,10 @@ func _build_doors() -> void:
 	flat.value = 0.3
 	flat._apply()
 	_door(&"flat_living", Vector3(12.1, UP, 8.0), PI, 1.1, &"flat_living", &"door_pale").display_name = "Living room door"
-	_door(&"flat_bed", Vector3(11.5, UP, 5.5), 0.0, 1.1, &"flat_bed", &"door_pale").display_name = "Bedroom door"
+	_door(&"flat_bed", Vector3(11.5, UP, 4.6), 0.0, 1.1, &"flat_bed", &"door_pale").display_name = "Bedroom door"
 	var kitchen := _door(&"kitchen", Vector3(12.1, 0.0, 8.0), PI, 1.1, &"corridor_kitchen", &"door_pale")
 	kitchen.display_name = "Kitchen door"
-	var store := _door(&"store", Vector3(12.5, 0.0, 5.5), 0.0, 1.1, &"corridor_store")
+	var store := _door(&"store", Vector3(12.5, 0.0, 4.6), 0.0, 1.1, &"corridor_store")
 	store.display_name = "Storeroom door"
 	store.locked = true
 	store.key_item = &"keys"
@@ -1122,7 +1141,7 @@ func _build_flat() -> void:
 	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
 	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, true, false)
 	_zone = &"flat_bed"
-	_window(Vector3(13.0, UP + 1.45, 0.105), Vector3.BACK, 1.4, 1.7, 2.6, true, false)
+	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false)
 
 
 func _build_corridor() -> void:
@@ -1133,116 +1152,124 @@ func _build_corridor() -> void:
 	_model("wooden_crate_01", Vector3(0.72, 0, 7.5), 0.1)
 	_model("wooden_crate_01", Vector3(0.6, 0.35, 7.52), -0.25, true, "", 0.0, false)
 	_item(&"bottle", Vector3(0.7, 0.7, 7.5), 0.4)
-	_model("utility_box_01", Vector3(14.75, 0.85, 5.815), 0.0)
-	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(5.2, 1.45, 5.606)))
-	var ext := _loose("korean_fire_extinguisher_01", Vector3(5.2, 0, 5.84), 0.2, &"metal", 5.0, true)
+	_model("utility_box_01", Vector3(14.75, 0.85, 4.915), 0.0)
+	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(5.35, 1.45, 4.706)))
+	var ext := _loose("korean_fire_extinguisher_01", Vector3(5.35, 0, 4.94), 0.2, &"metal", 5.0, true)
 	ext.display_name = "Extinguisher"
 	ext.loud_scale = 1.3
-	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(4.15, 0, 5.78)))
+	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(2.6, 0, 4.88)))
 	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
 	_loose("can_rusted", Vector3(6.1, 0, 7.5), 0.0, &"metal", 0.15, true, true)
-	_loose("can_rusted", Vector3(12.9, 0, 5.9), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
+	_loose("can_rusted", Vector3(12.0, 0, 5.1), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
 	# The bones of the building: pillars against the walls carrying beams.
-	for x: float in [1.6, 5.6, 10.4, 14.15]:
-		_box(Vector3(x - 0.14, 0.0, 5.6), Vector3(x + 0.14, H, 5.7), &"wall")
-		_box(Vector3(x - 0.14, 0.0, 7.8), Vector3(x + 0.14, H, 7.9), &"wall")
-		_box(Vector3(x - 0.14, 2.7, 5.7), Vector3(x + 0.14, H, 7.8), &"ceiling", true, 1, false)
-		_drape(Vector3(x - 0.15, 2.72, 5.7), Vector3(x - 0.15, 2.72, 6.5), 9, 1.1)
-		_drape(Vector3(x - 0.15, 2.72, 7.1), Vector3(x - 0.15, 2.72, 7.8), 9, 1.3)
-		_ivy(Vector3(x - 0.14, 0.05, 5.71), Vector3(0.28, 0, 0), Vector3(0, 2.9, 0), Vector3.BACK, 26, false)
-		_ivy(Vector3(x - 0.14, 0.05, 7.79), Vector3(0.28, 0, 0), Vector3(0, 2.9, 0), Vector3.FORWARD, 30, false)
-	for run: Array in [[0.1, 1.46, 5.6], [1.74, 2.27, 5.6], [3.73, 5.46, 5.6], [10.0, 10.26, 5.6], [10.54, 12.36, 5.6], [14.29, 15.9, 5.6]]:
-		_skirting(Vector3(run[0], 0, run[2]), Vector3(run[1], 0, run[2]), Vector3.BACK)
-	for run: Array in [[0.1, 1.46, 7.9], [1.74, 2.36, 7.9], [4.64, 5.46, 7.9], [5.74, 10.26, 7.9], [12.24, 14.01, 7.9], [14.29, 15.9, 7.9]]:
-		_skirting(Vector3(run[0], 0, run[2]), Vector3(run[1], 0, run[2]), Vector3.FORWARD)
+	for x: float in [1.6, 6.0, 10.0, 14.15]:
+		_box(Vector3(x - 0.16, 0.0, 4.7), Vector3(x + 0.16, H, 4.86), &"wall")
+		_box(Vector3(x - 0.16, 0.0, 7.74), Vector3(x + 0.16, H, 7.9), &"wall")
+		_box(Vector3(x - 0.16, 2.7, 4.86), Vector3(x + 0.16, H, 7.74), &"ceiling", true, 1, false)
+		_drape(Vector3(x - 0.17, 2.72, 4.86), Vector3(x - 0.17, 2.72, 5.7), 9, 1.1)
+		_drape(Vector3(x - 0.17, 2.72, 6.9), Vector3(x - 0.17, 2.72, 7.74), 9, 1.3)
+		_ivy(Vector3(x - 0.16, 0.05, 4.87), Vector3(0.32, 0, 0), Vector3(0, 2.9, 0), Vector3.BACK, 26, false)
+		_ivy(Vector3(x - 0.16, 0.05, 7.73), Vector3(0.32, 0, 0), Vector3(0, 2.9, 0), Vector3.FORWARD, 30, false)
+	for run: Array in [[0.1, 1.44], [1.76, 3.36], [4.74, 5.84], [6.16, 6.46], [7.84, 8.36], [9.74, 9.84], [10.16, 12.36], [13.74, 13.99], [14.31, 15.9]]:
+		_skirting(Vector3(run[0], 0, 4.7), Vector3(run[1], 0, 4.7), Vector3.BACK)
+	for run: Array in [[0.1, 1.44], [1.76, 3.36], [4.74, 5.84], [6.16, 6.46], [7.84, 9.84], [10.16, 10.86], [12.24, 13.99], [14.31, 15.9]]:
+		_skirting(Vector3(run[0], 0, 7.9), Vector3(run[1], 0, 7.9), Vector3.FORWARD)
 	# Over the doorways the ivy has come through from the lobby.
-	_drape(Vector3(2.4, 2.56, 7.86), Vector3(4.6, 2.56, 7.86), 34, 1.0)
-	_drape(Vector3(6.2, 2.74, 5.66), Vector3(9.8, 2.74, 5.66), 26, 0.9)
-	_drape(Vector3(2.3, 2.24, 5.66), Vector3(3.7, 2.24, 5.66), 14, 0.7)
-	_drift(Rect2(0.15, 7.2, 2.2, 0.68), 240, 0.1, Vector3.BACK)
-	_drift(Rect2(4.6, 7.15, 5.6, 0.73), 420, 0.12, Vector3.BACK)
-	_drift(Rect2(3.7, 5.62, 2.5, 0.6), 240, 0.1, Vector3.FORWARD)
-	_drift(Rect2(9.8, 5.62, 2.6, 0.6), 230, 0.1, Vector3.FORWARD)
-	for d: Array in [[Vector3(5.15, 0.02, 7.45), 0.3], [Vector3(6.9, 0.03, 7.6), 2.0], [Vector3(10.1, 0.02, 5.95), 1.1], [Vector3(1.9, 0.02, 7.5), 2.7]]:
+	_drape(Vector3(3.4, 2.26, 7.86), Vector3(4.7, 2.26, 7.86), 20, 0.8)
+	_drape(Vector3(3.4, 2.26, 4.76), Vector3(4.7, 2.26, 4.76), 14, 0.7)
+	_drift(Rect2(0.15, 7.2, 3.2, 0.68), 300, 0.1, Vector3.BACK)
+	_drift(Rect2(4.8, 7.15, 5.4, 0.73), 420, 0.12, Vector3.BACK)
+	_drift(Rect2(4.7, 4.72, 1.8, 0.6), 200, 0.1, Vector3.FORWARD)
+	_drift(Rect2(9.7, 4.72, 2.7, 0.6), 230, 0.1, Vector3.FORWARD)
+	for d: Array in [[Vector3(5.15, 0.02, 7.45), 0.3], [Vector3(6.9, 0.03, 7.6), 2.0], [Vector3(10.1, 0.02, 5.15), 1.1], [Vector3(1.9, 0.02, 7.5), 2.7]]:
 		_deco(Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][_rng.randi() % 3]), Transform3D(Basis(Vector3.UP, d[1]), d[0]))
 	# What is left of the lighting, and the pipes that fed the radiators.
 	var fittings := ["lights_a", "lights_c", "lights_e", "lights_f"]
 	for i in 4:
-		var fx: float = [3.5, 7.6, 11.6, 15.0][i]
+		var fx: float = [3.5, 9.2, 11.6, 15.0][i]
 		var vis := Props.build("mounted_fluorescent_lights", fittings[i])
 		if i == 2:
 			# One end has let go of the ceiling.
-			_deco(vis, Transform3D(Basis(Vector3.UP, 0.15) * Basis(Vector3.BACK, -0.5), Vector3(fx, H - 0.28, 6.75)))
+			_deco(vis, Transform3D(Basis(Vector3.UP, 0.15) * Basis(Vector3.BACK, -0.5), Vector3(fx, H - 0.28, 6.3)))
 		else:
-			_deco(vis, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.04, 0.04)), Vector3(fx, H - 0.045, 6.75)))
+			_deco(vis, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.04, 0.04)), Vector3(fx, H - 0.045, 6.3)))
 	for i in 5:
 		var pipe := Props.build("modular_industrial_pipes_01", "pipe02")
 		_deco(pipe, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(4.7 + i * 1.95, 2.72, 7.77)))
 
 	# Broken glass in front of the kitchen door; a quiet lane runs along the far wall.
-	_surface(10.2, 6.45, 12.9, 7.9, &"glass")
-	_shards(Rect2(10.2, 6.45, 2.7, 1.45), 170)
-	_surface(6.6, 6.0, 8.6, 7.6, &"water")
-	_puddle(&"corridor", Vector2(7.6, 6.8), Vector2(1.05, 0.8))
+	_surface(10.2, 5.95, 12.9, 7.9, &"glass")
+	_shards(Rect2(10.2, 5.95, 2.7, 1.95), 210)
+	_surface(6.85, 5.5, 8.85, 7.1, &"water")
+	_puddle(&"corridor", Vector2(7.85, 6.3), Vector2(1.05, 0.8))
 	_surface(13.0, 6.5, 14.5, 7.4, &"water")
 	_puddle(&"corridor", Vector2(13.75, 6.95), Vector2(0.8, 0.5))
-	_surface(0.2, 5.7, 2.4, 6.85, &"leaves")
-	_litter(Rect2(0.2, 5.7, 2.4, 1.2), 150, false)
-	_litter(Rect2(0.2, 5.6, 15.6, 2.3), 170, false)
+	_surface(0.2, 4.8, 2.4, 6.0, &"leaves")
+	_litter(Rect2(0.2, 4.8, 2.4, 1.2), 150, false)
+	_litter(Rect2(0.2, 4.7, 15.6, 3.2), 230, false)
 	for x in [1.2, 5.0, 9.4, 13.3, 15.2]:
-		_strand(Vector3(x, H, 5.9 + _rng.randf() * 1.8), _rng.randf_range(0.5, 1.5), false)
-	_ivy(Vector3(5.8, 0.1, 7.89), Vector3(4.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 300, false)
-	_ivy(Vector3(3.8, 0.1, 5.61), Vector3(1.6, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 110, false)
-	_ivy(Vector3(14.0, 0.1, 5.61), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 5.65, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
+		_strand(Vector3(x, H, 5.0 + _rng.randf() * 2.7), _rng.randf_range(0.5, 1.5), false)
+	_ivy(Vector3(7.9, 0.1, 7.89), Vector3(2.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 300, false)
+	_ivy(Vector3(4.8, 0.1, 4.71), Vector3(1.0, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 110, false)
+	_ivy(Vector3(14.0, 0.1, 4.71), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
+	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 4.75, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
 	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 7.45, 15.6, 0.4), 0.0, 9, 0.9, 1.5)
-	_scatter("fern_02", FERNS, Rect2(0.3, 5.8, 1.6, 0.9), 0.0, 2, 0.6, 0.9)
+	_scatter("fern_02", FERNS, Rect2(0.3, 4.9, 1.6, 0.9), 0.0, 2, 0.6, 0.9)
 	_scatter("fern_02", FERNS, Rect2(15.0, 7.2, 0.7, 0.6), 0.0, 1, 0.7, 0.9)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 5.7, 15.4, 2.1), 0.0, 16, 1.5, 2.4)
-	_drip(Vector3(7.6, H - 0.05, 6.8), &"corridor")
+	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 4.8, 15.4, 3.0), 0.0, 16, 1.5, 2.4)
+	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
+	# Two floors of the building have fallen in here: open sky, and what comes in with it.
+	var middle := COLLAPSE_ROOF.get_center()
+	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 3.0, "color": Color(0.8, 0.92, 1.0)})
+	for yaw in [0.0, PI * 0.5]:
+		var shaft := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.5, H + 0.2)
+		shaft.mesh = quad
+		shaft.material_override = Mats.get_mat(&"shaft")
+		shaft.position = Vector3(COLLAPSE.get_center().x, quad.size.y * 0.5, COLLAPSE.get_center().y)
+		shaft.rotation.y = yaw
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_put(shaft)
 	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
-	_window(Vector3(15.895, 1.7, 6.75), Vector3.LEFT, 1.2, 1.3, 2.6)     # the far end
-	_window(Vector3(0.105, 1.7, 6.75), Vector3.RIGHT, 1.2, 1.3, 1.5)
+	_window(Vector3(15.895, 1.7, 6.3), Vector3.LEFT, 1.2, 1.3, 2.6)     # the far end
+	_window(Vector3(0.105, 1.7, 6.3), Vector3.RIGHT, 1.2, 1.3, 1.5)
 
 
 func _build_exam() -> void:
 	_zone = &"exam"
-	_model("old_bed_frame", Vector3(1.95, 0, 1.87), PI * 0.5, false)                  # the couch
-	_blocker(Vector3(0.95, 0.0, 1.42), Vector3(2.95, 0.55, 2.32))
-	_box(Vector3(3.4, 0.0, 0.1), Vector3(4.6, 0.58, 0.7), &"wood_pale")               # cabinet
-	_box(Vector3(3.4, 0.92, 0.1), Vector3(4.6, 0.97, 0.7), &"wood_pale")
-	_box(Vector3(3.4, 0.58, 0.1), Vector3(3.45, 0.92, 0.7), &"wood_pale")
-	_box(Vector3(4.55, 0.58, 0.1), Vector3(4.6, 0.92, 0.7), &"wood_pale")
-	_drawer(Vector3(4.0, 0.6, 0.7), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"])
-	_item(&"bottle", Vector3(4.2, 0.97, 0.4), 2.0)
-	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.7, 0.97, 0.45)))
+	_model("old_bed_frame", Vector3(1.95, 0, 0.97), PI * 0.5, false)                  # the couch
+	_blocker(Vector3(0.95, 0.0, 0.52), Vector3(2.95, 0.55, 1.42))
+	_box(Vector3(3.4, 0.0, -0.8), Vector3(4.6, 0.58, -0.2), &"wood_pale")               # cabinet
+	_box(Vector3(3.4, 0.92, -0.8), Vector3(4.6, 0.97, -0.2), &"wood_pale")
+	_box(Vector3(3.4, 0.58, -0.8), Vector3(3.45, 0.92, -0.2), &"wood_pale")
+	_box(Vector3(4.55, 0.58, -0.8), Vector3(4.6, 0.92, -0.2), &"wood_pale")
+	_drawer(Vector3(4.0, 0.6, -0.2), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"])
+	_item(&"bottle", Vector3(4.2, 0.97, -0.5), 2.0)
+	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.7, 0.97, -0.45)))
 	# The doctor's desk under where the window was.
-	_model("metal_office_desk", Vector3(0.6, 0, 4.1), PI * 0.5)
-	_item(&"bottle", Vector3(0.45, 0.79, 3.5), 1.0)
-	_deco(Props.build("clipboard"), Transform3D(Basis(Vector3.UP, 1.2), Vector3(0.6, 0.785, 4.4)))
-	_loose("SchoolChair_01", Vector3(1.5, 0, 3.75), -PI * 0.5 + 0.5, &"plastic", 4.0, false)
-	_loose("metal_stool_02", Vector3(3.3, 0, 2.7), 0.4, &"metal", 3.0, false, true)
-	# The door rotted off its hinges long ago.
-	var fallen := _box(Vector3(-0.55, 0.0, -0.65), Vector3(0.55, 0.05, 0.65), &"door", false)
-	fallen.position = Vector3(2.75, 0.03, 4.65)
-	fallen.rotation.y = 0.35
+	_model("metal_office_desk", Vector3(0.6, 0, 3.2), PI * 0.5)
+	_item(&"bottle", Vector3(0.45, 0.79, 2.6), 1.0)
+	_deco(Props.build("clipboard"), Transform3D(Basis(Vector3.UP, 1.2), Vector3(0.6, 0.785, 3.5)))
+	_loose("SchoolChair_01", Vector3(1.5, 0, 2.85), -PI * 0.5 + 0.5, &"plastic", 4.0, false)
+	_loose("metal_stool_02", Vector3(3.3, 0, 1.8), 0.4, &"metal", 3.0, false, true)
 	# A bucket somebody put under the drip. It filled a long time ago.
-	var bucket := _loose("wooden_bucket_01", Vector3(4.9, 0, 3.9), 0.6, &"wood", 2.5, false, true)
+	var bucket := _loose("wooden_bucket_01", Vector3(4.9, 0, 3.0), 0.6, &"wood", 2.5, false, true)
 	bucket.display_name = "Bucket"
-	_drip(Vector3(4.9, H - 0.05, 3.9), &"exam", 0.5)
-	_puddle(&"exam", Vector2(4.85, 3.95), Vector2(0.75, 0.6))
-	_model("trashbag", Vector3(5.45, 0, 5.0), 0.3)
-	_loose("cleaner_tin_01", Vector3(2.6, 0, 3.2), 0.0, &"metal", 0.12, true, true)
-	_surface(0.3, 0.3, 2.2, 1.3, &"leaves")
-	_litter(Rect2(0.2, 0.2, 5.6, 5.2), 180, false)
-	_ivy(Vector3(0.11, 0.2, 0.3), Vector3(0, 0, 2.6), Vector3(0, 2.6, 0), Vector3.RIGHT, 90, false)
-	_ivy(Vector3(0.4, 0.2, 0.11), Vector3(2.6, 0, 0), Vector3(0, 2.4, 0), Vector3.BACK, 70, false)
-	_strand(Vector3(5.2, H, 4.6), 1.1, false)
-	_strand(Vector3(1.1, H, 0.6), 1.5, false)
-	_scatter("fern_02", FERNS, Rect2(0.3, 0.3, 1.9, 1.0), 0.0, 3, 0.6, 1.0)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, 0.3, 5.4, 5.0), 0.0, 9, 0.9, 1.6)
-	_scatter("nettle_plant", NETTLES, Rect2(0.3, 0.3, 1.6, 1.0), 0.0, 4, 2.2, 3.2)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 0.3, 5.4, 5.0), 0.0, 10, 1.5, 2.4)
+	_drip(Vector3(4.9, H - 0.05, 3.0), &"exam", 0.5)
+	_puddle(&"exam", Vector2(4.85, 3.05), Vector2(0.75, 0.6))
+	_model("trashbag", Vector3(5.45, 0, 4.1), 0.3)
+	_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true)
+	_surface(0.3, -0.6, 2.2, 0.4, &"leaves")
+	_litter(Rect2(0.2, -0.7, 5.6, 5.2), 180, false)
+	_ivy(Vector3(0.11, 0.2, -0.6), Vector3(0, 0, 2.6), Vector3(0, 2.6, 0), Vector3.RIGHT, 90, false)
+	_ivy(Vector3(0.4, 0.2, -0.79), Vector3(2.6, 0, 0), Vector3(0, 2.4, 0), Vector3.BACK, 70, false)
+	_strand(Vector3(5.2, H, 3.7), 1.1, false)
+	_strand(Vector3(1.1, H, -0.3), 1.5, false)
+	_scatter("fern_02", FERNS, Rect2(0.3, -0.6, 1.9, 1.0), 0.0, 3, 0.6, 1.0)
+	_scatter("weed_plant_02", WEEDS, Rect2(0.3, -0.6, 5.4, 5.0), 0.0, 9, 0.9, 1.6)
+	_scatter("nettle_plant", NETTLES, Rect2(0.3, -0.6, 1.6, 1.0), 0.0, 4, 2.2, 3.2)
+	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, -0.6, 5.4, 5.0), 0.0, 10, 1.5, 2.4)
 
 
 func _build_kitchen() -> void:
@@ -1356,47 +1383,47 @@ func _build_store() -> void:
 	_zone = &"store"
 	# Shelving on two walls. Locked: the keys are on the reception desk.
 	for i in 5:
-		_model("steel_frame_shelves_01", Vector3(10.75 + i * 1.1, 0, 0.38), 0.0, false, "", 2.141)
+		_model("steel_frame_shelves_01", Vector3(10.75 + i * 1.1, 0, -0.52), 0.0, false, "", 2.141)
 	for i in 4:
-		_model("steel_frame_shelves_01", Vector3(15.62, 0, 1.3 + i * 1.1), -PI * 0.5, false, "", 2.141)
-	_blocker(Vector3(10.15, 0.0, 0.1), Vector3(15.85, 1.9, 0.66))
-	_blocker(Vector3(15.35, 0.0, 0.6), Vector3(15.85, 1.9, 5.2))
-	_item(&"lamp_oil", Vector3(11.0, 1.15, 0.38), 0.2)
-	_item(&"first_aid", Vector3(12.9, 1.15, 0.38), -0.3)
-	_item(&"can_beans", Vector3(13.6, 0.65, 0.4), 0.0)
-	_item(&"can_beans", Vector3(13.85, 0.65, 0.36), 0.0)
-	_item(&"battery", Vector3(14.6, 1.15, 0.4), 0.9)
-	_item(&"battery", Vector3(15.6, 1.15, 2.2), 0.4)
-	_item(&"rope", Vector3(15.6, 0.65, 3.6), 0.0)
-	_item(&"water_bottle", Vector3(15.62, 1.15, 4.4), 0.0)
-	_item(&"bottle", Vector3(11.8, 0.65, 0.4), 0.0)
+		_model("steel_frame_shelves_01", Vector3(15.62, 0, 0.4 + i * 1.1), -PI * 0.5, false, "", 2.141)
+	_blocker(Vector3(10.15, 0.0, -0.8), Vector3(15.85, 1.9, -0.24))
+	_blocker(Vector3(15.35, 0.0, -0.3), Vector3(15.85, 1.9, 4.3))
+	_item(&"lamp_oil", Vector3(11.0, 1.15, -0.52), 0.2)
+	_item(&"first_aid", Vector3(12.9, 1.15, -0.52), -0.3)
+	_item(&"can_beans", Vector3(13.6, 0.65, -0.5), 0.0)
+	_item(&"can_beans", Vector3(13.85, 0.65, -0.54), 0.0)
+	_item(&"battery", Vector3(14.6, 1.15, -0.5), 0.9)
+	_item(&"battery", Vector3(15.6, 1.15, 1.3), 0.4)
+	_item(&"rope", Vector3(15.6, 0.65, 2.7), 0.0)
+	_item(&"water_bottle", Vector3(15.62, 1.15, 3.5), 0.0)
+	_item(&"bottle", Vector3(11.8, 0.65, -0.5), 0.0)
 	# Stock that was worth nothing to anybody.
-	for d in [["cleaner_tin_01", Vector3(10.5, 0.645, 0.4)], ["cleaner_tin_01", Vector3(10.65, 0.645, 0.33)], ["oil_tin", Vector3(12.2, 0.645, 0.38)],
-			["bleach_bottle", Vector3(14.1, 1.145, 0.36)], ["multi_cleaner_bottle", Vector3(15.6, 1.145, 1.3)], ["plastic_bottle_gallon", Vector3(15.62, 0.645, 2.6)],
-			["can_rusted", Vector3(15.6, 0.645, 4.7)], ["medical_tape", Vector3(12.5, 1.145, 0.4)], ["plastic_bottle_gallon", Vector3(11.4, 0.135, 0.38)],
-			["oil_tin", Vector3(15.6, 0.135, 3.1)], ["cleaner_tin_01", Vector3(13.2, 1.655, 0.4)], ["can_rusted", Vector3(14.9, 0.645, 0.42)]]:
+	for d in [["cleaner_tin_01", Vector3(10.5, 0.645, -0.5)], ["cleaner_tin_01", Vector3(10.65, 0.645, -0.57)], ["oil_tin", Vector3(12.2, 0.645, -0.52)],
+			["bleach_bottle", Vector3(14.1, 1.145, -0.54)], ["multi_cleaner_bottle", Vector3(15.6, 1.145, 0.4)], ["plastic_bottle_gallon", Vector3(15.62, 0.645, 1.7)],
+			["can_rusted", Vector3(15.6, 0.645, 3.8)], ["medical_tape", Vector3(12.5, 1.145, -0.5)], ["plastic_bottle_gallon", Vector3(11.4, 0.135, -0.52)],
+			["oil_tin", Vector3(15.6, 0.135, 2.2)], ["cleaner_tin_01", Vector3(13.2, 1.655, -0.5)], ["can_rusted", Vector3(14.9, 0.645, -0.48)]]:
 		_deco(Props.build(d[0]), Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), d[1]))
-	_model("wooden_crate_01", Vector3(10.6, 0, 4.75), 0.05)
-	_model("wooden_crate_01", Vector3(10.65, 0.35, 4.7), -0.2, true, "", 0.0, false)
-	_model("wooden_crate_01", Vector3(10.62, 0, 3.9), 1.45)
-	_loose("oil_tin", Vector3(11.7, 0, 2.9), 0.7, &"metal", 0.4, true)
-	_loose("can_rusted", Vector3(14.6, 0, 1.4), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
+	_model("wooden_crate_01", Vector3(10.6, 0, 3.85), 0.05)
+	_model("wooden_crate_01", Vector3(10.65, 0.35, 3.8), -0.2, true, "", 0.0, false)
+	_model("wooden_crate_01", Vector3(10.62, 0, 3.0), 1.45)
+	_loose("oil_tin", Vector3(11.7, 0, 2.0), 0.7, &"metal", 0.4, true)
+	_loose("can_rusted", Vector3(14.6, 0, 0.5), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
 	# Whoever locked this room wanted to hear anyone who came in after.
-	_alarm_bottle(Vector3(12.55, 0, 4.2))
-	_alarm_bottle(Vector3(13.1, 0, 4.26))
-	_alarm_bottle(Vector3(13.66, 0, 4.3))
-	_litter(Rect2(10.2, 0.2, 5.6, 5.1), 40, false)
+	_alarm_bottle(Vector3(12.55, 0, 3.3))
+	_alarm_bottle(Vector3(13.1, 0, 3.36))
+	_alarm_bottle(Vector3(13.66, 0, 3.4))
+	_litter(Rect2(10.2, -0.7, 5.6, 5.1), 40, false)
 
 
 func _build_upstairs() -> void:
 	_zone = &"stairs"
 	# The nook under the walkway.
-	_model("worn_metal_rack", Vector3(9.58, 0, 0.95), -PI * 0.5, false)
-	_blocker(Vector3(9.28, 0.0, 0.49), Vector3(9.88, 1.9, 1.41))
-	_item(&"bottle", Vector3(9.6, 0.925, 0.8), 0.0)
-	_deco(Props.build("oil_tin"), Transform3D(Basis(Vector3.UP, 0.4), Vector3(9.6, 0.445, 1.15)))
-	_model("trashbag", Vector3(9.5, 0, 2.2), 1.0)
-	_litter(Rect2(8.2, 0.2, 1.7, 5.2), 70, false)
+	_model("worn_metal_rack", Vector3(9.58, 0, 0.05), -PI * 0.5, false)
+	_blocker(Vector3(9.28, 0.0, -0.41), Vector3(9.88, 1.9, 0.51))
+	_item(&"bottle", Vector3(9.6, 0.925, -0.1), 0.0)
+	_deco(Props.build("oil_tin"), Transform3D(Basis(Vector3.UP, 0.4), Vector3(9.6, 0.445, 0.25)))
+	_model("trashbag", Vector3(9.5, 0, 1.3), 1.0)
+	_litter(Rect2(8.2, -0.7, 1.7, 5.2), 70, false)
 
 	# Upper hall: rubble where the roof gave in at the east end.
 	_zone = &"upper"
@@ -1408,17 +1435,18 @@ func _build_upstairs() -> void:
 		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
 	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
 	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, 5.7, 12.0, 2.1), UP, 12, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 5.7, 12.0, 2.1), UP, 10, 1.5, 2.4)
-	for x in [1.5, 4.4, 7.2, 10.6, 13.9]:
+	for side: Rect2 in [Rect2(0.3, 4.8, 6.5, 3.0), Rect2(8.8, 4.8, 3.5, 3.0)]:
+		_scatter("weed_plant_02", WEEDS, side, UP, 7, 0.9, 1.5)
+		_scatter("shrub_sorrel_01", SORRELS, side, UP, 6, 1.5, 2.4)
+	for x in [1.5, 4.4, 6.5, 10.6, 13.9]:
 		_strand(Vector3(x, TOP, 5.8 + _rng.randf() * 1.9), _rng.randf_range(0.8, 2.0), false)
 	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
-	_loose("can_rusted", Vector3(6.2, UP, 6.2), 0.0, &"metal", 0.15, true, true)
+	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
 
 	# The ward: bed frames, and the nest in the far corner.
 	_zone = &"ward"
 	for i in 3:
-		var z := 0.95 + i * 1.6
+		var z := 0.05 + i * 1.6
 		_model("old_bed_frame", Vector3(4.85, UP, z), -PI * 0.5 + _rng.randf_range(-0.04, 0.04), false)
 		_blocker(Vector3(3.85, UP, z - 0.45), Vector3(5.85, UP + 0.5, z + 0.45))
 	var nest := MeshInstance3D.new()
@@ -1429,33 +1457,34 @@ func _build_upstairs() -> void:
 	sphere.rings = 10
 	nest.mesh = sphere
 	nest.material_override = Mats.get_mat(&"mound")
-	nest.position = Vector3(1.1, UP + 0.1, 1.1)
+	nest.position = Vector3(1.1, UP + 0.1, 0.2)
 	_put(nest)
 	for i in 7:
 		var twig := Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][i % 3])
 		var ang := float(i) / 7.0 * TAU
 		_deco(twig, Transform3D(Basis(Vector3.UP, ang + 1.0) * Basis(Vector3.RIGHT, _rng.randf_range(-0.2, 0.2)),
-			Vector3(1.1 + cos(ang) * 0.95, UP + 0.12 + _rng.randf() * 0.2, 1.1 + sin(ang) * 0.95)))
+			Vector3(1.1 + cos(ang) * 0.95, UP + 0.12 + _rng.randf() * 0.2, 0.2 + sin(ang) * 0.95)))
 	# The hoard: things it carried up here and never touched again.
-	_model("wooden_crate_01", Vector3(0.46, UP, 3.42), PI * 0.5 + 0.04)
-	_model("wooden_crate_01", Vector3(0.45, UP + 0.35, 3.42), PI * 0.5 - 0.05, true, "", 0.0, false)
-	_model("wooden_crate_01", Vector3(0.46, UP, 4.28), PI * 0.5)
-	_model("wooden_crate_01", Vector3(0.47, UP + 0.35, 4.27), PI * 0.5 + 0.08, true, "", 0.0, false)
-	_item(&"polaroid", Vector3(0.45, UP + 0.705, 3.3), 0.4)
-	_item(&"jar_peaches", Vector3(0.45, UP + 0.7, 3.62), 0.0)
-	_item(&"bottle", Vector3(0.42, UP + 0.7, 4.2), 0.0)
-	_loose("SchoolChair_01", Vector3(2.3, UP, 4.6), 2.6, &"plastic", 4.0, false, false, "", 0.0, true)
-	_litter(Rect2(0.2, 0.2, 5.6, 5.2), 220, false, UP)
+	_model("wooden_crate_01", Vector3(0.46, UP, 2.52), PI * 0.5 + 0.04)
+	_model("wooden_crate_01", Vector3(0.45, UP + 0.35, 2.52), PI * 0.5 - 0.05, true, "", 0.0, false)
+	_model("wooden_crate_01", Vector3(0.46, UP, 3.38), PI * 0.5)
+	_model("wooden_crate_01", Vector3(0.47, UP + 0.35, 3.37), PI * 0.5 + 0.08, true, "", 0.0, false)
+	_item(&"polaroid", Vector3(0.45, UP + 0.705, 2.4), 0.4)
+	_item(&"jar_peaches", Vector3(0.45, UP + 0.7, 2.72), 0.0)
+	_item(&"bottle", Vector3(0.42, UP + 0.7, 3.3), 0.0)
+	_loose("SchoolChair_01", Vector3(2.3, UP, 3.7), 2.6, &"plastic", 4.0, false, false, "", 0.0, true)
+	_litter(Rect2(0.2, -0.7, 5.6, 5.2), 220, false, UP)
 	_zone = &"upper"
-	_litter(Rect2(0.2, 5.6, 13.0, 2.3), 120, false, UP)
+	_litter(Rect2(0.2, 4.7, 6.8, 3.2), 80, false, UP)
+	_litter(Rect2(8.7, 4.7, 4.5, 3.2), 55, false, UP)
 	_zone = &"ward"
-	_ivy(Vector3(0.11, UP + 0.1, 0.4), Vector3(0, 0, 1.7), Vector3(0, 2.8, 0), Vector3.RIGHT, 70, false)
-	_ivy(Vector3(0.4, UP + 0.1, 0.11), Vector3(5.0, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 120, false)
-	_scatter("fern_02", FERNS, Rect2(0.3, 0.3, 2.2, 0.5), UP, 2, 0.7, 1.0)
-	_scatter("fern_02", FERNS, Rect2(2.2, 0.3, 1.2, 1.0), UP, 2, 0.6, 0.9)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, 0.3, 3.4, 5.0), UP, 9, 0.9, 1.6)
-	_scatter("shrub_03", SHRUBS, Rect2(0.3, 2.2, 1.6, 0.8), UP, 2, 0.9, 1.4)
-	_window(Vector3(0.105, UP + 1.5, 2.2), Vector3.RIGHT, 1.3, 1.2, 1.4)
+	_ivy(Vector3(0.11, UP + 0.1, -0.5), Vector3(0, 0, 1.7), Vector3(0, 2.8, 0), Vector3.RIGHT, 70, false)
+	_ivy(Vector3(0.4, UP + 0.1, -0.79), Vector3(5.0, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 120, false)
+	_scatter("fern_02", FERNS, Rect2(0.3, -0.6, 2.2, 0.5), UP, 2, 0.7, 1.0)
+	_scatter("fern_02", FERNS, Rect2(2.2, -0.6, 1.2, 1.0), UP, 2, 0.6, 0.9)
+	_scatter("weed_plant_02", WEEDS, Rect2(0.3, -0.6, 3.4, 5.0), UP, 9, 0.9, 1.6)
+	_scatter("shrub_03", SHRUBS, Rect2(0.3, 1.3, 1.6, 0.8), UP, 2, 0.9, 1.4)
+	_window(Vector3(0.105, UP + 1.5, 1.3), Vector3.RIGHT, 1.3, 1.2, 1.4)
 
 
 func _build_outside() -> void:
@@ -1494,16 +1523,16 @@ func _build_lights() -> void:
 		_build_lamps()
 	# One reflection capture per room, so wet floors mirror their own windows.
 	_probe(Vector3(4.5, 3.1, 11.0), Vector3(9.0, 6.4, 6.0))       # lobby
-	_probe(Vector3(8.0, 1.5, 6.75), Vector3(16.0, 3.1, 2.6))      # corridor
-	_probe(Vector3(3.0, 1.5, 2.75), Vector3(6.0, 3.1, 5.5))       # exam
+	_probe(Vector3(8.0, 1.5, 6.3), Vector3(16.0, 3.1, 3.5))      # corridor
+	_probe(Vector3(3.0, 1.5, 1.85), Vector3(6.0, 3.1, 5.5))       # exam
 	_probe(Vector3(12.5, 1.5, 11.0), Vector3(7.0, 3.1, 6.0))      # kitchen
-	_probe(Vector3(13.0, 1.5, 2.75), Vector3(6.0, 3.1, 5.5))      # store
-	_probe(Vector3(8.0, 3.1, 2.75), Vector3(4.0, 6.3, 5.5))       # stairs
-	_probe(Vector3(5.1, 4.7, 6.75), Vector3(10.2, 3.0, 2.6))      # upper hall
-	_probe(Vector3(13.1, 4.7, 6.75), Vector3(5.8, 3.0, 2.6))      # apartment: hall
+	_probe(Vector3(13.0, 1.5, 1.85), Vector3(6.0, 3.1, 5.5))      # store
+	_probe(Vector3(8.0, 3.1, 1.85), Vector3(4.0, 6.3, 5.5))       # stairs
+	_probe(Vector3(5.1, 4.7, 6.3), Vector3(10.2, 3.0, 3.5))      # upper hall
+	_probe(Vector3(13.1, 4.7, 6.3), Vector3(5.8, 3.0, 3.5))      # apartment: hall
 	_probe(Vector3(12.5, 4.7, 11.0), Vector3(7.0, 3.0, 6.0))      # living room
-	_probe(Vector3(13.0, 4.7, 2.75), Vector3(6.0, 3.0, 5.5))      # bedroom
-	_probe(Vector3(3.0, 4.7, 2.75), Vector3(6.0, 3.0, 5.5))       # ward
+	_probe(Vector3(13.0, 4.7, 1.85), Vector3(6.0, 3.0, 5.5))      # bedroom
+	_probe(Vector3(3.0, 4.7, 1.85), Vector3(6.0, 3.0, 5.5))       # ward
 
 
 ## Live stand-ins for daylight, for a layout that has not been baked yet.
@@ -1533,7 +1562,7 @@ func _build_lamps() -> void:
 	_door_light.shadow_enabled = false
 	add_child(_door_light)
 	# A crack in the ward roof, and the hole at the end of the upper hall.
-	for hole in [[Vector3(3.4, TOP - 0.3, 3.4), 4.5, 0.4], [Vector3(14.4, TOP - 0.3, 6.8), 4.5, 0.7]]:
+	for hole in [[Vector3(3.4, TOP - 0.3, 2.5), 4.5, 0.4], [Vector3(14.4, TOP - 0.3, 6.8), 4.5, 0.7], [Vector3(7.85, H - 0.2, 6.3), 5.5, 1.1]]:
 		var crack := OmniLight3D.new()
 		crack.position = hole[0]
 		crack.omni_range = hole[1]
@@ -1982,8 +2011,8 @@ func pack_spot(catch_count: int, caught_at: Vector3) -> Vector3:
 	if catch_count <= 1:
 		return caught_at
 	if catch_count == 2:
-		return Vector3(9.0, 0.02, 2.6)
-	return Vector3(2.4, UP + 0.02, 1.3)
+		return Vector3(9.0, 0.02, 1.7)
+	return Vector3(2.4, UP + 0.02, 0.4)
 
 
 # ---------------------------------------------------------------- navigation

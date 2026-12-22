@@ -242,7 +242,7 @@ func _run() -> void:
 
 	print("\n== boot")
 	check(Game.state == Game.State.PLAYING, "run starts after the intro")
-	check(g.rooms.size() == 12 and g.portals.size() == 12, "12 rooms, 12 openings", "%d / %d" % [g.rooms.size(), g.portals.size()])
+	check(g.rooms.size() == 12 and g.portals.size() == 14, "12 rooms, 14 openings", "%d / %d" % [g.rooms.size(), g.portals.size()])
 	check(b.doors.size() == 6 and b.draggables.size() >= 10, "6 doors, fridge and drawers exist", "%d draggables" % b.draggables.size())
 	check(player.is_on_floor() and absf(player.global_position.y) < 0.2, "player stands on the street", str(player.global_position))
 	check(absf(hunter.global_position.y - Building.UP) < 0.25, "hunter rests on the ward floor", str(hunter.global_position))
@@ -398,7 +398,7 @@ func _run() -> void:
 	check(Game.state == Game.State.PLAYING and Game.catches == 0, "nobody was caught while standing still")
 
 	print("\n== it hears, hunts, searches, gives up")
-	player.place(Vector3(3.0, 0.05, 2.0), 0.0)     # hide in the exam room
+	player.place(Vector3(3.0, 0.05, 1.1), 0.0)     # hide in the exam room
 	player.crouching = true
 	await frames(5)
 	var bang := Vector3(4.6, 0.1, 10.6)
@@ -626,12 +626,12 @@ func _run() -> void:
 	# Walking into a row of bottles.
 	var row: Loose = null
 	for l in b.loose:
-		if is_instance_valid(l) and l.material == &"glass" and l.global_position.distance_to(Vector3(13.1, 0.15, 4.26)) < 0.2:
+		if is_instance_valid(l) and l.material == &"glass" and l.global_position.distance_to(Vector3(13.1, 0.15, 3.36)) < 0.2:
 			row = l
 	check(row != null, "a row of bottles stands in the storeroom")
 	if row != null:
 		var was := row.global_position
-		player.place(Vector3(13.1, 0.05, 3.5), PI)
+		player.place(Vector3(13.1, 0.05, 2.6), PI)
 		await frames(10)
 		heard.clear()
 		Game.touch_ui = true
@@ -723,13 +723,13 @@ func _run() -> void:
 	await frames(5)
 	print("\n== water")
 	var w := b.water
-	check(w.depth_at(Vector3(7.6, 0.0, 6.8)) > 0.9 and w.depth_at(Vector3(3.0, 0.0, 6.8)) == 0.0 and w.depth_at(Vector3(7.6, Building.UP, 6.8)) == 0.0,
+	check(w.depth_at(Vector3(7.85, 0.0, 6.3)) > 0.9 and w.depth_at(Vector3(3.0, 0.0, 6.8)) == 0.0 and w.depth_at(Vector3(7.85, Building.UP, 6.3)) == 0.0,
 		"the corridor puddle is where it looks, and only downstairs")
 	hunter.set_physics_process(false)
 	await sim(16.0)      # whatever was walked in earlier has dried
 	check(w.live_prints() == 0, "old footprints have dried", str(w.live_prints()))
 	# The player walks through the corridor puddle and out the other side.
-	player.place(Vector3(8.0, 0.05, 6.8), PI * 0.5)
+	player.place(Vector3(8.25, 0.05, 6.3), PI * 0.5)
 	await frames(4)
 	var before := w.prints
 	for i in 170:
@@ -747,7 +747,7 @@ func _run() -> void:
 	check(lowest > 0.4, "none of them under water", "%.2f" % lowest)
 	# So does the hunter, and its prints are its own.
 	before = w.prints
-	hunter.global_position = Vector3(7.6, 0.02, 6.8)
+	hunter.global_position = Vector3(7.85, 0.02, 6.3)
 	await frames(2)
 	for i in 220:
 		hunter.global_position.x += 1.4 / 60.0
@@ -767,7 +767,7 @@ func _run() -> void:
 			break
 	var was_splashes := w.splashes
 	w._rings.clear()
-	tin.global_position = Vector3(7.6, 0.5, 6.6)
+	tin.global_position = Vector3(7.85, 0.5, 6.1)
 	tin.linear_velocity = Vector3(0.4, -1.0, 0.0)
 	tin.sleeping = false
 	await sim(0.7)

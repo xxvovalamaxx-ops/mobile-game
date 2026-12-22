@@ -359,7 +359,7 @@ def light_day(windows):
     sky.visible_shadow = False
     spot((4.1, 16.0, 11.6), (0.045, -1.0, -0.04), 3.2, 16.0, math.atan(2.1 / 9.6), 0.45, SKY, 0.2)
     # A crack in the ward roof and the hole at the end of the upper hall.
-    for at, level in (((3.4, 5.95, 3.4), 0.3), ((14.4, 5.95, 6.8), 0.55)):
+    for at, level in (((3.4, 5.95, 2.5), 0.3), ((14.4, 5.95, 6.8), 0.55)):
         spot(at, (0.0, -1.0, 0.0), level, 1.5, math.radians(75), 0.12, (0.72, 0.86, 0.9), 0.6)
 
 
@@ -370,7 +370,8 @@ def plug(windows):
     for w in windows:
         n, right, up = window_axes(w)
         mesh_object("plug", quad(np.array(w["center"]) - n * 0.1, right, up, w["size"][0] + 0.1, w["size"][1] + 0.1), 4, mat=black)
-    mesh_object("plug", [(2.9, 6.41, 9.9), (6.1, 6.41, 9.9), (6.1, 6.41, 12.6), (2.9, 6.41, 12.6)], 4, mat=black)
+    for x0, z0, x1, z1 in ((2.9, 9.9, 6.1, 12.6), (6.8, 5.2, 9.0, 7.4)):      # the skylight, the hole in the roof
+        mesh_object("plug", [(x0, 6.41, z0), (x1, 6.41, z0), (x1, 6.41, z1), (x0, 6.41, z1)], 4, mat=black)
 
 
 if __name__ == "__main__":
