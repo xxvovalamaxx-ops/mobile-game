@@ -9,7 +9,7 @@ const NEAR := 3.1              ## Metres to the middle of a piece of wall at whi
 const LEAF_NEAR := 3.4         ## Folded leaves up to here, two triangles beyond.
 const PIECES := [-0.1, 1.95, 4.5, 6.6, 8.6, 10.6, 12.6, 14.35, 16.1]      ## CUTS in front_wall.py
 const GROUND_NEAR := 3.4       ## The same for a piece of ground, to its middle,
-const LITTER_NEAR := 4.5       ## and for the leaves lying on it.
+const LITTER_NEAR := 3.6       ## and for the leaves lying on it.
 const YARD := -0.18            ## The ground out here, as in front_kit.py.
 
 ## [model, foot x and z, turn, size, how stout its trunk is to walk into]. The first two frame the way to the door.
@@ -250,7 +250,7 @@ static func bark(kind: String) -> ShaderMaterial:
 	var birch := kind == "birch"
 	return _simple("tree_" + kind, "hero_front_bark", {"albedo_tex": load(DIR + "birch_albedo.jpg") if birch else Mats.tex("bark_brown_02", "diff"),
 		"normal_tex": load(DIR + "birch_normal.jpg") if birch else Mats.tex("bark_brown_02", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"),
-		"tone": Vector3(0.80, 0.80, 0.76) if birch else Vector3(0.62, 0.60, 0.56), "birch": 1.0 if birch else 0.0})
+		"tone": Vector3(0.70, 0.68, 0.62) if birch else Vector3(0.62, 0.60, 0.56), "birch": 1.0 if birch else 0.0})
 
 
 static func _trees(b: Building) -> void:

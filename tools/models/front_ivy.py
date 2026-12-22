@@ -207,7 +207,7 @@ ivy.put_leaves()
 shade()
 parts = {}
 for s in ivy.strands:
-    if len(s.pts) > 2 and (s.kind in ("climb", "dead", "loop") or s.thick > 0.0021):
+    if len(s.pts) > 2 and (s.kind in ("climb", "dead", "loop") or s.thick > 0.0029):
         pts = ivy.weathered(np.array(s.pts), s)
         key = int(np.clip(outward(pts.mean(0))[0] // 4, 0, 3))
         ivy.tube(parts, s, pts, True, "far_%d" % key)

@@ -120,7 +120,7 @@ def window(i, high):
     far = c > 9
     p = Part("%s_%d" % ("high" if high else "low", i))
     _, gone, xs, ys = kit.panes(i, high)
-    kw = dict(tol=0.004 if far else 0.0020, gap=0.3 if far else 0.16, chips=1 if far else 3, base=0.27)
+    kw = dict(tol=0.004 if far else 0.0020, gap=0.3 if far else 0.16, chips=1 if far else 3, base=0.52 if far else 0.30, dirt=0.35 if far else 0.1)
     a, b = c - WIN + 0.004, c + WIN - 0.004
     z0, z1 = 13.955, 14.012
     for x0, x1 in ((a, xs[0]), (xs[5], b)):

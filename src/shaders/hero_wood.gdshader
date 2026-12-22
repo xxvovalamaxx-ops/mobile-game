@@ -138,6 +138,7 @@ void fragment() {
 	IRRADIANCE = hero_light(vec2(0.0), wpos, wn, wb);
 	if (street) {
 		float open = texture(street_data, vec2((wpos.x + 0.15) / 16.384, 1.0 - (wpos.y + 0.12) / 6.656)).r;
+		open = mix(open, 0.8, smoothstep(14.35, 14.8, wpos.z));      // away from the wall its map says nothing
 		float outer = smoothstep(14.02, 14.2, wpos.z + max(wn.z, 0.0) * 0.32);
 		IRRADIANCE = vec4(mix(IRRADIANCE.rgb * IRRADIANCE.a, street_light(wn, wb, open), outer), 1.0);
 	}

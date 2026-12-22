@@ -1366,8 +1366,8 @@ func _build_outside() -> void:
 	DressStreet.dress(self)
 	# A car that never left, under what is left of its cover.
 	_model("covered_car", Vector3(12.1, HeroFront.YARD, 16.9), PI * 0.5 + 0.06, true, "", 0.0, false, SUN_LAYERS)
-	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(9.9, HeroFront.YARD, 17.9)))
-	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(9.95, HeroFront.YARD + 0.16, 17.96)))
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(9.25, HeroFront.YARD, 17.3)))
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(9.32, HeroFront.YARD + 0.16, 17.38)))
 	_surface(-6.0, 14.1, 22.0, 27.0, &"leaves")
 
 

@@ -54,7 +54,7 @@ def bar(part, path, r=0.006, seed=0, sides=7):
     """A ribbed bar gone to rust."""
     path = np.array(path, float)
     run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
-    n = max(int(run[-1] / 0.012), 3)
+    n = max(int(run[-1] / 0.019), 3)
     s = np.linspace(0, run[-1], n)
     q = np.stack([np.interp(s, run, path[:, k]) for k in range(3)], 1)
     radii = r * (1 + 0.16 * (np.arange(n) % 2) + 0.18 * n3(s, seed, 0, 0.05, seed))
@@ -68,7 +68,7 @@ def bar(part, path, r=0.006, seed=0, sides=7):
 lo, hi = (cx0, cy0, FACE - 0.03), (cx1, cy1, cz1)
 bites = [((6.22, 2.90, 15.60), 0.40, 0.17), ((5.55, 2.84, 15.63), 0.27, 0.085), ((4.95, 2.83, 15.62), 0.15, 0.04), ((3.42, 2.84, 15.62), 0.19, 0.05), ((2.72, 3.02, 15.05), 0.15, 0.05), ((2.74, 2.86, 15.58), 0.13, 0.045),
          ((5.62, 2.83, 15.05), 0.36, 0.030), ((3.5, 2.83, 14.75), 0.30, 0.018), ((4.35, 3.06, 15.62), 0.12, 0.03)]
-p, n, t, raw = kit.worn_block(lo, hi, 0.044, 0.024, 0.011, 5, bites, 0.0028, skip=[(2, -1)],
+p, n, t, raw = kit.worn_block(lo, hi, 0.044, 0.024, 0.011, 5, bites, 0.0028, skip=[(2, -1), (1, 1)],
                               sag=lambda q: np.stack([0 * q[:, 0], -0.030 * smooth(q[:, 0], 4.2, 6.3) * smooth(q[:, 2], 14.2, 15.6) - 0.012 * smooth(q[:, 2], 14.3, 15.6), 0 * q[:, 0]], 1))
 x, y, z = p.T
 under = smooth(-n[:, 1], 0.4, 0.9)
@@ -168,10 +168,10 @@ while x < 16.3:
     to = min(x + rng.uniform(0.9, 2.1), 16.4)
     drop = 0.0 if rng.random() < 0.8 else -rng.uniform(0.01, 0.03)
     bites = [((rng.uniform(x, to), 6.32, 14.56), rng.uniform(0.12, 0.3), rng.uniform(0.03, 0.1)) for _ in range(3)]
-    p, n, t, raw = kit.worn_block((x, 6.32 + drop, FACE - 0.05), (to - 0.008, 6.5 + drop, 14.56), 0.07, 0.02, 0.014, 200 + k, bites, 0.003, skip=[(2, -1)])
+    p, n, t, raw = kit.worn_block((x, 6.32 + drop, FACE - 0.05), (to - 0.008, 6.5 + drop, 14.56), 0.075, 0.02, 0.014, 200 + k, bites, 0.003, skip=[(2, -1), (1, 1)])
     put("stone", p, n, t, np.clip(0.9 * smooth(n[:, 1], 0.2, 0.8) + 0.4 * smooth(n[:, 2], 0.3, 0.9) + 0.25, 0, 1), 0.9, raw, 0.2)
     x, k = to, k + 1
-W, N, T, h = kit.moss_run([(0, 0), (0.12, 0), (0.17, -0.012), (0.175, -0.30)], 16.6, 0.034, 230, 0.045, 0.35, 0.30, (1, 0, 0), (-0.35, 6.5, 14.39))
+W, N, T, h = kit.moss_run([(0, 0), (0.12, 0), (0.17, -0.012), (0.175, -0.30)], 16.6, 0.050, 230, 0.045, 0.35, 0.30, (1, 0, 0), (-0.35, 6.5, 14.39))
 put("moss", W, N, T, h, 0, 0)
 
 # ---------------------------------------------------------------- downpipes
@@ -314,7 +314,7 @@ def roofed(W, n, t, h):
     put("moss", p, n if n[:, 1].mean() > 0 else -n, t if n[:, 1].mean() > 0 else t[:, ::-1], h, 0, 0, boxes=OVER[:1])
 
 
-roofed(*kit.moss_run([(0, 0), (4.05, 0), (4.10, -0.02), (4.105, -0.20)], 4.0, 0.042, 90, 0.050, 0.10, 0.17))
+roofed(*kit.moss_run([(0, 0), (4.05, 0), (4.10, -0.02), (4.105, -0.20)], 4.0, 0.062, 90, 0.050, 0.10, 0.17))
 
 names = {"stone": "stone", "iron": "iron", "zinc": "zinc", "moss": "moss", "sign": "sign", "glass": "glass", "void": "void"}
 for k, m in parts.items():

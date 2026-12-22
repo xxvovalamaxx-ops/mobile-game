@@ -254,7 +254,7 @@ def loose():
     want = np.where(on_steps > 0, 0.26 * clump * (0.3 + smooth(np.abs(x - 4.5), 0.6, 1.3)) + 0.9 * np.exp(-np.abs(z - 15.04) / 0.05) * smooth(np.abs(x - 4.5), 0.5, 1.2) + 1.2 * np.exp(-(1.36 - np.abs(x - 4.5)) / 0.10), want)
     want = want * ~((np.abs(np.abs(x - 4.5) - 1.5) < 0.17) & (z < 15.55)) * (0.35 + 0.65 * smooth(21.5 - z, 0, 2)) * (0.3 + 0.7 * smooth(9.5 - np.abs(x - 4.5), 0, 3)) * (1 - 0.6 * water)
     parts = []
-    count = 7000
+    count = 6200
     px, pz = scatter(want, count)
     y = ground_y(px, pz)
     kinds = rng.choice(8, count, p=np.array([k[0] for k in KINDS]) / sum(k[0] for k in KINDS))
@@ -283,7 +283,7 @@ def loose():
     # Crumbs: render and concrete shed by the wall, the canopy's corner and the slabs; grit in the joints.
     want = 0.8 * np.exp(-np.maximum(z - 14.1, 0) / 0.16) * (0.4 + np.clip(slow, 0, 2)) * smooth(np.abs(x - 4.5), 1.62, 1.7) + 0.9 * np.exp(-(((x - 6.35) / 0.5) ** 2 + ((z - 15.6) / 0.45) ** 2)) + 0.35 * np.exp(-np.abs(P) / 0.008) * (P < 0.004) + 0.012
     want = want + 0.5 * on_steps * np.exp(-(1.36 - np.abs(x - 4.5)) / 0.15) + 0.6 * np.exp(-(((x - 3.0) / 0.35) ** 2 + ((z - 14.3) / 0.3) ** 2))
-    count = 1100
+    count = 700
     px, pz = scatter(want * (1 - water), count)
     size = 0.005 + 0.055 * rng.random(count) ** 4.5
     kind = rng.choice([0, 2], count, p=[0.45, 0.55])
