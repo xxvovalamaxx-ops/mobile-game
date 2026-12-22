@@ -64,6 +64,9 @@ def porch():
     for a, b in ((3.944, 3.972), (5.030, 5.057)):
         bar_(p, "y", a, b, 0.004, 2.10, 14.0265, 14.044, base=base, chips=8, cracks=0, foot=0.006, damp=0.3)
     bar_(p, "x", 3.95, 5.05, 2.052, 2.108, 14.0265, 14.044, base=base, chips=8, cracks=0)
+    # The reveal one sees when it stands open.
+    bar_(p, "y", 5.028, 5.054, 0.004, 2.10, 13.890, 13.970, base=base, chips=5, cracks=0, foot=0.006)
+    bar_(p, "x", 3.95, 5.05, 2.079, 2.108, 13.890, 13.970, base=base, chips=5, cracks=0)
     # A drip mould along the transom.
     bar_(p, "x", x0 + 0.02, x1 - 0.02, 2.206, 2.232, z1, z1 + 0.044, base=base + 0.08, chips=9, cracks=0, bend=lambda l, a: (-0.012 * step(4.9, 5.7, l), 0 * l))
     for a in (3.93, 4.485, 5.04):

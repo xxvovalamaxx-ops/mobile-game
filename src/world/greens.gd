@@ -185,6 +185,7 @@ static func _plot(b: Building, plot: Dictionary, outside: bool) -> void:
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	far.visibility_range_begin = CLOSE
 	far.visibility_range_begin_margin = 0.3
+	far.lod_bias = 0.6 if outside else 1.0      # nobody kneels to the undergrowth in the yard
 	b._put(far)
 	for kind: String in plot:
 		var spots: Array = plot[kind]

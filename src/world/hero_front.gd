@@ -197,8 +197,8 @@ static func _ivy(b: Building) -> void:
 		if at.y > 3.2 or count < 40:
 			hang.call(far, floats, at, 0.0, 0.0)
 			continue
-		hang.call(near, HeroIvy._part(floats, 0.0, 0.55), at, 0.0, LEAF_NEAR)
-		hang.call(far, HeroIvy._part(floats, 0.55, 1.0), at, 0.0, LEAF_NEAR)
+		hang.call(near, HeroIvy._part(floats, 0.0, 0.42), at, 0.0, LEAF_NEAR)
+		hang.call(far, HeroIvy._part(floats, 0.42, 1.0), at, 0.0, LEAF_NEAR)
 		hang.call(far, floats, at, LEAF_NEAR, 0.0)
 	for mi in Hero.place(b, "front", "ivy", {"stem": stem}, &"outside"):
 		var bits := String(mi.name).split("_")
@@ -328,8 +328,8 @@ static func _greens(b: Building) -> void:
 			[Rect2(-1.8, 17.2, 3.0, 3.4), 10, 9, 6], [Rect2(7.0, 16.4, 2.4, 3.8), 9, 10, 7], [Rect2(9.2, 18.6, 3.6, 3.4), 12, 8, 6], [Rect2(-4.6, 14.6, 3.0, 6.0), 15, 8, 5], [Rect2(-3.0, 21.0, 5.6, 3.6), 13, 9, 4], [Rect2(6.6, 21.8, 7.0, 3.4), 13, 9, 4]]:
 		var area: Rect2 = bed[0]
 		for kind in 3:
-			for k in int(bed[1 + kind]):
+			for k in int(bed[1 + kind] * [0.85, 0.6, 0.7][kind]):
 				var at := Vector3(area.position.x + rng.randf() * area.size.x, YARD + 0.01, area.position.y + rng.randf() * area.size.y)
 				var id: String = [["fern_a", "fern_b", "fern_c"], ["grass_a", "grass_c", "grass_b"], ["ivy_a", "ivy_b", "ivy_c"]][kind][rng.randi() % 3]
-				var size: float = [rng.randf_range(1.1, 2.1), rng.randf_range(0.9, 1.7), rng.randf_range(0.9, 1.5)][kind]
+				var size: float = [rng.randf_range(0.9, 1.6), rng.randf_range(0.8, 1.4), rng.randf_range(0.9, 1.5)][kind]
 				Greens.put(b, id, Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.15, 0.15))).scaled(Vector3.ONE * size), at))
