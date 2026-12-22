@@ -769,3 +769,31 @@ func _unhandled_input(event: InputEvent) -> void:
 				throw_item()
 			KEY_E:
 				tap(_screen_center())
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func to_save() -> Dictionary:
+	return {
+		"at": global_position, "yaw": rotation.y, "pitch": _pitch, "crouching": crouching, "torch": flashlight_on,
+		"pack": inventory.duplicate(), "has_pack": has_pack, "winded": _sway.winded,
+	}
+
+
+func from_save(d: Dictionary) -> void:
+	place(SaveFile.field(d, "at", global_position), SaveFile.field(d, "yaw", rotation.y))
+	_pitch = clampf(SaveFile.field(d, "pitch", 0.0), -1.45, 1.45)
+	_head.rotation.x = _pitch
+	_last_yaw = rotation.y
+	# Down at once: there may be no room to stand up here.
+	crouching = SaveFile.field(d, "crouching", false)
+	_eye = EYE_CROUCH if crouching else EYE_STAND
+	_head.position.y = _eye
+	_capsule.height = HEIGHT_CROUCH if crouching else HEIGHT_STAND
+	_col.position.y = _capsule.height * 0.5
+	_rig_basis = cam.global_basis
+	_fall = 0.0
+	has_pack = SaveFile.field(d, "has_pack", true)
+	inventory = SaveGame.items(d)
+	_sway.winded = clampf(SaveFile.field(d, "winded", 0.0), 0.0, 1.0)
+	_set_flashlight(SaveFile.field(d, "torch", false), true)
