@@ -131,6 +131,7 @@ class Chart:
         self.paint = None
         self.seed = sum(map(ord, name)) % 97
         self.occlude = True
+        self.pits = 1600.0          # how dark a hollow gets, per metre of depth: less where folds are deep
 
     def begin(self, px_m):
         """Lay the patch out in texels and work out where each of them is."""
@@ -261,7 +262,7 @@ class Chart:
     def finish(self):
         """Colour, tangent-space normal and occlusion-roughness-metal, as three images."""
         hollow = blur(self.h, 3) - self.h
-        ao = self.ao * np.clip(1 - hollow * 1600, 0.45, 1.0)
+        ao = self.ao * np.clip(1 - hollow * self.pits, 0.45, 1.0)
         gx = np.gradient(self.h, axis=1) / self.mu
         gy = np.gradient(self.h, axis=0) / self.mv
         n = np.stack([-gx, -gy, np.ones_like(gx)], -1)

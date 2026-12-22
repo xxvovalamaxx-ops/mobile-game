@@ -62,7 +62,7 @@ def filth(c, k=0.35, low=0.0):
     # Dirt darkens. What is darker than dirt already (rust, old rubber) stays as it is.
     c.layer(np.clip(film, 0, 0.9), np.minimum(c.col, lerp(DIRT * 0.55, DIRT * 0.95, smooth(-0.5, 0.5, c.n3)[..., None])), None, None, 0.00003)
     c.rough = np.clip(c.rough + film * 0.45, 0, 1).astype(F)
-    deep = np.clip((blur(c.h, 4) - c.h) * 3200, 0, 1)
+    deep = np.clip((blur(c.h, 4) - c.h) * c.pits * 2, 0, 1)
     c.stain(deep * 0.75, (0.30, 0.235, 0.17))
 
 
@@ -1177,7 +1177,7 @@ def make_bandage():
         k = 1 + 0.030 * math.sin(2 * a + 0.4) + 0.010 * math.sin(3 * a)
         return np.array([q[0] * k, q[1] * (1 + 0.012 * math.sin(a)) + 0.0010 * n1d(q[0], q[2], 60, 3) * (q[1] > 0.03), q[2] * k])
     m.turned(t, 26, warp)
-    cotton = rgb(0.40, 0.355, 0.265)
+    cotton = rgb(0.300, 0.262, 0.188)
 
     def weave(c, x, y, pitch=0.00125):
         return np.maximum(np.sin(x * TAU / pitch), 0) ** 0.7 + np.maximum(np.sin(y * TAU / pitch), 0) ** 0.7
@@ -1357,7 +1357,7 @@ def make_rope():
         up = np.sqrt(np.clip(1 - ((s_ - 0.5) * 2) ** 2, 0, 1))
         yarn = 0.5 + 0.5 * np.cos((c.u * 3 + c.v * 6) * TAU * 0 + (c.u * 9 - c.v * 30) * TAU)
         hair = noise(np.stack([np.sin(c.u * TAU) * 0.0056, np.cos(c.u * TAU) * 0.0056, np.sin(c.v * TAU) * 0.004], -1), 2600, 3)
-        c.base(lerp(rgb(0.215, 0.150, 0.080), rgb(0.315, 0.235, 0.135), (yarn * 0.6 + 0.4 * up)[..., None]), 0.97)
+        c.base(lerp(rgb(0.150, 0.108, 0.062), rgb(0.225, 0.170, 0.102), (yarn * 0.6 + 0.4 * up)[..., None]), 0.97)
         c.col *= (1 + 0.24 * hair + 0.2 * c.n2)[..., None]
         groove = smooth(0.42, 0.0, up)
         c.layer(groove, rgb(0.030, 0.022, 0.014), 0.98)
@@ -1588,7 +1588,7 @@ def make_pack():
     m = piece("pack", "solid", cloth, 65)
     w, d, h = 0.300, 0.165, 0.385
     line, ln, us = K.rounded_rect(w, d, 0.062, 5, 5)
-    body = Turned("pack_body", [(-0.050, 0.010), (-0.022, 0.001), (0.000, 0.014), (0.012, 0.050), (0.018, 0.100), (0.016, 0.150), (0.012, 0.200), (0.006, 0.250), (-0.004, 0.300), (-0.016, 0.335), (-0.034, 0.362), (-0.052, 0.372), (-0.060, 0.366)], 0.27, line, ln)
+    body = Turned("pack_body", [(-0.050, 0.010), (-0.022, 0.001), (0.000, 0.014), (0.012, 0.050), (0.018, 0.100), (0.016, 0.150), (0.012, 0.200), (0.006, 0.250), (-0.004, 0.300), (-0.018, 0.328), (-0.036, 0.348), (-0.052, 0.354), (-0.060, 0.348)], 0.27, line, ln)
 
     def slump(q):
         x, y, z = q
@@ -1602,8 +1602,8 @@ def make_pack():
     m.skin(body.chart, us, [float(v) for v in body.t], slump)
     x, z, nx, nz = line(np.array(us, F))
     # Its mouth, drawn in under the flap.
-    mid = slump(np.array([0.0, 0.352, 0.0]))
-    top_ring = [slump(np.array([x[i] - nx[i] * 0.060, 0.366, z[i] - nz[i] * 0.060])) for i in range(len(us))]
+    mid = slump(np.array([0.0, 0.336, 0.0]))
+    top_ring = [slump(np.array([x[i] - nx[i] * 0.060, 0.348, z[i] - nz[i] * 0.060])) for i in range(len(us))]
     hub = m.p(mid, body.chart, 0.5, 0.97)
     ids = [m.p(q, body.chart, us[i], 0.99) for i, q in enumerate(top_ring)]
     for i in range(len(ids) - 1):
@@ -1611,6 +1611,7 @@ def make_pack():
     canvas = rgb(0.118, 0.105, 0.066)
 
     def cloth_of(c, seed, wear=0.0):
+        c.pits = 130.0
         c.base(canvas * (1 + 0.20 * c.n1 + 0.10 * c.n2)[..., None], 0.96)
         thread = np.sin(c.x * TAU / 0.0030) * np.sin(c.y * TAU / 0.0030)
         # Old canvas lies in long soft folds and breaks along a few sharp ones.
@@ -1621,8 +1622,8 @@ def make_pack():
         c.layer(sharp * 0.34 + smooth(0.25, 0.8, soft + wear) * 0.20, canvas * 1.6, 0.97)
         c.stain(smooth(0.1, -0.6, soft) * 0.35, (0.6, 0.55, 0.47))
         c.stain(smooth(0.10, 0.0, c.P[..., 1] + 0.05 * c.n1) * 0.75, (0.42, 0.33, 0.24))
-        c.layer(smooth(0.15, 0.5, fbm(c.P, 13, 4, seed + 9)) * 0.45, rgb(0.040, 0.034, 0.024), 0.98)
-        filth(c, 0.22)
+        c.layer(smooth(0.15, 0.5, fbm(c.P, 9, 3, seed + 9)) * 0.30, rgb(0.060, 0.050, 0.034), 0.98)
+        filth(c, 0.12)
 
     def seam(c, xs=(), ys=()):
         for x_ in xs:
@@ -1669,7 +1670,7 @@ def make_pack():
     leather = Chart("pack_leather", 0.024, 0.200, lambda u, v: np.stack([(u - 0.5) * 0.024, np.zeros_like(u) + 0.1, v * 0.2], -1), 0.8)
 
     def paint_leather(c):
-        c.base(rgb(0.070, 0.036, 0.018) * (1 + 0.3 * c.n1[..., None]), 0.62)
+        c.base(rgb(0.046, 0.026, 0.015) * (1 + 0.3 * c.n1[..., None]), 0.62)
         crack = ridged(c.P, 260, 2, 5)
         c.layer(smooth(0.6, 0.95, crack) * 0.8, rgb(0.150, 0.095, 0.055), 0.9, 0, -0.0002)
         c.stain(smooth(0.0030, 0.0, np.minimum(c.x, c.wm - c.x)) * 0.6, (0.4, 0.35, 0.3))
