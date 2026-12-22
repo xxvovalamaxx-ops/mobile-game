@@ -26,13 +26,13 @@ static func dress(b: Building) -> void:
 	_walls(b, "walls_up", &"upper", wall_material("up", Building.UP))
 	_quiet(Hero.place(b, "upper", "floor", mats, &"upper", [&"floor"]))
 	_quiet(Hero.place(b, "upper", "lid", mats, &"upper", [&"ceiling"]), ["bars"])
-	Hero.place(b, "upper", "rubble", mats, &"upper")
+	Hero.place(b, "upper", "rubble", mats.merged({"stone": mats["rubble"]}, true), &"upper")
 	_casings(b)
 	_under(b)
 	_sky(b)
 	_rain(b)
 	UpperIvy.build(b)
-	_heaps(b, mats["stone"])
+	_heaps(b, mats["rubble"])
 	b._zone = &"upper"
 
 
@@ -41,6 +41,7 @@ static func stairs(b: Building) -> void:
 	_drop_flat(b)
 	_walls(b, "walls_low", &"stairs", wall_material("low", 0.0, CLIMB))
 	_walls(b, "walls_well", &"stairs", wall_material("up", Building.UP))
+	_quiet(Hero.place(b, "upper", "balcony", materials(), &"lobby"), ["railing"])
 	_quiet(Hero.place(b, "upper", "stairs", materials(true), &"stairs"), ["grit", "guard"])
 	_quiet(Hero.place(b, "upper", "nook", materials(), &"stairs", [&"ceiling"]))
 	b._zone = &"stairs"
@@ -74,15 +75,36 @@ static func _casings(b: Building) -> void:
 	set_.free()
 
 
-## The corridor is the heaviest room there is. From up here it only shows through the hole, near the
-## hole, and down the stairs from their head; from further off the hole is plain dark.
-static func sees_down(p: Vector3) -> bool:
-	var near := p.z < 0.9 or Vector2(p.x - 7.85, p.z - 6.3).length() < 3.9
+## The corridor is the heaviest room there is. From the hall it only shows through the hole, near the
+## hole, and from the stairs through the door at their foot: so only what stands by those two is
+## drawn, and from further off the hole is plain dark. True if any of it is to be drawn.
+static func corridor_from(b: Building, room: StringName, p: Vector3) -> bool:
+	var on := true
+	var part := false
+	if room == &"upper_hall":
+		on = p.z < 0.9 or Vector2(p.x - 7.85, p.z - 6.3).length() < 3.9
+		part = true
+	elif room == &"stairs":
+		part = p.y > 1.0
 	if is_instance_valid(_dark):
-		_dark.visible = not near
-	return near
+		_dark.visible = not on
+	if part != _spared:
+		_spared = part
+		if part:
+			_away.clear()
+			for n in (b._zones[&"corridor"] as Node3D).find_children("*", "GeometryInstance3D", true, false):
+				var g := n as GeometryInstance3D
+				var box := g.global_transform * g.get_aabb()
+				if g.visible and (box.end.x < 5.7 or box.position.x > 10.1):
+					_away.append(g)
+		for g in _away:
+			if is_instance_valid(g):
+				(g as GeometryInstance3D).visible = not part
+	return on
 
 
+static var _away: Array = []         # what of the corridor is hidden while you are upstairs
+static var _spared := false
 static var _dark: MeshInstance3D
 
 
@@ -92,6 +114,8 @@ static func _under(b: Building) -> void:
 	quad.size = Vector2(1.9, 1.6)
 	_dark.mesh = quad
 	_dark.material_override = Mats.flat(Color(0.004, 0.005, 0.005), 1.0)
+	_spared = false
+	_away.clear()
 	_dark.position = Vector3(7.85, Building.H - 0.05, 6.3)
 	_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_dark.visible = false
@@ -219,6 +243,7 @@ static func materials(steps := false) -> Dictionary:
 		"wood": Mats._shader_mat(WOOD, {
 			"plank_albedo": Mats.tex("weathered_brown_planks", "diff"), "plank_normal": Mats.tex("weathered_brown_planks", "nor_gl"),
 			"paint_albedo": Mats.tex("wood_peeling_paint_weathered", "diff"), "moss_albedo": Mats.tex("concrete_moss", "diff")}),
+		"rubble": Mats._shader_mat(STONE, stone.merged({"tint": Color(0.60, 0.59, 0.55), "skin_tint": Color(0.62, 0.62, 0.55), "moss_amount": 1.5, "grime": 0.55}, true)),
 		"iron": Mats._shader_mat(IRON, {
 			"rust_albedo": Mats.tex("rusty_metal_sheet", "diff"), "rust_normal": Mats.tex("rusty_metal_sheet", "nor_gl")}),
 	}

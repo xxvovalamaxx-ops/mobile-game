@@ -5,6 +5,7 @@ extends RefCounted
 ## It hangs where there was something to hang from: the torn rim, the bars that still
 ## cross the hole, the top of the east wall; and it has crept out over the boards.
 
+const GROUP := &"upper_ivy"
 const STEP := 0.03
 const NEAR := 3.2            ## Folded leaves up to here, measured to the middle of a clump,
 const FAR := 0.8             ## and this share of them, two triangles each, from there on.
@@ -50,9 +51,11 @@ static func build(b: Building) -> void:
 			floats.append_array(row)
 		var at := _middle(cell)
 		var room := AABB(Vector3(-1.1, -2.6, -1.1), Vector3(2.2, 4.0, 2.2))
-		HeroIvy._show(b, near, floats, blade, at, room, 0.0, NEAR)
-		HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, 0.0)
-		HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var shade := HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0)
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		for mmi in [HeroIvy._show(b, near, floats, blade, at, room, 0.0, NEAR), HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, 0.0), shade]:
+			mmi.remove_from_group(HeroIvy.GROUP)      # the corridor counts its own
+			mmi.add_to_group(GROUP)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _stems.commit()
 	mi.material_override = stem
@@ -107,10 +110,11 @@ static func _grow() -> void:
 		var z := clampf(6.0 + _rng.randfn(0.0, 0.85), 4.85, 7.75)
 		var full := exp(-pow((z - 5.6) / 1.0, 2.0))
 		var path := PackedVector3Array([Vector3(WALL_X - _r(0.02, 0.06), 6.19, z)])
-		_cling(path, _r(0.35, 0.8) + 1.9 * full * _r(0.35, 1.0))
+		var long := _r(0.35, 0.8) + 1.9 * full * _r(0.35, 1.0)
+		_cling(path, minf(long, 0.75) if z > 6.0 and z < 7.5 else long)      # clear of the apartment's door
 		_dress(path, _r(0.0, TAU), 0.88, 0.8)
 	# Out over the boards round the lower hole, and a few ends that found the edge.
-	for i in 9:
+	for i in 6:
 		var a := _r(1.7, 5.6)
 		var out := Vector3(cos(a), 0.0, sin(a))
 		var p := Vector3(7.85, 0.0, 6.3) + Vector3(out.x * 1.12, 0.0, out.z * 0.95)

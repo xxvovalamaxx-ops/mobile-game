@@ -1,6 +1,6 @@
 """The upper hall where the roof came down and went on through the floor, and the stairs up to it.
 
-  blender -b --factory-startup -P tools/models/upper.py -- [--part floor,lid,nook,stairs,rubble]
+  blender -b --factory-startup -P tools/models/upper.py -- [--part floor,lid,nook,stairs,balcony,rubble]
 
 Writes assets/models/own/upper/<part>.glb, placed by src/world/dress_upper.gd.
 
@@ -28,7 +28,7 @@ from upper_kit import (CONCRETE, NEAR, PLASTER, ROOT, RUST, SKIN, Face, Pile, ba
                        pebble, perlin, rebar, rot, samp, sheet, smooth, split, thin, tube, unit)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--part", default="floor,lid,nook,stairs,rubble")
+ap.add_argument("--part", default="floor,lid,nook,stairs,balcony,rubble")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets", "models", "own", "upper")
 os.makedirs(OUT, exist_ok=True)
@@ -651,17 +651,17 @@ def build_lid():
         hair_roots(roots, (x, TOP + 0.12, z_), n // 6, long, rng, 0.05)
         hair_roots(roots, (x, TOP + 0.12, z_), n * 2, long * 0.9, rng, 0.10, near=False)
     # Woody roots that crossed the opening's lip looking for water.
-    for a, long in ((1.2, 1.5), (3.2, 1.9), (5.0, 1.3), (4.1, 1.0)):
+    for a, long in ((1.2, 1.0), (3.2, 0.9), (5.0, 1.1), (4.1, 0.7)):
         x, z_ = rim(a, 0.25)
         q = np.array((x, TOP + 0.22, z_))
         d = unit(np.array((SKY[0] - x, 0.0, SKY[1] - z_)))
         p, turn = [q], np.zeros(3)
         for j in range(26):
-            turn = turn * 0.7 + rng.normal(0, 0.24, 3)
+            turn = turn * 0.6 + rng.normal(0, 0.42, 3)
             down = -0.15 if j < 6 else -1.0
             d = unit(d * 0.72 + 0.5 * turn + np.array((0, down * 0.45, 0)))
             p.append(p[-1] + d * long / 22)
-        tube(roots, p, 0.013 * np.linspace(1, 0.12, 27) * (1 + 0.15 * np.sin(np.arange(27) * 1.7)), 7, (ROOT[0] * 0.9, ROOT[1] * 0.9, ROOT[2] * 0.9, 0), (0.95, 0), wob=0.25)
+        tube(roots, p, 0.013 * np.linspace(1, 0.12, 27) * (1 + 0.15 * np.sin(np.arange(27) * 1.7)), 7, (ROOT[0] * 0.55, ROOT[1] * 0.55, ROOT[2] * 0.55, 0), (0.95, 0), wob=0.45)
     obs = cut("lid", "stone", plaster) + [make("bars", [("iron", iron)]), make("roots", [("iron", roots)])]
     export(os.path.join(OUT, "lid.glb"), obs)
 
@@ -1069,6 +1069,70 @@ def heap_at(r, high):
     return high * 0.75 * (1 - float(smooth(0, 1, r)))
 
 
+def build_balcony():
+    """The rail over the lobby: flat steel, welded in 1964, painted green until it mattered to nobody.
+    A slab of the roof slid against it by the heap: posts lean out there, pickets are gone or bent.
+    And the edge of the slab under it, the way the lobby sees it."""
+    iron, stone, wood = Pile(), Pile(), Pile()
+    rng = np.random.default_rng(1964)
+    paint = lambda: (0.055, 0.066, 0.050, float(np.clip(rng.normal(0.60, 0.13), 0.35, 0.95)))
+    hit = lambda x: math.exp(-(abs(x - 5.35) / 0.62) ** 2)
+    out = lambda x, y: 8.0 + 0.23 * hit(x) * ((y - UP) / 1.0) ** 1.3 + 0.006 * math.sin(x * 1.9)
+    low = lambda x, y: y - 0.075 * hit(x) * (y - UP)
+
+    def stick(pts, w, h, colour, uv=(0.62, 0.35)):
+        """A square bar through some points."""
+        pts = np.array(pts, float)
+        for a, b in zip(pts[:-1], pts[1:]):
+            d = b - a
+            box(iron, (a + b) / 2, (np.linalg.norm(d) + 0.002, h, w), colour, uv, turn=basis(d, (0, 0, 1) if abs(unit(d)[1]) > 0.8 else (0, 1, 0)))
+
+    xs = np.linspace(0.12, 8.98, 62)
+    for y, w, h in ((1.000, 0.045, 0.008), (0.895, 0.032, 0.008), (0.115, 0.032, 0.008)):
+        stick([(x, low(x, UP + y), out(x, UP + y)) for x in xs], w, h, paint())
+    posts = np.arange(0.14, 9.0, 1.105)
+    for x in posts:
+        stick([(x, UP - 0.01, 8.0)] + [(x, low(x, UP + y), out(x, UP + y)) for y in (0.35, 0.7, 1.0)], 0.034, 0.034, paint())
+        box(iron, (x, UP + 0.004, 8.0), (0.095, 0.008, 0.095), (*RUST, 0.95), (0.62, 0.3))
+        for s in (-1, 1):
+            screw(iron, (x + 0.032 * s, UP + 0.008, 8.0 + 0.032), (0, 1, 0), 0.0085, rng)
+    x = 0.14
+    while x < 8.9:
+        x += 0.1105
+        if np.min(np.abs(posts - x)) < 0.03 or rng.random() < 0.05 + 0.42 * hit(x):
+            continue
+        bow, side = rng.normal(0, 0.004) + 0.07 * hit(x) * rng.random(), rng.normal(0, 0.003) + 0.05 * hit(x) * rng.normal()
+        loose = rng.random() < 0.04 + 0.25 * hit(x)
+        top = 0.62 if loose else 0.895
+        stick([(x, UP + 0.115, 8.0), (x + side, low(x, UP + 0.4), out(x, UP + 0.4) + bow), (x + side * (3 if loose else 1), low(x, UP + 0.65), out(x, UP + 0.65) + bow * (2.2 if loose else 1)), (x + (side * 5 if loose else 0), low(x, UP + top), out(x, UP + top) + (bow * 3 if loose else 0))], 0.0125, 0.0125, paint())
+    # The wooden grip on top: what is left of it, in lengths, one hanging by a screw.
+    for x0, x1, ends in ((0.12, 2.35, (False, True)), (2.42, 4.62, (True, True)), (6.20, 8.98, (True, False))):
+        q = np.linspace(x0, x1, max(4, int((x1 - x0) / 0.25)))
+        p = np.array([(x, low(x, UP + 1.0) + 0.028, out(x, UP + 1.0)) for x in q])
+        rail(wood, p, float(rng.random()), rng, torn=ends, wear=lambda f: 0.75)
+    p = np.array([(4.75 + 0.62 * f, low(5.0, UP + 1.0) - 0.02 - 0.50 * f, out(5.0, UP + 1.0) + 0.03 + 0.05 * f) for f in np.linspace(0, 1, 5)])
+    rail(wood, p, 0.77, rng, torn=(True, True), wear=lambda f: 0.6)
+    # The slab's edge: a drip mould, plaster off it in lengths, steel bared, lime hanging where it drips.
+    g = 0.008
+    X, Y = np.meshgrid(np.arange(0.08, 9.02, g, dtype=np.float32), np.arange(2.90, 3.225, g, dtype=np.float32), indexing="ij")
+    whole = np.minimum(np.minimum(X - 0.10, 8.98 - X), np.minimum(Y - 2.985, 3.196 - Y))
+    face = Face((0, 0, 8.098), (1, 0, 0), (0, 1, 0))
+    L = dict(NEAR, tol=0.006, ring=0.02, grid=0.16, rows=1, small=0.002)
+    flat(stone, face, whole + 0.004, (0.08, 2.90), lambda p: 0.004 + lumps(p, 33, 0.008, 0.004), L, (0.4, 1.0, 0.75, CONCRETE), g)
+    lost = 0.16 * fbm(X, Y * 0.6, 1.5, 3, 34) + 0.05 * fbm(X, Y, 9, 2, 35) + 0.10 * np.exp(-((X - 5.35) / 0.7) ** 2) - 0.035
+    flat(stone, face, np.minimum(whole + 0.003, -lost), (0.08, 2.90), lambda p: 0.021 + 0.004 * fbm(p[:, 0], p[:, 1], 3, 2, 36), L, (0.55, 0.0, 0.95, PLASTER), g, rows=1, thick=0.017)
+    flat(stone, face, np.minimum(whole - 0.004, np.minimum(-lost - 0.012, 0.02 + 0.2 * fbm(X, Y, 2.7, 3, 37))), (0.08, 2.90), lambda p: 0.0245 + 0.006 * smooth(0.1, 0.7, fbm(p[:, 0], p[:, 1], 5, 2, 38)), L, (0.55, 0.0, 1.0, SKIN), g, rows=1, thick=0.003)
+    for y in (3.045, 3.14):
+        for a, b in ((4.72, 6.05), (1.3, 1.9), (7.4, 7.95)):
+            q = np.linspace(a, b, 9)
+            rebar(iron, np.stack([q, y + 0.006 * np.sin(q * 7), 8.108 + 0.012 * np.sin((q - a) / (b - a) * math.pi)], 1), 0.0075, 6, False)
+    for i in range(70):
+        x = rng.uniform(0.2, 8.9)
+        n_ = 0.02 + 0.10 * rng.random() ** 3
+        tube(stone, [(x, 2.992, 8.105), (x + rng.normal(0, 0.002), 2.992 - n_ * 0.6, 8.106), (x + rng.normal(0, 0.003), 2.992 - n_, 8.106)], [0.0042, 0.0026, 0.0008], 5, (0.8, 0.0, 1.0, PLASTER), (0, 0))
+    export(os.path.join(OUT, "balcony.glb"), [make("railing", [("iron", iron), ("wood", wood)]), make("edge", [("stone", stone)])])
+
+
 def build_rubble():
     stone, iron, wood = Pile(), Pile(), Pile()
     rng = np.random.default_rng(5500)
@@ -1146,4 +1210,4 @@ def build_rubble():
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for part in A.part.split(","):
-    {"floor": build_floor, "lid": build_lid, "nook": build_nook, "stairs": build_stairs, "rubble": build_rubble}[part]()
+    {"floor": build_floor, "lid": build_lid, "nook": build_nook, "stairs": build_stairs, "balcony": build_balcony, "rubble": build_rubble}[part]()

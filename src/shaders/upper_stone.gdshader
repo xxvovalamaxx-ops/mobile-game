@@ -21,6 +21,7 @@ uniform vec3 tint : source_color = vec3(0.86, 0.862, 0.825);
 uniform vec3 skin_tint : source_color = vec3(0.92, 0.915, 0.84);
 uniform float tex_size = 1.5;
 uniform float moss_amount = 1.0;
+uniform float grime = 0.0;            // how much of the broken faces the years have dirtied over
 uniform float tread = 0.0;            // 1 on the stairs: feet have polished the middle of the steps
 
 varying vec3 wpos;
@@ -65,7 +66,7 @@ void fragment() {
 	vec2 nrg = stony ? textureGrad(broken_normal, buv, bdx, bdy).rg : textureGrad(base_normal, buv, bdx, bdy).rg;
 	float rough = 0.93;
 	float strength = 1.25;
-	vec3 rubble = bare * (0.78 + 0.5 * n_mid);
+	vec3 rubble = bare * (0.78 + 0.5 * n_mid) * (1.0 - grime * (0.45 + 0.55 * smoothstep(0.62, 0.35, n_fine)));
 	bare = mix(bare, vec3(grey(bare)), 0.62) * tint;
 	vec3 col = bare;
 	float hold = 0.0;

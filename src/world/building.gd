@@ -937,14 +937,9 @@ func _build_shell() -> void:
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
 	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
 	_frame_x(4.6, 11.5, 12.6, 2.1, UP)
-	# Balcony rail over the lobby: see-through, so whatever walks up there shows.
+	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
-	_trim(Vector3(0.1, UP + 0.98, 7.96), Vector3(9.0, UP + 1.05, 8.04), &"wood")
-	_trim(Vector3(0.1, UP, 7.96), Vector3(9.0, UP + 0.06, 8.04), &"wood")
-	for i in 20:
-		_trim(Vector3(0.3 + i * 0.45, UP, 7.98), Vector3(0.34 + i * 0.45, UP + 1.0, 8.02), &"metal")
-
 	# Floor slabs between storeys.
 	_slab(&"upper_hall", 0.0, 4.5, 16.0, 8.1, COLLAPSE)     # corridor ceiling / upper hall floor
 	_slab(&"ward", 0.0, -0.9, 6.0, 4.5)            # exam ceiling / ward floor
@@ -1527,8 +1522,8 @@ func _update_zones() -> void:
 			on = zone == &"entry" or (front_open and SEEN_FROM_YARD.has(zone))
 		elif SEEN_FROM.has(zone) and graph.rooms.has(room):
 			on = (SEEN_FROM[zone] as Array).has(room)
-			if zone == &"corridor" and room == &"upper_hall":
-				on = DressUpper.sees_down(Game.player.global_position)
+			if zone == &"corridor":
+				on = on and DressUpper.corridor_from(self, room, Game.player.global_position)
 		_show(zone, on)
 
 
