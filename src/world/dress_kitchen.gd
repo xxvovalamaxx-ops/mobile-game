@@ -274,6 +274,8 @@ static func _shell(b: Building) -> void:
 ## Stone tiles as they lie now, mud where some have gone, and water over the ones that sank.
 ## The flat floor under it keeps its collisions and its sound, and is no longer drawn.
 static func _floor(b: Building) -> void:
+	if b.for_baking:        # the light still has to land on something
+		return
 	b.hero_kinds.append([&"kitchen", &"floor"])
 	for s: Dictionary in b.shell:
 		if (s.mesh as MeshInstance3D).material_override == b.floors[&"kitchen"]:
@@ -307,7 +309,10 @@ static func _units(b: Building) -> void:
 	drip.water = water.material_override
 	drip.ring_at = Vector2(NOZZLE.x, NOZZLE.z)
 	b._put(drip)
-	_solid(b, UNITS * Vector3(0.0, 0.0, 0.0), UNITS * Vector3(2.97, 0.915, 0.59))
+	# The top is solid out to its edge; under it the drawers and doors stand proud, so that a hand finds them first.
+	_solid(b, UNITS * Vector3(0.0, 0.875, 0.0), UNITS * Vector3(2.97, 0.915, 0.59))
+	_solid(b, UNITS * Vector3(0.0, 0.0, 0.0), UNITS * Vector3(2.97, 0.875, 0.53))
+	_solid(b, UNITS * Vector3(3.11, 0.0, 0.6), UNITS * Vector3(3.63, 0.31, 0.99))      # the oven's door, down
 	_solid(b, UNITS * Vector3(3.08, 0.0, 0.0), UNITS * Vector3(3.66, 0.9, 0.6))
 	_solid(b, UNITS * Vector3(0.0, 1.5, 0.0), UNITS * Vector3(2.1, 2.2, 0.29))
 

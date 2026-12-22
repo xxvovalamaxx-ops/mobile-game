@@ -564,6 +564,19 @@ func _run() -> void:
 		if is_instance_valid(l) and not l.small and AABB(Vector3(9, -1, 8), Vector3(7, 4, 6)).has_point(l.global_position):
 			seats += 1
 	check(seats == 3, "three kitchen chairs to trip over", str(seats))
+	# Whatever is shut under the worktop has to be the first thing a hand meets there.
+	var behind: PackedStringArray = []
+	var closed := 0
+	for d: Draggable in b.draggables:
+		var grip := d.handle_world()
+		if absf(d.value) > 0.15 or not AABB(Vector3(12.6, 0.0, 8.1), Vector3(0.4, 0.88, 3.2)).has_point(grip):
+			continue
+		closed += 1
+		var reach := PhysicsRayQueryParameters3D.create(Vector3(11.9, 1.6, grip.z), Vector3(11.9, 1.6, grip.z).lerp(grip, 1.1), player.INTERACT_MASK)
+		var met := player.get_world_3d().direct_space_state.intersect_ray(reach)
+		if met.is_empty() or met.collider != d:
+			behind.append(String(d.name))
+	check(closed >= 3 and behind.is_empty(), "the kitchen's drawers and doors can be reached", "%d shut, behind something: %s" % [closed, ", ".join(behind)])
 	player.place(Vector3(14.0, 0.05, 9.9), -PI * 0.5)
 	await frames(5)
 	heard.clear()

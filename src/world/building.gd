@@ -1298,6 +1298,7 @@ func _build_kitchen() -> void:
 	_window(Vector3(14.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1, 2.0)
 	_window(Vector3(11.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1)
 	DressKitchen.strip_frames(self)
+	_rng.state = 3132300584279179150      # the rooms after this one keep the luck they had before it was rebuilt
 
 
 func _build_store() -> void:
