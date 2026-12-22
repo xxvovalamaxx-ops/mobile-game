@@ -83,6 +83,35 @@ func _check_hands() -> void:
 	check(not held.left.visible, "and is put away afterwards")
 
 
+## The street face stands in for the flat one: its door is the one that opens, its steps can be walked.
+func _check_front() -> void:
+	var flat := 0
+	for s: Dictionary in b.shell:
+		if s.facade and is_instance_valid(s.mesh) and (s.mesh as MeshInstance3D).visible:
+			flat += 1
+	check(flat == 0, "no flat box is left on the street side", "%d show" % flat)
+	var leaf := b.entry_door.get_node_or_null(^"FrontLeaf") as MeshInstance3D
+	check(leaf != null and leaf.visible and not (b.entry_door.get_node(^"Leaf") as Node3D).visible, "the front door wears its own leaf")
+	var size := leaf.mesh.get_aabb() if leaf != null else AABB()
+	check(size.position.x > -0.04 and size.end.x < 1.13 and size.size.y > 2.0, "and that leaf hangs on its hinge", str(size))
+	var space := b.get_world_3d().direct_space_state
+	var last := NAN
+	var worst := 0.0
+	var ends := Vector2.ZERO
+	var z := 17.0
+	while z > 14.2:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(4.5, 1.0, z), Vector3(4.5, -1.0, z), 1))
+		var y: float = hit.position.y if not hit.is_empty() else -9.0
+		if is_nan(last):
+			ends.x = y
+		else:
+			worst = maxf(worst, absf(y - last))
+		last = y
+		ends.y = y
+		z -= 0.05
+	check(worst < 0.03 and absf(ends.x - HeroFront.YARD) < 0.01 and absf(ends.y) < 0.02, "two steps go up to the door without a stumble", "from %.2f to %.2f, %.3f at most" % [ends.x, ends.y, worst])
+
+
 ## The corridor's ivy (src/world/hero_ivy.gd): cheap, out of the doorways, and alive to a draught.
 func _check_ivy() -> void:
 	var leaves := 0
@@ -308,6 +337,7 @@ func _run() -> void:
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
 	_check_held_torch()
 	_check_ivy()
+	_check_front()
 	TestItems.run(self)
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 

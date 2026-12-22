@@ -45,7 +45,12 @@ TEXTURES = {
     "wood_peeling_paint_weathered": (1024, ["diff", "nor_gl", "arm"]),
     "weathered_brown_planks": (1024, ["diff", "nor_gl", "arm"]),
     "bark_brown_02": (1024, ["diff", "nor_gl"]),
+    "concrete_floor_damaged_01": (1024, ["diff", "nor_gl"]),
 }
+
+# What the street's wall and yard are painted from (tools/models/front_wall.py, front_ground.py). They are laid into
+# pictures of the whole place at 2k and do not ship: `--scans FOLDER` fetches them, FRONT_SCANS=FOLDER finds them.
+SCANS = ["worn_mossy_plasterwall", "red_brick_plaster_patch_02", "concrete_moss", "concrete_floor_damaged_01", "cracked_concrete_02", "leaves_forest_ground", "mud_forest"]
 
 # The sculpted corridor is looked at from a hand away: these come at 2k, kept as <name>_2k.
 HERO_TEXTURES = {
@@ -158,6 +163,17 @@ def fetch_hero_texture(name: str, maps: list, force: bool) -> None:
         print("texture", name, m, "2k")
 
 
+def fetch_scans(folder: str) -> None:
+    os.makedirs(folder, exist_ok=True)
+    for name in SCANS:
+        for m in ("diff", "disp"):
+            out = os.path.join(folder, f"{name}_{m}.jpg")
+            if not os.path.exists(out):
+                with open(out, "wb") as f:
+                    f.write(get(f"{DL}/Textures/jpg/2k/{name}/{name}_{m}_2k.jpg"))
+                print("scan", name, m)
+
+
 def fetch_model(name: str, size: int, force: bool) -> None:
     folder = os.path.join(MODEL_DIR, name)
     marker = os.path.join(folder, f"{name}_1k.gltf")
@@ -258,6 +274,8 @@ def write_credits() -> None:
 
 def main() -> None:
     force = "--force" in sys.argv
+    if "--scans" in sys.argv:
+        return fetch_scans(sys.argv[sys.argv.index("--scans") + 1])
     for name, (size, maps) in TEXTURES.items():
         fetch_texture(name, size, maps, force)
     for name, maps in HERO_TEXTURES.items():

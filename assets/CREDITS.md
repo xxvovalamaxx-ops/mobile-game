@@ -16,6 +16,8 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 | [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | texture | Rob Tuytel |
 | [blue_plaster_weathered](https://polyhaven.com/a/blue_plaster_weathered) | texture | Amal Kumar |
 | [concrete_moss](https://polyhaven.com/a/concrete_moss) | texture | Rob Tuytel |
+| [concrete_floor_damaged_01](https://polyhaven.com/a/concrete_floor_damaged_01) | texture | Rob Tuytel |
+| [cracked_concrete_02](https://polyhaven.com/a/cracked_concrete_02) | texture | Charlotte Baglioni |
 | [cracked_concrete_wall](https://polyhaven.com/a/cracked_concrete_wall) | texture | Dimitrios Savva, Rico Cilliers |
 | [damaged_plaster](https://polyhaven.com/a/damaged_plaster) | texture | Amal Kumar |
 | [dirty_tiles](https://polyhaven.com/a/dirty_tiles) | texture | Jenelle van Heerden, Matterfield |
@@ -82,6 +84,7 @@ Modelled, painted and baked by scripts in this repository, with nothing scanned 
 | --- | --- |
 | `models/own/fridge` | `tools/models/build_fridge.py` |
 | `models/own/kitchenware` | `tools/models/build_kitchenware.py` |
+| `models/own/front` (the street face, porch, windows, carport, yard, trees, their maps) | `tools/models/front_*.py`; its wall and ground are painted from the Poly Haven scans `worn_mossy_plasterwall`, `red_brick_plaster_patch_02` (Rob Tuytel), `cracked_concrete_02`, `concrete_floor_damaged_01`, `concrete_moss`, `leaves_forest_ground`, `mud_forest`, `plastered_wall` and `plastered_stone_wall`; its ivy is the corridor's |
 | `models/own/items` (everything the player can pick up) | `tools/models/items.py`, `items_kit.py`: painted noise only, handwriting included |
 | `models/own/kitchen` (sink, tap, worktop, tiles, units, cooker, floor, walls, ceiling) | `tools/models/kitchen_*.py`; two of the Poly Haven scans above, `cracked_concrete_wall` and `grey_plaster_02`, are baked into the worktop and the floor |
 
