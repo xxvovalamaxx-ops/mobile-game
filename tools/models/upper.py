@@ -42,6 +42,20 @@ JOIST = 0.45                    # sleepers under the boards, one every so far al
 WIDE = 0.125                    # a floorboard
 
 
+def cut(name, slot, pile, wide=3.4, axis=0):
+    """One material shared out into stretches of the room, so what is behind you is not drawn
+    and what is far off can be simpler."""
+    v, n, c, u, t = np.vstack(pile.v), np.vstack(pile.n), np.vstack(pile.c), np.vstack(pile.u), np.vstack(pile.t)
+    at = np.floor(v[t].mean(1)[:, axis] / wide).astype(int)
+    out = []
+    for k in np.unique(at):
+        ids, back = np.unique(t[at == k], return_inverse=True)
+        p = Pile()
+        p.add(v[ids], n[ids], back.reshape(-1, 3), c[ids], u[ids])
+        out.append(make("%s_%d" % (name, k), [(slot, p)]))
+    return out
+
+
 def out_of(x, z, c, half, p=POWER):
     """Roughly how far outside a rounded rectangle a point lies (metres; less than 0 inside)."""
     a, b = np.abs(np.asarray(x) - c[0]), np.abs(np.asarray(z) - c[1])
@@ -425,7 +439,7 @@ def build_floor():
         x, zz = HOLE[0] + c * r, HOLE[1] + s * r
         size = float(np.clip(0.017 * math.exp(rng.normal(0, 0.5)), 0.010, 0.046))
         rock(stone, (x, UP + lift(x, zz) - 0.004, zz), size, rng, 2 if size > 0.022 else 1)
-    obs = [make("boards", [("wood", wood)]), make("bed", [("stone", stone)])]
+    obs = cut("boards", "wood", wood) + [make("bed", [("stone", stone)])]
     export(os.path.join(OUT, "floor.glb"), obs)
 
 
@@ -559,7 +573,7 @@ def build_nook():
 
 
 def build_lid():
-    plaster, iron = Pile(), Pile()
+    plaster, iron, roots = Pile(), Pile(), Pile()
     g = 0.008
     rng = np.random.default_rng(6200)
     x0, x1, z0, z1 = 0.04, 10.2, -0.84, 8.02
@@ -586,6 +600,10 @@ def build_lid():
         loops = [thin(q, 0.005) for q in contours(np.minimum(gaps[i], 9), o, g) if abs(K.area(q)) > 0.004]
         loops = [q for q in loops if np.ptp(q[:, 0]) < 5]
         broken_wall(plaster, loops, TOP + y0, TOP + y1, 740 + i * 20, own=0.3 + 0.15 * i, along=0.030, rows=2 if i < 2 else 3, open_=(0.45, 0.85))
+    # Something dark behind them, or the cracks between the ledges would show the sky.
+    flat(plaster, Face((0, TOP + 0.200, 0), (1, 0, 0), (0, 0, 1)), gaps[3] - 0.012, o, lambda p: 0.0 * p[:, 0], dict(L, grid=0.9, tol=0.012, ring=0), (0.4, 1.0, 0.10, CONCRETE), g)
+    for i in (1, 2, 3):
+        flat(plaster, Face((0, TOP + LEDGES[i][0] + 0.012, 0), (1, 0, 0), (0, 0, 1)), np.minimum(gaps[i] - 0.030, 0.20 - gaps[i]), o, lambda p: 0.0 * p[:, 0], dict(L, grid=0.9, tol=0.012, ring=0), (0.4, 1.0, 0.16, CONCRETE), g)
     # The tar and gravel on top, and the soil: a dark ragged lip.
     G5 = np.maximum(tear(X, Z, 790, 0.9) + 0.05 + 0.04 * fbm(X, Z, 5, 3, 791), gaps[3] + 0.006)
     flat(plaster, Face((0, TOP + 0.206, 0), (1, 0, 0), (0, 0, 1)), np.minimum(G5, 0.07 - gaps[3]), o, lambda p: 0.006 * fbm(p[:, 0], p[:, 1], 18, 2, 792) + 0.012 * smooth(0.02, -0.05, samp(gaps[3], o, p, g)), L, (0.9, 1.0, 0.7, PLASTER), g, rows=1, thick=0.022)
@@ -630,8 +648,8 @@ def build_lid():
             rebar(iron, np.stack([e[0] + q, TOP - 0.002 - 0.012 * np.cos(q * 5) * (k > 0), np.full(7, e[1] + k * 0.11) + 0.004 * np.sin(q * 20)], 1), 0.0072, 5, False)
     for a, n, long in ((0.5, 24, 0.75), (1.9, 30, 1.05), (3.6, 30, 0.95), (4.5, 18, 0.7), (5.4, 28, 1.0)):
         x, z_ = rim(a, 0.02)
-        hair_roots(iron, (x, TOP + 0.12, z_), n // 5, long, rng, 0.05)
-        hair_roots(iron, (x, TOP + 0.12, z_), n * 2, long * 0.9, rng, 0.10, near=False)
+        hair_roots(roots, (x, TOP + 0.12, z_), n // 6, long, rng, 0.05)
+        hair_roots(roots, (x, TOP + 0.12, z_), n * 2, long * 0.9, rng, 0.10, near=False)
     # Woody roots that crossed the opening's lip looking for water.
     for a, long in ((1.2, 1.5), (3.2, 1.9), (5.0, 1.3), (4.1, 1.0)):
         x, z_ = rim(a, 0.25)
@@ -643,8 +661,8 @@ def build_lid():
             down = -0.15 if j < 6 else -1.0
             d = unit(d * 0.72 + 0.5 * turn + np.array((0, down * 0.45, 0)))
             p.append(p[-1] + d * long / 22)
-        tube(iron, p, 0.013 * np.linspace(1, 0.12, 27) * (1 + 0.15 * np.sin(np.arange(27) * 1.7)), 7, (ROOT[0] * 0.9, ROOT[1] * 0.9, ROOT[2] * 0.9, 0), (0.95, 0), wob=0.25)
-    obs = [make("lid", [("stone", plaster)]), make("steel", [("iron", iron)])]
+        tube(roots, p, 0.013 * np.linspace(1, 0.12, 27) * (1 + 0.15 * np.sin(np.arange(27) * 1.7)), 7, (ROOT[0] * 0.9, ROOT[1] * 0.9, ROOT[2] * 0.9, 0), (0.95, 0), wob=0.25)
+    obs = cut("lid", "stone", plaster) + [make("bars", [("iron", iron)]), make("roots", [("iron", roots)])]
     export(os.path.join(OUT, "lid.glb"), obs)
 
 
@@ -665,7 +683,7 @@ def tread_wear(x):
 
 
 def build_stairs():
-    stone, iron, wood = Pile(), Pile(), Pile()
+    stone, iron, wood, grit = Pile(), Pile(), Pile(), Pile()
     rng = np.random.default_rng(1600)
     xs = np.linspace(LEFT - 0.03, RIGHT + 0.03, 92)
     for i in range(STEPS + 1):
@@ -708,7 +726,7 @@ def build_stairs():
             nosing(iron, i, z0, y1, rng, kept)
         # Grit in the corners, and what came down from the ceiling.
         if i < STEPS:
-            litter_step(stone, i, y1, z0, z1, rng)
+            litter_step(grit, i, y1, z0, z1, rng)
     # A painted band up both walls, kicked and swollen.
     for wall, face in ((0, Face((LEFT, 0, 0), (0, 1, 0), (0, 0, 1))), (1, Face((RIGHT, 0, 0), (0, 0, 1), (0, 1, 0)))):
         g = 0.006
@@ -725,11 +743,17 @@ def build_stairs():
         flat(stone, face, S, o, lambda p: 0.0156 + 0.004 * smooth(0.1, 0.7, fbm(p[:, 0], p[:, 1], 5, 2, 89)), dict(L, rows=1), (0.62, 0.0, 0.95, SKIN), g, rows=1, thick=0.0026)
     build_handrail(wood, iron, rng)
     build_guard(wood, iron, rng)
+    # The flight's shadow, for a hundredth of its price.
+    plain = Pile()
+    for i in range(STEPS):
+        z0 = BOTTOM - RUN * i
+        box(plain, (7.0, RISE * (i + 1) / 2 - 0.022, z0 - RUN / 2 - 0.004), (1.8, RISE * (i + 1), RUN), (0.5, 0, 1, CONCRETE), skip=((0, 1), (0, -1), (1, -1), (2, -1)))
+    shade = make("shade", [("stone", plain)])
     # A plank to cap the low wall beside the flight.
     cap = Pile()
     plank(cap, -2.13, 2.13, 0.0, 0.71, rng, y=0.0, wide=0.235, thick=0.030, step=0.3, under=True, cup=-0.0015, kind=PAINTED)
     put(wood, cap, rot(1, math.pi / 2), (8.0, UP + 1.029, 2.375))
-    export(os.path.join(OUT, "stairs.glb"), [make("flight", [("stone", stone)]), make("nosings", [("iron", iron)]), make("handrail", [("wood", wood)])])
+    export(os.path.join(OUT, "stairs.glb"), [make("flight", [("stone", stone)]), make("grit", [("stone", grit)]), make("nosings", [("iron", iron)]), make("guard", [("wood", wood)]), shade])
 
 
 def fallen(side, i):
@@ -1079,7 +1103,7 @@ def build_rubble():
             z = min(z, 7.90 - size)
             x = min(x, 10.10 - size)
             rock(stone, (x, UP + heap_at(r * 0.80, high) - size * 0.2, z), size, rng, 3 if size > 0.07 else 2 if size > 0.03 else 1)
-        for i in range(n * 9):
+        for i in range(n * 4):
             a, r = rng.uniform(0, 6.3), abs(rng.normal(0, 0.72))
             x, z = cx + math.cos(a) * r * rx * 1.7, cz + math.sin(a) * r * rz * 1.9
             if not (0.15 < x < 10.1 and 4.74 < z < 7.93) or out_of(x, z, HOLE, HALF) < 0.1:
@@ -1106,9 +1130,6 @@ def build_rubble():
         if np.cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0])[:, 1].sum() < 0:
             t = t[:, [0, 2, 1]]
         split(stone, V, t, np.tile((0.45, 1.0, 0.72, CONCRETE), (len(V), 1)), 38)
-    # Stubs of plastered wall in the two corners by the apartment.
-    for z_ in (4.735, 7.865):
-        box(stone, (10.045, UP + 1.5, z_), (0.21, 3.0, 0.075), (0.35, 0.0, 0.95, PLASTER))
     # A length of roof timber in it, and a board levered up.
     timber(wood, (4.35, UP + 0.05, 6.95), (6.05, UP + 0.46, 7.52), 0.085, 0.115, 0.23, rng, torn=(True, True), long=0.22)
     timber(wood, (9.15, UP + 0.03, 7.45), (10.02, UP + 0.33, 7.80), 0.060, 0.080, 0.81, rng, torn=(True, False), long=0.15)

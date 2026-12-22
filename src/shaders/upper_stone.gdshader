@@ -85,7 +85,7 @@ void fragment() {
 
 	if (tread > 0.0) {
 		bool step_ = concrete && raw < 0.9;
-		col *= concrete && !stony ? 0.62 : 0.80;
+		col *= concrete ? (stony ? 0.72 : 0.62) : 0.52;
 		// Both sides of every step and the band up the walls were painted once a year; the middle was left to the feet.
 		float side = concrete ? smoothstep(0.52, 0.60, abs(wpos.x - 7.0) + 0.06 * (n_mid - 0.5)) : (painted ? 1.0 : 0.0) * step(0.89, abs(wpos.x - 7.0));
 		float coat = side * smoothstep(0.42, 0.49, n_mid * 0.45 + n_fine * 0.42 + 0.20 * grey(bare) + 0.08 * (1.0 - n.y)) * (1.0 - raw) * smoothstep(0.2, 0.7, open);
@@ -127,6 +127,8 @@ void fragment() {
 	float grows = smoothstep(0.60, 0.72, 0.45 * n_mid + 0.30 * n_fine + 0.18 * crease + 0.42 * rain * (0.35 + 0.65 * max(n.y, 0.0)) + age.z * 0.4 + 0.10 * max(n.y, 0.0)) * moss_amount * (1.0 - walked);
 	col = mix(col, mix(moss, vec3(grey(moss)), 0.30) * vec3(0.27, 0.275, 0.165) * (0.45 + 1.1 * n_fine), grows * 0.88);
 	strength = mix(strength, 1.7, grows);
+	// Whatever has lain here for fifty years has the grey of its own dust on it, and the damp of the boards below.
+	col *= mix(0.62, 1.0, smoothstep(0.30, 0.62, n_mid * 0.6 + n_fine * 0.4)) * (n.y < -0.5 ? 1.0 : 0.86);
 	// Lime has run out of the cracks and dried on the way down.
 	float lime = smoothstep(0.66, 0.78, texture(noise_tex, vec2((wpos.x + wpos.z) * 1.9, wpos.y * 0.5)).r) * (1.0 - abs(n.y));
 	col = mix(col, vec3(0.30, 0.295, 0.27), lime * 0.35);

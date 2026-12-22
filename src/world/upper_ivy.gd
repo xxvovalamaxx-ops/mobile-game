@@ -11,10 +11,10 @@ const FAR := 0.8             ## and this share of them, two triangles each, from
 const SHADE := 0.35          ## What throws the shadow of them all.
 const SKY := Vector3(8.22, 6.42, 6.30)       # the opening in the roof (tools/models/upper.py)
 const HALF := Vector2(1.62, 1.28)
-const WALL_X := 10.13
+const WALL_X := 10.09
 
 static var _rng := RandomNumberGenerator.new()
-static var _clumps: Dictionary = {}          # Vector2i -> PackedFloat32Array of HeroIvy records
+static var _clumps: Dictionary = {}          # Vector2i -> Array of HeroIvy records, one per leaf
 static var _stems: SurfaceTool
 
 
@@ -42,9 +42,12 @@ static func build(b: Building) -> void:
 	var far := HeroIvy._far_mesh(table)
 	b._zone = &"upper"
 	for cell: Vector2i in _clumps:
-		var floats: PackedFloat32Array = _clumps[cell]
-		if floats.size() < 12 * HeroIvy.FLOATS:
+		var rows: Array = _clumps[cell]
+		if rows.size() < 12:
 			continue
+		var floats := PackedFloat32Array()
+		for row: PackedFloat32Array in rows:
+			floats.append_array(row)
 		var at := _middle(cell)
 		var room := AABB(Vector3(-1.1, -2.6, -1.1), Vector3(2.2, 4.0, 2.2))
 		HeroIvy._show(b, near, floats, blade, at, room, 0.0, NEAR)
@@ -215,8 +218,8 @@ static func _dress(path: PackedVector3Array, phase: float, lush: float, light: f
 			turned.x.z * size, turned.y.z * size, turned.z.z * size, o.z, hold.x, hold.y, hold.z, light * _r(0.65, 1.0),
 			kind + minf(young, 0.95), 0.0 if flat else maxf(top - node.y, 0.0), phase, _r(0.78, 1.22)])
 		if not _clumps.has(cell):
-			_clumps[cell] = PackedFloat32Array()
-		(_clumps[cell] as PackedFloat32Array).append_array(row)
+			_clumps[cell] = []
+		(_clumps[cell] as Array).append(row)
 	_tube(path, 0.0026 if run > 0.7 else 0.0019, 0.0007, phase, flat)
 
 

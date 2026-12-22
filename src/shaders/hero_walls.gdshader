@@ -32,6 +32,7 @@ const vec3 STONE_MEAN = vec3(0.060, 0.050, 0.042);
 
 const float DADO = 1.25;
 uniform float foot = 0.0;           // the height of the floor these walls stand on
+uniform float verdure = 1.0;        // how much of the green there is
 uniform vec4 climb = vec4(0.0);      // or of the stairs: rise per metre of z, z where they start, z where they end, 1 = there are any
 
 varying vec3 wpos;
@@ -245,9 +246,9 @@ void fragment() {
 	// Green keeps low, where the wall dries last; higher up a run leaves only its dark streak.
 	float low = smoothstep(1.45, 0.25, high + (noise.x - 0.5) * 1.1);
 	float green = max(low, smoothstep(0.05, 0.3, mask.g)) * smoothstep(0.34, 0.74, wet * 0.8 + (noise.z - 0.5) * 0.8 + noise.y * 0.35) * (kind >= 5 ? 0.0 : 1.0);
-	col = mix(col, col * vec3(0.44, 0.47, 0.2) + vec3(0.013, 0.015, 0.0035), green * 0.85 * (1.0 - 0.5 * COLOR.g));
+	col = mix(col, col * vec3(0.44, 0.47, 0.2) + vec3(0.013, 0.015, 0.0035), green * verdure * 0.85 * (1.0 - 0.5 * COLOR.g));
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
-	float moss = smoothstep(0.2, 0.5, mask.g * 0.9 + (noise.z - 0.5) * 0.9 + (tuft - 0.16) * 2.2 + (texture(noise_tex, p * 7.0).r - 0.5) * 0.7 - 0.14) * step(0.02, mask.g) * (bar || kind == 8 ? 0.0 : (kind == 7 ? 0.6 : 1.0));
+	float moss = smoothstep(0.2, 0.5, mask.g * 0.9 + (noise.z - 0.5) * 0.9 + (tuft - 0.16) * 2.2 + (texture(noise_tex, p * 7.0).r - 0.5) * 0.7 - 0.14 - 0.22 * (1.0 - verdure)) * step(0.02, mask.g) * (bar || kind == 8 ? 0.0 : (kind == 7 ? 0.6 : 1.0));
 	vec3 cushion = mix(vec3(0.02, 0.024, 0.008), vec3(0.072, 0.077, 0.025), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35));
 	col = mix(col, cushion, moss * 0.92);
 	rough = mix(rough, 0.97, moss);

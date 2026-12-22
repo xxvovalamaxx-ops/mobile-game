@@ -926,7 +926,6 @@ func _build_shell() -> void:
 	# Upper storey walls.
 	_wall_x(4.6, 0.1, 6.0, UP, TOP, &"wall_ward", [Vector3(2.4, 3.6, 2.1)])
 	_zone = &"upper"
-	_frame_x(4.6, 2.4, 3.6, 2.1, UP)
 	_mesh_of(_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")).free()      # guard over the stair hole: its looks are in upper/stairs.glb
 	# The apartment: papered walls inside, clinic plaster on the hall side.
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
@@ -936,7 +935,6 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
-	_frame_x(10.2, 6.2, 7.3, 2.1, UP, &"casing", 1, true)
 	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
 	_frame_x(4.6, 11.5, 12.6, 2.1, UP)
 	# Balcony rail over the lobby: see-through, so whatever walks up there shows.
@@ -1529,6 +1527,8 @@ func _update_zones() -> void:
 			on = zone == &"entry" or (front_open and SEEN_FROM_YARD.has(zone))
 		elif SEEN_FROM.has(zone) and graph.rooms.has(room):
 			on = (SEEN_FROM[zone] as Array).has(room)
+			if zone == &"corridor" and room == &"upper_hall":
+				on = DressUpper.sees_down(Game.player.global_position)
 		_show(zone, on)
 
 

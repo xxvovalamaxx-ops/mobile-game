@@ -24,9 +24,11 @@ const CLIMB := Vector4(Building.UP / 4.25, 4.5, 0.25, 1.0)
 static func dress(b: Building) -> void:
 	var mats := materials()
 	_walls(b, "walls_up", &"upper", wall_material("up", Building.UP))
-	Hero.place(b, "upper", "floor", mats, &"upper", [&"floor"])
-	Hero.place(b, "upper", "lid", mats, &"upper", [&"ceiling"])
+	_quiet(Hero.place(b, "upper", "floor", mats, &"upper", [&"floor"]))
+	_quiet(Hero.place(b, "upper", "lid", mats, &"upper", [&"ceiling"]), ["bars"])
 	Hero.place(b, "upper", "rubble", mats, &"upper")
+	_casings(b)
+	_under(b)
 	_sky(b)
 	_rain(b)
 	UpperIvy.build(b)
@@ -39,9 +41,62 @@ static func stairs(b: Building) -> void:
 	_drop_flat(b)
 	_walls(b, "walls_low", &"stairs", wall_material("low", 0.0, CLIMB))
 	_walls(b, "walls_well", &"stairs", wall_material("up", Building.UP))
-	Hero.place(b, "upper", "stairs", materials(true), &"stairs")
-	Hero.place(b, "upper", "nook", materials(), &"stairs", [&"ceiling"])
+	_quiet(Hero.place(b, "upper", "stairs", materials(true), &"stairs"), ["grit", "guard"])
+	_quiet(Hero.place(b, "upper", "nook", materials(), &"stairs", [&"ceiling"]))
 	b._zone = &"stairs"
+
+
+## The torch draws everything that casts a shadow a second time. What has nothing behind it to
+## throw a shadow on does without; the flight borrows the shadow of sixteen plain boxes.
+static func _quiet(placed: Array[MeshInstance3D], but: Array = []) -> void:
+	for mi in placed:
+		if mi.name == &"shade":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		elif not but.has(String(mi.name)):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## The corridor's own joinery round the ward's door and the apartment's: the same men hung them all.
+static func _casings(b: Building) -> void:
+	var set_ := (load("res://assets/models/own/corridor/doors.glb") as PackedScene).instantiate()
+	var mats := {"wood": HeroDoors.paint(false), "iron": HeroDoors.iron()}
+	b._zone = &"upper"
+	for c: Array in [["store", Vector3(13.05, 0, 4.6), Transform3D(Basis.from_scale(Vector3(1.2 / 1.1, 1, 1)), Vector3(3.0, Building.UP, 4.6))],
+			["passage", Vector3(9.05, 0, 4.6), Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(10.2, Building.UP, 6.75))]]:
+		var from := set_.find_child(c[0], true, false) as MeshInstance3D
+		var mi := MeshInstance3D.new()
+		mi.name = "casing_" + c[0]
+		mi.mesh = from.mesh
+		mi.transform = (c[2] as Transform3D) * Transform3D(Basis.IDENTITY, -(c[1] as Vector3))
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, mats[mi.mesh.surface_get_material(i).resource_name])
+		b._put(mi)
+	set_.free()
+
+
+## The corridor is the heaviest room there is. From up here it only shows through the hole, near the
+## hole, and down the stairs from their head; from further off the hole is plain dark.
+static func sees_down(p: Vector3) -> bool:
+	var near := p.z < 0.9 or Vector2(p.x - 7.85, p.z - 6.3).length() < 3.9
+	if is_instance_valid(_dark):
+		_dark.visible = not near
+	return near
+
+
+static var _dark: MeshInstance3D
+
+
+static func _under(b: Building) -> void:
+	_dark = MeshInstance3D.new()
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(1.9, 1.6)
+	_dark.mesh = quad
+	_dark.material_override = Mats.flat(Color(0.004, 0.005, 0.005), 1.0)
+	_dark.position = Vector3(7.85, Building.H - 0.05, 6.3)
+	_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dark.visible = false
+	b._zone = &"upper"
+	b._put(_dark)
 
 
 ## The corridor's wall shader over our own two maps (tools/models/upper_walls.py).
@@ -51,6 +106,7 @@ static func wall_material(storey: String, foot: float, climb := Vector4.ZERO) ->
 	m.set_shader_parameter(&"relief_tex", load(OWN % "walls_%s_relief.png" % storey))
 	m.set_shader_parameter(&"foot", foot)
 	m.set_shader_parameter(&"climb", climb)
+	m.set_shader_parameter(&"verdure", 0.55)
 	return m
 
 

@@ -29,7 +29,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 WORK = A.work or bpy.app.tempdir
 EYE = (7.9, 4.2, 6.3)
 REACH = 78.0                    # degrees from straight up to the rim of the picture
-HAZE = np.array((0.70, 0.745, 0.745))
+HAZE = np.array((0.60, 0.625, 0.585))
 STOREY = 3.0
 
 # x, z, width, depth, storeys, turn, how ruined, how green, panels: 0 bare frame .. 1 most of its walls
@@ -331,13 +331,15 @@ def read(path):
 
 def pack():
     sides = []
-    for name, thick in (("near", 0.0060), ("far", 0.0115)):
+    for name, thick, lit in (("near", 0.0030, 0.62), ("far", 0.0100, 0.80)):
         c = read(os.path.join(WORK, "towers_%s.exr" % name))
         d = read(os.path.join(WORK, "towers_%s_far.exr" % name))
         a = np.clip(c[..., 3:], 0, 1)
         rgb = c[..., :3] / np.maximum(a, 1e-3)
         dist = d[..., :1] / np.maximum(d[..., 3:], 1e-3) * 200
         mist = 1 - np.exp(-dist * thick)
+        grey = rgb.mean(2, keepdims=True)
+        rgb = (rgb * 0.75 + grey * 0.25) * lit          # an overcast day has little colour in it
         rgb = rgb * (1 - mist) + HAZE * mist
         rgb = np.where(a > 0.004, rgb, HAZE)
         sides.append(np.concatenate([rgb, a], 2))

@@ -7,8 +7,8 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D towers : source_color, repeat_disable, filter_linear_mipmap;      // near ring left, far ring right
-uniform vec3 zenith : source_color = vec3(0.93, 0.95, 0.955);
-uniform vec3 haze : source_color = vec3(0.86, 0.88, 0.88);
+uniform vec3 zenith : source_color = vec3(0.945, 0.95, 0.925);
+uniform vec3 haze : source_color = vec3(0.83, 0.845, 0.815);
 uniform vec3 eye = vec3(7.9, 4.2, 6.3);        // where the picture was taken from
 uniform vec2 rings = vec2(21.0, 62.0);         // how far off they stand
 uniform float widest = 78.0;                   // degrees from straight up to the rim of the picture
