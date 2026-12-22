@@ -682,6 +682,21 @@ func _run() -> void:
 	player.place(Vector3(12.5, 0.05, 11.0), 0.0)
 	await frames(6)
 	check((b._zones[&"kitchen"] as Node3D).visible, "the kitchen is drawn when you stand in it")
+	player.place(b.spawn_pos, b.spawn_yaw)
+	await frames(6)
+	check((b._zones[&"outside"] as Node3D).visible and not (b._zones[&"lobby"] as Node3D).visible, "from the gate the street is drawn and the lobby is not")
+	check((b._zones[&"entry"] as Node3D).visible, "the front door keeps its frame while it is shut")
+	var lane := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = 0.35
+	body.height = 1.6
+	lane.shape = body
+	lane.collision_mask = 1 | (1 << 6)
+	var clear := true
+	for i in 29:
+		lane.transform.origin = b.spawn_pos.lerp(Vector3(4.5, 0.05, 14.9), i / 28.0) + Vector3(0, 0.95, 0)
+		clear = clear and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
+	check(clear, "nothing in the yard blocks the path from the gate to the door")
 
 	# The phone renderer lights a surface with at most eight spots.
 	var worst := 0

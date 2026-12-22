@@ -18,7 +18,8 @@ vec3 layers_to_light(vec4 baked) {
 vec4 air_light_at(vec3 wpos, vec3 n) {
 	vec3 p = (wpos + n * 0.13 - air_origin) / air_size;
 	vec3 room = step(vec3(0.0), p) * step(p, vec3(1.0));
-	float inside = room.x * room.y * room.z * light_levels.w * smoothstep(14.35, 14.05, wpos.z);
+	// The outer face of the front door is in the street, though the door is not.
+	float inside = room.x * room.y * room.z * light_levels.w * smoothstep(14.35, 14.05, wpos.z + max(n.z, 0.0) * 0.32);
 	if (inside <= 0.0) {
 		return vec4(0.0);
 	}
