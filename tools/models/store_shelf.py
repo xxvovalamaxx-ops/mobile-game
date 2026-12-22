@@ -170,16 +170,18 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
                     steel.add(b, Matrix.Translation(stand(base)) @ turn)
         # What has come down on it since.
         for _ in range(litter[i]):
-            x, z = r.uniform(-hw + 0.02, hw - 0.02), max(-hd + 0.015, min(hd - 0.012, r.gauss(0.02, 0.12)))
-            crumb(crumbs, on(x, z, 0), min(0.0011 + r.expovariate(1 / 0.0014), 0.012), r)
+            near = litter[i] > 200 and r.random() < 0.62        # a lump of plaster burst here, in front of the tins
+            x, z = (r.gauss(-0.13, 0.075), r.gauss(0.16, 0.035)) if near else (r.uniform(-hw + 0.02, hw - 0.02), r.gauss(0.02, 0.12))
+            x, z = max(-hw + 0.02, min(hw - 0.02, x)), max(-hd + 0.015, min(hd - 0.01, z))
+            crumb(crumbs, on(x, z, 0), min(0.0011 + r.expovariate(1 / (0.0019 if near else 0.0014)), 0.013), r)
         for _ in range(litter[i] // 14):
             x, z = r.uniform(-hw + 0.03, hw - 0.03), r.uniform(-hd + 0.02, hd - 0.02)
             plate_of(crumbs, on(x, z, 0), r.uniform(0.005, 0.016), r, r.uniform(0.0006, 0.002), r.uniform(0.0, 0.25), (6, 10), wear=r.uniform(0.1, 0.7), edge=0.3, tilt=0.12, dust=0.8)
         for q in range(glass[i]):
             # A pane broke here: two or three big pieces near where it stood, splinters further off.
-            x, z = (r.uniform(-0.38, 0.05), r.uniform(0.07, 0.16)) if q < 3 else (r.uniform(-hw + 0.04, hw - 0.04), r.uniform(-hd + 0.03, hd - 0.025))
-            size = [0.062, 0.05, 0.036][q] if q < 3 else r.uniform(0.01, 0.026)
-            plate_of(shards, on(x, z, -0.0004), size, r, 0.0032, 0.0, (4, 7) if q < 3 else (3, 5), 0.0, 0.0, 0.05, 0.0, 1.0, True)
+            x, z = [(-0.33, 0.135), (-0.245, 0.17), (0.0, 0.0)][q] if q < 3 else (r.uniform(-hw + 0.04, hw - 0.04), r.uniform(-hd + 0.03, hd - 0.025))
+            size = [0.075, 0.045, 0.06][q] if q < 3 else r.uniform(0.01, 0.026)
+            plate_of(shards, on(x, z, -0.0004), size, r, 0.0032, 0.0, (4, 7) if q < 3 else (3, 5), 0.0, 0.0, [0.12, 0.3, 0.22][q] if q < 3 else 0.06, 0.0, 1.0, True)
     if brace:
         for a, b in (((-W, 0.1), (W, 1.9)), ((W, 0.1), (-W, 1.9))):
             q = Shape("q").use("steel")
@@ -192,7 +194,7 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
     # Where things stand, and the shade they throw on the steel under them.
     blocks = Shape("blocks")
     for n, (kind, i, x, z, yaw) in enumerate(goods):
-        size = {"box": (0.13, 0.2, 0.11), "tin": (0.045, 0.11, 0.045), "torch": (0.12, 0.05, 0.03)}.get(kind.split("_")[0], (0.05, 0.12, 0.05))
+        size = {"box": (0.13, 0.2, 0.11), "tin": (0.036, 0.11, 0.036), "torch": (0.12, 0.05, 0.03)}.get(kind.split("_")[0], (0.05, 0.12, 0.05))
         up = (on_normal(deck, i, x, z) if i not in missing else Vector((0, 1, 0)))
         here = stand(Vector((x, deck(i, x, z), z)))
         m = Matrix.Translation(here) @ Vector((0, 1, 0)).rotation_difference(up).to_matrix().to_4x4() @ Matrix.Rotation(yaw, 4, 'Y')
@@ -226,7 +228,7 @@ UNITS = {
     "c": dict(seed=3, segs=2, lean=(0.012, -0.006), sag=(0.006, 0.009, 0.006, 0.005, 0.004), dents=0.0022, litter=(40, 60, 520, 60, 20), glass=(0, 3, 13, 0, 0), brace=True,
               bent=((0.45, 0.7, 0.22, 0.012, 0.16),),
               goods=(("tin_round", 2, -0.325, 0.03, 2.2), ("tin_text", 2, -0.215, 0.105, 0.35), ("tin_oval", 2, -0.165, -0.055, 1.2), ("tin_band", 2, -0.075, 0.085, 0.5),
-                     ("box_shut", 2, 0.17, -0.055, -0.32), ("torch", 2, 0.2, 0.14, 2.75),
+                     ("box_shut", 2, 0.16, -0.045, -0.66), ("torch", 2, 0.2, 0.15, 3.62),
                      ("box_open", 1, 0.12, -0.02, 0.1), ("tin_open", 1, -0.27, 0.06, 0.4), ("item_battery", 1, -0.12, 0.13, 0.9),
                      ("item_water_bottle", 3, -0.3, 0.02, 0.0), ("box_shut", 3, 0.13, -0.03, 0.12), ("item_rope", 0, -0.18, 0.05, 0.0), ("box_low", 0, 0.2, -0.02, 0.15))),
     # Two along the west wall, racked over by the same leak.

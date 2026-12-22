@@ -644,6 +644,27 @@ func _run() -> void:
 		check(row.global_position.distance_to(was) > 0.1, "walking through them kicks them over", "%.2f m" % row.global_position.distance_to(was))
 		check(loudest_heard(&"impact") > 10.0, "and that is heard", "%.0f" % loudest_heard(&"impact"))
 
+	# What is on the storeroom's bent shelves can be taken, and stays up when it is nudged awake.
+	var stock := {}
+	for n in b.find_children("*", "StaticBody3D", true, false):
+		if n is Pickup and g.room_at((n as Pickup).global_position) == &"store":
+			stock[(n as Pickup).item_id] = int(stock.get((n as Pickup).item_id, 0)) + 1
+	var want := {&"lamp_oil": 1, &"first_aid": 1, &"can_beans": 2, &"battery": 2, &"rope": 1, &"water_bottle": 1, &"bottle": 1}
+	check(want.keys().all(func(id: StringName) -> bool: return int(stock.get(id, 0)) >= int(want[id])), "the storeroom still holds what it held", str(stock))
+	var shelved: Array[Loose] = []
+	var stood: Array[Vector3] = []
+	for l in b.loose:
+		if is_instance_valid(l) and g.room_at(l.global_position) == &"store" and l.global_position.y > 0.3:
+			shelved.append(l)
+			stood.append(l.global_position)
+			l.wake()
+	await sim(2.0)
+	var dropped := 0
+	for i in shelved.size():
+		if not is_instance_valid(shelved[i]) or shelved[i].global_position.distance_to(stood[i]) > 0.12:
+			dropped += 1
+	check(shelved.size() > 12 and dropped == 0, "tins and boxes keep their places on the shelves", "%d of %d moved" % [dropped, shelved.size()])
+
 	# The hunter does not step round furniture, and its own clatter is not news to it.
 	var chair: Loose = null
 	for l in b.loose:

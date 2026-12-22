@@ -209,12 +209,11 @@ func _store_views() -> void:
 	await view("x_store_west", Vector3(12.6, 0.05, 1.9), 1.15, -0.12, true, 1.0)
 	await view("x_store_back", Vector3(13.6, 0.05, 1.7), 0.12, -0.3, true, 1.0)
 	await view("x_store_up", Vector3(13.2, 0.05, 2.7), -0.25, 0.42, true, 1.0)
-	await view("x_store_pier", Vector3(12.95, 0.05, 3.2), 2.3, -0.1, true, 1.0)
 	await view("x_store_floor", Vector3(13.3, 0.05, 3.0), -0.4, -0.75, true, 1.0)
-	player.crouching = true
-	player._eye = 1.3
-	await view("x_store_shelf", Vector3(14.62, 0.05, 1.42), -PI * 0.5 + 0.12, -0.38, true, 1.0)
-	player.crouching = false
+	door.value = 0.0
+	door._apply()
+	await view("x_store_pier", Vector3(12.95, 0.05, 2.9), 2.45, -0.1, true, 1.0)
+	await view("x_store_shelf", Vector3(14.5, 0.05, 1.45), -PI * 0.5, -0.62, true, 1.0)
 	door.force_closed()
 
 

@@ -32,10 +32,10 @@ def move(x, y, z, turn=0.0, axis='Y'):
 
 # name: where it starts, along, length, out of the wall, bare places (along, up, half width, half height), how much paint is gone
 WALLS = {
-    "north": (Vector((X0, 0, Z0)), Vector((1, 0, 0)), X1 - X0, Vector((0, 0, 1)), ((5.35, 1.1, 0.3, 0.55), (0.35, 0.35, 0.4, 0.3)), 0.62),
-    "south": (Vector((X1, 0, Z1)), Vector((-1, 0, 0)), X1 - X0, Vector((0, 0, -1)), ((0.9, 1.75, 0.35, 0.4),), 0.5),
-    "west": (Vector((X0, 0, Z1)), Vector((0, 0, -1)), Z1 - Z0, Vector((1, 0, 0)), ((4.55, 1.95, 0.42, 0.34), (2.3, 0.7, 0.3, 0.45)), 0.5),
-    "east": (Vector((X1, 0, Z0)), Vector((0, 0, 1)), Z1 - Z0, Vector((-1, 0, 0)), ((2.75, 1.55, 0.3, 0.62), (0.9, 0.5, 0.35, 0.3)), 0.52),
+    "north": (Vector((X0, 0, Z0)), Vector((1, 0, 0)), X1 - X0, Vector((0, 0, 1)), ((5.45, 1.0, 0.22, 0.75), (5.2, 0.45, 0.4, 0.25), (0.3, 0.3, 0.45, 0.22)), 0.6),
+    "south": (Vector((X1, 0, Z1)), Vector((-1, 0, 0)), X1 - X0, Vector((0, 0, -1)), ((0.9, 1.75, 0.3, 0.5), (1.2, 1.2, 0.18, 0.4)), 0.5),
+    "west": (Vector((X0, 0, Z1)), Vector((0, 0, -1)), Z1 - Z0, Vector((1, 0, 0)), ((4.75, 2.1, 0.22, 0.4), (4.45, 1.75, 0.38, 0.2), (2.35, 0.6, 0.2, 0.6)), 0.5),
+    "east": (Vector((X1, 0, Z0)), Vector((0, 0, 1)), Z1 - Z0, Vector((-1, 0, 0)), ((3.0, 1.55, 0.2, 0.75), (3.15, 1.05, 0.34, 0.25), (0.9, 0.35, 0.45, 0.22)), 0.52),
 }
 FRONT = 0.024          # face of the plaster, out from the flat wall behind it
 
@@ -45,7 +45,7 @@ def bare(spots, u, y, seed):
     f = 0.5
     for cu, cy, ru, ry in spots:
         d = math.hypot((u - cu) / ru, (y - cy) / ry)
-        d += 0.55 * wobble((u * 2.2, y * 2.2, seed), 1.0, seed, 3) + 0.2 * wobble((u * 11, y * 11, seed), 1.0, seed + 1, 3)
+        d += 0.95 * wobble((u * 2.6, y * 2.1, seed), 1.0, seed, 3) + 0.3 * wobble((u * 10, y * 10, seed), 1.0, seed + 1, 3)
         f = min(f, (d - 1.0) * 0.5)
     return f
 
@@ -83,31 +83,31 @@ def walls():
     for name, (start, along, length, out, spots, gone) in WALLS.items():
         seed = {"north": 1, "south": 2, "west": 3, "east": 4}[name]
         s = Shape("wall_" + name).use("plaster")
-        nu, nv = int(length / 0.075), 35
+        nu, nv = int(length / 0.075), 39
 
         def holds(u, v, spots=spots, length=length, name=name, seed=seed):
-            f = bare(spots, u * length, v * 2.68, seed)
+            f = bare(spots, u * length, v * 3.0, seed)
             if name == "south":
                 x = X1 - u * length
-                f = min(f, max(12.41 - x, x - 13.69, v * 2.68 - 2.19))
+                f = min(f, max(12.41 - x, x - 13.69, v * 3.0 - 2.19))
             return f
 
         def at(u, v, start=start, along=along, out=out, length=length, seed=seed, spots=spots):
-            y = v * 2.68
+            y = v * 3.0
             swell = 0.004 * wobble((u * length * 1.3, y * 1.3, seed), 1.0, seed + 2)
             lift = 0.006 * smooth(0.12, 0.0, bare(spots, u * length, y, seed)) * (1 + wobble((u * length * 5, y * 5, 0), 1.0, seed))
             return start + along * (u * length) + UP * y + out * (FRONT + swell + lift)
 
         def tint(u, v, gone=gone, length=length, seed=seed, spots=spots):
-            y = v * 2.68
+            y = v * 3.0
             big = wobble((u * length * 0.75, y * 0.9, seed), 1.0, seed + 5, 4)
             wear = gone + 0.42 * big + 0.3 * smooth(0.2, 0.0, bare(spots, u * length, y, seed)) + 0.2 * smooth(0.5, 0.0, y) + 0.25 * smooth(2.1, 2.6, y)
             damp = smooth(0.8, 0.0, y) * 0.6 + 0.6 * smooth(0.1, 0.8, wobble((u * length * 0.6, y * 0.25, seed), 1.0, seed + 8))
             return wear, damp, 0.0
-        s.sheet(nu, nv, holds, at, 0.016, lambda u, v, length=length, seed=seed: (u * length + seed * 1.7, v * 2.68), tint, "rim", 1.0, 1.0, 0.3, seed)
+        s.sheet(nu, nv, holds, at, 0.016, lambda u, v, length=length, seed=seed: (u * length + seed * 1.7, v * 3.0), tint, "rim", 1.0, 1.0, 0.3, seed)
         s.use("mortar")
         for cu, cy, ru, ry in spots:       # the mortar bed behind the bricks
-            s.face(*[s.p(start + along * (cu + a * ru * 1.9) + UP * max(0.0, min(2.68, cy + b * ry * 1.9)) + out * 0.0015, (a, b), 0.3, 0.2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+            s.face(*[s.p(start + along * (cu + a * ru * 1.9) + UP * max(0.0, min(3.0, cy + b * ry * 1.9)) + out * 0.0015, (a, b), 0.3, 0.2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
         bricks(s, r, start, along, out, length, 0.0, 2.6, lambda u, y, spots=spots, seed=seed: bare(spots, u, y, seed) < 0.1, 0.0085)
         # Skirting, where it is still there.
         s.use("veneer")
@@ -126,8 +126,8 @@ def walls():
             u += ln
         # Paint in plates that have let go of the wall and hang by their top edge.
         s.use("plaster")
-        for _ in range(26 if name != "north" else 6):
-            cu, cy, w, h = r.uniform(0.3, length - 0.3), r.uniform(0.7, 2.5), r.uniform(0.05, 0.17), r.uniform(0.07, 0.26)
+        for _ in range(56 if name != "north" else 10):
+            cu, cy, w, h = r.uniform(0.3, length - 0.3), r.uniform(0.5, 2.55), r.uniform(0.05, 0.13) * r.choice((1, 1, 2.0)), r.uniform(0.07, 0.2) * r.choice((1, 1, 1.7))
             if bare(spots, cu, cy, seed) < 0.12 or (name == "south" and 12.2 < X1 - cu < 13.9):
                 continue
             sd = r.random() * 90
@@ -143,9 +143,9 @@ def walls():
                 a = roll * k
                 off = 0.002 + h * (1 - math.cos(a)) / max(roll, 0.1) * 1.1
                 dy = 0.25 * h + (h * math.sin(a) / roll if k > 0 else 0) if k > 0 else t * h
-                p = at(cu / length, cy / 2.68)
+                p = at(cu / length, cy / 3.0)
                 return p + along * ((u - 0.5) * w) - UP * dy + out * off
-            s.sheet(7, 7, edge, hang, 0.0016, lambda u, v, cu=cu, cy=cy, w=w, h=h: (cu + u * w, cy + v * h), lambda u, v: (0.06, 0.1, 0.0), True, 0.9, 0.0, 0.25, 7)
+            s.sheet(5, 6, edge, hang, 0.0016, lambda u, v, cu=cu, cy=cy, w=w, h=h: (cu + u * w, cy + v * h), lambda u, v: (0.06, 0.1, 0.0), True, 0.9, 0.0, 0.25, 7)
         s.finish(angle=40, shade=0.35, rays=24, ground=0.0)
     pier()
     kit.export("walls")
@@ -305,7 +305,7 @@ def ceiling():
             rows.append(row)
         flip = (ps[-1] - ps[0]).normalized().cross(UP).dot(UP.cross((ps[-1] - ps[0]).normalized())) < 2
         bars.strip(rows, flip=flip)
-    gone = {(6, 2), (6, 3), (5, 3), (2, 4), (7, 1), (4, 1), (1, 1), (8, 5), (3, 6), (6, 5)}
+    gone = {(6, 2), (6, 3), (6, 4), (5, 3), (2, 4), (7, 1), (4, 1), (1, 1), (8, 5), (3, 6), (6, 5)}
     torn = {(5, 2): 0.5, (7, 3): 0.55, (7, 2): 0.7, (3, 1): 0.6, (4, 4): 0.75, (1, 3): 0.6, (8, 1): 0.7, (2, 6): 0.65, (5, 5): 0.7, (0, 5): 0.7, (6, 1): 0.6, (4, 3): 0.8}
     for i in range(COLS + 1):           # main bars run away from the door
         x, _ = cell_at(i, 0)
@@ -346,7 +346,7 @@ def ceiling():
                 continue
             sd = r.random() * 80
             wet = r.random()
-            belly = r.uniform(0.004, 0.02) if wet < 0.6 else r.uniform(0.03, 0.085)
+            belly = r.uniform(0.001, 0.009) if wet < 0.68 else r.uniform(0.02, 0.06)
             left = torn.get((i, j), 0.0)
             drop = r.choice((0, 0, 0, 1)) * r.uniform(0.02, 0.09) if not left else r.uniform(0.02, 0.05)
             corner = (r.choice((0, 1)), r.choice((0, 1)))
@@ -448,14 +448,14 @@ def slab_piece(s, sd, w, d, lift=0.0, pic=0):
     def at(u, v):
         return Vector(((u - 0.5) * w, 0.015 + lift * u * v + 0.012 * (u - 0.4) ** 2 + 0.003 * wobble((u * 3, v * 3, sd), 1.0, sd), (0.5 - v) * d))
     k = w / 0.6
-    s.use("board").sheet(10, 10, edge, at, 0.014, lambda u, v: atlas(pic * 1024 + 6, 6, pic * 1024 + 1018, 1018, u * min(k, 1), v * min(d / 0.6, 1)),
+    s.use("fallen").sheet(10, 10, edge, at, 0.014, lambda u, v: atlas(pic * 1024 + 6, 6, pic * 1024 + 1018, 1018, u * min(k, 1), v * min(d / 0.6, 1)),
                          lambda u, v: (0.25 + 0.3 * wobble((u * 4, v * 4, sd), 1.0, sd), 0.9, 0.0), True, 0.55, None, 0.25, int(sd))
 
 
 def debris():
     kit.fresh()
     r = random.Random(30)
-    s = Shape("debris").use("board")
+    s = Shape("debris").use("fallen")
     # Big flat pieces, thickest under the hole and along the right as you come in; the middle was walked clear.
     lying = [(14.2, 1.5, 0.58, 0.56, 0.4), (14.55, 1.95, 0.5, 0.6, 1.9), (13.95, 0.75, 0.6, 0.6, 2.7), (14.6, 0.95, 0.4, 0.5, 0.9), (13.4, 0.35, 0.5, 0.42, 3.9), (12.4, 0.6, 0.42, 0.5, 5.0),
              (11.75, 2.3, 0.46, 0.36, 0.2), (12.1, 1.35, 0.3, 0.34, 1.2), (14.95, 2.9, 0.5, 0.45, 2.2), (15.2, 2.35, 0.36, 0.5, 4.1), (11.3, 3.2, 0.4, 0.34, 3.0), (14.45, 1.62, 0.36, 0.3, 5.5), (13.2, 1.25, 0.24, 0.2, 0.3), (14.9, 1.4, 0.3, 0.24, 1.0)]
@@ -464,20 +464,20 @@ def debris():
         slab_piece(q, 3.0 + k * 2.3, w, d, 0.02 if k % 3 else 0.05, k % 2)
         tip = 0.05 if k in (1, 11) else 0.0
         s.add(q, move(x, 0.002 + (0.018 if k in (1, 11, 9) else 0), z, turn) @ Matrix.Rotation(tip, 4, 'X'))
-    s.use("board")
-    for _ in range(130):
+    s.use("fallen")
+    for _ in range(300):
         at_hole = r.random() < 0.6
         x, z = (r.gauss(HOLE[0] + 0.3, 0.75), r.gauss(HOLE[1] + 0.45, 0.8)) if at_hole else (r.uniform(X0 + 0.1, X1 - 0.1), r.uniform(Z0 + 0.1, Z1 - 0.2))
         if not (X0 + 0.06 < x < X1 - 0.06 and Z0 + 0.06 < z < Z1 - 0.1) or (12.45 < x < 13.6 and z > 2.9):
             continue
-        q = Shape("q").use("board")
-        size = min(0.015 + r.expovariate(1 / 0.03), 0.13)
+        q = Shape("q").use("fallen")
+        size = min(0.012 + r.expovariate(1 / 0.022), 0.12)
         plate_of(q, (0, 0, 0), size, r, 0.012 if size > 0.03 else 0.006, 0.0, (5, 9), 0.3, 0.6, 0.12, sharp=False, dust=0.8)
         ox, oy = r.uniform(150, 850), r.uniform(150, 850)
         q.uv = [((ox + v.x * 1700) / 2048, 1 - (oy + v.z * 1700) / 2048) for v in q.v]
         s.add(q, move(x, 0.001, z))
     s.use("crumb")
-    for _ in range(620):
+    for _ in range(1000):
         way = r.random()
         if way < 0.45:
             x, z = r.gauss(HOLE[0], 0.6), r.gauss(HOLE[1] + 0.2, 0.6)
@@ -550,6 +550,22 @@ def desk():
             for z in (-D / 2 + 0.03, D / 2 - 0.08):
                 plank(s, (x, 0.0, z), (x + 0.04, 0.052, z + 0.045), 0, 'y', seed=x)
     plank(s, (-W / 2 + 0.42, 0.62, -D / 2 + 0.01), (W / 2 - 0.42, 0.7, -D / 2 + 0.03), 1, 'x', seed=9)
+    s.use("page")
+    r = random.Random(9)
+    for x, z, w, d, turn in ((-0.32, 0.12, 0.21, 0.297, 0.4), (-0.22, 0.2, 0.21, 0.297, -0.2), (0.12, -0.05, 0.21, 0.297, 1.3), (0.36, 0.17, 0.15, 0.21, 0.1), (-0.5, -0.08, 0.21, 0.297, 2.2)):
+        sd = r.random() * 40
+        ca, sa = math.cos(turn), math.sin(turn)
+
+        def leafy(u, v, x=x, z=z, w=w, d=d, ca=ca, sa=sa, sd=sd):
+            a, b = (u - 0.5) * w, (0.5 - v) * d
+            px, pz = x + a * ca + b * sa, z - a * sa + b * ca
+            over = max(0.0, pz - 0.35)
+            y = H + 0.0015 + 0.006 * (1 + wobble((u * 2, v * 2, sd), 1.0, sd)) * (u * v) ** 0.7 - over * 0.9
+            return Vector((px, y, pz - over * 0.5))
+        s.sheet(7, 9, lambda u, v, sd=sd: min(u, v, 1 - u, 1 - v) + 0.03 + 0.06 * wobble((u * 4, v * 4, sd), 1.0, sd, 3), leafy, 0.0005, lambda u, v, w=w, d=d, x=x: (u * w + x * 7, v * d), lambda u, v, sd=sd: (0.6 + 0.4 * wobble((u * 3, v * 3, sd), 1.0, sd, 3), 0.8, 0.0), rim_wear=0.2, jitter=0.2, seed=int(sd))
+    s.use("crumb")
+    for _ in range(140):
+        crumb(s, (max(-0.66, min(0.66, r.gauss(0.2, 0.35))), H, max(-0.33, min(0.33, r.gauss(-0.05, 0.16)))), min(0.0015 + r.expovariate(1 / 0.004), 0.022), r, 0.8)
     # Shut drawers on the right; the left ones are the game's (drawer_*), pulled and searched.
     s.finish(angle=30, shade=0.35, rays=30, ground=0.0)
     for k in range(3):

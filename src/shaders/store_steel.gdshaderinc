@@ -13,6 +13,7 @@ uniform float coat_rough = 0.52;
 uniform float coat_metal = 0.0;
 uniform float rusted = 0.0;           // more or less rust than the mesh says
 uniform float tile = 0.5;             // metres the maps cover
+uniform float rust_relief = 0.85;     // how coarse the scale stands
 uniform float settle = 0.75;          // dust on what lies flat
 uniform vec3 dust_color : source_color = vec3(0.47, 0.43, 0.37);
 
@@ -32,7 +33,7 @@ void old_steel(vec2 uv_m, vec4 paint, vec3 world_up_n, out vec3 albedo, out vec3
 	vec3 skin = coat * (0.42 + 1.05 * data.b);
 	skin = mix(skin, vec3(0.115, 0.052, 0.024) * (0.6 + data.b), weep * sqrt(weep) * 0.9);
 	albedo = mix(rust, skin, hold);
-	bump = vec3(mix(rust_n * 0.9, rust_n * 0.16, hold) + vec2(-slope.x, slope.y) * lip * 9.0, 1.0);
+	bump = vec3(mix(rust_n * rust_relief, rust_n * 0.16, hold) + vec2(-slope.x, slope.y) * lip * 9.0, 1.0);
 	bump = normalize(bump);
 	rough = mix(data.g, coat_rough + (data.b - 0.5) * 0.3 + weep * 0.2, hold);
 	metal = coat_metal * hold * (1.0 - weep);

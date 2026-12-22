@@ -37,20 +37,20 @@ static func mat(id: String) -> Material:
 	var m: Material
 	match id:
 		"steel":
-			m = _steel("store_steel", {"coat": Color(0.31, 0.32, 0.318)})
+			m = _steel("store_steel", {"coat": Color(0.31, 0.315, 0.308)})
 		"card":
 			m = _goods({})
 		"tin":
-			m = _goods({"coat": Color(0.36, 0.34, 0.3), "coat_metal": 0.45, "coat_rough": 0.42, "tile": 0.32, "settle": 0.5})
+			m = _goods({"coat": Color(0.36, 0.34, 0.3), "coat_metal": 0.45, "coat_rough": 0.42, "tile": 0.32, "settle": 0.5, "rust_relief": 0.5})
 		"crumb":
 			m = _steel("store_solid", {"grain_tex": Mats.tex("grey_plaster_02", "diff"), "grain_normal": Mats.tex("grey_plaster_02", "nor_gl"), "tile": 0.12, "grain_mean": 0.2,
 				"low": Color(0.25, 0.22, 0.18), "mid": Color(0.42, 0.385, 0.33), "high": Color(0.56, 0.52, 0.45)})
 		"glass":
 			m = _steel("store_glass", {"film_tex": _tex("store_steel_data.png")})
 		"cabinet":
-			m = _steel("store_steel", {"coat": Color(0.41, 0.42, 0.36), "tile": 0.7, "settle": 0.8})
+			m = _steel("store_steel", {"coat": Color(0.3, 0.31, 0.275), "tile": 0.85, "settle": 0.8, "rusted": -0.12})
 		"tee":
-			m = _steel("store_steel", {"coat": Color(0.6, 0.6, 0.55), "tile": 0.4})
+			m = _steel("store_steel", {"coat": Color(0.45, 0.45, 0.42), "tile": 0.4})
 		"bar":
 			m = _steel("store_steel", {"rusted": 1.0, "tile": 0.25})
 		"plaster":
@@ -62,6 +62,27 @@ static func mat(id: String) -> Material:
 			m.set_shader_parameter(&"order_tex", _tex("store_steel_data.png"))
 		"board":
 			m = _sheet({"core": Color(0.5, 0.45, 0.36), "core_from": 0.62})
+		"fallen":
+			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.72, 0.7, 0.67)})
+		"page":
+			m = _solid({"low": Color(0.3, 0.26, 0.19), "mid": Color(0.5, 0.46, 0.37), "high": Color(0.6, 0.56, 0.47), "tile": 0.9, "relief": 0.5})
+			(m as ShaderMaterial).shader = _both_sides((m as ShaderMaterial).shader)
+		"torch":
+			m = ShaderMaterial.new()
+			m.shader = load("res://src/shaders/store_torch.gdshader")
+			m.set_shader_parameter(&"order_tex", _tex("store_steel_data.png"))
+		"rubber":
+			m = Mats.flat(Color(0.12, 0.12, 0.12), 0.85)
+		"mirror":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color(0.62, 0.6, 0.52)
+			m.metallic = 0.6
+			m.roughness = 0.34
+		"pane":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color(0.5, 0.48, 0.42, 0.3)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.12
 		"paper":
 			m = _sheet({"core": Color(0.55, 0.5, 0.4), "core_from": 1.2})
 			m.shader = _both_sides(m.shader)
@@ -70,11 +91,11 @@ static func mat(id: String) -> Material:
 		"lath":
 			m = _solid({"low": Color(0.16, 0.12, 0.09), "mid": Color(0.27, 0.22, 0.17), "high": Color(0.36, 0.31, 0.25)})
 		"brick":
-			m = _solid({"low": Color(0.27, 0.13, 0.1), "mid": Color(0.42, 0.21, 0.15), "high": Color(0.5, 0.33, 0.26), "tile": 0.5, "relief": 1.5})
+			m = _solid({"low": Color(0.2, 0.135, 0.115), "mid": Color(0.31, 0.2, 0.165), "high": Color(0.4, 0.32, 0.275), "tile": 0.5, "relief": 1.5})
 		"mortar":
-			m = _solid({"low": Color(0.3, 0.28, 0.25), "mid": Color(0.42, 0.4, 0.36), "tile": 0.6, "relief": 1.5})
+			m = _solid({"low": Color(0.24, 0.225, 0.2), "mid": Color(0.33, 0.315, 0.285), "tile": 0.6, "relief": 1.5})
 		"wool":
-			m = _solid({"low": Color(0.23, 0.19, 0.12), "mid": Color(0.42, 0.36, 0.24), "high": Color(0.56, 0.5, 0.37), "tile": 0.2, "relief": 2.0})
+			m = _solid({"low": Color(0.2, 0.175, 0.13), "mid": Color(0.35, 0.31, 0.235), "high": Color(0.46, 0.42, 0.34), "tile": 0.2, "relief": 2.0})
 		"void":
 			m = _solid({"low": Color(0.1, 0.09, 0.08), "mid": Color(0.19, 0.16, 0.13), "high": Color(0.25, 0.2, 0.16), "tile": 0.9})
 		"cable":
@@ -147,6 +168,7 @@ static func piece(file: String, only: String = "") -> Node3D:
 		if key == "spots" or (only != "" and key != only):
 			continue
 		var mi := MeshInstance3D.new()
+		mi.lod_bias = 0.55 if file.begins_with("shelf_") else 0.7
 		mi.name = key
 		mi.mesh = got[key][0]
 		mi.transform = got[key][1]
@@ -164,48 +186,9 @@ static func spots(file: String) -> Dictionary:
 	return _open(file).spots
 
 
-## The same make of torch as the one in your hand, dead for fifty years. It lies on its side, lens towards +X.
+## A torch somebody put down when its battery died. It lies on its side, lens towards +X.
 static func dead_torch() -> Node3D:
-	var holder := Node3D.new()
-	holder.name = "DeadTorch"
-	var lying := Node3D.new()
-	lying.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5).scaled(Vector3.ONE * 1.22), Vector3(0.11, 0.0351, 0.0))
-	holder.add_child(lying)
-	var root := HeldTorch.MODEL.instantiate() as Node3D
-	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var from := n as MeshInstance3D
-		if String(from.name).begins_with("Hand"):
-			continue
-		var mi := MeshInstance3D.new()
-		mi.name = String(from.name)
-		mi.mesh = from.mesh
-		mi.transform = from.transform
-		for s in mi.mesh.get_surface_count():
-			mi.set_surface_override_material(s, _blind_lens() if mi.name.begins_with("Lens") else _dead_body(from.mesh.surface_get_material(s) as BaseMaterial3D))
-		lying.add_child(mi)
-	root.free()
-	return holder
-
-
-## Its own maps under half a century of dust.
-static func _dead_body(from: BaseMaterial3D) -> Material:
-	if not _made.has("torch"):
-		var m := _sheet({"core_from": 9.0, "tint": Color(0.95, 0.93, 0.9)})
-		m.set_shader_parameter(&"albedo_tex", from.albedo_texture)
-		m.set_shader_parameter(&"normal_tex", from.normal_texture)
-		m.set_shader_parameter(&"arm_tex", from.roughness_texture)
-		_made["torch"] = m
-	return _made["torch"]
-
-
-static func _blind_lens() -> Material:
-	if not _made.has("lens"):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.3, 0.29, 0.25)
-		m.roughness = 0.22
-		m.metallic = 0.4
-		_made["lens"] = m
-	return _made["lens"]
+	return piece("torch", "torch")
 
 
 # ---------------------------------------------------------------- the room
@@ -217,17 +200,22 @@ static func dress(b: Building) -> void:
 	var mats := {}
 	for id: String in names:
 		mats[id] = mat(id)
-	Hero.place(b, "store", "walls", mats, &"store", [&"wall"])
+	for mi: MeshInstance3D in Hero.place(b, "store", "walls", mats, &"store", [&"wall"]):
+		if not mi.name.begins_with("pier"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # there is nothing behind a wall
 	for file: String in ["paper", "ceiling", "debris"]:
 		var n := Node3D.new()
 		for key: String in _open(file):
 			if key != "spots" and not key.begins_with("slab_"):
-				n.add_child(piece(file, key))
+				var part := piece(file, key)
+				if file == "ceiling":
+					(part.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				n.add_child(part)
 		b._put(n)
 	# Two racked over along the west wall, one down on its corner at the back, the loaded one by the door.
-	_shelf(b, "shelf_a", Vector3(10.42, 0, 1.02), PI * 0.5)
-	_shelf(b, "shelf_b", Vector3(10.42, 0, 0.0), PI * 0.5 + 0.05)
-	_shelf(b, "shelf_d", Vector3(11.42, 0, -0.5), -0.03)
+	_shelf(b, "shelf_a", Vector3(10.72, 0, 0.98), PI * 0.5 - 0.42)
+	_shelf(b, "shelf_b", Vector3(10.52, 0, -0.08), PI * 0.5 - 0.2)
+	_shelf(b, "shelf_d", Vector3(11.62, 0, -0.51), -0.03)
 	_shelf(b, "shelf_c", Vector3(15.42, 0, 1.55), -PI * 0.5 + 0.1)
 	_desk(b, Vector3(12.95, 0, -0.42))
 	_cabinet(b, Vector3(14.24, 0, -0.38))
@@ -286,7 +274,7 @@ static func _shelf(b: Building, file: String, pos: Vector3, yaw: float) -> void:
 ## Put a tin, a box or the torch somewhere, resting on its foot at `at`.
 static func _stand(b: Building, kind: String, at: Transform3D) -> Loose:
 	if kind == "torch":
-		return _lay(b, dead_torch(), Vector3(0.232, 0.07, 0.07), at, &"metal", 0.5, true)
+		return _lay(b, dead_torch(), _size("torch", "torch"), at, &"metal", 0.5, true)
 	var box := kind.begins_with("box_")
 	var size := _size("boxes" if box else "tins", kind)
 	var l := _lay(b, piece("boxes" if box else "tins", kind), size, at, &"cloth" if box else &"metal", BOX_KG[kind] if box else TIN_KG[kind], not box, not box)
@@ -367,12 +355,16 @@ static func _grey_light(b: Building) -> void:
 	lamp.shadow_enabled = false
 	b._put(lamp)
 	b._day_lights.append([lamp, lamp.light_energy])
-	for roll: float in [0.3, 1.9]:
+	# The damp in it: wide and faint, a paleness rather than a beam.
+	var haze := (Mats.get_mat(&"shaft") as ShaderMaterial).duplicate() as ShaderMaterial
+	haze.set_shader_parameter(&"strength", 0.026)
+	haze.set_shader_parameter(&"color", Color(0.66, 0.72, 0.72))
+	for roll: float in [0.2, 1.2, 2.3]:
 		var shaft := MeshInstance3D.new()
 		var quad := QuadMesh.new()
-		quad.size = Vector2(0.7, 2.5)
+		quad.size = Vector2(1.5, 2.7)
 		shaft.mesh = quad
-		shaft.material_override = Mats.get_mat(&"shaft")
+		shaft.material_override = haze
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shaft.transform = Transform3D(Basis(Vector3.UP, roll), HOLE - Vector3(0.05, 1.25, -0.04))
+		shaft.transform = Transform3D(Basis(Vector3.UP, roll), HOLE - Vector3(0.05, 1.3, -0.04))
 		b._put(shaft)

@@ -70,7 +70,7 @@ func _ready() -> void:
 func views() -> Array:
 	return [
 		["shelf_wide", _loaded.bind("shelf_c"), Vector3(-0.55, 1.35, 1.75), Vector3(0.02, 1.0, 0.0), 55.0, Vector3(-1.1, 1.75, 1.3), 5.0],
-		["shelf_loaded", _loaded.bind("shelf_c"), Vector3(-0.3, 1.33, 0.72), Vector3(0.0, 1.1, -0.02), 55.0, Vector3(-0.75, 1.62, 0.95), 2.6],
+		["shelf_loaded", _loaded.bind("shelf_c"), Vector3(-0.27, 1.32, 0.66), Vector3(-0.01, 1.09, 0.02), 47.0, Vector3(-0.75, 1.62, 0.95), 2.4],
 		["upright", _loaded.bind("shelf_c"), Vector3(-0.62, 1.12, 0.5), Vector3(-0.42, 1.08, 0.2), 45.0, Vector3(-1.1, 1.5, 0.6), 1.6],
 		["plate", _loaded.bind("shelf_c"), Vector3(0.36, 1.28, 0.56), Vector3(0.28, 1.0, 0.14), 45.0, Vector3(-0.4, 1.35, 0.7), 2.0],
 		["tins", _row, Vector3(0.0, 0.2, 0.5), Vector3(0.0, 0.05, 0.0), 50.0, Vector3(-0.55, 0.42, 0.35), 1.2],
@@ -79,7 +79,7 @@ func views() -> Array:
 		["box_shut", _one.bind("boxes", "box_shut", 0.62), Vector3(0.0, 0.33, 0.52), Vector3(0.0, 0.1, 0.0), 50.0, Vector3(-0.6, 0.55, 0.5), 1.8],
 		["box_open", _one.bind("boxes", "box_open", 0.5), Vector3(0.0, 0.4, 0.58), Vector3(0.0, 0.1, 0.0), 50.0, Vector3(-0.6, 0.6, 0.5), 1.8],
 		["box_low", _one.bind("boxes", "box_low", -0.5), Vector3(0.0, 0.33, 0.52), Vector3(0.0, 0.06, 0.0), 50.0, Vector3(-0.6, 0.5, 0.5), 1.8],
-		["torch_dead", _dead, Vector3(-0.03, 0.17, 0.26), Vector3(0.0, 0.02, 0.0), 45.0, Vector3(-0.4, 0.4, 0.3), 1.2],
+		["torch_dead", _dead, Vector3(0.1, 0.17, 0.27), Vector3(0.0, 0.02, 0.0), 45.0, Vector3(-0.3, 0.4, 0.35), 1.2],
 	]
 
 

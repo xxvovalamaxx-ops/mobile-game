@@ -4,8 +4,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 #include "res://src/shaders/baked.gdshaderinc"
 
 uniform sampler2D film_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 body : source_color = vec3(0.2, 0.27, 0.25);
-uniform vec3 edge : source_color = vec3(0.36, 0.52, 0.46);
+uniform vec3 body : source_color = vec3(0.2, 0.235, 0.22);
+uniform vec3 edge : source_color = vec3(0.33, 0.41, 0.375);
 
 varying vec3 wpos;
 
