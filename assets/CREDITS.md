@@ -94,7 +94,7 @@ Modelled, painted and baked by scripts in this repository, with nothing scanned 
 
 | Asset | Kind | Made from |
 | --- | --- | --- |
-| `models/own/hunter` | models, skeletons, maps | Sculpted, rigged and baked by `tools/models/build_hunter.py` and `hunter_head.py` in Blender. The starting body is `GEO-body_male_realistic` from the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by the Blender Studio (blender.org demo files, CC0); growth, jeans, wounds and all maps are our own. |
+| `models/own/hunter` | models, skeletons, maps | Sculpted, rigged and baked by `tools/models/build_hunter.py`, `hunter_head.py`, `hunter_frills.py` and `hunter_face.py` in Blender. The starting body is `GEO-body_male_realistic` from the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by the Blender Studio (blender.org demo files, CC0); growth, jeans, wounds and all maps are our own. |
 Modelled, posed and baked in Blender by the scripts in `tools/models`.
 
 | Asset | Script | Starts from |

@@ -12,6 +12,7 @@ uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linea
 uniform vec3 tint = vec3(0.50, 0.495, 0.47);
 uniform float relief = 1.2;
 uniform float quiver = 1.0;
+uniform float spill = 0.0;            // the torch is on: at arm's length its beam passes under the face and comes back off his chest
 
 varying vec3 wpos;
 varying float thin;
@@ -27,11 +28,14 @@ void fragment() {
 	vec2 rg = (texture(normal_tex, UV).rg * 2.0 - 1.0) * relief;
 	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + face * sqrt(max(1.0 - dot(rg, rg), 0.04)));
-	ALBEDO = texture(color_tex, UV).rgb * tint * mix(0.80, 1.0, surf.r);
+	ALBEDO = texture(color_tex, UV).rgb * tint * mix(0.70, 1.0, surf.r);
 	ROUGHNESS = clamp(surf.g, 0.07, 1.0);
 	thin = surf.b * mix(0.5, 1.0, surf.r);
 	vec4 air = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	IRRADIANCE = vec4(air.rgb * mix(0.45, 1.0, surf.r), air.a);
+	vec3 world_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float near = smoothstep(1.15, 0.45, length(wpos - CAMERA_POSITION_WORLD));
+	vec3 back = vec3(1.0, 0.80, 0.60) * (spill * near * (0.30 + 0.70 * clamp(0.45 * dot(NORMAL, VIEW) - 0.55 * world_n.y + 0.25, 0.0, 1.0)));
+	IRRADIANCE = vec4((air.rgb + back) * mix(0.35, 1.0, surf.r), air.a);
 }
 
 void light() {
@@ -40,9 +44,9 @@ void light() {
 	lamp /= 1.0 + 0.12 * max(lamp.r, max(lamp.g, lamp.b));
 	// Flesh this thin is lit all through: softly past the shadow edge, and
 	// orange from behind.
-	vec3 soft = vec3(0.36, 0.21, 0.11) * thin;
+	vec3 soft = vec3(0.27, 0.18, 0.12) * thin;
 	vec3 lit = max((vec3(d) + soft) / (1.0 + soft), vec3(0.0));
-	vec3 through = vec3(1.0, 0.42, 0.14) * thin * (0.10 + 0.55 * max(-d, 0.0));
+	vec3 through = vec3(1.0, 0.45, 0.20) * thin * (0.02 + 0.50 * max(-d, 0.0));
 	DIFFUSE_LIGHT += lamp * (lit + through) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	float a = ROUGHNESS * ROUGHNESS;

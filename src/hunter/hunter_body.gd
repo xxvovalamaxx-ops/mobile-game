@@ -558,6 +558,7 @@ func _grow(h: Hunter, delta: float) -> void:
 		_whip[i] = _whip[i].lerp(want, 1.0 - exp(-delta * 4.0))
 	for m in _growths:
 		m.set_shader_parameter("quiver", 1.0 if h.state != Hunter.State.LISTEN else 0.35)
+		m.set_shader_parameter("spill", 0.48 if is_instance_valid(Game.player) and Game.player.flashlight_on else 0.0)
 
 
 static func _euler(v: Vector3) -> Quaternion:

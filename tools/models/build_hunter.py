@@ -11,6 +11,7 @@ strokes on a dense mesh. The growth on his head is hunter_head.py.
 
 shape  sculpts the dense mesh (kept in WORK_DIR) and shows it beside nothing but itself
 low    cuts the phone mesh, sews the jeans, plants shelves and tendrils (needs growth.pkl)
+dress  plants them again on the phone mesh of the last `low` (after a new hunter_head.py bake)
 bake   paints the dense mesh and bakes the 2048 maps
 look   renders the phone mesh in its maps, head and all
 export writes the skinned near, middle and far versions
@@ -873,7 +874,7 @@ def low_body(data, order, table, W):
     P, T, G = d["P"], d["T"], data["T"]
     c = P[T].mean(1)
     H = G["head"]
-    gone = under_growth(c, d["m_head"][T].mean(1), H, data["S"]["head"])
+    gone = gone_face(c, d["m_head"][T].mean(1), H, data["S"]["head"])
     under_jeans = (d["m_arm"][T].mean(1) < 0.3) & (c[:, 2] > 0.80) & (c[:, 2] < 0.985)
     used, T2 = keep_faces(P, T, ~(gone | under_jeans))
     ob = fast_mesh("body", P[used], T2)
@@ -1273,6 +1274,12 @@ def paint_body(d, data):
     stubble = smooth(0.10, 0.45, nz(P * v3(1, 1, 0.16), 0.0017, 45, 2)) * smooth(-0.2, 0.25, nz(P, 0.045, 46, 2))
     skull = mix(skull, (0.190, 0.165, 0.135), stubble * 0.32)
     col = col + (skull - col) * (scalp * 0.95 * (1 - np.clip(ring, 0, 1)))[:, None]
+    # between the cords of the neck the skin has gone: dark and wet from the jaw to the collarbones
+    neck = smooth(1.480, 1.520, P[:, 2]) * smooth(1.690, 1.640, P[:, 2]) * smooth(0.115, 0.085, np.abs(P[:, 0])) * smooth(0.005, -0.035, P[:, 1]) * smooth(-0.55, -0.05, n2 + 0.4 * n3 - 0.5 * np.abs(P[:, 0]) / 0.1 + 0.2)
+    flesh = mix(np.tile(v3(0.150, 0.030, 0.026), (len(P), 1)), (0.250, 0.110, 0.070), smooth(0.0, 0.5, nz(P * v3(1, 1, 0.22), 0.0060, 94, 3)))
+    flesh = mix(flesh, (0.026, 0.003, 0.003), np.clip(low * 1.1 + 0.25 * smooth(0.0, 0.5, n3), 0, 1))
+    neck = neck * (1 - 0.75 * smooth(0.3, 0.9, cord))
+    col = col + (flesh - col) * (0.92 * neck)[:, None]
     mud = np.clip(smooth(0.30, 0.0, P[:, 2]) * (0.45 + 0.6 * n2) + smooth(0.05, 0.6, n1 * 0.6 + n2 * 0.5) * 0.42, 0, 1)
     col = mix(col, (0.050, 0.034, 0.020), mud * 0.62)
     col = np.clip(col * (1 + 0.20 * n4 + 0.10 * n3)[:, None], 0.004, 1)
@@ -1285,7 +1292,7 @@ def paint_body(d, data):
     strap = (np.abs(t - 0.925 - 0.010 * np.sin(np.arctan2(rel[:, 2], rel[:, 1]) + 1)) < 0.024) & (m["m_arm"] > 0.5) & (P[:, 0] > 0) & (n2 + 0.5 * n3 < 0.34)
     col = np.where(strap[:, None], mix(np.tile(v3(0.030, 0.105, 0.150), (len(P), 1)), (0.040, 0.030, 0.024), smooth(-0.1, 0.5, n3 + n2)), col)
     runs = smooth(0.16, 0.42, nz(P * v3(1, 1, 0.20), 0.026, 12, 3))              # wet has run down him here and there; the rest is dry
-    rough = 0.80 + 0.08 * n2 + 0.08 * n3 + 0.06 * n4 - 0.36 * runs - wound * 0.42 - cord * 0.12 + crust * 0.18 + mud * 0.24 - lips * 0.18 - smooth(0.1, 0.6, m["m_mouth"]) * 0.2
+    rough = 0.80 + 0.08 * n2 + 0.08 * n3 + 0.06 * n4 - 0.36 * runs - wound * 0.42 - cord * 0.12 + crust * 0.18 + mud * 0.24 - lips * 0.18 - smooth(0.1, 0.6, m["m_mouth"]) * 0.2 - neck * smooth(-0.1, 0.35, n3) * 0.42
     thin = np.clip(m["m_ear"] * 0.8 + 0.30 * smooth(0.6, 1.0, m["m_hand"]) + 0.12, 0, 1) * (1 - mud) * (1 - crust * 0.5)
     return P + N * (strap * 0.0016)[:, None], net_T, col, np.clip(np.where(strap, 0.55, rough), 0.10, 1), thin
 
@@ -1300,36 +1307,6 @@ def store(me, col, rough, thin):
 def surface(tree, p):
     h = tree.find_nearest(Vector(p))
     return np.array(h[0]), np.array(h[1])
-
-
-def tube(pts, radii, ns, uv_cord, back=0.0):
-    """A skinned cord: rings along a path, wearing the cord's map."""
-    n = len(pts)
-    grid = uv_cord.reshape(12, 7, 4, 2)                 # (13 x 8 points) as baked by hunter_head.py
-    U = np.zeros((13, 8, 2))
-    for i in range(12):
-        for j in range(7):
-            U[i, j], U[i + 1, j], U[i + 1, j + 1], U[i, j + 1] = grid[i, j]
-    co, faces, uvs = [], [], []
-    up = unit(np.cross(pts[1] - pts[0], v3(0.3, 0.2, 1)))
-    for i, p in enumerate(pts):
-        d = unit(pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)])
-        up = unit(up - d * (up @ d))
-        side = np.cross(d, up)
-        for j in range(ns):
-            a = 2 * math.pi * j / ns
-            co.append(p + (up * math.cos(a) + side * math.sin(a)) * radii[i])
-    def uv_at(t, j):
-        x, y = t * 12, j / ns * 7
-        i0, j0 = min(int(x), 11), min(int(y), 6)
-        fx, fy = x - i0, y - j0
-        return (U[i0, j0] * (1 - fx) * (1 - fy) + U[i0 + 1, j0] * fx * (1 - fy) + U[i0, j0 + 1] * (1 - fx) * fy + U[i0 + 1, j0 + 1] * fx * fy)
-    for i in range(n - 1):
-        for j in range(ns):
-            k = (j + 1) % ns
-            faces.append((i * ns + j, i * ns + k, (i + 1) * ns + k, (i + 1) * ns + j))
-            uvs.append([tuple(uv_at(i / (n - 1), j)), tuple(uv_at(i / (n - 1), j + 1)), tuple(uv_at((i + 1) / (n - 1), j + 1)), tuple(uv_at((i + 1) / (n - 1), j))])
-    return co, faces, uvs
 
 
 def curl(p, d, up, length, turns, n, r):
@@ -1361,7 +1338,7 @@ def body_growth(data, order, W, tree, P):
     import pickle
     hh = head_script()
     book = pickle.load(open(os.path.join(WORK, "growth.pkl"), "rb"))
-    uv = book["uv"]
+    small, wear = list(book["small"].values()), book["table"]["cord"]
     r = np.random.default_rng(23)
     G = data["T"]
     kd = KDTree(len(P))
@@ -1384,17 +1361,16 @@ def body_growth(data, order, W, tree, P):
         """A small shelf that lies along the skin like a scale, its rim just clear of it."""
         q, nrm = surface(tree, p)
         t = unit(np.array(out, float) - nrm * (np.array(out, float) @ nrm))
-        base = dict(hh.SMALL[which % len(hh.SMALL)])
-        k = length / base["length"]
+        m = small[which % len(small)]
         A, N = unit(t * math.cos(lift) + nrm * math.sin(lift)), unit(nrm * math.cos(lift) - t * math.sin(lift))
-        base.update(length=length, foot=base["foot"] * k * r.uniform(0.9, 1.25), ruffle=base["ruffle"] * r.uniform(0.8, 1.3), arch=base["arch"] * r.uniform(0.7, 1.2))
-        c, f, _, keys = hh.shelf_low(base, book["nu"][base["name"]], (q - nrm * 0.0035 - t * 0.10 * length, A, np.cross(N, A), N))
-        add(c, f, [[book["corners"][base["name"]][x] for x in face] for face in keys], rooted(q, len(c)))
+        k = length * v3(1, r.uniform(0.85, 1.25), r.uniform(0.8, 1.4))
+        c = (q - nrm * 0.0035 - t * 0.10 * length) + (m["co"] * k) @ np.stack([A, np.cross(N, A), N])
+        add(c, m["faces"], m["uv"].tolist(), rooted(q, len(c)))
     def tendril(p, d, length, rad, turns, chain=None, n=11, ns=6):
         q, nrm = surface(tree, p)
         path = curl(q - nrm * 0.005, nrm * 0.8 + np.array(d), v3(0, 0, 1), length, turns, n, r)
         rr = [rad * (1.0 - 0.55 * i / (n - 1)) * (1.30 if i == 0 else 0.42 if i == n - 1 else r.uniform(0.88, 1.10)) for i in range(n)]
-        c, f, u = tube(path, rr, ns, uv["cord"])
+        c, f, u, _ = hh.tube(path, rr, ns, wear)
         w = rooted(q, len(c))
         if chain is not None:
             w = []
@@ -1441,6 +1417,44 @@ def body_growth(data, order, W, tree, P):
         tendril(A + (F - A) * 0.62 + out * 0.05, v3(1.0 * s, 0.1, 0.1), 0.150, 0.0042, -0.80 * s, c0 + 3, 12, 5)
         for x, y, z, dx, dy, dz, ln in ((0.085, 0.05, 1.61, 0.2, 0.6, 0.9, 0.09), (0.150, -0.03, 1.60, 0.6, -0.5, 0.7, 0.08), (0.075, 0.09, 1.50, 0.5, 0.9, 0.0, 0.07), (0.110, 0.09, 1.45, 0.8, 0.7, -0.3, 0.06), (0.06, 0.09, 1.37, 0.6, 0.9, -0.2, 0.05)):
             tendril(at(x * s, y, z), v3(dx * s, dy, dz), ln * r.uniform(1.0, 1.5), 0.0042, r.choice([-1, 1]) * r.uniform(0.6, 1.0), None, 9, 5)
+    def root(pts, rad, held, ns=7, n=13, lift=0.55, taper=0.75):
+        """A cord like a root, half sunk in the neck, from the jaw to the collarbones. Each
+        ring goes with the skin it lies on; the first ones with the bone it hangs from."""
+        path = curve([v3(*p) for p in pts], n)
+        t = np.linspace(0, 1, n)
+        w = np.empty((n, len(order) + extra))
+        for i in range(n):
+            q, nrm = surface(tree, path[i])
+            if lift is not None and (i > 0 or held == "chest"):
+                path[i] = q + nrm * rad * lift * (1 - 0.5 * t[i]) + (path[i] - q) * 0.25
+            if i >= n - 2:                                      # its end goes under the skin
+                path[i] = q - nrm * rad * (0.9 if i == n - 1 else 0.05)
+            w[i] = rooted(q, 1)[0]
+        first = np.zeros(len(order) + extra)
+        first[order.index(held)] = 1
+        k = smooth(0.42, 0.05, t)[:, None]
+        w = w * (1 - k) + first * k
+        for _ in range(3):
+            w[1:-1] = 0.25 * w[:-2] + 0.5 * w[1:-1] + 0.25 * w[2:]
+        path[1:-1] = path[1:-1] + r.normal(0, rad * 0.16, (n - 2, 3))
+        rr = rad * (1.25 - taper * t) * np.array([r.uniform(0.86, 1.16) for _ in t])
+        rr[0], rr[-1] = rad * (0.30 if held == "chest" else 1.45), rad * 0.35                  # it spreads where it leaves the jaw, and sinks in at the end
+        c, f, u, ring = hh.tube(path, rr, ns, book["table"]["sinew"])
+        w = np.stack([np.concatenate([four(x[None, :len(order)])[0], np.zeros(extra)]) for x in w])
+        add(c, f, u, [w[i] for i in ring])
+    for s in (1.0, -1.0):
+        o = lambda *p: [((x + r.normal(0, 0.003)) * s, y, z + r.normal(0, 0.003)) for x, y, z in p]
+        # the great one: off the shoulder, across the collarbone, into the breast; from it one up to the jaw
+        root(o((0.150, -0.006, 1.572), (0.118, -0.046, 1.560), (0.092, -0.078, 1.532), (0.060, -0.098, 1.500), (0.036, -0.108, 1.462), (0.026, -0.108, 1.428)), 0.0145 if s > 0 else 0.0130, "chest", 8, 14, 0.50)
+        root(o((0.082, -0.052, 1.632), (0.086, -0.058, 1.590), (0.094, -0.066, 1.555), (0.090, -0.080, 1.528)), 0.0092, "head", 7, 10, 0.45, 0.35)
+        root(o((0.112, -0.052, 1.556), (0.146, -0.052, 1.532), (0.176, -0.040, 1.520)), 0.0072, "chest", 6, 8, 0.45)
+        # sinews from the jaw down the throat
+        root(o((0.062, -0.100, 1.560), (0.060, -0.088, 1.536), (0.052, -0.090, 1.512), (0.044, -0.100, 1.482)), 0.0098, "jaw", 6, 10, 0.40)
+        root(o((0.036, -0.126, 1.532), (0.034, -0.104, 1.518), (0.026, -0.100, 1.496), (0.018, -0.106, 1.462)), 0.0076 if s > 0 else 0.0090, "jaw", 6, 10, 0.40)
+        # thin ones that have come away and hang in a loop
+        root(o((0.074, -0.090, 1.580), (0.092, -0.110, 1.548), (0.084, -0.116, 1.512), (0.058, -0.104, 1.490)), 0.0026, "jaw", 4, 10, None, 0.3)
+        if s > 0:
+            root(o((0.086, -0.060, 1.640), (0.106, -0.078, 1.590), (0.096, -0.092, 1.540), (0.104, -0.080, 1.505)), 0.0036, "head", 5, 11, None, 0.4)
     me = bpy.data.meshes.new("growth")
     me.from_pydata(co, [], faces)
     me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array([x for f in uvs for x in f], np.float32).ravel())
@@ -1593,6 +1607,24 @@ def load_low():
     return obs, d
 
 
+def dress(data):
+    """New growth on the phone mesh there already is: the body, its maps and its flat
+    coordinates stay; only what the head has replaced is cut away."""
+    order, table, W = body_weights(data)                         # first: it opens another file
+    obs, d = load_low()
+    m = load_level(MID)
+    tree = BVHTree.FromPolygons([Vector(p) for p in m["P"]], m["T"].tolist())
+    body = obs["body"]
+    heads = {g.index for g in body.vertex_groups if g.name in ("head", "jaw")}
+    on = np.array([sum(g.weight for g in v.groups if g.group in heads) for v in body.data.vertices])
+    bad = gone_face(np.array([p.center for p in body.data.polygons]), np.array([on[list(p.vertices)].mean() for p in body.data.polygons]), data["T"]["head"], data["S"]["head"])
+    drop_faces(body, bad)
+    bpy.data.objects.remove(obs["growth"])
+    growth, chains = body_growth(data, order, W, tree, m["P"])
+    print("body triangles", len(body.data.polygons), "cut", int(bad.sum()))
+    save_low((body, obs["jeans"], growth), d["order"], d["table"], chains)
+
+
 def make_low(data):
     order, table, W = body_weights(data)
     d = load_level(MID)
@@ -1681,13 +1713,9 @@ def dressed_look(tag, obs):
         ob.data.materials.clear()
         ob.data.materials.append(growth if name == "growth" else skin)
         ob.hide_render = False
-    book = __import__("pickle").load(open(os.path.join(WORK, "growth.pkl"), "rb"))
-    for n, _, o in hh.low_parts():
-        if n == "cord":
-            bpy.data.objects.remove(o)
-            continue
-        o.data.uv_layers[0].data.foreach_set("uv", book["uv"][n].astype(np.float32).ravel())
-        o.data.materials.append(growth)
+    table = __import__("pickle").load(open(os.path.join(WORK, "growth.pkl"), "rb"))["table"]
+    _, ctx = hh.dress_up(hh.low_parts(), table, growth)
+    bpy.data.objects.remove(ctx)
     hh.studio(2.6)
     look(tag, None, False)
 
@@ -1704,6 +1732,8 @@ if __name__ == "__main__":
     if STAGE == "low":
         make_low(data)
         look("l")
+    if STAGE == "dress":
+        dress(data)
     if STAGE == "bake":
         obs, d = load_low()
         maps = sheets(2048)
