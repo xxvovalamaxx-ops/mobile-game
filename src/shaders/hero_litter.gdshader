@@ -39,11 +39,12 @@ void vertex() {
 	wet = INSTANCE_CUSTOM.w - down * 2.0;
 	tone = COLOR;
 	float odd = fract(COLOR.r * 91.7) * 2.0 - 1.0;
+	vec2 roll = vec2(INSTANCE_CUSTOM.y * 1.35, INSTANCE_CUSTOM.z * 1.25);     // curl and fold
 	vec2 q = VERTEX.xz;
-	vec3 at = bend(q, INSTANCE_CUSTOM.y, INSTANCE_CUSTOM.z, odd);
-	vec3 dx = bend(q + vec2(q.x < 0.0 ? -0.03 : 0.03, 0.0), INSTANCE_CUSTOM.y, INSTANCE_CUSTOM.z, odd) - at;
+	vec3 at = bend(q, roll.x, roll.y, odd);
+	vec3 dx = bend(q + vec2(q.x < 0.0 ? -0.03 : 0.03, 0.0), roll.x, roll.y, odd) - at;
 	dx *= q.x < 0.0 ? -1.0 : 1.0;
-	vec3 dz = bend(q + vec2(0.0, 0.03), INSTANCE_CUSTOM.y, INSTANCE_CUSTOM.z, odd) - at;
+	vec3 dz = bend(q + vec2(0.0, 0.03), roll.x, roll.y, odd) - at;
 	NORMAL = normalize(cross(dz, dx));
 	VERTEX = at;
 	mat3 m = mat3(MODEL_MATRIX);
@@ -67,13 +68,14 @@ void fragment() {
 	// The underside is paler and duller, with the ribs standing out.
 	bool under = FRONT_FACING == (COLOR.r > 0.5);
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
-	col = under ? mix(col, vec3(lum) * vec3(1.12, 1.0, 0.78), 0.40) * 0.95 : col;
-	col *= tone.rgb * mix(1.0, 0.55, wet);
+	col = under ? mix(col, vec3(lum) * vec3(1.25, 1.0, 0.70), 0.22) * 1.0 : col;
+	// Wet through, it is darker but its colour comes up: ochre and copper, not grey.
+	col *= tone.rgb * mix(vec3(1.12, 1.0, 0.86), vec3(0.80, 0.625, 0.45), wet);
 	// The part of it that hangs below the water goes brown, with a bright line where it dips in.
 	float under_by = (texture(map_tex, (wpos.xz - map_rect.xy) / map_rect.zw).r * 0.04 - 0.032 - wpos.y) * 1000.0;
 	float sunk = smoothstep(-0.2, 0.3, under_by);
 	col = mix(col, col * 0.55 * exp(-max(under_by, 0.0) * vec3(0.12, 0.15, 0.2)) + vec3(0.018, 0.0135, 0.008) * (1.0 - exp(-max(under_by, 0.0) * 0.25)), sunk);
-	vec3 m = normal_from_rg(texture(normal_tex, UV).rg, mix(1.2, 0.8, wet));
+	vec3 m = normal_from_rg(texture(normal_tex, UV).rg, 1.45);
 	vec3 n = normalize(cross(along, across));
 	vec3 bumped = normalize(across * m.x + along * m.y + n * m.z);
 	vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
@@ -82,8 +84,8 @@ void fragment() {
 	AO = tone.a;
 	float slick = max(wet, smoothstep(-3.0, 0.0, under_by));
 	bumped = normalize(mix(bumped, vec3(0.0, 1.0, 0.0), sunk));
-	ROUGHNESS = mix(mix(0.66, 0.36, slick), 0.08, sunk);
-	SPECULAR = mix(0.30, 0.45, slick);
+	ROUGHNESS = mix(mix(0.66, mix(0.17, 0.46, smoothstep(0.04, 0.22, lum + (leaf.g - leaf.b) * 0.3)), slick), 0.08, sunk);
+	SPECULAR = mix(0.30, 0.55, slick);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	IRRADIANCE = daylight;
 }
