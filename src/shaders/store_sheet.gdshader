@@ -1,0 +1,35 @@
+shader_type spatial;
+// Ceiling board, wallpaper, veneer: one atlas (store_sheet_*), dirt and shade from the mesh.
+#include "res://src/shaders/baked.gdshaderinc"
+
+uniform sampler2D albedo_tex : source_color, repeat_disable, filter_linear_mipmap;
+uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
+uniform sampler2D arm_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
+uniform vec3 tint : source_color = vec3(1.0);
+uniform vec3 core : source_color = vec3(0.5, 0.45, 0.36);      // what it is made of inside, seen along a break
+uniform float core_from = 0.7;
+uniform float relief = 1.0;
+uniform vec3 dust_color : source_color = vec3(0.47, 0.43, 0.37);
+
+varying vec3 wpos;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 col = texture(albedo_tex, UV).rgb * tint;
+	vec2 rg = (texture(normal_tex, UV).rg * 2.0 - 1.0) * relief;
+	float lum = dot(col, vec3(0.33));
+	float broken = smoothstep(core_from - 0.12, core_from + 0.12, COLOR.g + (lum - 0.2) * 0.8);
+	col = mix(col, core * (0.5 + lum * 1.6), broken);
+	float up = smoothstep(0.5, 0.95, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * COLOR.b;
+	col = mix(col, dust_color * (0.6 + lum), up * smoothstep(0.35, 0.05, abs(rg.x) + lum * 0.4) * 0.5);
+	ALBEDO = col * mix(0.32, 1.0, smoothstep(0.08, 0.85, COLOR.r));
+	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL);
+	ROUGHNESS = mix(texture(arm_tex, UV).g, 0.95, max(up * 0.7, broken));
+	SPECULAR = 0.35;
+	AO = COLOR.r;
+	AO_LIGHT_AFFECT = 0.5;
+	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}

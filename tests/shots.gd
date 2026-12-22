@@ -191,7 +191,31 @@ func _physics_views() -> void:
 			if d.mode == Draggable.Mode.SLIDE and d.position.z > 13.0:
 				d.value = d.max_value * 0.7
 				d._apply()
+	await _store_views()
 	await view("x_physics_drawer", Vector3(11.4, 0.05, 11.9), PI, -0.72, true, 1.0)
+
+
+## The storeroom, as in the owner's pictures: from its door, just inside, and with a face to the loaded shelf.
+func _store_views() -> void:
+	if not wants("x_store"):
+		return
+	var door: Draggable = Game.building.doors[&"store"]
+	door.value = door.max_value
+	door._apply()
+	await wait(20)
+	await view("x_store_door", Vector3(13.2, 0.05, 5.5), 0.02, -0.08, true, 1.0)
+	await view("x_store_in", Vector3(13.0, 0.05, 4.0), 0.0, -0.1, true, 1.0)
+	await view("x_store_dark", Vector3(13.0, 0.05, 4.0), 0.0, -0.05, false, 1.0)
+	await view("x_store_west", Vector3(12.6, 0.05, 1.9), 1.15, -0.12, true, 1.0)
+	await view("x_store_back", Vector3(13.6, 0.05, 1.7), 0.12, -0.3, true, 1.0)
+	await view("x_store_up", Vector3(13.2, 0.05, 2.7), -0.25, 0.42, true, 1.0)
+	await view("x_store_pier", Vector3(12.95, 0.05, 3.2), 2.3, -0.1, true, 1.0)
+	await view("x_store_floor", Vector3(13.3, 0.05, 3.0), -0.4, -0.75, true, 1.0)
+	player.crouching = true
+	player._eye = 1.3
+	await view("x_store_shelf", Vector3(14.62, 0.05, 1.42), -PI * 0.5 + 0.12, -0.38, true, 1.0)
+	player.crouching = false
+	door.force_closed()
 
 
 ## Where the triangles are: per room, the heaviest things in it.
