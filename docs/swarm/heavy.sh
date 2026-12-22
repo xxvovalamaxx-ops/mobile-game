@@ -15,7 +15,8 @@ for i in $(seq 1 1500); do
   case $kind in
     h) lanes="h1"; [ "$m" -ge 4000 ] && lanes="h1 h2"; [ "$m" -ge 7000 ] && lanes="h1 h2 h3";;
     b) lanes="b1"; [ "$m" -ge 4500 ] && lanes="b1 b2"; [ "$m" -ge 6500 ] && lanes="b1 b2 b3"; [ "$m" -ge 9000 ] && lanes="b1 b2 b3 b4";;
-    g) lanes="1"; [ $((i % 5)) = 1 ] && { [ "$m" -ge 4500 ] && [ "$(vram)" -ge 2200 ] && wide=1 || wide=0; }; [ "${wide:-0}" = 1 ] && lanes="1 2";;
+    g) if [ $((i % 5)) = 1 ]; then v=$(vram); glanes="1"; [ "$m" -ge 4500 ] && [ "$v" -ge 2200 ] && glanes="1 2"; [ "$m" -ge 6000 ] && [ "$v" -ge 4000 ] && glanes="1 2 3"; [ "$m" -ge 7500 ] && [ "$v" -ge 5500 ] && glanes="1 2 3 4"; fi
+       lanes="$glanes";;
   esac
   for n in $lanes; do
     if mkdir "$L/$n" 2>/dev/null; then slot=$n; break 2; fi
