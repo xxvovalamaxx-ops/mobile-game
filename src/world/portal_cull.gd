@@ -147,7 +147,7 @@ static func _box(g: GeometryInstance3D) -> AABB:
 ## carried on, straight from the eye, to the near and the far end of the box.
 static func _reaches(eye: Vector3, box: AABB, gap: Dictionary) -> bool:
 	var wall: float = gap.z
-	if box.end.z > wall:
+	if box.end.z > wall + 0.2:         # it stands in the opening, or on this side of it
 		return true
 	var to := eye.z - wall
 	var x0 := INF
