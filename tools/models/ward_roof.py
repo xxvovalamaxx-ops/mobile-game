@@ -115,8 +115,8 @@ if wanted("crumbs"):      # under it
     for i in range(9):
         q, r, w = random.random() * math.tau, random.uniform(0.0, 0.45), random.random() * math.tau
         ln = random.uniform(0.12, 0.5)
-        c = np.array((math.cos(q) * r, 0.012 + 0.008 * i, math.sin(q) * r))
-        d = np.array((math.cos(w), random.uniform(-0.02, 0.05), math.sin(w))) * ln * 0.5
+        c = np.array((math.cos(q) * r, 0.010 + 0.004 * i, math.sin(q) * r))
+        d = np.array((math.cos(w), random.uniform(-0.03, 0.03), math.sin(w))) * ln * 0.5
         a.tone = random.uniform(0.3, 0.7)
         a.beam(c - d, c + d, 0.029, 0.0065, "lath", 0.3, 0.02)
     a.shade(0.12, 16, 0.0).object()

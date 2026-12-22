@@ -51,7 +51,7 @@ def split_board(part, c, ln, wide, thick, roll, mat="wood", broken=(False, False
             edge = smooth(0.012, 0.0, min(t, 1 - t) * wide)
             lost = smooth(0.09, 0.0, min(a + ln / 2, ln / 2 - a))
             out = (thick * 0.5 - 0.004 * edge) * (1 if front else -1)
-            return c + al * a + up * b + X * (out + cup), (b + seed, a + seed), g + 0.35 * edge + 0.35 * lost + 0.3 * max(0, fbm(a * 2, b * 9, seed, 2.0)), 0.0
+            return c + al * a + up * b + X * (out + cup), (a + seed, b + seed), g + 0.35 * edge + 0.35 * lost + 0.3 * max(0, fbm(a * 2, b * 9, seed, 2.0)), 0.0
         return fn
     v0 = len(part.v)
     part.sheet(nu, nv, lambda s, t: face(True)(1 - s, t), mat)
@@ -95,7 +95,7 @@ if not LOOK or "window" in LOOK:
             q, h = prof[int(round((1 - t if flip else t) * (len(prof) - 1)))]
             e = s * ln
             gone = max(0.0, fbm(e * 3.0, q, seed, 2.0) - 0.25) * 0.02
-            return a + d * e - inward * (wide * (1 - q)) + X * (max(h - gone, 0.0) + 0.0008 * fbm(e * 30, q * 9, seed, 1.0)), (q * wide + seed, e), 0.35 + 0.4 * abs(fbm(e * 2, q * 3, seed, 2.0)) + 0.3 * smooth(0.12, 0.0, min(e, ln - e)), 0.0
+            return a + d * e - inward * (wide * (1 - q)) + X * (max(h - gone, 0.0) + 0.0008 * fbm(e * 30, q * 9, seed, 1.0)), (e, q * wide + seed), 0.35 + 0.4 * abs(fbm(e * 2, q * 3, seed, 2.0)) + 0.3 * smooth(0.12, 0.0, min(e, ln - e)), 0.0
         w.tone = random.uniform(0.35, 0.65)
         w.sheet(n, len(prof) - 1, fn, "casing")
     hw, hh = W / 2, H / 2
@@ -109,7 +109,7 @@ if not LOOK or "window" in LOOK:
         prof = [(0.0, 0.0), (0.05, 0.0), (0.098, -0.002), (0.112, -0.012), (0.110, -0.030), (0.092, -0.040), (0.03, -0.044), (0.022, -0.10), (0.0, -0.10)]
         x, y = prof[int(round(t * (len(prof) - 1)))]
         eaten = rot * max(0.0, fbm(z * 6, x * 20, 2.0, 1.6) + 0.35) * 0.055 * smooth(0.02, 0.1, x)
-        return np.array((max(x - eaten, 0.0), -hh + y - rot * 0.016 * smooth(0.0, 0.1, x) + 0.002 * fbm(z * 20, x * 30, 0, 1.0), z)), (x - y, z), 0.45 + 0.5 * rot, 0.0
+        return np.array((max(x - eaten, 0.0), -hh + y - rot * 0.016 * smooth(0.0, 0.1, x) + 0.002 * fbm(z * 20, x * 30, 0, 1.0), z)), (z, x - y), 0.45 + 0.5 * rot, 0.0
     w.tone = 0.45
     w.sheet(46, 8, lambda s, t: sill(1 - s, t), "casing")
     # Boards: floorboards, a door panel, the side of a cot. Two layers, because the first did not feel like enough.
@@ -132,7 +132,7 @@ def slat(part, size, frame, mat, g):
     counts = [3 if k == long else 1 for k in range(3)]
     part.cushion(size, counts, min(0.0025, min(size) * 0.3), mat, lambda p, n: c + ax * p[0] + ay * p[1] + az * p[2] + 0.003 * fbm(p[long] * 7, seed, 0, 1.0) * (ay if size[1] < size[2] else az),
                  lambda p, n: g + 0.35 * smooth(0.06, 0.0, size[long] / 2 - abs(p[long])) + 0.25 * max(0, fbm(p[0] * 5, p[1] * 9, p[2] * 5 + seed, 1.0)))
-    if long == 0:
+    if long != 0:
         for i in range(before, len(part.f)):
             part.uv[i] = [(v + seed, u + seed) for u, v in part.uv[i]]
 

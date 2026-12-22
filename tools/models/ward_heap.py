@@ -144,6 +144,37 @@ cloth(0.40, 0.72, 0.56, 0.58, -0.25, "check", 0.16, 32, cut=dress, hem=0.0025)
 cloth(0.45, -0.62, 0.40, 0.66, 1.2, "gown", 0.36, 22)
 cloth(-0.88, 0.42, 0.36, 0.36, 0.2, "check", 0.34, 18)
 cloth(0.98, -0.02, 0.50, 0.40, 0.3, "linen", 0.36, 24)
+cloth(-0.30, -0.44, 0.62, 0.34, 0.1, "flannel", 0.34, 24)
+cloth(0.36, -0.42, 0.56, 0.36, -0.3, "wool", 0.30, 20, hem=0.004)
+cloth(-0.05, 0.44, 0.74, 0.32, 0.05, "gown", 0.34, 28)
+cloth(-0.74, 0.02, 0.36, 0.60, 0.15, "print", 0.34, 16)
+cloth(0.60, 0.42, 0.50, 0.38, 0.4, "knit", 0.14, 24, cut=lambda x, y: jumper(x * 1.7, y * 1.45), bend=0.4, hem=0.005)
+
+
+def sock(x, z, turn, k, mat):
+    """Odd ones. It never found the other."""
+    q = abed(x, 0, z)
+    land = BVHTree.FromPolygons([Vector(p) for p in heap.v] + [Vector(p) for p in bed.v], heap.f + [[i + len(heap.v) for i in f] for f in bed.f])
+    d, e, seed = AXIS * math.cos(turn) + MOUTH * math.sin(turn), MOUTH * math.cos(turn) - AXIS * math.sin(turn), random.random() * 9
+    way = [(-0.085, 0.0, 0.021), (-0.055, 0.002, 0.020), (-0.02, 0.0, 0.021), (0.012, 0.006, 0.024), (0.03, 0.028, 0.023), (0.034, 0.055, 0.020), (0.033, 0.072, 0.013), (0.032, 0.079, 0.004)]
+    heap.tone = random.uniform(0.25, 0.8)
+    def skin(s, t):
+        u = t * (len(way) - 1)
+        i = min(int(u), len(way) - 2)
+        a0, a1 = way[i], way[i + 1]
+        w = [lerp(a0[j], a1[j], u - i) * k for j in range(3)]
+        along = unit(np.array((a1[0] - a0[0], a1[1] - a0[1])))
+        c = math.cos(s * math.tau) * w[2]
+        p = q + d * (w[0] - along[1] * c) + e * (w[1] + along[0] * c)
+        hit = land.ray_cast(Vector((p[0], 0.8, p[2])), Vector((0, -1, 0)), 2.0)
+        p[1] = (hit[0].y if hit[0] is not None else 0.0) + 0.004 + 0.007 * k * (1 + math.sin(s * math.tau)) + 0.002 * fbm(s * 4, t * 9, seed, 1.0)
+        return corner(p), (s * 0.13, t * 0.17), 0.2 + 0.4 * max(0, fbm(s * 3, t * 4, seed, 1.2)) + 0.3 * (t < 0.05), 0.0
+    heap.sheet(8, 14, skin, mat)
+    heap.tone = 0.5
+
+
+for x, z, turn, k, mat in ((-0.55, 0.36, 0.4, 0.95, "knit"), (0.16, -0.36, 2.2, 0.9, "wool"), (0.30, 0.50, -0.8, 1.0, "check"), (-0.20, 0.66, 1.4, 0.95, "flannel"), (0.72, 0.18, 2.9, 1.1, "knit"), (-0.72, 0.30, -1.2, 0.85, "linen"), (0.52, 0.60, 0.9, 0.9, "blanket")):
+    sock(x, z, turn, k, mat)
 
 # ---------------------------------------------------------------- what grows through it
 tree = BVHTree.FromPolygons([Vector(p) for p in heap.v] + [Vector(p) for p in bed.v] + [Vector(p) for p in ground.v],
@@ -159,21 +190,31 @@ def on_top(x, z, high=0.75):
 
 
 def creep(p, a, ln, r, depth=0, mat="tendril"):
-    """A thread over the cloth: it dips under a fold here and there, forks, and thins to nothing."""
-    n = max(int(ln / 0.042), 4)
-    path, x, z = [], p[0], p[2]
-    wander = random.uniform(-0.25, 0.25)
+    """A thread over the cloth: it wanders, dips under a fold here and there, forks, and thins to nothing."""
+    n = max(int(ln / 0.034), 5)
+    path, x, z, seed = [], p[0], p[2], random.random() * 60
     for k in range(n + 1):
         q, up = on_top(x, z)
-        q = q + up * (r * (1.0 - k / n) * 0.6 + 0.0025 - (0.014 if random.random() < 0.06 else 0.0))
+        q = q + up * (r * (1.0 - k / n) * 0.45 + 0.0012 - (0.012 if 1 < k < n and random.random() < 0.08 else 0.0))
         q[1] = max(q[1], 0.004)
         path.append(corner(q))
-        a += wander * 0.45 + random.gauss(0, 0.17)
+        a += 0.62 * fbm(k * 0.42, seed, 0.0, 1.0)
         x, z = x + math.cos(a) * ln / n, z + math.sin(a) * ln / n
-        if depth < 2 and k > 1 and random.random() < 0.18:
-            creep(q, a + random.choice((-1, 1)) * random.uniform(0.45, 0.95), ln * random.uniform(0.35, 0.7), max(r * (1 - k / n) * 0.8, 0.0009), depth + 1, "tendril")
-    growth.tone = random.uniform(0.4, 0.75)
-    growth.tube(path, [max(r * (1.0 - 0.85 * k / n) * (1.0 + 0.14 * math.sin(k * 1.7 + a)), 0.0005) for k in range(n + 1)], 4 if r > 0.004 else 3, mat, 0.2, caps=False)
+        if depth < 2 and k > 1 and random.random() < 0.16:
+            creep(q, a + random.choice((-1, 1)) * random.uniform(0.4, 0.8), ln * random.uniform(0.3, 0.6), max(r * (1 - k / n) * 0.7, 0.0011), depth + 1, mat if random.random() < 0.6 else "tendril")
+    growth.tone = random.uniform(0.35, 0.75)
+    growth.tube(path, [max(r * (1.0 - 0.88 * (k / n) ** 0.7) * (1.0 + 0.16 * math.sin(k * 1.7 + a)), 0.0006) for k in range(n + 1)], 5 if r > 0.0045 else 3, mat, 0.2, caps=False)
+
+
+def felt(x, z, a, size):
+    """Where it is thickest it has felted: a pale fan over whatever lies there. The picture's foot is where it starts."""
+    q = abed(x, 0, z)
+    d, e, n = np.array((math.cos(a), 0.0, math.sin(a))), np.array((-math.sin(a), 0.0, math.cos(a))), 10
+    def fn(s, t):
+        g = q + d * (t - 0.06) * size + e * (s - 0.5) * size
+        p, up = on_top(g[0], g[2])
+        return corner(p + up * 0.0025 + UPW * 0.0015), (s, 0.84 * (1.0 - t)), 0.0, 0.0
+    growth.sheet(n, n, fn, "spread")
 
 
 def petal(at, out, up, size, seed, droop):
@@ -201,11 +242,14 @@ def rosette(at, out, count, big):
     side = unit(np.cross(out, UPW if abs(out[1]) < 0.9 else AXIS))
     up = np.cross(side, out)
     seed = random.random() * 9
-    for k in range(count):
+    for k in range(count + count // 2):
         a = k * 2.399 + seed
-        q = math.sqrt((k + 0.4) / count)
         d = side * math.cos(a) + up * math.sin(a)
         growth.tone = random.uniform(0.4, 0.65)
+        if k >= count:      # the young ones in the middle, still folded up against each other
+            petal(at + d * big * 0.10 + out * big * 0.05, unit(out + d * random.uniform(0.05, 0.4)), unit(d + out * 0.2), big * random.uniform(0.45, 0.72), random.random() * 9, random.uniform(-0.6, 0.3))
+            continue
+        q = math.sqrt((k + 0.4) / count)
         petal(at + d * big * 0.32 * q - out * big * 0.12 * q, unit(d * (0.35 + q) + out * (1.05 - 0.75 * q)), unit(out - d * 0.3), big * random.uniform(0.62, 1.1) * (0.7 + 0.3 * q), random.random() * 9, random.uniform(0.0, 0.9))
     for _ in range(max(count // 2, 2)):
         curl(at, unit(out + side * random.uniform(-0.9, 0.9) + up * random.uniform(-0.9, 0.9)), big * random.uniform(1.0, 2.4), big * random.uniform(0.045, 0.08))
@@ -224,17 +268,20 @@ def curl(p, d, ln, r):
 
 
 # Rooted where its head goes, and at the feet of the hood; from there dark veins, and from those the pale threads.
-seats = [(0.80, -0.30, 8, 0.088), (0.95, 0.12, 5, 0.062), (0.34, -0.44, 6, 0.070), (-0.92, -0.22, 6, 0.074), (-0.36, 0.94, 4, 0.050), (0.74, 0.68, 6, 0.064), (-0.70, 0.50, 3, 0.040)]
+seats = [(0.80, -0.30, 11, 0.098), (0.96, 0.12, 7, 0.072), (0.34, -0.46, 8, 0.080), (-0.92, -0.22, 8, 0.086), (-0.36, 0.92, 5, 0.056), (0.74, 0.66, 8, 0.076), (-0.70, 0.50, 5, 0.050)]
 for x, z, count, big in seats:
     q = abed(x, 0, z)
     p, n = on_top(q[0], q[2])
-    rosette(p + n * big * 0.1, unit(n + MOUTH * 0.5 + UPW * 0.3), count, big)
-    for _ in range(5):
-        a = random.random() * math.tau
-        creep(p, a, random.uniform(0.35, 0.8), random.uniform(0.0045, 0.0075), 0, "vein")
-    for _ in range(7):
-        creep(p, random.random() * math.tau, random.uniform(0.25, 0.7), random.uniform(0.0018, 0.0034), 1)
-for tau, f, count, big in ((0.40, 88, 7, 0.080), (0.66, 74, 4, 0.052), (0.26, 58, 5, 0.066), (2.64, 90, 6, 0.072), (2.84, 66, 4, 0.054), (1.74, 100, 4, 0.046)):      # and on the wood
+    rosette(p + n * big * 0.28, unit(n + MOUTH * 0.5 + UPW * 0.3), count, big)
+    turn = random.random() * math.tau
+    for k in range(5):
+        a = turn + k * math.tau / 5 + random.uniform(-0.4, 0.4)
+        creep(p, a, random.uniform(0.35, 0.8), random.uniform(0.0050, 0.0088), 0, "vein")
+        if k < 3:
+            felt(x + 0.02 * math.cos(a), z, a + 0.5, big * random.uniform(3.0, 5.0))
+    for _ in range(4):
+        creep(p, random.random() * math.tau, random.uniform(0.25, 0.6), random.uniform(0.0020, 0.0036), 1)
+for tau, f, count, big in ((0.40, 88, 9, 0.092), (0.66, 74, 6, 0.062), (0.26, 58, 7, 0.078), (2.64, 90, 8, 0.084), (2.84, 66, 6, 0.064), (1.74, 100, 6, 0.056)):      # and on the wood
     p = dome(tau, math.radians(f), 1.05)
     rosette(p, unit(MOUTH * 0.8 + unit(p) * 0.6), count, big)
     for k in range(4):      # veins along the arch, binding it
@@ -243,24 +290,24 @@ for tau, f, count, big in ((0.40, 88, 7, 0.080), (0.66, 74, 4, 0.052), (0.26, 58
         r = random.uniform(0.0025, 0.0055)
         growth.tone = random.uniform(0.4, 0.7)
         growth.tube(path, [r * (1 - 0.8 * j / 12) for j in range(13)], 5, "vein" if k < 2 else "tendril", 0.2, caps=False)
-for _ in range(34):      # strung from the wood down to the cloth, as it lay there and got up again
+for _ in range(13):      # strung from the wood down to the cloth, as it lay there and got up again
     tau = random.uniform(0.2, 2.95)
     a = corner(dome(tau, lip(tau) - random.uniform(0.0, 0.9), 0.93))
     b, _n = on_top(a[0] * random.uniform(0.45, 0.95) + random.gauss(0, 0.06), a[2] * random.uniform(0.45, 0.95) + random.gauss(0, 0.06), max(a[1] - 0.03, 0.1))
-    sag = np.linalg.norm(b - a) * random.uniform(0.04, 0.3)
-    thick = random.random() < 0.22
+    sag = np.linalg.norm(b - a) * random.uniform(0.08, 0.35)
+    thick = True
     growth.tube([a + (b - a) * t + MOUTH * sag * 0.3 * 4 * t * (1 - t) - UPW * sag * 4 * t * (1 - t) for t in (0, 0.12, 0.3, 0.5, 0.7, 0.88, 1)], [0.0035, 0.0018, 0.0011, 0.0009, 0.0011, 0.0018, 0.003] if thick else 0.0006, 4 if thick else 3, "tendril" if thick else "silk", caps=False)
-for _ in range(44):      # and spun across the mouth, fine as spit
+for _ in range(18):      # and spun across the mouth, fine as spit
     tau = random.uniform(0.15, 0.85) if random.random() < 0.55 else random.uniform(2.35, 3.0)
     a = dome(tau, lip(tau) - random.uniform(0.0, 0.5), 0.98)
     b = dome(tau + random.uniform(-0.22, 0.22), lip(tau) - random.uniform(0.0, 0.7), random.uniform(0.86, 1.0))
     sag = np.linalg.norm(b - a) * random.uniform(0.05, 0.3)
-    growth.tube([a + (b - a) * t - UPW * sag * 4 * t * (1 - t) for t in (0, 0.25, 0.5, 0.75, 1)], 0.00055, 3, "silk", 0.0, caps=False)
+    growth.tube([a + (b - a) * t - UPW * sag * 4 * t * (1 - t) for t in (0, 0.25, 0.5, 0.75, 1)], 0.0011, 3, "silk", 0.0, caps=False)
 print("grown %.0fs" % (time.time() - T0), flush=True)
 
 heap.shade(0.4, 22, 0.0, beside=hood)
 growth.shade(0.12, 14, None, beside=heap)
-for part, keep in ((heap, 0.6), (growth, 0.7)):
+for part, keep in ((heap, 0.6), (growth, 0.6)):
     part.object(keep)
 if OUT:
     import bpy

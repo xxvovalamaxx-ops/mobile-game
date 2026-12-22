@@ -311,7 +311,7 @@ for i in range(9):
     dim.tube([dome(lerp(j0, math.pi - j0, k / 9), f, 1.04) for k in range(10)], 0.016, 3, "thatch", caps=False)
 nest.shade(0.55, 22, 0.0, beside=fine)
 fine.shade(0.4, 12, 0.0, beside=nest)
-for part, keep in ((nest, 0.62), (fine, 1.0), (dim, 1.0)):
+for part, keep in ((nest, 0.52), (fine, 1.0), (dim, 1.0)):
     part.object(keep)
 if OUT:
     import bpy

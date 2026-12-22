@@ -294,6 +294,6 @@ def ship(name, bodies, angle=35, keep=1.0):
     print("total", sum(len(o.data.polygons) for o in obs), "tris", name, flush=True)
 
 
-for name, make, angle, keep in (("walls", walls, 35, 0.55), ("ceiling", ceiling, 62, 0.85), ("floor", floor, 40, 0.36)):
+for name, make, angle, keep in (("walls", walls, 35, 0.55), ("ceiling", ceiling, 62, 0.62), ("floor", floor, 40, 0.30)):
     if ONLY in ("", name):
         ship(name, make(), angle, keep)

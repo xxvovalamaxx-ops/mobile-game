@@ -135,6 +135,13 @@ void fragment() {
 		col *= mix(1.0, 0.45 + smoothstep(0.3, 0.7, grit), torn);
 		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * torn;
 		col *= kind == 4 ? 0.14 : 1.0;
+		if (kind == 4 && wpos.y < room_floor) {
+			// Under the boards: ash and sand, tipped in to deaden the floor, wet through now.
+			float lump = texture(noise_tex, p * 2.3).r * 0.5 + texture(noise_tex, p * 9.0).r * 0.35 + grit * 0.25;
+			col = mix(vec3(0.010, 0.008, 0.007), vec3(0.044, 0.036, 0.027), smoothstep(0.35, 0.85, lump));
+			m.x += (texture(noise_tex, p * 9.0).r - texture(noise_tex, p * 9.0 + vec2(0.02, 0.0)).r) * 9.0 * close;
+			m.y += (texture(noise_tex, p * 9.0).r - texture(noise_tex, p * 9.0 + vec2(0.0, 0.02)).r) * 9.0 * close;
+		}
 		rough = 0.95;
 	} else if (kind == 6) {
 		// A deal floorboard: varnish long gone, grey where only air got at it, black where rain did,
@@ -183,11 +190,12 @@ void fragment() {
 	col = mix(col, over ? col * vec3(0.32, 0.31, 0.26) : col * vec3(0.55, 0.55, 0.33) + vec3(0.014, 0.0145, 0.006), green * 0.7 * (1.0 - 0.5 * torn));
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
 	float bed = (wet * 0.5 + rain * 0.16 + smoothstep(0.3, 0.7, edge) * 0.10 * rain) * float((!over && kind < 3) || kind == 6);
-	if (kind == 6) {      // on the boards it lies in carpets, with bare black wood between
-		bed = rain * 0.62 - 0.10 + smoothstep(0.45, 0.62, noise.x) * 0.22 * rain;
+	bool underfoot = kind == 6 || (kind == 4 && wpos.y < room_floor);
+	if (underfoot) {      // on the boards it lies in carpets, with bare black wood between
+		bed = rain * 0.70 - 0.06 + (smoothstep(0.42, 0.58, noise.x) - 0.35) * 0.42 * rain;
 	}
 	float moss = smoothstep(0.42, 0.72, bed + (noise.z - 0.5) * 0.6 + (tuft - 0.16) * 1.5 + (noise.y - 0.5) * 0.5);
-	col = mix(col, mix(vec3(0.024, 0.026, 0.012), vec3(0.078, 0.078, 0.034), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35)) * (kind == 6 ? 1.35 : 1.0), moss * 0.9);
+	col = mix(col, mix(vec3(0.024, 0.026, 0.012), vec3(0.078, 0.078, 0.034), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35)) * (underfoot ? 1.5 : 1.0), moss * 0.9);
 	rough = mix(rough, 0.97, moss);
 	m.xy *= 1.0 - 0.45 * moss;
 

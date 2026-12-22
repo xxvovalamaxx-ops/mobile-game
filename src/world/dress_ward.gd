@@ -177,9 +177,9 @@ static func _mat(id: StringName) -> Material:
 		&"lining", &"straw":
 			m = _kit("leaves_forest_ground", {"tint": Color(0.40, 0.36, 0.30) if id == &"lining" else Color(0.8, 0.62, 0.4), "grey": 0.6, "tex_size": 0.75, "moss": 0.18, "normal_strength": 1.5})
 		&"wood":
-			m = _kit("weathered_brown_planks", {"tint": Color(0.66, 0.6, 0.52), "grey": 0.45, "tex_size": 0.9, "moss": 0.1})
+			m = _kit("weathered_brown_planks", {"tint": Color(0.62, 0.59, 0.53), "grey": 0.65, "tex_size": 0.9, "moss": 0.1})
 		&"lath":
-			m = _kit("weathered_brown_planks", {"tint": Color(0.92, 0.82, 0.68), "grey": 0.5, "tex_size": 0.7})
+			m = _kit("weathered_brown_planks", {"tint": Color(0.56, 0.49, 0.40), "grey": 0.55, "tex_size": 0.7})
 		&"casing":
 			m = _kit("weathered_brown_planks", {"tint": Color(0.66, 0.6, 0.52), "grey": 0.45, "tex_size": 0.9, "moss": 0.08, "paint": Color(0.33, 0.355, 0.30, 0.8), "stain": 0.7})
 		&"framewood":
@@ -218,9 +218,9 @@ static func _mat(id: StringName) -> Material:
 		&"flannel":
 			m = _kit("weave", {"tint": Color(0.40, 0.42, 0.42), "stripes": 0.8, "rot": 0.8, "stain": 0.8, "normal_strength": 0.7, "soak": body}, true)
 		&"knit":
-			m = _kit("knit", {"tint": Color(0.36, 0.235, 0.12), "rot": 0.6, "stain": 0.6, "tex_size": 0.10, "normal_strength": 1.2, "crumple": 0.35}, true)
+			m = _kit("knit", {"tint": Color(0.27, 0.20, 0.13), "rot": 0.6, "stain": 0.6, "tex_size": 0.10, "normal_strength": 1.2, "crumple": 0.35}, true)
 		&"wool":
-			m = _kit("weave", {"tint": Color(0.24, 0.16, 0.11), "tex_size": 0.3, "stain": 0.5, "normal_strength": 1.5, "rot": 0.4, "crumple": 0.5}, true)
+			m = _kit("weave", {"tint": Color(0.185, 0.145, 0.112), "tex_size": 0.3, "stain": 0.5, "normal_strength": 1.5, "rot": 0.4, "crumple": 0.5}, true)
 		&"petal":
 			m = ShaderMaterial.new()
 			m.shader = load("res://src/shaders/hunter_growth.gdshader")
@@ -229,12 +229,14 @@ static func _mat(id: StringName) -> Material:
 			m.set_shader_parameter(&"surface_tex", load(PICTURES % "petal_surf"))
 			m.set_shader_parameter(&"tint", Vector3(0.62, 0.62, 0.62))
 			m.set_shader_parameter(&"quiver", 0.25)
+		&"spread":
+			m = _mark_mat({"albedo_tex": load(PICTURES % "spread"), "strength": 0.72, "tint": Color(0.62, 0.55, 0.47)})
 		&"vein":
-			m = _kit("weave", {"tint": Color(0.34, 0.075, 0.065), "tex_size": 0.5, "normal_strength": 0.3, "roughness": 0.3, "stain": 0.7, "glow": 0.3}, true)
+			m = _kit("weave", {"tint": Color(0.215, 0.070, 0.055), "tex_size": 0.5, "normal_strength": 0.3, "roughness": 0.3, "stain": 0.7, "glow": 0.3}, true)
 		&"hair", &"tuft":
 			m = _kit("bark_brown_02", {"tint": Color(0.34, 0.27, 0.2) if id == &"hair" else Color(1.0, 0.78, 0.52), "tex_size": 0.2, "normal_strength": 1.8}, true)
 		&"plush":
-			m = _kit("weave", {"tint": Color(0.34, 0.25, 0.155), "tex_size": 0.09, "stain": 0.75, "normal_strength": 0.9, "roughness": 0.95})
+			m = _kit("weave", {"tint": Color(0.235, 0.172, 0.112), "tex_size": 0.09, "stain": 0.95, "normal_strength": 0.9, "roughness": 0.95})
 		&"thread", &"dried", &"paper":
 			var pale := {&"thread": Color(0.42, 0.37, 0.28), &"dried": Color(0.4, 0.33, 0.22), &"paper": Color(0.6, 0.55, 0.42)}
 			m = _kit("weave", {"tint": pale[id], "tex_size": 0.05, "stain": 0.7}, true)
@@ -243,7 +245,7 @@ static func _mat(id: StringName) -> Material:
 		&"bone":
 			m = _kit("grey_plaster_02", {"tint": Color(0.95, 0.86, 0.66), "tex_size": 0.3, "roughness": 0.55, "stain": 0.7})
 		&"plaster":
-			m = _kit("worn_plaster_wall", {"tint": Color(0.7, 0.7, 0.64), "grey": 0.55, "tex_size": 0.7, "stain": 0.6}, true)
+			m = _kit("worn_plaster_wall", {"tint": Color(0.40, 0.39, 0.34), "grey": 0.55, "tex_size": 0.7, "stain": 0.8}, true)
 		&"silt":
 			m = _kit("mud_forest", {"tint": Color(0.3, 0.24, 0.15), "tex_size": 0.3, "roughness": 0.3})
 		&"bulb":
@@ -255,9 +257,9 @@ static func _mat(id: StringName) -> Material:
 			m = _kit("", {"tint": Color(0.92, 0.9, 0.88), "stain": 0.35, "roughness": 0.34, "glow": 0.5}, true)
 			m.set_shader_parameter(&"albedo_tex", load(PICTURES % "frill"))
 		&"tendril":
-			m = _kit("weave", {"tint": Color(0.62, 0.46, 0.34), "tex_size": 0.5, "normal_strength": 0.3, "roughness": 0.36, "stain": 0.7, "glow": 0.5}, true)
+			m = _kit("weave", {"tint": Color(0.44, 0.35, 0.26), "tex_size": 0.5, "normal_strength": 0.3, "roughness": 0.36, "stain": 0.7, "glow": 0.5}, true)
 		&"silk":
-			m = _kit("", {"tint": Color(0.5, 0.47, 0.4), "roughness": 0.4, "stain": 0.2}, true)
+			m = _kit("", {"tint": Color(0.27, 0.25, 0.21), "roughness": 0.5, "stain": 0.4}, true)
 		&"pane":
 			var g := StandardMaterial3D.new()
 			g.albedo_color = Color(0.32, 0.35, 0.3, 0.2)
@@ -377,7 +379,8 @@ static func _shelf(b: Building) -> void:
 	_thing(b, "frame", "Family photograph", Vector3(0.24, top, at.z + 0.11), Basis(Vector3.UP, PI * 0.5 - 0.16), &"wood", 0.4)
 	for i in 4:      # hung by the bowl's neck on four nails, handles down, by size
 		var hang := Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)).rotated(Vector3.RIGHT, [0.03, -0.02, 0.05, -0.04][i])
-		_thing(b, "spoon_%d" % i, "Spoon", Vector3(0.408, top - 0.045 - [0.099, 0.097, 0.079, 0.068][i], at.z - 0.17 + i * 0.1), hang, &"metal", 0.05)
+		var spoon := _thing(b, "spoon_%d" % i, "Spoon", Vector3(0.408, top - 0.045 - [0.099, 0.097, 0.079, 0.068][i], at.z - 0.17 + i * 0.1), hang, &"metal", 0.05)
+		Hung.on(spoon)
 
 
 static func _beds(b: Building) -> void:
@@ -392,9 +395,17 @@ static func _beds(b: Building) -> void:
 		var l := b._add_loose(board, Props.size_of(board), Vector3.ZERO, 0.0, &"wood", 0.3, true, false)
 		l.display_name = "Chart"
 		l.transform = Transform3D(c[1], (c[0] as Vector3) + (c[1] as Basis) * Vector3(0, Props.size_of(board).y * 0.5, 0) + Vector3(0, 0.003, 0))
-		for g in l.find_children("*", "GeometryInstance3D", true, false):
-			(g as GeometryInstance3D).visibility_range_end = SMALL_SIGHT
+		if l.position.y > up + 0.1:
+			Hung.on(l)
+		for g in l.find_children("*", "MeshInstance3D", true, false):
+			var mi := g as MeshInstance3D
+			mi.visibility_range_end = SMALL_SIGHT
+			for s in mi.mesh.get_surface_count():      # pressboard, bleached and rained on
+				mi.set_surface_override_material(s, Props._age(mi.mesh.surface_get_material(s), Color(0.34, 0.40, 0.44)))
 	var locker := _thing(b, "locker", "Locker", Vector3(5.55, up, 2.50), Basis(Vector3.UP, -PI * 0.5 + 0.17), &"metal", 17.0, false)
+	# Its weight is in the cupboard, not in the door that hangs open.
+	locker.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	locker.center_of_mass = Vector3(0.0, -0.1, -0.12)
 	for i in 2:
 		_thing(b, "mug_%d" % i, "Enamel mug", Vector3(5.57 - 0.03 * i, locker.position.y + locker.size.y * 0.5, 2.43 + 0.13 * i), Basis(Vector3.UP, 0.6 + 2.2 * i), &"metal", 0.15, true, true, 0.085)
 	_thing(b, "drip", "Drip stand", Vector3(5.42, up, 1.80), Basis(Vector3.UP, 2.4), &"metal", 4.5, false, true, 0.34)
@@ -402,20 +413,28 @@ static func _beds(b: Building) -> void:
 	_put(b, "pendant", Vector3(4.75, Building.TOP, 1.0), 0.4)
 
 
+## Where a small thing comes to rest: on the boards, or, where they have rotted
+## through (ward_shell.py, `eaten`), on the ash between the joists.
+static func _ground(x: float, z: float) -> float:
+	var gone := 0.36 * (1.0 - Vector2((x - 3.62) / 1.25, (z - 1.72) / 0.8).length())
+	gone = maxf(gone, 0.17 * (1.0 - Vector2((x - 4.4) / 0.75, (z + 0.55) / 0.5).length()))
+	return Building.UP - (0.09 if gone > 0.03 else 0.0)
+
+
 ## The crack in the roof: rain, then roots, then moss where the rain lands.
 static func _roof(b: Building, r: RandomNumberGenerator) -> void:
 	var up := Building.UP
 	var top := Building.TOP
 	_put(b, "crack", Vector3(3.3, top, 1.9), 0.25)
-	_put(b, "crumbs", Vector3(3.5, up, 1.65), 1.2)
+	_put(b, "crumbs", Vector3(3.5, _ground(3.5, 1.65), 1.65), 1.2)
 	b._puddle(&"ward", Vector2(3.45, 2.1), Vector2(0.6, 0.45))
 	# Moss where the rain lands, and along the line it runs from there, deepest where the boards are gone.
 	for m: Array in [[3.02, 1.30, "a"], [3.20, 1.12, "e"], [2.86, 1.62, "e"], [3.38, 2.42, "a"], [3.05, 2.30, "e"], [4.02, 2.20, "b"], [2.72, 1.98, "a"], [3.72, 2.52, "e"], [2.95, 2.62, "e"],
 			[4.15, -0.70, "a"], [4.42, -0.74, "b"], [3.95, -0.55, "e"], [4.75, -0.72, "a"], [0.24, 2.2, "e"], [0.2, 1.5, "b"]]:
-		Greens.moss(b, Vector3(m[0], up + 0.004, m[1]), Vector3.UP, m[2], r.randf() * TAU, r.randf_range(0.7, 1.3))
+		Greens.moss(b, Vector3(m[0], _ground(m[0], m[1]) + 0.004, m[1]), Vector3.UP, m[2], r.randf() * TAU, r.randf_range(0.7, 1.3))
 	for f: Array in [["fern_a", 3.10, 1.42, 0.62], ["fern_c", 2.92, 2.12, 0.45], ["grass_a", 3.35, 2.52, 0.8], ["ivy_b", 2.80, 1.85, 0.8], ["fern_b", 4.18, -0.62, 0.7], ["fern_a", 4.60, -0.70, 0.5], ["mushroom_a", 3.24, 1.27, 1.0],
 			["mushroom_b", 4.02, -0.68, 1.0], ["mushroom_a", 2.88, 2.40, 0.8]]:
-		Greens.on(b, f[0], Vector3(f[1], up + 0.004, f[2]), Vector3.UP, r.randf() * TAU, f[3])
+		Greens.on(b, f[0], Vector3(f[1], _ground(f[1], f[2]) + 0.004, f[2]), Vector3.UP, r.randf() * TAU, f[3])
 	_put(b, "roots", Vector3(4.6, top - 0.05, NORTH))
 
 
@@ -442,7 +461,7 @@ static func _litter(b: Building, r: RandomNumberGenerator) -> void:
 		var away := _off_trail(p)
 		if away < 0.36 or r.randf() > 0.28 + 0.7 * exp(-pow((away - 0.5) * 5.0, 2.0)):
 			continue
-		rows.append(_leaf(r, Vector3(p.x, up + r.randf_range(0.006, 0.016), p.y), 0.22))
+		rows.append(_leaf(r, Vector3(p.x, _ground(p.x, p.y) + r.randf_range(0.006, 0.016), p.y), 0.22))
 	# Blown against the nest from outside, and carried into it.
 	for i in 250:
 		var a := deg_to_rad(r.randf_range(-60.0, 160.0))
@@ -451,7 +470,7 @@ static func _litter(b: Building, r: RandomNumberGenerator) -> void:
 	HeroWard.leaves(b, rows)
 
 	var bits: Array = []
-	var chalk := [Color(0.150, 0.138, 0.110), Color(0.105, 0.094, 0.074), Color(0.105, 0.115, 0.092), Color(0.215, 0.202, 0.170), Color(0.060, 0.048, 0.036), Color(0.085, 0.074, 0.056)]
+	var chalk := [Color(0.150, 0.138, 0.110), Color(0.105, 0.094, 0.074), Color(0.105, 0.115, 0.092), Color(0.130, 0.120, 0.096), Color(0.060, 0.048, 0.036), Color(0.085, 0.074, 0.056)]
 	# [middle, spread along x and z, how many, biggest]
 	for h: Array in [[Vector3(3.35, up, 1.75), Vector2(0.62, 0.42), 330, 0.075], [Vector3(4.5, up, -0.62), Vector2(0.55, 0.10), 170, 0.06], [Vector3(0.22, up, 1.5), Vector2(0.06, 0.75), 120, 0.045], [Vector3(5.8, up, 2.6), Vector2(0.06, 0.9), 130, 0.05],
 			[Vector3(1.0, up, 4.4), Vector2(0.7, 0.06), 90, 0.04], [Vector3(4.9, up, 4.4), Vector2(0.6, 0.06), 90, 0.045], [Vector3(2.7, up, -0.7), Vector2(0.5, 0.07), 80, 0.04]]:
@@ -463,6 +482,7 @@ static func _litter(b: Building, r: RandomNumberGenerator) -> void:
 			if _off_trail(Vector2(p.x, p.z)) < 0.28:
 				continue
 			var size := lerpf(0.007, float(h[3]), pow(r.randf(), 4.0))
+			p.y = _ground(p.x, p.z)
 			bits.append([p + Vector3(0, size * 0.16, 0), size, r.randf_range(0.25, 0.7), chalk[r.randi() % chalk.size()], 0.7])
 	HeroWard.crumbs(b, bits, r)
 
