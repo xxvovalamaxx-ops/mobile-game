@@ -377,7 +377,7 @@ class Wall:
             e = 1.0 - np.hypot((step_s - st.at(HOLE[1])) / (HOLE[3] + 0.05), (step_y - HOLE[2]) / (HOLE[4] + 0.05)) + 0.3 * (br - 0.5)
             soft = np.minimum(HOLE[3] - np.abs(s - st.at(HOLE[1])), HOLE[4] - np.abs(y - HOLE[2])) + 0.02 * f.noise(0.05, None, 46) + 0.008 * f.noise(0.018, None, 47)
             self.through = np.minimum(blur(e.astype(np.float32), 1.2) * 0.12, soft + 0.05).astype(np.float32)
-            self.gouge = np.maximum(self.gouge, 0.1 * smooth(self.through, -0.035, 0.004))
+            self.gouge = np.maximum(self.gouge, 0.072 * smooth(self.through, -0.035, 0.004))
         hole = np.maximum(distance(self.gouge > 0.006, 0.12), 0.0)
 
         # --- brown coat: lost where it was hit, at the pillars' corners, and where it stayed wet

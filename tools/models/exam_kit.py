@@ -426,7 +426,7 @@ def bend(pts, r, seg=5):
         mid = b + (u + v).normalized() * (rad / math.sin(ang / 2))
         p, q = b + u * cut - mid, b + v * cut - mid
         for k in range(seg + 1):
-            out.append(mid + p.slerp(q, k / seg))
+            out.append(mid + p.normalized().slerp(q.normalized(), k / seg) * rad)
     return out + [ps[-1]]
 
 

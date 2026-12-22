@@ -1203,38 +1203,20 @@ func _build_corridor() -> void:
 
 func _build_exam() -> void:
 	_zone = &"exam"
-	_model("old_bed_frame", Vector3(1.95, 0, 0.97), PI * 0.5, false)                  # the couch
-	_blocker(Vector3(0.95, 0.0, 0.52), Vector3(2.95, 0.55, 1.42))
-	_box(Vector3(3.4, 0.0, -0.8), Vector3(4.6, 0.58, -0.2), &"wood_pale")               # cabinet
-	_box(Vector3(3.4, 0.92, -0.8), Vector3(4.6, 0.97, -0.2), &"wood_pale")
-	_box(Vector3(3.4, 0.58, -0.8), Vector3(3.45, 0.92, -0.2), &"wood_pale")
-	_box(Vector3(4.55, 0.58, -0.8), Vector3(4.6, 0.92, -0.2), &"wood_pale")
-	_drawer(Vector3(4.0, 0.6, -0.2), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"])
-	_item(&"bottle", Vector3(4.2, 0.97, -0.5), 2.0)
-	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.7, 0.97, -0.45)))
-	# The doctor's desk under where the window was.
-	_model("metal_office_desk", Vector3(0.6, 0, 3.2), PI * 0.5)
-	_item(&"bottle", Vector3(0.45, 0.79, 2.6), 1.0)
-	_deco(Props.build("clipboard"), Transform3D(Basis(Vector3.UP, 1.2), Vector3(0.6, 0.785, 3.5)))
-	_loose("SchoolChair_01", Vector3(1.5, 0, 2.85), -PI * 0.5 + 0.5, &"plastic", 4.0, false)
-	_loose("metal_stool_02", Vector3(3.3, 0, 1.8), 0.4, &"metal", 3.0, false, true)
+	DressExam.dress(self)
+	DressExam.drawer(_drawer(Vector3(4.0, 0.6, -0.2), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"]))
+	_item(&"bottle", Vector3(3.88, 0.97, -0.31), 2.0)
+	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.62, 0.97, -0.29)))
+	_item(&"bottle", Vector3(0.33, 0.784, 2.63), 1.0)
+	_loose("SchoolChair_01", Vector3(1.36, 0, 3.02), -PI * 0.5 + 0.75, &"plastic", 4.0, false)
+	_loose("metal_stool_02", Vector3(3.05, 0, 1.75), 0.4, &"metal", 3.0, false, true)
 	# A bucket somebody put under the drip. It filled a long time ago.
 	var bucket := _loose("wooden_bucket_01", Vector3(4.9, 0, 3.0), 0.6, &"wood", 2.5, false, true)
 	bucket.display_name = "Bucket"
 	_drip(Vector3(4.9, H - 0.05, 3.0), &"exam", 0.5)
 	_puddle(&"exam", Vector2(4.85, 3.05), Vector2(0.75, 0.6))
-	_model("trashbag", Vector3(5.45, 0, 4.1), 0.3)
 	_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true)
 	_surface(0.3, -0.6, 2.2, 0.4, &"leaves")
-	_litter(Rect2(0.2, -0.7, 5.6, 5.2), 180, false)
-	_ivy(Vector3(0.11, 0.2, -0.6), Vector3(0, 0, 2.6), Vector3(0, 2.6, 0), Vector3.RIGHT, 90, false)
-	_ivy(Vector3(0.4, 0.2, -0.79), Vector3(2.6, 0, 0), Vector3(0, 2.4, 0), Vector3.BACK, 70, false)
-	_strand(Vector3(5.2, H, 3.7), 1.1, false)
-	_strand(Vector3(1.1, H, -0.3), 1.5, false)
-	_scatter("fern_02", FERNS, Rect2(0.3, -0.6, 1.9, 1.0), 0.0, 3, 0.6, 1.0)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, -0.6, 5.4, 5.0), 0.0, 9, 0.9, 1.6)
-	_scatter("nettle_plant", NETTLES, Rect2(0.3, -0.6, 1.6, 1.0), 0.0, 4, 2.2, 3.2)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, -0.6, 5.4, 5.0), 0.0, 10, 1.5, 2.4)
 
 
 func _build_kitchen() -> void:
