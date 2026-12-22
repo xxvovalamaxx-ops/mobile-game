@@ -247,6 +247,7 @@ static func _materials() -> void:
 	sheets.albedo_texture = load("res://assets/textures/papers/papers_diff.png")
 	sheets.cull_mode = BaseMaterial3D.CULL_DISABLED
 	own[&"lobby_paper"] = Mats.model(sheets, Color(0.62, 0.6, 0.54))
+	(own[&"lobby_paper"] as ShaderMaterial).set_shader_parameter(&"age", 0.15)      # its own picture is old already, and has to be read
 	var kit := Mats._shader_mat(load("res://src/shaders/lobby_kit.gdshader") as Shader, {"wood_tex": Mats.tex("plywood", "diff"), "rust_tex": Mats.tex("rusty_metal_sheet", "diff")})
 	for i in 4:
 		var row := PackedVector4Array()

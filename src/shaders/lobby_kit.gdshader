@@ -63,11 +63,11 @@ void fragment() {
 	}
 	float ring = 0.0;
 	if (slot == 17) {       // polished stone: grains of three sorts, a vein, and what was spilt on it in twenty years
-		float a1 = texture(noise_tex, UV * 6.7 + 0.13).r;
-		float a2 = texture(noise_tex, UV * 11.3 + 0.57).r;
+		float a1 = texture(noise_tex, UV * 21.0 + 0.13).r;
+		float a2 = texture(noise_tex, UV * 33.0 + 0.57).r;
 		skin *= 0.72 + 0.5 * broad;
-		skin = mix(skin, vec3(0.170, 0.160, 0.135), smoothstep(0.60, 0.66, a1) * 0.65);
-		skin = mix(skin, vec3(0.030, 0.029, 0.026), smoothstep(0.60, 0.65, a2) * 0.75);
+		skin = mix(skin, vec3(0.140, 0.132, 0.112), smoothstep(0.54, 0.66, a1) * 0.55);
+		skin = mix(skin, vec3(0.030, 0.029, 0.026), smoothstep(0.54, 0.64, a2) * 0.65);
 		skin *= 1.0 - 0.45 * smoothstep(0.016, 0.0, abs(texture(noise_tex, UV * 0.55 + 0.41).r - 0.5));
 		float spilt = smoothstep(0.50, 0.66, texture(noise_tex, UV * 0.62 + 0.83).r + (fine - 0.5) * 0.12);
 		skin = mix(skin, vec3(0.044, 0.034, 0.022), spilt * 0.62);
@@ -77,6 +77,11 @@ void fragment() {
 			ring = max(ring, smoothstep(0.0045, 0.001, abs(r - 0.039)) * smoothstep(0.3, 0.6, fine + 0.12));
 		}
 		skin = mix(skin, vec3(0.030, 0.021, 0.013), ring * 0.7);
+	}
+	if (slot == 15) {       // cork: crumbs pressed together, light and nearly black, some fallen out
+		float bit = texture(noise_tex, UV * 27.0 + 0.21).r;
+		float hole = texture(noise_tex, UV * 41.0 + 0.66).r;
+		skin *= (0.62 + 0.85 * smoothstep(0.38, 0.64, bit)) * (1.0 - 0.75 * smoothstep(0.60, 0.68, hole));
 	}
 	vec3 col = mix(skin, u.rgb * (0.7 + 0.6 * fine), to_under);
 	col = mix(col, c.rgb * mix(vec3(1.0), grain, 0.85) * (0.65 + 0.7 * grit), to_bare);

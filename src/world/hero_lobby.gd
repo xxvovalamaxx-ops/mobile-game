@@ -172,7 +172,7 @@ static func _undergrowth(b: Building) -> void:
 		mm.instance_count = spots.size()
 		for i in spots.size():
 			mm.set_instance_transform(i, spots[i])
-			mm.set_instance_custom_data(i, Color(rng.randf_range(0.40, 0.62), 0.10 * rng.randf() ** 2.0, rng.randf() * TAU, rng.randf()))
+			mm.set_instance_custom_data(i, Color(rng.randf_range(0.72, 1.0), 0.10 * rng.randf() ** 2.0, rng.randf() * TAU, rng.randf()))
 		var bed := MultiMeshInstance3D.new()
 		bed.multimesh = mm
 		bed.material_override = Greens.material()

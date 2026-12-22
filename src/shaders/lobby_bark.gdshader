@@ -35,6 +35,7 @@ void fragment() {
 	// Young wood is dark: red-brown and shining, crossed by pale pores, greyed with dust and algae.
 	float pore = smoothstep(0.62, 0.72, texture(noise_tex, UV * vec2(0.9, 7.0) + 0.11).r);
 	vec3 young = mix(brown * vec3(0.36, 0.29, 0.25), vec3(0.045, 0.047, 0.034), 0.25 + 0.5 * smoothstep(0.4, 0.7, broad)) * (0.55 + 0.9 * fine) + 0.035 * pore;
+	young = mix(young, young * vec3(0.62, 0.54, 0.46), smoothstep(0.1, 0.45, COLOR.g));      // roots are wet earth's colour
 	col = mix(col, young, COLOR.r);
 	vec2 rg = mix(texture(white_normal, UV).rg, texture(brown_normal, UV * vec2(0.8, 0.5)).rg, max(dark, COLOR.r));
 	float inner = COLOR.b * float(!FRONT_FACING);
@@ -43,7 +44,7 @@ void fragment() {
 	float low = smoothstep(0.75, 0.0, wpos.y);
 	float tuft = dot(texture(moss_albedo, UV * 2.3).rgb, vec3(0.33));
 	float moss = smoothstep(0.50, 0.72, low * 0.42 + max(wnrm.y, 0.0) * 0.30 * step(wpos.y, 1.2) + (broad - 0.5) * 0.7 + tuft * 0.6 + 0.12) * (1.0 - COLOR.b);
-	col = mix(col, mix(vec3(0.022, 0.025, 0.011), vec3(0.072, 0.076, 0.032), smoothstep(0.05, 0.4, tuft)), moss * 0.9);
+	col = mix(col, mix(vec3(0.022, 0.025, 0.011), vec3(0.050, 0.056, 0.022), smoothstep(0.05, 0.4, tuft)), moss * 0.9);
 	vec3 m = normal_from_rg(rg, mix(1.2, 1.9, dark) * (1.0 - 0.6 * inner));
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(TANGENT * m.x + BINORMAL * m.y + n * m.z);

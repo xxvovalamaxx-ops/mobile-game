@@ -25,7 +25,7 @@ from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "models", "own", "lobby")
-FEWER = {"phone": 0.42, "ledger": 0.6, "files_b": 0.6, "files_a": 0.6, "lamp": 0.75}       # the share of triangles these need at arm's length
+FEWER = {"phone": 0.75, "ledger": 0.6, "files_b": 0.6, "files_a": 0.6, "lamp": 0.75}       # the share of triangles these need at arm's length
 # The same order as in DressLobby.KIT_MATTER.
 SLOTS = ["steel", "ply", "core", "varnish", "laminate", "bakelite", "brass", "rubber", "iron", "enamel", "cloth", "page", "glass", "dark", "card", "cork", "rail", "stone"]
 
