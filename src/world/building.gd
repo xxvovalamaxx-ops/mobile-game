@@ -1171,10 +1171,7 @@ func _build_corridor() -> void:
 		_drape(Vector3(x - 0.17, 2.72, 6.9), Vector3(x - 0.17, 2.72, 7.74), 9, 1.3)
 		_ivy(Vector3(x - 0.16, 0.05, 4.87), Vector3(0.32, 0, 0), Vector3(0, 2.9, 0), Vector3.BACK, 26, false)
 		_ivy(Vector3(x - 0.16, 0.05, 7.73), Vector3(0.32, 0, 0), Vector3(0, 2.9, 0), Vector3.FORWARD, 30, false)
-	for run: Array in [[0.1, 1.44], [1.76, 3.36], [4.74, 5.84], [6.16, 6.46], [7.84, 8.36], [9.74, 9.84], [10.16, 12.36], [13.74, 13.99], [14.31, 15.9]]:
-		_skirting(Vector3(run[0], 0, 4.7), Vector3(run[1], 0, 4.7), Vector3.BACK)
-	for run: Array in [[0.1, 1.44], [1.76, 3.36], [4.74, 5.84], [6.16, 6.46], [7.84, 9.84], [10.16, 10.86], [12.24, 13.99], [14.31, 15.9]]:
-		_skirting(Vector3(run[0], 0, 7.9), Vector3(run[1], 0, 7.9), Vector3.FORWARD)
+	HeroWalls.build(self)      # sculpted walls and their skirting, in place of the flat faces
 	# Over the doorways the ivy has come through from the lobby.
 	_drape(Vector3(3.4, 2.26, 7.86), Vector3(4.7, 2.26, 7.86), 20, 0.8)
 	_drape(Vector3(3.4, 2.26, 4.76), Vector3(4.7, 2.26, 4.76), 14, 0.7)

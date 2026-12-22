@@ -43,6 +43,12 @@ func _ready() -> void:
 
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+	if Game.building.baked == null:
+		# No bake for this layout: the flat boxes are still drawn and would hide the sculpted walls.
+		for part: Dictionary in Game.building.shell:
+			if part.a.y < 2.9 and part.b.y > 0.1 and part.b.z > 4.4 and part.a.z < 8.2 and (part.mesh as MeshInstance3D).material_override.shader == Mats.WALL and Hero.kind_of(Vector3.BACK) == &"wall" and not Game.building.hero_meshes.is_empty():
+				if minf(absf(part.b.z - 4.7), absf(part.a.z - 7.9)) < 0.2 or part.a.x > 15.7 or part.b.x < 0.2:
+					(part.mesh as MeshInstance3D).visible = false
 	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, false, 0.0)
 	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, false, 0.0)
 	Game.building.entry_door.auto_close = 0.0
@@ -112,6 +118,18 @@ func _ready() -> void:
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
 	await _physics_views()
+
+	# Close by the corridor's walls, the torch raking along them, without the plants in front.
+	if wants("x_walls"):
+		for n in (Game.building._zones[&"corridor"] as Node3D).find_children("*", "MultiMeshInstance3D", true, false):
+			(n as Node3D).visible = false
+	await view("x_walls_near", Vector3(0.7, 0.05, 6.3), -PI * 0.5 + 0.5, -0.03, true, 1.0)
+	await view("x_walls_close", Vector3(2.75, 0.05, 5.35), -0.6, -0.1, true, 1.0)
+	await view("x_walls_pillar", Vector3(5.32, 0.05, 5.46), -PI * 0.25, -0.5, true, 1.0)
+	await view("x_walls_foot", Vector3(4.2, 0.05, 6.1), -0.8, -0.4, true, 1.0)
+	await view("x_walls_south", Vector3(0.7, 0.05, 6.3), -PI * 0.5 - 0.5, -0.03, true, 1.0)
+	await view("x_walls_solid", Vector3(7.6, 0.05, 6.1), -PI + 0.65, -0.05, true, 1.0)
+	await view("x_walls_far", Vector3(12.4, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
 	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)
