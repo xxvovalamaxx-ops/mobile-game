@@ -9,7 +9,7 @@ render_mode cull_back;
 uniform sampler2D albedo_tex : source_color, hint_default_white, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D orm_tex : hint_default_white, repeat_disable, filter_linear_mipmap;     // shade, roughness, how thin
-uniform vec3 tone = vec3(1.0, 0.92, 0.80);         // what the cool air of the place takes out of skin
+uniform vec3 tone = vec3(1.0, 0.875, 0.79);         // what the cool air of the place takes out of skin
 uniform float shade_amount = 1.0;       // the shade is baked for the grip on the torch
 uniform vec3 around : source_color = vec3(0.30, 0.12, 0.07);
 uniform vec3 through : source_color = vec3(0.80, 0.22, 0.09);

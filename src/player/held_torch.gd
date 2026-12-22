@@ -83,7 +83,7 @@ func build(flare: Mesh) -> void:
 	_fill.position = Vector3(-0.28, 0.42, -0.16)
 	_fill.omni_range = 1.5
 	_fill.omni_attenuation = 1.0
-	_fill.light_energy = 0.30
+	_fill.light_energy = 0.27
 	_fill.light_color = Color(1.0, 0.94, 0.85)
 	_fill.light_cull_mask = LAYER
 	_fill.shadow_enabled = false

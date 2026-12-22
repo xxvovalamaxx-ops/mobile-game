@@ -48,9 +48,9 @@ OVER = (0.60, 0.80)             # which side of the barrel the thumb lies on
 SEAT = 0.006                    # how far the palm gives
 ELBOW = (0.66, -0.69, -0.22)    # where the forearm goes, seen by the player (right, ahead, up)
 LENS = np.array([0.144, 0.365, -0.157])         # lens in front of the eye: right, ahead, up. Same numbers in player.gd
-TILT = (math.radians(-2), math.radians(4))      # the model alone leans a little, so more of the hand shows
+TILT = (math.radians(1), math.radians(-3))      # the model alone leans a little, so more of the hand shows
 SWITCH_AT = (76.0, -52.0)       # the switch plate: mm behind the lens, degrees from the top towards the player
-HAND_TRIS, LEFT_TRIS = 13000, 7000
+HAND_TRIS, LEFT_TRIS = 15000, 7000
 
 
 def say(*a):
@@ -441,7 +441,7 @@ lo, hi = np.full((len(hand.co), 2), 1 << 40), np.full((len(hand.co), 2), -1)
 np.minimum.at(lo, hand.q.ravel(), where)
 np.maximum.at(hi, hand.q.ravel(), where)
 seam = np.where((hi - lo).max(1) > 20, 1.0, 0.0)
-near = np.maximum(near, seam * np.where(arm < 0.05, 1.0, 0.55))
+near = np.maximum(near, seam)
 ob, take = thin(hand, high, pg["uv"], HAND_TRIS, near, "Hand")
 shape(ob, hand, take, poses, high)
 left_poses, mirrored = free_hand(hand)

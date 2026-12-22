@@ -42,7 +42,7 @@ func _check_held_torch() -> void:
 			var index: Variant = arrays[Mesh.ARRAY_INDEX]
 			count += ((index as PackedInt32Array).size() if index != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 		tris[String(mi.name)] = count
-	check(tris.get("Hand", 99999) < 13500 and tris.get("Torch", 99999) < 8000, "held hand and torch are within budget", str(tris))
+	check(tris.get("Hand", 99999) < 15500 and tris.get("Torch", 99999) < 8000, "held hand and torch are within budget", str(tris))
 	check(shadows == 0, "nothing held casts a shadow into the beam", "%d do" % shadows)
 	var was := player.flashlight_on
 	player._set_flashlight(true, true)

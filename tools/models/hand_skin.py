@@ -233,7 +233,7 @@ def paint(hand, pg, bends, say=print):
         d_ = unit(d_).astype(F)
         c_ = cells(P - np.outer(P @ d_, d_) * 0.84 + bent * 0.8, size_, seed_)
         crease = np.maximum(crease, step(c_["edge"], 0.055, 0.005) * step(noise(P, 9, seed_ + 9, 3), -0.15, 0.45) * power * (0.4 + 0.6 * c_["id"]))
-    crease = crease * (1 - finger * 0.75) * step(gap, 6, 9)
+    crease = crease * (1 - finger * 0.75) * step(gap, 6, 9) * step(arm, 34, 14)
     fold += crease * 0.10
 
     # ---- the grain of the skin: little plates between fine lines, stretched across the joints
@@ -278,7 +278,7 @@ def paint(hand, pg, bends, say=print):
     col = tint(col, (0.345, 0.225, 0.150), step(-hollow, 0.10, 0.75) * 0.35 * skin)              # skin drawn over bone is paler
     spot = cells(P, 7.5, 12)
     col = tint(col, (0.17, 0.085, 0.05), step(spot["near"], 0.105, 0.05) * (spot["id"] > 0.62) * 0.55 * back * skin)
-    col = col * (1 + 0.13 * n3 + 0.09 * n4 + 0.10 * n2)[:, None]
+    col = col * (1 + 0.15 * n3 + 0.11 * n4 + 0.12 * n2)[:, None]
     deep = np.clip(fold / 0.19, 0, 1)
     col = tint(col, (0.135, 0.058, 0.038), np.clip(deep * 0.70 + step(dent, 0.04, 0.22) * 0.35 * skin, 0, 0.85))
     col = tint(col, (0.27, 0.11, 0.07), pit * back * 0.35)
@@ -286,7 +286,7 @@ def paint(hand, pg, bends, say=print):
     col = tint(col, (0.35, 0.215, 0.155), scar * 0.75)
     col = tint(col, (0.30, 0.135, 0.10), np.clip(stitch * 0.65 + (scar > 0) * np.exp(-((scar - 0.45) / 0.25) ** 2) * 0.35, 0, 1))
     # nails: pink bed, pale moon, yellowed free edge
-    bed = tint((0.290, 0.182, 0.120), (0.215, 0.125, 0.081), np.clip(0.5 + 0.5 * n2 + 0.2 * ridge, 0, 1))
+    bed = tint((0.335, 0.208, 0.156), (0.240, 0.138, 0.098), np.clip(0.5 + 0.5 * n2 + 0.2 * ridge, 0, 1))
     bed = tint(bed, (0.34, 0.240, 0.175), moon * 0.6)
     bed = tint(bed, (0.30, 0.230, 0.150), edge * 0.85)
     grey = (col * np.array([0.35, 0.50, 0.15], F)).sum(1, keepdims=True)

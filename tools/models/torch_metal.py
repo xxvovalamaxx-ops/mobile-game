@@ -138,14 +138,15 @@ def surface(rng):
     rust = np.clip(bleed_[:, None], 0, 1) * step(n(5, 13, 4, 0.6) + 0.2 * fine, -0.05, 0.6)
     bloom = bare * step(n(2.2, 14, 3, 0.6), 0.15, 0.6)
 
-    col = tint((0.062, 0.066, 0.070), (0.112, 0.115, 0.118), step(broad + mid * 0.4, -0.6, 0.7))
+    col = tint((0.068, 0.067, 0.063), (0.122, 0.119, 0.112), step(broad + mid * 0.4, -0.6, 0.7))
+    col = col * (1 + 0.55 * Z)[..., None]            # the cut faces of the knurl took the coat worse
     # the coat has gone brownish-grey and thin next to where it is lost
     rim = step(wear, -0.16, 0.0) * (1 - bare) * (1 - Z)
     col = tint(col, (0.100, 0.088, 0.074), rim * 0.7)
     steel = tint((0.56, 0.55, 0.53), (0.36, 0.34, 0.31), step(fine + 0.6 * grain, -0.3, 0.6))
     steel = tint(steel, (0.50, 0.50, 0.48), bloom * 0.6)
     col = tint(col, steel, bare)
-    col = tint(col, (0.46, 0.45, 0.43), rubbed * 0.70)
+    col = tint(col, (0.52, 0.51, 0.48), rubbed * 0.85)
     col = tint(col, (0.40, 0.39, 0.37), np.clip(hair * 0.55 + deep * 0.85, 0, 1) * (1 - bare * 0.6))
     col = tint(col, (0.100, 0.082, 0.060), dirt * 0.62)
     col = tint(col, (0.115, 0.042, 0.014), rust * 0.75)
