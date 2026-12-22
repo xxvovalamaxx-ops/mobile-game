@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
+const AIM_DOWN := -0.13
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
 const REACH := 2.4
@@ -86,7 +87,7 @@ func _ready() -> void:
 	_head.position.y = EYE_STAND
 	add_child(_head)
 	cam = Camera3D.new()
-	cam.fov = 72.0
+	cam.fov = 62.0
 	cam.near = 0.05
 	cam.far = 90.0
 	_head.add_child(cam)
@@ -107,11 +108,12 @@ func _ready() -> void:
 	_light = SpotLight3D.new()
 	_light.position.z = -0.012
 	_light.spot_range = 19.0
+	_light.rotation.x = AIM_DOWN     # nobody holds a torch dead level: it falls on the floor ahead
 	_light.spot_angle = 40.0
 	_light.spot_angle_attenuation = 0.9
 	_light.spot_attenuation = 0.85
-	_light.light_energy = 13.0
-	_light.light_color = Color(1.0, 0.94, 0.82)
+	_light.light_energy = 15.0
+	_light.light_color = Color(1.0, 0.97, 0.9)
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.06
 	_light.shadow_blur = 1.2
@@ -120,11 +122,12 @@ func _ready() -> void:
 	_spill = SpotLight3D.new()
 	_spill.position.z = -0.012
 	_spill.spot_range = 9.0
+	_spill.rotation.x = AIM_DOWN
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
 	_spill.light_energy = 2.6
-	_spill.light_color = Color(1.0, 0.94, 0.82)
+	_spill.light_color = Color(1.0, 0.97, 0.9)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
 	# Light the walls throw back: a soft lamp that sits wherever the beam lands,
@@ -134,15 +137,16 @@ func _ready() -> void:
 	_bounce.omni_range = 6.0
 	_bounce.omni_attenuation = 1.1
 	_bounce.light_specular = 0.0
-	_bounce.light_color = Color(1.0, 0.93, 0.8)
+	_bounce.light_color = Color(0.97, 0.98, 0.9)
 	_bounce.shadow_enabled = false
 	add_child(_bounce)
 	# The beam itself, hanging in the damp air.
 	_beam = MeshInstance3D.new()
-	_beam.mesh = _beam_mesh(0.023, 0.95, 5.0)
+	_beam.mesh = _beam_mesh(0.023, 1.05, 5.6)
 	_beam.material_override = Mats.get_mat(&"beam")
 	_beam.position.z = -0.002
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.rotation.x = AIM_DOWN
 	_rig.add_child(_beam)
 	# Eyes used to the dark: just enough to make out what is within arm's reach
 	# when the torch is off.
