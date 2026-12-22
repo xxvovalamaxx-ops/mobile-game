@@ -163,8 +163,8 @@ static func _windows(b: Building) -> void:
 			["curtain_a", Vector3(EAST, F + 2.44, 10.02), -PI * 0.5, 0.95, 0.55], ["curtain_c", Vector3(EAST, F + 2.44, 11.36), -PI * 0.5, 1.0, 0.5]]:
 		var cloth := Home.lace(c[0], 0.07 if c[4] < 0.7 else 0.13, c[4])
 		cloth.layers = Building.PLANT_LAYER          # they move, so only the torch may shadow them
-		b._deco(cloth, Transform3D(Basis(Vector3.UP, c[2]).scaled_local(Vector3(c[3], 1.0, 1.0)), c[1]))
-	for rod: Array in [[Vector3(10.42, F + 2.445, 13.835), Vector3(12.30, F + 2.445, 13.835)], [Vector3(13.40, F + 2.445, 13.835), Vector3(15.28, F + 2.425, 13.835)], [Vector3(15.835, F + 2.445, 9.95), Vector3(15.835, F + 2.445, 11.84)]]:
+		b._deco(cloth, Transform3D(Basis(Vector3.UP, c[2]).scaled_local(Vector3(c[3], 1.0, 1.0)), (c[1] as Vector3) + Basis(Vector3.UP, c[2]) * Vector3(0.0, 0.0, 0.062)))      # clear of the casing
+	for rod: Array in [[Vector3(10.42, F + 2.445, 13.785), Vector3(12.30, F + 2.445, 13.785)], [Vector3(13.40, F + 2.445, 13.785), Vector3(15.28, F + 2.425, 13.785)], [Vector3(15.785, F + 2.445, 9.95), Vector3(15.785, F + 2.445, 11.84)]]:
 		_bar(b, rod[0], rod[1], 0.009, &"metal")
 		for end: Vector3 in [rod[0], rod[1]]:
 			var ball := SphereMesh.new()
@@ -518,7 +518,7 @@ static func _rain(b: Building) -> void:
 	for i in 6:
 		Greens.moss(b, Vector3(BROKEN + b._rng.randf_range(-0.75, 0.75), F + 0.05 + b._rng.randf() * 0.42, SOUTH - 0.014), Vector3.FORWARD)
 	for i in 4:
-		Greens.moss(b, Vector3(BROKEN + b._rng.randf_range(-0.7, 0.7), F + 0.604, 13.78), Vector3.UP, "moss_b" if i % 2 else "moss_a")
+		Greens.moss(b, Vector3(BROKEN + b._rng.randf_range(-0.7, 0.7), F + 0.604, 13.78), Vector3.UP, "b" if i % 2 else "a")
 	Greens.ledge(b, Vector3(14.62, F + 0.604, 13.662), Vector3.FORWARD)
 	Greens.ledge(b, Vector3(14.05, F + 0.604, 13.662), Vector3.FORWARD, "moss_d", 0.8)
 	Greens.on(b, "fern_b", Vector3(14.86, F + 0.604, 13.80), Vector3.UP, 1.0)
@@ -554,7 +554,9 @@ static func _hall(b: Building, marks: Home.Marks) -> void:
 	for c: Array in [[&"coat_man", Vector3(-0.285, 0.0, 0.018)], [&"scarf", Vector3(-0.09, 0.01, 0.075)], [&"coat_woman", Vector3(0.075, 0.0, 0.020)], [&"coat_small", Vector3(0.315, 0.0, 0.018)]]:
 		_hang(b, c[0], RACK * Transform3D(Basis.IDENTITY, c[1]))
 	# The low one, put up at the height of somebody of five. Nothing has hung there for fifty years.
-	b._deco(Home.part("living/wood", "low_hook"), Transform3D(Basis(Vector3.UP, PI), Vector3(12.42, F + 0.93, 7.882)))
+	var faded := Home.skin("living/wood").duplicate() as ShaderMaterial
+	faded.set_shader_parameter(&"tint", Color(0.66, 0.50, 0.44))        # it was the blue of a toy
+	b._deco(Home.part("living/wood", "low_hook", faded), Transform3D(Basis(Vector3.UP, PI), Vector3(12.42, F + 0.93, 7.882)))
 	# Shoes in a row, toes out: a man's, a woman's, a bigger child's.
 	for s: Array in [["boot_r", 13.09, 0.05, Vector3(0.105, 0.17, 0.30)], ["boot_l", 12.97, -0.12, Vector3(0.105, 0.17, 0.30)], ["shoe_r", 12.835, 0.03, Vector3(0.085, 0.085, 0.25)], ["shoe_l", 12.745, 0.0, Vector3(0.085, 0.085, 0.25)],
 			["small_r", 12.635, -0.06, Vector3(0.075, 0.09, 0.22)], ["small_l", 12.555, 0.08, Vector3(0.075, 0.09, 0.22)]]:
@@ -619,7 +621,50 @@ static func _drop_crumbs(b: Building, heaps: Array, lo: Vector3, hi: Vector3) ->
 	HeroWard.crumbs(b, bits, b._rng)
 
 
+## Scales of distemper off the ceiling and scraps of paper: saucers with a broken rim, some face down.
+## [middle, spread along x and z, how many, biggest].
+static func _drop_flakes(b: Building, heaps: Array, lo: Vector3, hi: Vector3, level: Callable = Callable()) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim: Array[Vector3] = []
+	for i in 7:
+		var a := i * TAU / 7.0
+		rim.append(Vector3(cos(a), 0.0, sin(a)) * [0.50, 0.36, 0.47, 0.30, 0.52, 0.41, 0.33][i] + Vector3.UP * [0.16, 0.05, 0.02, 0.10, 0.22, 0.04, 0.09][i])
+	st.set_smooth_group(0)
+	for i in 7:
+		for p: Vector3 in [Vector3(0.03, 0.0, -0.02), rim[i], rim[(i + 1) % 7]]:
+			st.add_vertex(p)
+	st.generate_normals()
+	var rows: Array = []
+	var r := b._rng
+	for h: Array in heaps:
+		for i in int(h[2]):
+			var off := Vector2(r.randfn(0.0, 0.6), r.randfn(0.0, 0.6)) * (h[1] as Vector2)
+			var p := ((h[0] as Vector3) + Vector3(off.x, 0.0, off.y)).clamp(lo, hi)
+			if level.is_valid():
+				p.y += level.call(p.x, p.z)
+			rows.append([p, lerpf(0.010, float(h[3]), pow(r.randf(), 2.6))])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = st.commit()
+	mm.instance_count = rows.size()
+	for i in rows.size():
+		var over := r.randf() < 0.45
+		var frame := HeroFloor._turned(Vector3(r.randfn(0.0, 0.09), 1.0, r.randfn(0.0, 0.09)).normalized(), r.randf() * TAU)
+		var size: float = rows[i][1]
+		var flat_ := frame.scaled_local(Vector3(1.0, (-1.0 if over else 1.0) * r.randf_range(0.4, 1.1), r.randf_range(0.55, 1.0)) * size)
+		mm.set_instance_transform(i, Transform3D(flat_, (rows[i][0] as Vector3) + Vector3.UP * (size * (0.20 if over else 0.02) + 0.002)))
+		var tone := r.randf_range(0.6, 1.0)
+		var c: Color = [Color(0.27, 0.252, 0.205), Color(0.25, 0.222, 0.165), Color(0.175, 0.15, 0.112), Color(0.30, 0.285, 0.24)][r.randi() % 4]
+		mm.set_instance_color(i, Color(c.r * tone, c.g * tone, c.b * tone, 0.9))
+	var m := Mats._shader_mat(HeroFloor.CRUMB, {})
+	HeroFloor._show(b, mm, m, 0.0, 9.0, false)
+
+
 static func _litter(b: Building) -> void:
+	_drop_flakes(b, [[Vector3(12.4, F, 11.4), Vector2(3.4, 2.8), 230, 0.050], [Vector3(14.4, F, 12.9), Vector2(1.2, 0.9), 150, 0.075], [Vector3(9.3, F, 11.0), Vector2(0.16, 2.6), 60, 0.045],
+		[Vector3(12.0, F, 13.78), Vector2(2.8, 0.10), 80, 0.06], [Vector3(13.2, F, 8.25), Vector2(2.4, 0.12), 60, 0.05], [Vector3(10.1, F, 9.0), Vector2(0.4, 0.4), 40, 0.06]], Vector3(9.14, F, 8.15), Vector3(15.85, F, 13.85))
 	var r := b._rng
 	var wet_end: Array = []
 	var dry_end: Array = []
@@ -649,7 +694,13 @@ static func _litter(b: Building) -> void:
 
 static func _hall_litter(b: Building) -> void:
 	var r := b._rng
+	_drop_flakes(b, [[Vector3(14.5, F, 6.5), Vector2(1.7, 1.6), 190, 0.085], [Vector3(12.2, F, 6.2), Vector2(2.0, 1.6), 90, 0.045], [Vector3(12.6, F, 4.80), Vector2(2.4, 0.08), 60, 0.05], [Vector3(11.2, F, 7.80), Vector2(0.9, 0.06), 24, 0.04]],
+		Vector3(10.34, F, 4.76), Vector3(15.85, F, 7.86), HeroLiving.heap_at)
 	var rows: Array = []
+	for i in 120:         # on the heap itself, in its hollows
+		var p := Vector3(r.randf_range(13.6, 15.8), F, r.randf_range(5.2, 7.8))
+		p.y += HeroLiving.heap_at(p.x, p.z) + 0.012
+		rows.append(_leaf(r, p, 0.45, 0.6))
 	for i in 260:
 		var far := pow(r.randf(), 0.6)
 		var x := lerpf(12.0, 15.8, far) + r.randfn(0.0, 0.25)

@@ -73,7 +73,10 @@ void fragment() {
 	vec3 t;
 	vec3 b;
 	planar_frame(n, wpos, p, t, b);
-	p.x += floor(dot(wpos, t.zyx) * 0.5) * 0.73;     // no two walls start alike
+	if (kind == 1 || kind == 8) {      // what grew on paper went with it when it curled
+		p = UV + vec2(floor(wnrm.x * 1.5 + wnrm.z * 3.0) * 2.3, 0.0);
+	}
+	p.x += floor(dot(wpos, t.zyx) * 0.5) * 0.73 * float(kind != 1 && kind != 8);     // no two walls start alike
 	vec3 noise = vec3(texture(noise_tex, p * 0.09 + 0.31).r, texture(noise_tex, p * 0.43 + 0.17).r, texture(noise_tex, p * 2.3).r);
 	float grit = texture(noise_tex, p * 11.0).r;
 	// Water runs down a wall and spreads across a ceiling.
@@ -86,7 +89,7 @@ void fragment() {
 	float leak = rain;
 	float fade = 0.35 + 0.65 * smoothstep(2.4, 0.2, room_top - wpos.y + (noise.y - 0.5) * 2.0);
 	float wet = smoothstep(0.45, 0.68, run * 0.72 + noise.x * 0.28 + (over ? 0.0 : high * 0.05 + low * 0.13)) * (0.6 + 0.7 * noise.y);
-	wet = clamp(wet * max(leak * mix(fade, 1.0, 0.5), low * 0.6) + smoothstep(0.5, 1.0, rain + (noise.y - 0.5) * 0.9) * 0.55, 0.0, 1.0);
+	wet = clamp(wet * max(leak * mix(fade, 1.0, 0.5), low * 0.6) + smoothstep(0.45, 1.0, rain + (noise.x - 0.5) * 0.8 + (noise.y - 0.5) * 0.22) * 0.55, 0.0, 1.0);
 
 	vec3 m;
 	vec3 col;
@@ -115,8 +118,8 @@ void fragment() {
 		vec2 at = vec2(UV.x, UV.y);
 		vec3 ink;
 		if (kind == 1) {
-			ink = texture(paper_top, at / 0.36 + vec2(0.0, floor(own * 7.0) * 0.5)).rgb;
-			ink = hall ? ink * vec3(0.80, 0.86, 0.80) : ink;
+			ink = texture(paper_top, at / 0.27 + vec2(0.0, floor(own * 7.0) * 0.5)).rgb * vec3(0.86, 0.80, 0.72);
+			ink = hall ? ink * vec3(0.84, 0.86, 0.82) : ink;
 			// Bleached: the reds went first.
 			float sun = smoothstep(0.25, 0.75, noise.x * 0.6 + noise.y * 0.4);
 			ink = mix(ink, vec3(dot(ink, vec3(0.3, 0.59, 0.11))) * vec3(1.08, 1.0, 0.80), 0.20 + 0.30 * sun);
@@ -125,8 +128,11 @@ void fragment() {
 			vec2 cell = news ? vec2(at.x / 0.30, at.y / 0.60) : vec2(at.x / 0.26, at.y / 0.52);
 			vec2 half_ = vec2(clamp(fract(cell.x), 0.004, 0.996) * 0.5 + (news ? 0.5 : 0.0), cell.y);
 			ink = textureGrad(paper_old, half_, dFdx(cell) * vec2(0.5, 1.0), dFdy(cell) * vec2(0.5, 1.0)).rgb;
+			// Fifty years behind the other paper took the green out of it; newsprint went grey.
+			float lum = dot(ink, vec3(0.3, 0.59, 0.11));
+			ink = mix(ink, lum * (news ? vec3(1.06, 1.0, 0.88) : vec3(1.12, 1.0, 0.80)), 0.72) * 0.92;
 			// Paste, and the pulp of what was torn off it.
-			ink = mix(ink, vec3(0.33, 0.29, 0.205), smoothstep(0.50, 0.62, noise.y * 0.6 + noise.z * 0.4) * 0.65);
+			ink = mix(ink, vec3(0.30, 0.268, 0.205), smoothstep(0.50, 0.62, noise.y * 0.6 + noise.z * 0.4) * 0.65);
 		}
 		float fibre = texture(noise_tex, at * vec2(38.0, 9.0)).r;
 		col = ink * (0.60 + 0.42 * noise.y) * (0.93 + 0.14 * own) * (0.90 + 0.20 * fibre);
@@ -160,8 +166,8 @@ void fragment() {
 		rough = 0.90;
 		if (!FRONT_FACING) {
 			// The back of it: grey pulp, old paste in brushstrokes, a skin of plaster it took along.
-			float brush = texture(noise_tex, UV * vec2(3.0, 14.0)).r;
-			col = mix(vec3(0.285, 0.245, 0.175), vec3(0.385, 0.35, 0.275), smoothstep(0.35, 0.65, brush * 0.6 + noise.y * 0.4)) * (0.65 + 0.5 * noise.z);
+			float brush = texture(noise_tex, UV * vec2(5.0, 11.0)).r;
+			col = mix(vec3(0.235, 0.202, 0.148), vec3(0.300, 0.270, 0.212), smoothstep(0.3, 0.7, brush * 0.35 + noise.y * 0.65)) * (0.80 + 0.25 * noise.z) * (0.88 + 0.24 * fibre);
 			rough = 0.95;
 		}
 	} else if (kind == 7 && wpos.y > room_floor) {
@@ -219,8 +225,10 @@ void fragment() {
 		col = mix(vec3(0.060, 0.046, 0.034), vec3(0.195, 0.160, 0.122), smoothstep(0.3, 0.7, g1 * 0.6 + g2 * 0.4)) * (0.65 + 0.6 * own);
 		if (kind == 5) {
 			// Skirting: cream once, flaked to the wood along its grain.
-			float paint = smoothstep(0.47, 0.53, texture(noise_tex, vec2(UV.x * 7.0, UV.y * 1.3) + own * 3.0).r * 0.55 + noise.z * 0.45 - 0.05 + 0.1 * own);
-			col = mix(col, vec3(0.330, 0.312, 0.250) * (0.70 + 0.45 * noise.z), paint * (1.0 - 0.6 * rain));
+			float flake = texture(noise_tex, vec2(UV.x * 24.0, UV.y * 4.1) + own * 3.0).r * 0.52 + texture(noise_tex, vec2(UV.x * 70.0, UV.y * 15.0)).r * 0.20 + noise.y * 0.28;
+			float paint = smoothstep(0.425, 0.455, flake + 0.05 * own - 0.10 * rain);
+			col = mix(col * 1.15, vec3(0.300, 0.283, 0.228) * (0.62 + 0.30 * noise.y + 0.25 * g2), paint);
+			col *= 1.0 - 0.45 * smoothstep(0.03, 0.0, abs(flake + 0.05 * own - 0.10 * rain - 0.425)) * close;      // the lifted rim of each flake
 		}
 		col *= kind == 7 ? mix(0.55, 0.3, rain) : 1.0;
 		m = vec3((g2 - 0.5) * 0.9, 0.0, 1.0);
@@ -229,17 +237,25 @@ void fragment() {
 
 	// Water carried dirt, lime and rust with it and left them at its edges.
 	float tide = smoothstep(0.08, 0.3, wet) * smoothstep(0.7, 0.35, wet);
-	col *= mix(vec3(1.0), vec3(0.95, 0.80, 0.54), tide * (0.25 + 0.6 * noise.y));
+	col *= mix(vec3(1.0), vec3(0.92, 0.79, 0.59), tide * (0.25 + 0.6 * noise.y));
 	col *= mix(vec3(1.0), vec3(0.5, 0.48, 0.38), wet * 0.85);
 	rough = mix(rough, 0.45, wet * 0.6 * (1.0 - torn));
 	// Green film first, then moss, only where the water stays. A ceiling grows black mould instead.
-	float green = smoothstep(0.46, 0.9, wet * 0.8 + (noise.z - 0.5) * 0.7 + noise.y * 0.32) * float(kind < 3 || kind == 8);
-	col = mix(col, over ? col * vec3(0.32, 0.31, 0.26) : col * vec3(0.55, 0.55, 0.33) + vec3(0.014, 0.0145, 0.006), green * 0.7 * (1.0 - 0.5 * torn));
+	float green = smoothstep(0.46, 0.9, wet * 0.8 + (noise.y - 0.5) * 0.7 + noise.x * 0.32) * float(kind < 3 || kind == 8);
+	col = mix(col, over ? col * vec3(0.32, 0.31, 0.26) : col * vec3(0.52, 0.51, 0.36) + vec3(0.010, 0.0100, 0.005), green * 0.62 * (1.0 - 0.5 * torn));
+	// Mould starts as pinpricks at the edge of the damp and runs together in the middle of it.
+	float colony = smoothstep(0.25, 0.95, wet * 0.55 + (noise.x - 0.45) * 0.9 + (noise.y - 0.5) * 0.25 + rain * 0.35) * float(kind < 3 || kind == 8);
+	float speck = texture(noise_tex, p * 6.1 + 0.4).r * 0.50 + texture(noise_tex, p * 17.0).r * 0.32 + texture(noise_tex, p * 41.0).r * 0.18;
+	float mould = smoothstep(0.64 - 0.13 * colony, 0.72 - 0.12 * colony, speck) * smoothstep(0.0, 0.25, colony);
+	col *= mix(vec3(1.0), vec3(0.27, 0.275, 0.245), mould * 0.80) * (1.0 - 0.30 * colony);
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
 	float bed = (wet * 0.5 + rain * 0.16 + smoothstep(0.3, 0.7, edge) * 0.10 * rain) * float((!over && (kind < 3 || kind == 8)) || kind == 6);
 	bool underfoot = kind == 6 || (kind == 4 && wpos.y < room_floor);
 	if (underfoot) {      // on the boards it lies in carpets, with bare black wood between
 		bed = rain * 0.70 - 0.06 + (smoothstep(0.42, 0.58, noise.x) - 0.35) * 0.42 * rain;
+	}
+	if (!underfoot && !over) {      // on a wall there is nothing for it to hold but the ledges and the torn edges down low
+		bed *= 0.25 + 0.75 * max(clamp(n.y * 3.0, 0.0, 1.0), smoothstep(1.0, 0.15, wpos.y - room_floor));
 	}
 	float moss = smoothstep(0.42, 0.72, bed + (noise.z - 0.5) * 0.6 + (tuft - 0.16) * 1.5 + (noise.y - 0.5) * 0.5);
 	col = mix(col, mix(vec3(0.024, 0.026, 0.012), vec3(0.078, 0.078, 0.034), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35)) * (underfoot ? 1.5 : 1.0), moss * 0.9);

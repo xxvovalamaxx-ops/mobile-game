@@ -19,7 +19,7 @@ void fragment() {
 	float n2 = texture(noise_tex, at * 9.0).r;
 	float run = texture(noise_tex, vec2(at.x * 7.0, at.y * 0.4)).r * 0.7 + texture(noise_tex, vec2(at.x * 27.0, at.y * 1.5)).r * 0.3;
 	float film = smoothstep(0.30, 0.85, n1 * 0.62 + n2 * 0.14 + run * 0.35 - 0.05);
-	film = clamp(film * (0.35 + 0.6 * COLOR.b) + 0.25 * smoothstep(0.35, 0.9, COLOR.g) - 0.35 * smoothstep(0.55, 0.68, run), 0.05, 0.8);
+	film = clamp(film * (0.35 + 0.6 * COLOR.b) + 0.25 * smoothstep(0.35, 0.9, COLOR.g) - 0.35 * smoothstep(0.55, 0.68, run), 0.05, 0.8) * 0.62;
 	float edge = smoothstep(0.90, 0.98, COLOR.g);
 	float a = mix(film, 0.85, edge);
 	vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

@@ -173,6 +173,7 @@ func _ready() -> void:
 	await view("x_living_corner", Vector3(12.9, Building.UP + 0.05, 9.9), -PI * 0.5 - 0.75, -0.12, true, 1.0)
 	await view("x_living_dresser", Vector3(10.75, Building.UP + 0.05, 11.75), PI * 0.5 + 0.55, -0.12, true, 1.0)
 	await view("x_living_coats", Vector3(12.0, Building.UP + 0.05, 6.35), PI + 0.55, -0.28, true, 1.0)
+	await view("x_living_heap", Vector3(12.55, Building.UP + 0.05, 6.5), -PI * 0.5 - 0.12, -0.22, true, 1.0)
 	await low_view("x_living_box", Vector3(11.35, Building.UP + 0.05, 10.3), PI - 0.40, -0.38)
 	await low_view("x_living_rabbit", Vector3(11.75, Building.UP + 0.05, 6.75), PI * 0.5 - 0.28, -0.52)
 	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.06, false, 1.0)

@@ -26,6 +26,8 @@ static func material(id: StringName = &"shell") -> ShaderMaterial:
 			m.shader = GLASS
 		&"view":
 			m.shader = VIEW
+			m.set_shader_parameter(&"far_tex", load(DIR + "view_far.jpg"))
+			m.set_shader_parameter(&"near_tex", load(DIR + "view_near.png"))
 		_:
 			m.shader = SHADER
 			m.set_shader_parameter(&"gain", 0.8)
@@ -68,7 +70,7 @@ static func build(b: Building) -> void:
 			mi.mesh = got[id][0]
 			mi.transform = got[id][1]
 			mi.material_override = material()
-			mi.lod_bias = 0.45 if set_name == "shell_floor" else 0.35
+			mi.lod_bias = 4.0 if set_name == "shell_floor" else 0.35      # boards that melt together lose their grain
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b._put(mi)
 	b._zone = &"flat_living"
@@ -91,6 +93,45 @@ static func build(b: Building) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b._deco(mi, place * (sash[id][1] as Transform3D))
 	ivy(b)
+
+
+## How deep the heap lies, in centimetres, every 20 cm from (13.2, 4.8): 14 along x by 16 along z.
+## living_fall.py prints it.
+const HEAP: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 7, 9, 5, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 8, 13, 16, 15, 10, 7, 3,
+	0, 0, 0, 0, 0, 0, 0, 3, 8, 16, 22, 26, 23, 18, 12, 7, 0, 0, 0, 0, 0, 0, 2, 7, 13, 23, 30, 30, 28, 26, 16, 10, 0, 0, 0, 0, 0, 1, 6, 11, 19, 29, 36, 37, 36, 32, 24, 16,
+	0, 0, 0, 0, 0, 4, 10, 16, 24, 31, 39, 42, 40, 36, 29, 21, 0, 0, 0, 0, 0, 6, 16, 22, 31, 39, 43, 49, 47, 46, 37, 25, 0, 0, 0, 0, 0, 7, 19, 26, 33, 45, 47, 49, 44, 44, 35, 23,
+	0, 0, 0, 0, 0, 7, 19, 26, 33, 45, 48, 48, 44, 41, 33, 23, 0, 0, 0, 0, 0, 4, 13, 21, 28, 36, 43, 47, 41, 34, 27, 16]
+
+
+static func heap_at(x: float, z: float) -> float:
+	var u := clampf((x - 13.2) / 0.2, 0.0, 12.999)
+	var v := clampf((z - 4.8) / 0.2, 0.0, 14.999)
+	var i := int(u) * 16 + int(v)
+	return lerpf(lerpf(HEAP[i], HEAP[i + 1], v - int(v)), lerpf(HEAP[i + 16], HEAP[i + 17], v - int(v)), u - int(u)) * 0.01
+
+
+## The far end of the hall, under the hole: plaster on its laths, the ash that lay between the
+## joists, two joists (tools/models/living_fall.py). Stepped boxes stop a body where the slope does.
+static func fall(b: Building) -> void:
+	b._zone = &"flat_hall"
+	for h: Array in [[Vector3(13.75, 0.0, 5.72), Vector3(15.9, 0.22, 7.9)], [Vector3(14.3, 0.22, 6.0), Vector3(15.9, 0.48, 7.9)], [Vector3(14.75, 0.48, 6.3), Vector3(15.9, 0.85, 7.7)]]:
+		DressUpper._solid(b, h[0] + Vector3.UP * Building.UP, h[1] + Vector3.UP * Building.UP)
+	if b.for_baking:
+		return
+	var mats := DressUpper.materials()
+	mats["stone"] = mats["rubble"]
+	for mi in Hero.place(b, "living", "fall", mats, &"flat_hall"):
+		mi.lod_bias = 0.6
+		if mi.name == &"fall_small":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 9.0
+	b._zone = &"flat_hall"
+	# It gets rain and a little sky, so things took root: most in the lee of the plates.
+	for f: Array in [[15.45, 0.44, 6.55, 0.80], [15.55, 0.36, 7.45, 0.95], [14.95, 0.27, 6.10, 0.62], [14.55, 0.20, 7.62, 0.70], [13.98, 0.03, 7.02, 0.42], [15.70, 0.18, 5.62, 0.66]]:
+		b._plant("fern_02", Building.FERNS[int(f[0] * 7.0) % 4], Vector3(f[0], Building.UP + heap_at(f[0], f[2]) - 0.01, f[2]), f[3], false, f[0] * 5.0)
+	for m: Array in [[14.7, 0.21, 6.75], [15.2, 0.44, 6.9], [14.1, 0.05, 6.45], [15.3, 0.33, 7.6]]:
+		Greens.moss(b, Vector3(m[0], Building.UP + heap_at(m[0], m[2]) + 0.004, m[2]))
 
 
 ## The corridor's leaf on the two plants of living_ivy.py: what came in by the window, and the pot

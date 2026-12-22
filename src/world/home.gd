@@ -10,12 +10,19 @@ extends RefCounted
 const OWN := "res://assets/models/own/"
 const SKIN := preload("res://src/shaders/home.gdshader")
 const LACE := preload("res://src/shaders/lace.gdshader")
+const SHEER := preload("res://src/shaders/lace_sheer.gdshader")
 const MARK := preload("res://src/shaders/soft_mark.gdshader")
 
 ## What the fine grain over each atlas is, how often it repeats, how deep it goes.
 const FINE := {
 	"cardboard_box/cardboard_box": ["detail_grain", 13.0, 0.8], "living/case": ["detail_grain", 12.0, 0.6], "living/sofa": ["detail_weave", 22.0, 0.9],
 	"living/worn": ["detail_weave", 18.0, 0.9], "living/wood": ["detail_grain", 12.0, 0.45], "living/things": ["detail_grain", 12.0, 0.3], "living/prints": ["detail_grain", 9.0, 0.5],
+}
+## How much of its painted brightness each set keeps: enamel, china and cream wool burn out under
+## the torch at arm's length if they are as light as they were when new. The rest is dust.
+const TONE := {
+	"fridge/fridge_body": 0.40, "fridge/fridge_door": 0.40, "living/worn": 0.46, "living/things": 0.52, "living/wood": 0.70, "living/case": 0.72,
+	"living/sofa": 0.72, "living/prints": 0.70, "cardboard_box/cardboard_box": 0.72,
 }
 ## Cells of living/prints (tools/models/living_prints.py): x, y, w, h of 1024.
 const CELLS := {
@@ -50,6 +57,8 @@ static func skin(set_name: String) -> ShaderMaterial:
 		m.set_shader_parameter(&"arm_tex", load(maps + "_arm_1k.jpg"))
 	else:
 		m.set_shader_parameter(&"arm_tex", _plain(Color(1.0, 0.8, 0.0)))
+	var tone := float(TONE.get(set_name, 1.0))
+	m.set_shader_parameter(&"tint", Color(tone, tone, tone).linear_to_srgb())
 	var fine: Array = FINE.get(set_name, ["detail_grain", 12.0, 0.4])
 	m.set_shader_parameter(&"detail_tex", load(OWN + "living/%s.png" % fine[0]))
 	m.set_shader_parameter(&"detail_repeats", fine[1])
@@ -110,7 +119,7 @@ static func lace(id: String, sway: float = 0.0, rot: float = 0.45) -> MeshInstan
 	var key := "lace %.3f %.2f" % [sway, rot]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = LACE
+		m.shader = SHEER if sway > 0.0 else LACE
 		m.set_shader_parameter(&"field_tex", load(OWN + "living/lace_field.png"))
 		m.set_shader_parameter(&"edge_tex", load(OWN + "living/lace_edge.png"))
 		m.set_shader_parameter(&"noise_tex", Mats.noise())

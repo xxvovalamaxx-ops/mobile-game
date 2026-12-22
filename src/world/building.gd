@@ -1208,16 +1208,10 @@ func _build_upstairs() -> void:
 	_model("trashbag", Vector3(9.5, 0, 1.3), 1.0)
 	_litter(Rect2(8.2, -0.7, 1.7, 5.2), 70, false)
 
-	# Upper hall: rubble where the roof gave in at the east end.
+	# Upper hall: where the roof gave in.
 	_zone = &"upper"
-	_rubble(Vector3(14.7, UP, 6.75), Vector3(2.2, 0.9, 2.1), 0.12)
-	_rubble(Vector3(13.25, UP, 7.15), Vector3(0.9, 0.4, 1.1), -0.3)
-	_rubble(Vector3(13.4, UP, 6.0), Vector3(0.7, 0.3, 0.6), 0.6)
-	for i in 3:
-		var branch := Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][i])
-		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
-	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
-	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
+	HeroLiving.fall(self)       # and the same roof, at the far end of the family's hall
+	_zone = &"upper"
 	DressUpper.dress(self)      # the hall where the roof came down and went on through the floor
 	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
 	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
@@ -1435,13 +1429,6 @@ func _deco(vis: Node3D, xf: Transform3D) -> Node3D:
 	vis.transform = xf
 	_put(vis)
 	return vis
-
-
-## A chunk of fallen concrete, never quite square to anything.
-func _rubble(center: Vector3, size: Vector3, yaw: float) -> void:
-	var body := _box(-size * 0.5, size * 0.5, &"concrete")
-	body.position = center + Vector3(0, size.y * 0.5, 0)
-	body.rotation = Vector3(_rng.randf_range(-0.06, 0.06), yaw, _rng.randf_range(-0.06, 0.06))
 
 
 # ---------------------------------------------------------------- overgrowth

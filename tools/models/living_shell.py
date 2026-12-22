@@ -452,8 +452,38 @@ def fallen():
     return b
 
 
+def scroll(b, x, z, way, wide, ln, r, seed, face=True):
+    """A length of paper that came off the wall altogether and rolled itself up again at one end."""
+    at = flat((x, UP + 0.003, z), (math.cos(way), 0, math.sin(way)), (math.sin(way), 0, -math.cos(way)))
+    nu, nv = 9, 54
+    U, S = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing="ij")
+    s = S * ln * (1 - 0.16 * np.clip(fbm(U * 2.2, np.zeros_like(U), 1.0, 3, seed) + 0.3, 0, 1))
+    lies = ln * (0.30 + 0.12 * U)               # rolled a little tighter on one side
+    a = np.clip(s - lies, 0, None) / r
+    rr = r * (1 - 0.055 * a)
+    along = np.where(s < lies, s, lies + rr * np.sin(a))
+    up = np.where(s < lies, 0.010 * np.clip(perlin(U * 2.6, S * 5, seed), 0, 1) + 0.030 * smooth(0.10, 0.0, S) * U, r - rr * np.cos(a)) + 0.004 * perlin(U * 5, S * 9, seed + 1) ** 2
+    v = at(np.stack([((U - 0.5) * wide + 0.02 * perlin(S * 3, U * 0.4, seed + 2)).ravel(), along.ravel()], 1), up.ravel())
+    i, j = np.meshgrid(np.arange(nu), np.arange(nv), indexing="ij")
+    k = (i * (nv + 1) + j).ravel()
+    t = np.vstack([np.stack([k, k + nv + 1, k + nv + 2], 1), np.stack([k, k + nv + 2, k + 1], 1)])
+    near = np.maximum(np.clip(1 - np.minimum(U, 1 - U) * wide / 0.03, 0, 1), np.clip(1 - np.minimum(S, 1 - S) * ln / 0.04, 0, 1))
+    b.add(v, t if face else t[:, ::-1], "paper", np.stack([(U * wide).ravel(), (s + seed * 0.37).ravel()], 1), np.stack([near.ravel() * 0.8, np.zeros(U.size), np.full(U.size, (seed % 10) / 10), np.zeros(U.size)], 1))
+
+
+def scrolls():
+    a, b = Body("l_scrolls"), Body("h_scrolls")
+    scroll(a, 13.02, 13.30, 0.35, 0.53, 1.25, 0.055, 31)
+    scroll(a, 12.42, 13.62, 1.32, 0.34, 0.74, 0.040, 47, False)
+    scroll(a, 9.62, 8.62, -0.5, 0.50, 0.95, 0.050, 53, False)
+    scroll(a, 15.25, 11.95, 2.2, 0.30, 0.62, 0.036, 29)
+    scroll(b, 13.25, 5.12, 1.75, 0.53, 1.15, 0.052, 67, False)
+    scroll(b, 10.72, 5.02, 0.4, 0.36, 0.70, 0.042, 71)
+    return [a, b]
+
+
 def floors():
-    return [boards("l_boards", W, E, N_ - 0.1, S, 808, False), boards("h_boards", 10.3, E, 4.7 - 0.1, 7.9 + 0.1, 829, True), fallen()]
+    return [boards("l_boards", W, E, N_ - 0.1, S, 808, False), boards("h_boards", 10.3, E, 4.7 - 0.1, 7.9 + 0.1, 829, True), fallen()] + scrolls()
 
 
 def ship(name, bodies, angle=35, keep=1.0):
@@ -472,6 +502,6 @@ def ship(name, bodies, angle=35, keep=1.0):
     print("total", sum(len(o.data.polygons) for o in obs), "tris", name, flush=True)
 
 
-for name, make, angle, keep in (("living", living, 35, 0.6), ("hall", hall, 35, 0.6), ("ceiling", ceilings, 62, 0.6), ("floor", floors, 40, 0.32)):
+for name, make, angle, keep in (("living", living, 35, 0.6), ("hall", hall, 35, 0.6), ("ceiling", ceilings, 62, 0.42), ("floor", floors, 40, 0.32)):
     if ONLY in ("", name):
         ship("shell_" + name, make(), angle, keep)
