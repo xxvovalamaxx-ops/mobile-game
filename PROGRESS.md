@@ -23,13 +23,16 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
-## Now (2026-12-22, night)
+## Now (2026-12-23, 01:15)
 - The owner's rule for everything: AS IS, like a scan of a real ruin (`docs/DESIGN.md`, `docs/swarm/WAVE4.md`). "Much more photorealistic, all in."
 - Joined on this branch, baked, 361 checks, 0 failed: ward with the nest, street and front door, lobby, corridor, kitchen, storeroom, exam room, stairs and upper hall, all pickup items, plants, creature round 2, hand and torch round 2 (with a free hand).
 - Look: grade in `lens.gdshader` measured on all 15 pictures; big surfaces use anisotropic samplers; the torch eases off near walls (five rays, `_update_bounce`); MSAA 4x (cost on a phone not measured).
 - Merged and done: front, lobby, exam, upper, plants, items, ward, creature round 3 (its cheeks and neck still read as bark and roots).
-- Running since 23:20 (fifth wave, brief at the end of `docs/swarm/WAVE4.md`), one worktree each: weight afed2c055ff8cb2ef, living room and flat hall a2ec7fe589e8263d9, bedroom a7d80fd622733f92d, iron aea2a17d29bf811c4,
-  save a6452909ff902982d, matter a099a26aee5ada2e3, and an outside critic a45c7cf2b82805e40 (reads pictures only). After them: comfort a33c255a1feb3748e, light size a9317d34c29d067ba, speed a3563362493f99b94, creature round 4, street round 2 (car, green).
+- Merged since: saving (`src/core/save_game.gd`, `user://run.save`), the first answers to an outside critic (`docs/swarm/CRITIC_1.md`), door casings. Last full run before the casings: 441 checks, 0 failed.
+- Running, one worktree each: weight afed2c055ff8cb2ef, living room and flat hall a2ec7fe589e8263d9, bedroom a7d80fd622733f92d, iron aea2a17d29bf811c4, matter a099a26aee5ada2e3, plaster a62537e74ab3c558a (needs a bake),
+  ceilings a913fb7a9d7e881c8 (needs a bake), water a63ca1c305e1c061a. After them: creature round 4 (skin, cheeks, neck), a fresh critic, comfort a33c255a1feb3748e, light size a9317d34c29d067ba, speed a3563362493f99b94, street round 2 (car, green), then a phone.
+- MATTER at merge: put `Game.run_seed` in `building.seeds` and read it back before `Changes`; call `saver.know(building)` again after `Changes.apply`; add `jam_door`/`jam_hold` to `read_loose`/`put_loose`.
+- Drive D is a mechanical disk and stalls when several runs read it. The main checkout's `.godot` is a junction to `%LOCALAPPDATA%\AfterwardCache\main\.godot` on the SSD (delete the junction and re-import to undo). After a change in a shared shader include the first run takes 2 to 4 minutes.
 - On each report: look at the pictures, check the diff, `git checkout HEAD --` the noisy .import files, merge, import, bake in steps, tests and pictures together, show the owner.
 - Tools: `tests/shots.tscn -- --void` paints the outside pink to find cracks; the bake's ageing step keeps its rain simulation while the building stays the same.
 - Known weak: creature's frills look like petals head-on; gouge beside the near left door looks like crumpled paper; kitchen ceiling crumples, worktop edge has facets, laths too regular; store's back wall too bright in the torch;
