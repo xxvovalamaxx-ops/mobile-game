@@ -277,9 +277,9 @@ class Pad:
 
 
 def coil(s, at, r, turns, height, xf, kind=IRON, lean=(0.0, 0.0)):
-    n = int(turns * 12)
+    n = int(turns * 20)
     pts = [xf @ (Vector(at) + Vector((math.cos(TAU * turns * k / n) * r + lean[0] * k / n, height * k / n, math.sin(TAU * turns * k / n) * r + lean[1] * k / n))) for k in range(n + 1)]
-    pipe(s, pts, 0.0017, kind, 5, 0.7)
+    pipe(s, pts, 0.0017, kind, 6, 0.7)
 
 
 def couch():
@@ -1071,7 +1071,68 @@ def fallen():
     done(s, shade=0.12, rays=24)
 
 
-MAKERS = {"fallen": fallen, "couch": couch, "cabinet": cabinet, "scale": scale, "lamp": lamp, "sink": sink, "desk": desk, "desk_things": desk_things, "charts": charts}
+def shades():
+    """Plain bodies that only throw shadows, for what is too finely made to be drawn twice."""
+    def body(name, make):
+        s = Shape(name)
+        s.use("solid")
+        make(s)
+        done(s, shade=0.05, rays=1, ground=None)
+
+    plain = lambda s, lo, hi, xf=None: box(s, lo, hi, 0.0005, 0.0, 1, 9.0, xf=xf)
+
+    def couch_(s):
+        for x in (-0.80, 0.88):
+            for z in (0.27, -0.27):
+                pipe(s, [(x, 0.0, z), (x, 0.55, z)], 0.0135, n=5)
+            pipe(s, [(x, 0.17, 0.27), (x, 0.17, -0.27)], 0.0095, n=4)
+        for z in (0.27, -0.27):
+            pipe(s, [(-0.80, 0.17, z), (0.88, 0.17, z)], 0.0095, n=4)
+            pipe(s, [(-0.805, 0.5, z * 0.97), (-0.35, 0.18, z * 0.97)], 0.0058, n=4)
+            pipe(s, [(0.885, 0.5, z * 0.97), (0.42, 0.18, z * 0.97)], 0.0058, n=4)
+            plain(s, (-0.9, 0.535, z * 0.93 - 0.015), (0.97, 0.56, z * 0.93 + 0.015))
+        plain(s, (-0.287, 0.57, -0.302), (0.952, 0.636, 0.302))
+        plain(s, (0.008, 0.0, 0.008), (0.612, 0.06, 0.612), Matrix.Translation((-0.315, 0.578, 0.0)) @ Matrix.Rotation(-math.radians(27), 4, 'Z') @ Matrix.Translation((-0.62, 0.0, -0.31)))
+
+    def cabinet_(s):
+        for lo, hi in (((-0.595, 0.085, 0.01), (0.595, 0.6, 0.57)), ((-0.605, 0.6, 0.01), (0.605, 0.96, 0.57)), ((-0.572, 0.966, 0.01), (-0.56, 1.93, 0.33)), ((0.56, 0.966, 0.01), (0.572, 1.93, 0.33)), ((-0.58, 1.925, 0.01), (0.58, 1.95, 0.35)),
+                       ((-0.56, 0.975, 0.335), (-0.535, 1.92, 0.35)), ((-0.04, 0.975, 0.335), (-0.012, 1.92, 0.35)), ((-0.56, 0.97, 0.335), (-0.012, 1.0, 0.35)), ((-0.56, 1.89, 0.335), (-0.012, 1.92, 0.35)), ((-0.41, 1.95, 0.06), (-0.09, 2.12, 0.29))):
+            plain(s, lo, hi)
+        for x, z in ((-0.55, 0.06), (0.55, 0.06), (-0.55, 0.53), (0.55, 0.53)):
+            plain(s, (x - 0.015, 0, z - 0.015), (x + 0.015, 0.09, z + 0.015))
+        m = Matrix.Translation((0.569, 0.965, 0.353)) @ Matrix.Rotation(0.95, 4, 'Y')
+        for lo, hi in (((-0.034, 0, -0.016), (0, 0.948, 0)), ((-0.563, 0, -0.016), (-0.529, 0.948, 0)), ((-0.563, 0, -0.016), (0, 0.034, 0)), ((-0.563, 0.914, -0.016), (0, 0.948, 0))):
+            plain(s, lo, hi, m)
+        for x, h in ((-0.49, 0.15), (-0.40, 0.135), (-0.31, 0.16), (0.34, 0.11), (0.46, 0.155)):
+            plain(s, (x - 0.028, 1.715, 0.11), (x + 0.028, 1.715 + h, 0.17))
+
+    def scale_(s):
+        plain(s, (-0.18, 0.018, -0.015), (0.18, 0.07, 0.515))
+        plain(s, (-0.028, 0.07, 0.022), (0.028, 1.4, 0.068))
+        plain(s, (-0.24, 1.38, 0.085), (0.22, 1.42, 0.093))
+        plain(s, (-0.007, 1.38, -0.003), (0.007, 1.985, 0.004))
+        plain(s, (-0.0125, 1.197, 0.016), (0.0125, 1.203, 0.25))
+
+    def desk_(s):
+        plain(s, (-0.675, 0.75, 0.005), (0.675, 0.777, 0.615))
+        plain(s, (-0.648, 0.005, 0.03), (-0.242, 0.75, 0.585))
+        plain(s, (0.302, 0.005, 0.03), (0.648, 0.75, 0.585))
+        plain(s, (-0.63, 0.56, 0.58), (-0.262, 0.73, 0.74))
+        plain(s, (-0.25, 0.3, 0.02), (0.31, 0.75, 0.035))
+
+    def sink_(s):
+        plain(s, (-0.265, 0.72, 0.01), (0.265, 0.815, 0.44))
+        plain(s, (-0.15, 0.63, 0.01), (0.15, 0.72, 0.33))
+        pipe(s, [(0, 0.67, 0.255), (0, 0.44, 0.252), (0, 0.55, 0.02)], 0.0195, n=6)
+        for x in (-0.115, 0.115):
+            pipe(s, [(x, 0.82, 0.062), (x, 0.92, 0.062)], 0.014, n=5)
+        plain(s, (-0.19, 1.165, 0.002), (0.19, 1.695, 0.02))
+
+    for name, make in (("couch", couch_), ("cabinet", cabinet_), ("scale", scale_), ("desk", desk_), ("sink", sink_)):
+        body(name, make)
+
+
+MAKERS = {"shades": shades, "fallen": fallen, "couch": couch, "cabinet": cabinet, "scale": scale, "lamp": lamp, "sink": sink, "desk": desk, "desk_things": desk_things, "charts": charts}
 
 
 def main():

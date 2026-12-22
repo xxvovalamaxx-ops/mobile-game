@@ -1423,6 +1423,15 @@ def fillers(out):
     quad((a - e, 0, z0), (a - e, 0, z1), (a - e, h, z1), (a - e, h, z0), (1, 0, 0))
     quad((b + e, 0, z0), (b + e, 0, z1), (b + e, h, z1), (b + e, h, z0), (-1, 0, 0))
     quad((a, h + e, z0), (b, h + e, z0), (b, h + e, z1), (a, h + e, z1), (0, -1, 0))
+    door_quads = len(pos)
+    # Over the walls' heads, up to the dark above the laths: or the sky would show through the join.
+    lo, hi = 2.982, H - LATH_D + 0.062
+    a0, a1, z0, z1 = WEST - 0.03, EAST + 0.03, NORTH - 0.03, SOUTH + 0.03
+    for p, q, n in (((a0, z0), (a1, z0), (0, 0, 1)), ((a0, z1), (a1, z1), (0, 0, -1)), ((a0, z0), (a0, z1), (1, 0, 0)), ((a1, z0), (a1, z1), (-1, 0, 0))):
+        quad((p[0], lo, p[1]), (q[0], lo, q[1]), (q[0], hi, q[1]), (p[0], hi, p[1]), n)
+    P, N, T = np.concatenate(pos[door_quads:]), np.concatenate(nrm[door_quads:]), np.array(tri[2 * door_quads:]) - 4 * door_quads
+    out.append(("fillers_lid", "lid", P, N, np.zeros((len(P), 2)), np.tile(np.array([[WOOD * 8, 0, 0, 0]]), (len(P), 1)), T))
+    pos, nrm, tri = pos[:door_quads], nrm[:door_quads], tri[:2 * door_quads]
     P, N = np.concatenate(pos), np.concatenate(nrm)
     col = np.tile(np.array([[BROWN, 0, 128, 0]]), (len(P), 1))
     col[:, 0] = (BROWN + 16 * (np.abs(N[:, 0]) > 0.5)) * 8

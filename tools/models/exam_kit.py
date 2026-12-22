@@ -203,7 +203,7 @@ class Shape:
                         flat = max(abs(c) for c in out) > 0.985
                         if dent:
                             co -= out * dent * max(0.0, wobble(co, 4.0, seed + 3.1, 2) - 0.15)
-                        w = wear * (1.0 + 0.9 * wobble(co, 5.0, seed)) + (0.0 if flat else edge * (0.7 + 0.6 * wobble(co, 9.0, seed + 1.7)))
+                        w = wear * (1.0 + 0.9 * wobble(co, 5.0, seed)) + (0.0 if flat else edge * smooth(-0.35, 0.55, wobble(co, 3.1, seed + 1.7) + 0.35 * wobble(co, 13.0, seed + 2.9)))
                         uv = [(co.z, co.y), (co.x, co.z), (co.x, co.y)][ax]
                         row.append(self.p(co, (uv[0] + seed, uv[1] + seed * 0.7), max(w, 0.0), dust if out.y > 0.5 else 0.0, kind))
                     rows.append(row)
@@ -393,7 +393,8 @@ class Shape:
         me.from_pydata([(v.x, -v.z, v.y) for v in self.v], [], [tuple(f) for f in self.f])
         uvl = me.uv_layers.new(name="UVMap")
         for loop in me.loops:
-            uvl.data[loop.index].uv = self.uv[loop.vertex_index]
+            u, v = self.uv[loop.vertex_index]
+            uvl.data[loop.index].uv = (u, 1.0 - v)          # the exporter turns v over: the game sees it as written
         col = me.color_attributes.new(name="Color", type='FLOAT_COLOR', domain='POINT')
         for i, (w, d, k) in enumerate(self.c):
             col.data[i].color = (out[i], min(max(w, 0), 1), min(max(d, 0), 1), k)

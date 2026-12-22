@@ -8,7 +8,7 @@ render_mode cull_disabled;
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 varnish = vec3(0.085, 0.04, 0.0185);
+uniform vec3 varnish = vec3(0.062, 0.0335, 0.0185);
 
 varying vec3 wpos;
 
@@ -32,7 +32,7 @@ void fragment() {
 	float pore = smoothstep(0.52, 0.7, texture(noise_tex, vec2(UV.x * 7.0, UV.y * 210.0)).r) * near;
 	vec2 cuv = UV.yx / 0.23;
 	vec3 cz = texture(craze_tex, cuv).rgb;
-	float gone = COLOR.g * 1.1 - 0.07;
+	float gone = COLOR.g * mix(0.5, 1.6, smoothstep(0.32, 0.66, n1 * 0.7 + n2 * 0.3)) - 0.05;
 	float order = cz.g * 0.45 + smoothstep(0.28, 0.72, grain * 0.5 + n2 * 0.5) * 0.55;
 	float soft = 0.015 + (length(dx) + length(dy)) * 6.0;
 	float hold = smoothstep(gone - soft, gone + soft, order);

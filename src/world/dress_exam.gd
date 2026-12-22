@@ -19,11 +19,14 @@ const SCALE := [Vector3(5.46, 0.0, -0.755), -0.10]
 const CHARTS := [Vector3(5.02, 0.0, -0.8), 0.0]
 const SINK := [Vector3(5.9, 0.0, 3.45), -PI * 0.5]
 
+const PLAIN := ["couch", "cabinet", "scale", "desk", "sink"]      ## Drawn once: something simpler stands in for their shadow.
+
 static var _mats: Dictionary = {}
 static var _scenes: Dictionary = {}
 
 
 static func dress(b: Building) -> void:
+	DressKitchen._materials()      # one of its chairs has ended up here
 	# A private run of luck, so nothing here reshuffles the rooms after it.
 	var kept := b._rng.state
 	b._rng.seed = 1966
@@ -89,6 +92,12 @@ static func _stand(b: Building, file: String, spot: Array, id: String = "") -> M
 	var mi := piece(file, id)
 	mi.transform = at(spot)
 	b._put(mi)
+	if file in PLAIN:       # a plain body throws its shadow
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shade := piece("shades", file)
+		shade.transform = mi.transform
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		b._put(shade)
 	return mi
 
 
@@ -101,7 +110,7 @@ static func _shell(b: Building) -> void:
 		boxes[stretch] = (boxes[stretch] as AABB).merge(mi.mesh.get_aabb()) if boxes.has(stretch) else mi.mesh.get_aabb()
 	for mi in placed:
 		var called := String(mi.name)
-		if called in ["skirting", "fillers"]:
+		if called == "skirting" or called.begins_with("fillers"):
 			continue
 		mi.custom_aabb = boxes[called.trim_suffix("_far")]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # nothing stands behind them
@@ -162,10 +171,11 @@ static func _floor(b: Building) -> void:
 		"albedo_tex": load(HeroFloor.TEX % "stone_diff"), "normal_tex": load(HeroFloor.TEX % "stone_nor"), "hra_tex": load(HeroFloor.TEX % "stone_hra"), "map_tex": map, "map_rect": spread,
 		"soil_albedo": Mats.tex("mud_forest", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.93, 0.89, 0.77),
 		"hole": Vector4(0.12, -0.42, 0.2, 0.2), "far_door": Vector4(4.05, 1.05, 0.5, 1.0), "gleam": 0.0})
-	for key in ["room_rect", "puddles", "ripples", "spring", "wall_tone", "room_top"]:
+	for key in ["room_rect", "puddles", "ripples", "spring", "room_top"]:
 		var was: Variant = old.get_shader_parameter(key)
 		if was != null:
 			tile.set_shader_parameter(key, was)
+	tile.set_shader_parameter("wall_tone", Vector3(0.17, 0.165, 0.135))      # what the water mirrors: dirt, more than paint
 	b.floors[&"exam"] = tile
 	for mi in Hero.place(b, "exam", "floor", {"": tile}, &"exam", [&"floor"]):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

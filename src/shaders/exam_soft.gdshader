@@ -10,7 +10,7 @@ render_mode cull_disabled;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform vec3 hide = vec3(0.066, 0.026, 0.0155);
+uniform vec3 hide = vec3(0.046, 0.021, 0.0145);
 
 varying vec3 wpos;
 
@@ -54,13 +54,15 @@ void fragment() {
 		rough = mix(0.42 + 0.2 * n2, 0.93, max(bare, mould * 0.8));
 		spec = mix(0.42, 0.2, bare);
 	} else if (kind == 1) {
-		// Horsehair and flock, felted into lumps.
-		float f1 = texture(noise_tex, vec2(UV.x * 90.0, UV.y * 13.0) + n2).r;
-		float f2 = texture(noise_tex, vec2(UV.x * 11.0, UV.y * 105.0) - n2).r;
-		float fibre = max(f1, f2);
-		col = mix(vec3(0.045, 0.029, 0.016), vec3(0.265, 0.19, 0.105), smoothstep(0.42, 0.74, fibre * 0.7 + n2 * 0.3));
-		col = mix(col, vec3(0.05, 0.033, 0.02), smoothstep(0.5, 0.75, n1) * 0.5);
-		m = vec2(f1 - 0.5, f2 - 0.5) * 2.4 * near;
+		// Horsehair and flock, felted into lumps: short hairs lying every way, not a weave.
+		vec2 bent = UV + (vec2(n1, n2) - 0.5) * 0.05;
+		float f1 = texture(noise_tex, vec2(bent.x * 71.0 + bent.y * 40.0, bent.y * 17.0 - bent.x * 9.0)).r;
+		float f2 = texture(noise_tex, vec2(bent.x * 15.0 - bent.y * 12.0, bent.y * 83.0 + bent.x * 31.0)).r;
+		float f3 = texture(noise_tex, UV * 160.0).r;
+		float fibre = max(f1, f2) * 0.75 + f3 * 0.25;
+		col = mix(vec3(0.052, 0.036, 0.021), vec3(0.19, 0.136, 0.078), smoothstep(0.38, 0.8, fibre));
+		col *= mix(0.45, 1.15, smoothstep(0.3, 0.7, n2));
+		m = vec2(f1 - 0.5, f2 - 0.5) * 1.3 * near;
 	} else if (kind == 2) {
 		float w = sin(UV.x * 4200.0) * sin(UV.y * 4200.0) * near;
 		col = mix(vec3(0.19, 0.155, 0.1), vec3(0.32, 0.275, 0.195), n2) * (0.9 + 0.25 * w);
@@ -73,7 +75,7 @@ void fragment() {
 		m = (vec2(n3, n2) - 0.5) * 1.2;
 	}
 	float dust = smoothstep(0.4, 0.97, up_n.y) * COLOR.b * smoothstep(0.2, 0.62, n2 * 0.45 + n3 * 0.2 + n1 * 0.55 - 0.1) * (kind == 4 ? 0.3 : 1.0);
-	col = mix(col, mix(vec3(0.115, 0.1, 0.076), vec3(0.225, 0.202, 0.158), n3), dust * 0.72);
+	col = mix(col, mix(vec3(0.115, 0.1, 0.076), vec3(0.225, 0.202, 0.158), n3), dust * 0.55);
 	rough = mix(rough, 0.97, dust);
 	m *= 1.0 - 0.35 * dust;
 	float shut = COLOR.r;

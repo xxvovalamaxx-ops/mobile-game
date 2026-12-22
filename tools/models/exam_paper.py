@@ -22,7 +22,7 @@ from exam_kit import OUT, field                    # noqa: E402
 W, H = 1024, 2048
 rng = np.random.default_rng(41)
 img = np.zeros((H, W, 3), np.float32)
-img[:] = (0.62, 0.575, 0.44)                       # linear, old paper
+img[:] = (0.43, 0.385, 0.275)                       # linear, old paper
 ink = np.zeros((H, W), np.float32)                 # 0..1
 hand = np.zeros((H, W), np.float32)
 red = np.zeros((H, W), np.float32)
@@ -73,17 +73,38 @@ def line(layer, pts, r, strength=1.0):
         layer[y0:y1, x0:x1] = np.maximum(layer[y0:y1, x0:x1], np.clip(r + 0.5 - d, 0, 1) * strength)
 
 
-def scrawl(x, y, wide, size, strength=0.85):
-    """A line of somebody's quick handwriting."""
+def scrawl(x, y, wide, size, strength=0.95):
+    """A line of somebody's quick handwriting: joined arches, tall and long letters among them, on a slant."""
     end = x + wide
     while x < end - size:
-        word = rng.integers(2, 8) * size * 0.55
-        n = int(word / (size * 0.13)) + 4
-        t = np.arange(n)
-        px = x + t * size * 0.13 + size * 0.16 * np.sin(t * 0.9 + rng.random() * 6)
-        py = y - size * 0.24 * (1 + np.sin(t * 0.9 + 1.3)) * (0.6 + 0.4 * np.sin(t * 0.37 + rng.random() * 6)) - (rng.random(n) < 0.07) * size * 0.55 + (rng.random(n) < 0.05) * size * 0.4
-        line(hand, list(zip(px, py)), size * 0.055 + 0.25, strength * rng.uniform(0.7, 1.0))
-        x += word + size * rng.uniform(0.35, 0.6)
+        pts, px = [(0.0, 0.0)], 0.0
+        for _ in range(int(rng.integers(2, 9))):
+            w = rng.uniform(0.26, 0.48)
+            kind = rng.random()
+            if kind < 0.5:                    # an arch or two: n, m, u, i
+                h = rng.uniform(0.30, 0.42)
+                pts += [(px + w * 0.35, h), (px + w * 0.62, h * 0.8), (px + w * 0.7, 0.02)]
+            elif kind < 0.7:                  # a round one
+                h = rng.uniform(0.32, 0.42)
+                pts += [(px + w * 0.8, h * 0.9), (px + w * 0.3, h), (px + w * 0.15, h * 0.3), (px + w * 0.5, 0.0), (px + w * 0.85, h * 0.7), (px + w * 0.9, 0.05)]
+            elif kind < 0.88:                 # a loop upwards: l, h, k, t
+                h = rng.uniform(0.75, 1.0)
+                pts += [(px + w * 0.5, h * 0.6), (px + w * 0.75, h), (px + w * 0.45, h * 0.95), (px + w * 0.4, 0.05)]
+            else:                             # and one down: g, y, p
+                pts += [(px + w * 0.3, 0.36), (px + w * 0.55, 0.05), (px + w * 0.4, -0.45), (px + w * 0.1, -0.35), (px + w * 0.6, 0.02)]
+            px += w
+            pts.append((px, rng.uniform(0.0, 0.08)))
+        p = np.array(pts)
+        fine = []
+        for k in range(len(p) - 1):
+            a, b, c, d = p[max(k - 1, 0)], p[k], p[k + 1], p[min(k + 2, len(p) - 1)]
+            for t in np.linspace(0, 1, 5)[:-1]:
+                fine.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+        q = np.array(fine)
+        if x + px * size > end:
+            break
+        line(hand, list(zip(x + (q[:, 0] + 0.28 * q[:, 1]) * size, y - q[:, 1] * size)), size * 0.038 + 0.22, strength * rng.uniform(0.75, 1.0))
+        x += px * size + size * rng.uniform(0.28, 0.5)
 
 
 def height_chart(x0, x1, y0, y1):
@@ -99,8 +120,8 @@ def height_chart(x0, x1, y0, y1):
     # One child, year after year. A clinic's pencil: a dash and a date nobody can read now.
     for m, tag in ((0.86, 1), (0.94, 1), (1.02, 1), (1.09, 1), (1.15, 1), (1.20, 1)):
         y = at(m) + rng.uniform(-1, 1)
-        line(hand, [(x0 + 64, y), (x0 + 120, y + rng.uniform(-1.5, 1.5))], 0.9, 0.8)
-        scrawl(x0 + 128, y + 5, 46, 11, 0.6)
+        line(hand, [(x0 + 60, y), (x0 + 98, y + rng.uniform(-1.5, 1.5))], 1.1, 0.95)
+        scrawl(x0 + 150, y + 5, 40, 13, 0.8)
 
 
 def eye_chart(x0, x1, y0, y1):
@@ -169,7 +190,7 @@ print("ink", ink.mean(), "hand", hand.mean())
 faded = np.clip(0.95 - 0.35 * fold(big, 0.0, 0.8), 0.3, 1)[..., None]
 img = img * (1 - ink[..., None] * faded * (1 - np.array([0.055, 0.05, 0.045])))
 img = img * (1 - red[..., None] * faded * (1 - np.array([0.42, 0.1, 0.07])))
-img = img * (1 - hand[..., None] * faded * (1 - np.array([0.09, 0.075, 0.12])))
+img = img * (1 - hand[..., None] * faded * (1 - np.array([0.045, 0.045, 0.085])))
 # Damp: tide marks one inside the other, foxing, mould, dirt off fingers.
 for lev, dark in ((0.05, 0.30), (0.32, 0.22), (0.6, 0.25)):
     f = big + 0.35 * mid
