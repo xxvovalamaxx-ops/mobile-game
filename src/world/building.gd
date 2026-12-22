@@ -773,7 +773,8 @@ func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float,
 
 ## A window boarded up from the inside: daylight in the gaps, blades of it
 ## hanging in the dust. `normal` points into the room.
-func _window(center: Vector3, normal: Vector3, width: float, height: float, light_energy: float = 0.0, beams: bool = true, boards: bool = true) -> void:
+func _window(center: Vector3, normal: Vector3, width: float, height: float, light_energy: float = 0.0, beams: bool = true, boards: bool = true, own_frame: bool = false) -> void:
+	var plain := not own_frame or for_baking      # a sculpted frame and boards stand in for these
 	var frame := Basis.looking_at(-normal, Vector3.UP)     # local +Z = into the room
 	var right := frame.x
 	var root := Node3D.new()
@@ -794,11 +795,14 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 	while boards and y < height * 0.5 - 0.05:
 		var bh := _rng.randf_range(0.17, 0.26)
 		var local := Transform3D(Basis(Vector3.BACK, _rng.randf_range(-0.035, 0.035)), Vector3(_rng.randf_range(-0.05, 0.05), y + bh * 0.5, 0.03))
-		_trim_at(place * local, Vector3(width + _rng.randf_range(0.1, 0.3), bh, 0.024), &"wood")
+		var wide := width + _rng.randf_range(0.1, 0.3)
+		if plain:
+			_trim_at(place * local, Vector3(wide, bh, 0.024), &"wood")
 		y += bh + _rng.randf_range(0.035, 0.08)
 	for edge in [[Vector3(0, height * 0.5 + 0.04, 0.02), Vector3(width + 0.16, 0.08, 0.04)], [Vector3(0, -height * 0.5 - 0.04, 0.03), Vector3(width + 0.22, 0.08, 0.07)],
 			[Vector3(-width * 0.5 - 0.04, 0, 0.02), Vector3(0.08, height, 0.04)], [Vector3(width * 0.5 + 0.04, 0, 0.02), Vector3(0.08, height, 0.04)]]:
-		_trim_at(place * Transform3D(Basis.IDENTITY, edge[0]), edge[1], &"door")
+		if plain:
+			_trim_at(place * Transform3D(Basis.IDENTITY, edge[0]), edge[1], &"door")
 	if not boards:
 		# A plain casement: two leaves of three panes each.
 		for x: float in [-width * 0.25, 0.0, width * 0.25]:
@@ -1220,45 +1224,25 @@ func _build_upstairs() -> void:
 	# The ward: bed frames, and the nest in the far corner.
 	_zone = &"ward"
 	for i in 3:
-		var z := 0.05 + i * 1.6
-		_model("old_bed_frame", Vector3(4.85, UP, z), -PI * 0.5 + _rng.randf_range(-0.04, 0.04), false)
-		_blocker(Vector3(3.85, UP, z - 0.45), Vector3(5.85, UP + 0.5, z + 0.45))
-	var nest := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.05
-	sphere.height = 0.7
-	sphere.radial_segments = 20
-	sphere.rings = 10
-	nest.mesh = sphere
-	nest.material_override = Mats.get_mat(&"mound")
-	nest.position = Vector3(1.1, UP + 0.1, 0.2)
-	_put(nest)
-	for i in 7:
-		var twig := Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][i % 3])
-		var ang := float(i) / 7.0 * TAU
-		_deco(twig, Transform3D(Basis(Vector3.UP, ang + 1.0) * Basis(Vector3.RIGHT, _rng.randf_range(-0.2, 0.2)),
-			Vector3(1.1 + cos(ang) * 0.95, UP + 0.12 + _rng.randf() * 0.2, 0.2 + sin(ang) * 0.95)))
+		var at: Vector3 = DressWard.BEDS[i][0]
+		var frame := _model("old_bed_frame", at, -PI * 0.5 + float(DressWard.BEDS[i][1]), false)
+		var scan := _mesh_of(frame)
+		scan.lod_bias = 0.13      # most of the scan is wire springs, and there is a mattress on them
+		scan.visibility_range_end = DressWard.SIGHT
+		_blocker(at + Vector3(-1.0, 0.0, -0.46), at + Vector3(1.0, 0.5, 0.46))
+	DressWard.dress(self)
 	# The hoard: things it carried up here and never touched again.
-	_model("wooden_crate_01", Vector3(0.46, UP, 2.52), PI * 0.5 + 0.04)
-	_model("wooden_crate_01", Vector3(0.45, UP + 0.35, 2.52), PI * 0.5 - 0.05, true, "", 0.0, false)
-	_model("wooden_crate_01", Vector3(0.46, UP, 3.38), PI * 0.5)
-	_model("wooden_crate_01", Vector3(0.47, UP + 0.35, 3.37), PI * 0.5 + 0.08, true, "", 0.0, false)
-	_item(&"polaroid", Vector3(0.45, UP + 0.705, 2.4), 0.4)
-	_item(&"jar_peaches", Vector3(0.45, UP + 0.7, 2.72), 0.0)
-	_item(&"bottle", Vector3(0.42, UP + 0.7, 3.3), 0.0)
+	for crate: Vector3 in [Vector3(0.12, UP, 2.52), Vector3(0.12, UP, 3.38)]:      # two on their sides, one on the other (DressWard._hoard)
+		DressWard.solid(self, crate + Vector3(0.0, 0.0, -0.29), crate + Vector3(0.37, 0.703, 0.29))
+	_item(&"polaroid", Vector3(0.36, UP + 0.707, 2.4), 0.4)
+	_item(&"jar_peaches", Vector3(0.34, UP + 0.704, 2.72), 0.0)
+	_item(&"bottle", Vector3(0.33, UP + 0.704, 3.3), 0.0)
 	_loose("SchoolChair_01", Vector3(2.3, UP, 3.7), 2.6, &"plastic", 4.0, false, false, "", 0.0, true)
-	_litter(Rect2(0.2, -0.7, 5.6, 5.2), 220, false, UP)
 	_zone = &"upper"
 	_litter(Rect2(0.2, 4.7, 6.8, 3.2), 80, false, UP)
 	_litter(Rect2(8.7, 4.7, 4.5, 3.2), 55, false, UP)
 	_zone = &"ward"
-	_ivy(Vector3(0.11, UP + 0.1, -0.5), Vector3(0, 0, 1.7), Vector3(0, 2.8, 0), Vector3.RIGHT, 70, false)
-	_ivy(Vector3(0.4, UP + 0.1, -0.79), Vector3(5.0, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 120, false)
-	_scatter("fern_02", FERNS, Rect2(0.3, -0.6, 2.2, 0.5), UP, 2, 0.7, 1.0)
-	_scatter("fern_02", FERNS, Rect2(2.2, -0.6, 1.2, 1.0), UP, 2, 0.6, 0.9)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, -0.6, 3.4, 5.0), UP, 9, 0.9, 1.6)
-	_scatter("shrub_03", SHRUBS, Rect2(0.3, 1.3, 1.6, 0.8), UP, 2, 0.9, 1.4)
-	_window(Vector3(0.105, UP + 1.5, 1.3), Vector3.RIGHT, 1.3, 1.2, 1.4)
+	_window(Vector3(0.105, UP + 1.5, 1.3), Vector3.RIGHT, 1.3, 1.2, 1.4, true, true, true)
 
 
 func _build_outside() -> void:
