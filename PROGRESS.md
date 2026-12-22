@@ -27,7 +27,7 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 **Owner's order: the corridor from the first reference first, "to the atom", cinema grade. Then the apartment, then every other room.**
 
 Merged: torch and hand, water, sound engine, HUD, physics, street, the apartment's shell, rain-driven ageing, light at 1 cm (`src/world/hero.gd`).
-Tests: 225 checks, **1 failing**: "opening the door clears it" (sound muffling against the new doors from the physics branch). Fix this first.
+Tests: 225 checks, 0 failed.
 
 1. **Corridor.** The brief is ready in `docs/swarm/CORRIDOR.md` (general rules: `docs/swarm/BRIEF.md`), close-ups in `look_targets/` (not in git). Not started: launch WALLS, FLOOR, CEILING, DOORS, IVY,
    each in its own worktree, then assemble, `python tools/bake/run.py`, compare with the picture, let a critic list the worst differences, repeat.

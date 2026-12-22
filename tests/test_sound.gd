@@ -85,7 +85,11 @@ func _walls() -> void:
 	loop.volume_db = -6.0
 	loop.play()
 	await t.sim(0.5)
-	var hear: Dictionary = Sfx._emitters.back().hear
+	# Not simply the newest voice: a tin still rolling somewhere may have added its own.
+	var hear := {}
+	for e in Sfx._emitters:
+		if e.player == loop:
+			hear = e.hear
 	var was: float = hear.k
 	var biggest := 0.0
 	var prev := was
