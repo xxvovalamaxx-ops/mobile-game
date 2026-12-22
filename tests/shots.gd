@@ -521,6 +521,10 @@ func _who() -> void:
 	var scenario := cam.get_world_3d().scenario
 	var rows: Dictionary = {}
 	var totals := [0, 0, 0, 0]
+	var told := {}
+	for t: PortalCull.Thing in (Game.building.get_node("PortalCull") as PortalCull)._things:
+		if is_instance_valid(t.g):
+			told[t.g] = t.now
 	var lamp: SpotLight3D = player._light
 	var passes: Array = [Array(cam.get_frustum())]
 	if lamp.visible:
@@ -556,7 +560,7 @@ func _who() -> void:
 			var off := (box.position - cam.global_position).max(cam.global_position - box.end).max(Vector3.ZERO).length()
 			var tris := 0
 			for i in mesh.get_surface_count():
-				tris += _chosen(mesh, i, off, g.lod_bias * _girth(g), cam) * many
+				tris += _chosen(mesh, i, off, float(told.get(g, g.lod_bias)) * _girth(g), cam) * many
 			var top: Node = g
 			while top.get_parent() != null and not String(top.get_parent().name).begins_with("Zone_") and top.get_parent() != Game.building and top.get_parent() != main:
 				top = top.get_parent()
@@ -564,7 +568,12 @@ func _who() -> void:
 			if g is MultiMeshInstance3D:
 				part = "/%s" % mesh.resource_name
 			var key := "%s/%s%s" % [String(top.get_parent().name).trim_prefix("Zone_") if top.get_parent() else "", String(top.name).rstrip("0123456789@"), part.rstrip("0123456789@")]
-			var row: Array = rows.get(key, [0, 0, 0, 0, INF])
+			var row: Array = rows.get(key, [0, 0, 0, 0, INF, "", 0])
+			if tris > int(row[6]):
+				row[6] = tris
+				row[5] = "x%d bias %.2f " % [many, float(told.get(g, g.lod_bias)) * _girth(g)]
+				for i in mesh.get_surface_count():
+					row[5] += " | " + " ".join((_levels["%d/%d" % [mesh.get_instance_id(), i]] as Array).map(func(l: Array) -> String: return "%.0f:%d" % [float(l[0]) * 1000.0, l[1]]))
 			row[step * 2] += tris
 			row[step * 2 + 1] += mesh.get_surface_count()
 			row[4] = minf(row[4], off)
@@ -575,7 +584,7 @@ func _who() -> void:
 	keys.sort_custom(func(a: String, b: String) -> bool: return rows[a][0] + rows[a][2] + (rows[a][1] + rows[a][3]) * 1200 > rows[b][0] + rows[b][2] + (rows[b][1] + rows[b][3]) * 1200)
 	print("   who: picture %d/%d  shadow %d/%d" % totals)
 	for k: String in keys.slice(0, 70):
-		print("   who %-58s picture %6d/%-3d shadow %6d/%-3d  at %.1f m" % ([k] + rows[k]))
+		print("   who %-50s picture %6d/%-3d shadow %6d/%-3d  at %.1f m  %s" % ([k] + (rows[k] as Array).slice(0, 6)))
 
 
 ## Triangles of the detail level the renderer takes for one surface, worked out as it does it.

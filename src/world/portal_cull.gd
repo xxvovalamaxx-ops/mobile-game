@@ -17,6 +17,15 @@ const STILL := 0.012            # the eye has not moved
 const JUMP := 0.30              # further than this in one frame: look at everything at once
 const DEEPEST := 5              # openings one behind the other
 
+## How coarse a thing may be. The engine allows every mesh an error of three pixels; past NEAR metres
+## that grows, step by step, to three pixels over LEAST_BIAS, and once more for what only shows through an opening.
+const NEAR := 2.0
+const LEAST_BIAS := 0.28
+const BEYOND := 0.6
+const TINY := 0.0065            # its size over its distance: less is under five pixels, and is not drawn
+const SHADOW_REACH := 11.0      # metres: further off the torch is too faint for a shadow to show
+const SHADOW_SIZE := 0.05       # size over distance: what moves and looks smaller than this throws none
+
 ## The air of every room, inside its walls. A few rooms are cut in two where a wall runs through them.
 const CELLS := {
 	&"lobby": [AABB(Vector3(0.1, -0.5, 8.1), Vector3(8.8, 6.8, 5.8))],
@@ -81,6 +90,12 @@ class Thing extends RefCounted:
 	var home: PackedInt32Array      # its zone's cells, for when it lies in no room's air
 	var moves := false
 	var off := false                # held back right now
+	var bias := 1.0                 # its own say in how coarse it may be,
+	var now := 1.0                  # and what the renderer was last told
+	var size := 0.0                 # its longest side; 0 for a swarm, whose parts are smaller than its box
+	var dark := false               # only a shadow
+	var throws := false             # it moves, and throws a shadow of its own
+	var thrown := true              # does it now
 
 
 var b: Building
@@ -100,13 +115,16 @@ var _from := Vector3.INF
 var _doors := 0
 var _index := 0
 var _left := 0
-var _hunter_box := AABB()
+var _rough := 0.0
 
 
 func _init(building: Building) -> void:
 	name = "PortalCull"
 	b = building
 	process_priority = 100      # after everything that moves the eye
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--rough="):
+			_rough = float(a.trim_prefix("--rough="))
 	enabled = not OS.get_cmdline_user_args().has("--no-cull")
 	for i in _names.size():
 		_gaps.append([])
@@ -236,11 +254,11 @@ func _walk(cell: int, eye: Vector3, sheaf: Array, trail: int) -> void:
 			_walk(gap.to, eye, next, trail + 1)
 
 
-## Could any part of `box`, standing in one of these cells, be in sight?
-func sees(box: AABB, cells: PackedInt32Array) -> bool:
+## Could any part of `box`, standing in one of these cells, be in sight? 0 no, 1 through an opening, 2 it is in here.
+func sees(box: AABB, cells: PackedInt32Array) -> int:
 	for c in cells:
 		if _state[c] == 2:
-			return true
+			return 2
 		if _state[c] == 1:
 			for sheaf: Array in _sheaves[c]:
 				var out := false
@@ -249,8 +267,8 @@ func sees(box: AABB, cells: PackedInt32Array) -> bool:
 						out = true
 						break
 				if not out:
-					return true
-	return false
+					return 1
+	return 0
 
 
 func _judge(t: Thing) -> void:
@@ -261,7 +279,34 @@ func _judge(t: Thing) -> void:
 		if now != t.box:
 			t.box = now
 			t.cells = _cells_of(now, t.home)
-	_hold(t, not sees(t.box, t.cells))
+	var seen := sees(t.box, t.cells)
+	if not seen:
+		_hold(t, 2)
+		return
+	var gap := (t.box.position - _from).max(_from - t.box.end).max(Vector3.ZERO).length()
+	if t.dark:
+		_hold(t, gap > SHADOW_REACH)
+		return
+	if gap > NEAR and t.size > 0.0 and t.size < gap * TINY:
+		_hold(t, true)
+		return
+	var bias := 1.0
+	if gap > NEAR:
+		bias = maxf(NEAR / gap * NEAR / gap, LEAST_BIAS)
+		if seen == 1:
+			bias *= BEYOND
+	if gap > 3.5 and _rough > 0.0:
+		bias = _rough
+	bias *= t.bias
+	if absf(bias - t.now) > t.now * 0.08 or (bias == t.bias and t.now != bias):
+		t.now = bias
+		RenderingServer.instance_geometry_set_lod_bias(t.g.get_instance(), bias)
+	if t.throws:
+		var throws := t.size > gap * SHADOW_SIZE
+		if throws != t.thrown:
+			t.thrown = throws
+			RenderingServer.instance_geometry_set_cast_shadows_setting(t.g.get_instance(), (int(t.g.cast_shadow) if throws else 0) as RenderingServer.ShadowCastingSetting)
+	_hold(t, false)
 
 
 func _hold(t: Thing, off: bool) -> void:
@@ -287,7 +332,7 @@ func _follow_hunter() -> void:
 			_body.append(t)
 	var at := Game.hunter.global_position
 	var box := AABB(at - Vector3(1.3, 0.3, 1.3), Vector3(2.6, 2.9, 2.6))
-	var off := not sees(box, _cells_of(box, PackedInt32Array()))
+	var off := sees(box, _cells_of(box, PackedInt32Array())) == 0
 	for t in _body:
 		if is_instance_valid(t.g):
 			_hold(t, off)
@@ -325,6 +370,11 @@ func _take_in() -> void:
 		var other := g.get_node_or_null(g.visibility_parent) as GeometryInstance3D if not g.visibility_parent.is_empty() else null
 		t.box = _box(other if other != null else g)
 		t.cells = _cells_of(t.box, t.home)
+		t.bias = g.lod_bias
+		t.now = g.lod_bias
+		t.size = t.box.get_longest_axis_size() if g is MeshInstance3D else 0.0
+		t.dark = g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		t.throws = t.moves and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if t.moves:
 			_movers.append(t)
 		_things.append(t)

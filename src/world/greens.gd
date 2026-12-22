@@ -187,6 +187,21 @@ static func _plot(b: Building, plot: Dictionary, outside: bool) -> void:
 	far.visibility_range_begin_margin = 0.3
 	far.lod_bias = 0.4 if outside else 1.0      # nobody kneels to the undergrowth in the yard
 	b._put(far)
+	if not outside:
+		var tall := {}
+		for kind: String in plot:
+			if not LOW.has(kind):
+				tall[kind] = plot[kind]
+		var shade := MeshInstance3D.new()
+		shade.name = "greens_shade"
+		shade.mesh = _together(tall, true)       # one shadow for the whole plot, of the plainest plants
+		shade.material_override = material()
+		shade.layers = far.layers
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if shade.mesh != null:
+			b._put(shade)
+		else:
+			shade.free()
 	for kind: String in plot:
 		var spots: Array = plot[kind]
 		var mm := MultiMesh.new()
@@ -205,21 +220,21 @@ static func _plot(b: Building, plot: Dictionary, outside: bool) -> void:
 		bed.multimesh = mm
 		bed.material_override = material()
 		bed.layers = far.layers
-		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if outside or LOW.has(kind) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b._put(bed)
 		# Shown exactly while the plot's one mesh is not.
 		bed.visibility_parent = bed.get_path_to(far)
 
 
 ## A whole plot as one mesh: middle versions, and far ones for a greater distance.
-static func _together(plot: Dictionary) -> ArrayMesh:
+static func _together(plot: Dictionary, plainest := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	var ends := PackedInt32Array([0, 0])
 	for step in 2:
 		for kind: String in plot:
 			if mesh(kind) == null:
 				continue
-			var level := 2 if step == 1 or kind.begins_with("moss") or kind.begins_with("mush") else 1
+			var level := 2 if step == 1 or plainest or kind.begins_with("moss") or kind.begins_with("mush") else 1
 			var part: Mesh = _parts["%s_%d" % [kind, level]]
 			for at: Transform3D in plot[kind]:
 				st.append_from(part, 0, at)
