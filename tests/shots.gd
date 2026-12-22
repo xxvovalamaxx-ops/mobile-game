@@ -158,6 +158,10 @@ func _ready() -> void:
 		main.overlays.show_summary({"time": 312.0, "loudest_label": "the fridge door", "catches": 1,
 			"items": [&"tin_antibiotics", &"jar_peaches", &"jar_peaches", &"bandage"], "notes": 2})
 		await snap("22_summary")
+	if wants("x_save_start"):      # the start screen, with a run to go back to
+		main.overlays._summary.visible = false
+		main.overlays.play_intro(true)
+		await snap("x_save_start")
 	get_tree().paused = false
 	print("all shots done")
 	get_tree().quit()

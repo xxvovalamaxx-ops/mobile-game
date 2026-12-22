@@ -3,7 +3,7 @@ extends Node
 ##
 ##   godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro
 ##
-## Exit code 0 when every check passes.
+## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd.
 
 var main: Node
 var b: Building
@@ -239,6 +239,9 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
+	if OS.get_cmdline_user_args().has("--only=save"):
+		await preload("res://tests/test_save.gd").new().run(self)
+		return
 
 	print("\n== boot")
 	check(Game.state == Game.State.PLAYING, "run starts after the intro")
@@ -784,6 +787,8 @@ func _run() -> void:
 	await preload("res://tests/test_sound.gd").new().run(self)
 
 	await _hud()
+	# Last: it starts the game over and over, each time in a new building.
+	await preload("res://tests/test_save.gd").new().run(self)
 
 
 func _finger(index: int, pos: Vector2, down: bool) -> void:

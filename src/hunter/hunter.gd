@@ -25,6 +25,7 @@ var suspicion: Dictionary = {}     # room id -> how often it has heard things th
 var last_heard_time := -100.0
 var last_heard_pos := Vector3.ZERO
 var staged_until := 0.0            # until then it stays upstairs (the opening beat)
+var grace := 0.0                   # seconds it stands still and hears nothing: you have only just come back
 
 var _path := PackedVector3Array()
 var _path_i := 0
@@ -137,7 +138,7 @@ func threshold() -> float:
 # ------------------------------------------------------------ hearing
 
 func _on_noise(ev: Dictionary) -> void:
-	if state == State.CATCHING or not Game.playing() or ev.source == self:
+	if state == State.CATCHING or not Game.playing() or ev.source == self or grace > 0.0:
 		return
 	var level: float = NoiseBus.perceive(ev, ear_position()).level
 	# A bang right beside it overloads its hearing: stunned now, furious after.
@@ -284,6 +285,15 @@ func after_catch() -> void:
 # ------------------------------------------------------------ per-frame
 
 func _physics_process(delta: float) -> void:
+	if grace > 0.0 and Game.playing():
+		grace -= delta
+		_stand(delta)
+		if grace <= 0.0:
+			_carry_on()
+		_update_audio(delta)
+		_animate(delta)
+		_update_tension(delta)
+		return
 	state_time += delta
 	enraged = maxf(0.0, enraged - delta)
 	_moving = false
@@ -345,6 +355,14 @@ func _tick_wander(delta: float) -> void:
 			_pick_wander()
 	elif _move(delta, SPEED_WANDER * genes.speed):
 		_idle_time = randf_range(1.5, 4.5)
+
+
+## Back to where it was going. The way there is found again rather than saved:
+## it may have been moved, and doors may stand differently.
+func _carry_on() -> void:
+	var resting := (state == State.WANDER and _idle_time > 0.0) or (state == State.SEARCH and _search_pause > 0.0)
+	if _path.is_empty() and not resting and state in [State.WANDER, State.INVESTIGATE, State.HUNT, State.SEARCH]:
+		_go(_dest)
 
 
 func _pick_wander() -> void:
@@ -1008,3 +1026,39 @@ func _part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInsta
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+## Its fields as they are, by the names they have here.
+const KEPT: Array[StringName] = [&"state_time", &"enraged", &"last_heard_time", &"last_heard_pos", &"staged_until", &"_dest", &"_idle_time",
+	&"_listen_len", &"_listen_level", &"_pending_pos", &"_search_center", &"_search_left", &"_search_pause", &"_stun_pos"]
+
+
+func to_save() -> Dictionary:
+	var d := {"at": global_position, "yaw": rotation.y, "state": state, "suspicion": suspicion.duplicate(), "recent": _recent.duplicate()}
+	for key in KEPT:
+		d[String(key)] = get(key)
+	return d
+
+
+func from_save(d: Dictionary) -> void:
+	global_position = SaveFile.field(d, "at", global_position)
+	rotation = Vector3(0.0, SaveFile.field(d, "yaw", rotation.y), 0.0)
+	velocity = Vector3.ZERO
+	state = clampi(SaveFile.field(d, "state", state), 0, State.size() - 1)
+	for key in KEPT:
+		set(key, SaveFile.field(d, String(key), get(key)))
+	suspicion.clear()
+	var heard: Dictionary = SaveFile.field(d, "suspicion", {})
+	for room: Variant in heard:
+		if Game.graph.rooms.has(room):
+			suspicion[room] = SaveFile.field(heard, room, 0.0)
+	_recent.clear()
+	for at: Variant in SaveFile.field(d, "recent", []):
+		if at is float:
+			_recent.append(at)
+	_door = null
+	_path = PackedVector3Array()
+	_path_i = 0
+	_stuck_time = 0.0
