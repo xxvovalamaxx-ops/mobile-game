@@ -17,6 +17,8 @@ const TREES := [["birch_a", 2.15, 17.0, 0.0, 1.0, 0.14], ["lime_a", -2.7, 15.3, 
 	["birch_a", -3.9, 20.6, 3.3, 1.05, 0.14], ["lime_a", 0.2, 24.6, 2.4, 0.95, 0.24], ["lime_b", 9.9, 21.6, 1.2, 1.0, 0.19], ["birch_b", 13.6, 21.2, 5.0, 1.0, 0.12],
 	["lime_a", 16.9, 18.4, 3.9, 1.0, 0.25], ["birch_a", 7.4, 25.2, 1.7, 1.0, 0.14], ["lime_b", 18.9, 22.6, 2.9, 1.1, 0.2]]
 
+const RAW: Array[StringName] = [&"boards", &"bench", &"shelter"]
+
 static var _mats: Dictionary = {}
 
 
@@ -44,11 +46,15 @@ static func build(b: Building) -> void:
 	for mi in Hero.place(b, "front", "stone", stones, &"outside"):
 		_plain(mi)
 		if mi.name == &"stone" or mi.name == &"moss":
-			mi.lod_bias = 0.6
+			mi.lod_bias = 0.45
 	var green := wood(Color(0.128, 0.156, 0.098), Color(0.175, 0.158, 0.105))
 	var pale := wood(Color(0.235, 0.228, 0.175), Color(0.150, 0.148, 0.110))
+	var bare := wood(Color(0.150, 0.130, 0.098), Color(0.110, 0.093, 0.068))      # never painted: what holds there is only a harder skin of grey
 	for mi in Hero.place(b, "front", "wood", {"wood": pale, "iron": HeroDoors.iron()}, &"outside"):
 		_plain(mi)
+		mi.lod_bias = 0.7
+		if RAW.has(mi.name):
+			mi.set_surface_override_material(0, bare)
 		if mi.name == &"porch":
 			mi.set_surface_override_material(0, green)
 			b._zone = &"entry"               # drawn with the door, from either side
@@ -262,6 +268,7 @@ static func _trees(b: Building) -> void:
 			mi.name = "Tree_" + bit
 			mi.mesh = from.mesh
 			mi.material_override = from.get_surface_override_material(0)
+			mi.lod_bias = 0.4 if bit == "twigs" else 0.8
 			mi.transform = Transform3D(Basis(Vector3.UP, t[3]).scaled(Vector3.ONE * float(t[4])), foot)
 			_plain(mi)
 			b._put(mi)

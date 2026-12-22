@@ -24,8 +24,8 @@ void fragment() {
 	vec3 n = normalize(wnrm) * (FRONT_FACING ? 1.0 : -1.0);
 	float lum = dot(leaf.rgb, vec3(0.3, 0.59, 0.11));
 	// From a tired green through ochre to brown.
-	vec3 tint = mix(vec3(0.62, 0.72, 0.22), vec3(1.05, 0.78, 0.22), smoothstep(0.15, 0.6, COLOR.g));
-	tint = mix(tint, vec3(0.72, 0.42, 0.20), smoothstep(0.62, 0.95, COLOR.g));
+	vec3 tint = mix(vec3(0.86, 0.95, 0.24), vec3(1.55, 1.18, 0.26), smoothstep(0.15, 0.6, COLOR.g));
+	tint = mix(tint, vec3(0.95, 0.55, 0.24), smoothstep(0.62, 0.95, COLOR.g));
 	vec3 col = lum * tint * (0.75 + 0.6 * COLOR.b);
 	ALBEDO = col;
 	ROUGHNESS = 0.55;

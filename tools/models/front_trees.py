@@ -27,7 +27,8 @@ def unit(v):
 class Tree:
     """Limbs as (points, radii, level), and leaves as (place, tip, face, size)."""
 
-    def __init__(self, seed, high, thick, kind, low, reach, lean, dense=1.0):
+    def __init__(self, seed, high, thick, kind, low, reach, lean, dense=1.0, leafy=1.0):
+        self.leafy = leafy
         self.rng = np.random.default_rng(seed)
         self.kind, self.high, self.thick = kind, high, thick
         self.limbs, self.leaves, self.dense = [], [], dense
@@ -91,9 +92,9 @@ class Tree:
                 i += max(int(r.uniform(0.22, 0.42) / step / self.dense), 1) if level == 1 else max(int(r.uniform(0.09, 0.22) / step / self.dense), 1)
         if level >= 2:
             for i in range(1, len(pts)):
-                if r.random() < (0.32 if self.kind == "birch" else 0.20) * (1.0 if level == 3 else 0.5):
+                if r.random() < (0.32 if self.kind == "birch" else 0.20) * self.leafy * (1.0 if level == 3 else 0.5):
                     out = unit(r.normal(0, 1, 3) - UP * 1.4)
-                    self.leaves.append((pts[i], out, unit(r.normal(0, 1, 3) + UP * 0.6), r.uniform(0.038, 0.056) if self.kind == "birch" else r.uniform(0.055, 0.085)))
+                    self.leaves.append((pts[i], out, unit(r.normal(0, 1, 3) + UP * 0.6), r.uniform(0.040, 0.066) if self.kind == "birch" else r.uniform(0.055, 0.085)))
 
 
 def flare(tree):
@@ -213,7 +214,7 @@ def picture(limbs, leaves, w, h, span, high, rng, turn=0.0):
 
 def bush(seed, high):
     t = Tree.__new__(Tree)
-    t.rng, t.kind, t.limbs, t.leaves, t.dense = np.random.default_rng(seed), "lime", [], [], 1.3
+    t.rng, t.kind, t.limbs, t.leaves, t.dense, t.leafy = np.random.default_rng(seed), "lime", [], [], 1.3, 1.0
     for _ in range(16):
         a = t.rng.uniform(0, TAU)
         t.bough(np.array([t.rng.normal(0, 0.16), 0, t.rng.normal(0, 0.16)]), unit([math.cos(a) * 0.55, 1.0, math.sin(a) * 0.55]), high * t.rng.uniform(0.6, 1.05), 0.016, 1)
@@ -272,7 +273,7 @@ if __name__ == "__main__":
     birch_sheet()
     parts = []
     # seed, height, radius at the foot, kind, where boughs start, reach, lean
-    write(Tree(5, 11.5, 0.135, "birch", 0.30, 3.2, (0.075, -0.045)), "birch_a", parts)
+    write(Tree(5, 11.5, 0.135, "birch", 0.30, 3.4, (0.075, -0.045), 1.0, 3.0), "birch_a", parts)
     write(Tree(8, 12.5, 0.120, "birch", 0.42, 2.7, (-0.05, 0.04)), "birch_b", parts)
     write(Tree(12, 13.5, 0.24, "lime", 0.26, 4.4, (0.02, 0.03)), "lime_a", parts)
     write(Tree(17, 12.0, 0.19, "lime", 0.36, 3.8, (-0.03, 0.02)), "lime_b", parts)

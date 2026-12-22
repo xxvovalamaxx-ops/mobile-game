@@ -363,6 +363,8 @@ func _door_views() -> void:
 	await view("x_front_sill", Vector3(7.4, 0.05, 15.2), 0.1, -0.12, false, 0.0)
 	await view("x_front_ground", Vector3(4.4, 0.05, 18.0), 0.5, -0.75, false, 0.0)
 	await view("x_front_yard", Vector3(4.4, 0.05, 16.0), PI + 0.5, -0.08, false, 0.0)
+	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
+	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
 	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
 
 

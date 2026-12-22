@@ -60,6 +60,10 @@ def porch():
     for y0_, y1_, out in ((2.105, 2.225, 0.012), (top - 0.10, top - 0.008, 0.004)):
         info = bar_(p, "x", x0 + 0.01, x1 - 0.01, y0_, y1_, z0, z1 + out, base=base, chips=9, tol=0.0010, gap=0.07, splits=[(0, 4.2, 5.1, 0.002, 0.008)])
         flakes(info, 10, seed[0] + 3)
+    # The stops the leaf shuts against, outside: they hide the gap round it.
+    for a, b in ((3.944, 3.972), (5.030, 5.057)):
+        bar_(p, "y", a, b, 0.004, 2.10, 14.0265, 14.044, base=base, chips=8, cracks=0, foot=0.006, damp=0.3)
+    bar_(p, "x", 3.95, 5.05, 2.052, 2.108, 14.0265, 14.044, base=base, chips=8, cracks=0)
     # A drip mould along the transom.
     bar_(p, "x", x0 + 0.02, x1 - 0.02, 2.206, 2.232, z1, z1 + 0.044, base=base + 0.08, chips=9, cracks=0, bend=lambda l, a: (-0.012 * step(4.9, 5.7, l), 0 * l))
     for a in (3.93, 4.485, 5.04):
