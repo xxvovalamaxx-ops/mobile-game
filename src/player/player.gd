@@ -39,7 +39,6 @@ var _capsule: CapsuleShape3D
 var _pitch := 0.0
 var _eye := EYE_STAND
 var _step_dist := 0.0
-var _bob := 0.0
 var _focus_timer := 0.0
 var _breath_cd := 0.0
 var _motion := 0.0
@@ -49,6 +48,12 @@ var _mouse_tap := false
 var _shake := 0.0
 var _feet: Area3D
 var _want_velocity := Vector3.ZERO
+var _sway := CameraMotion.new()
+var _stride := 0.7                   # metres this step will take
+var _last_yaw := 0.0
+var _last_speed := 0.0
+var _fall := 0.0                     # how fast it was dropping while off the floor
+var _shake_clock := 0.0
 
 
 func _ready() -> void:
@@ -338,6 +343,7 @@ func _physics_process(delta: float) -> void:
 	var before := global_position
 	_want_velocity = Vector3(velocity.x, 0.0, velocity.z)
 	move_and_slide()
+	_land()
 	_touch_loose()
 	var moved := global_position - before
 	moved.y = 0.0
@@ -368,16 +374,28 @@ func _touch_loose() -> void:
 			l.shove(_want_velocity * 1.15, true)
 
 
+## Coming off a ledge: the knees take it, and it is heard.
+func _land() -> void:
+	if not is_on_floor():
+		_fall = maxf(_fall, -velocity.y)
+		return
+	if _fall > 2.4:
+		_sway.land(_fall)
+		Sfx.play(&"step_tile", lerpf(-12.0, 0.0, clampf(_fall / 7.0, 0.0, 1.0)), Sfx.rpitch(0.8))
+		NoiseBus.emit_noise(global_position + Vector3.UP * 0.1, clampf(_fall * 7.0, 12.0, 45.0), &"step", self, true)
+	_fall = 0.0
+
+
 func _footsteps(distance: float) -> void:
 	if distance <= 0.0001 or not is_on_floor():
 		return
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	_step_dist += distance
-	_bob += distance
-	var stride := lerpf(0.5, 0.95, clampf(hspeed / 3.9, 0.0, 1.0))
-	if _step_dist < stride:
+	_stride = lerpf(0.5, 0.95, clampf(hspeed / 3.9, 0.0, 1.0))
+	if _step_dist < _stride:
 		return
 	_step_dist = 0.0
+	_sway.step()
 	var loud := 0.0
 	if hspeed < 1.4:
 		loud = remap(hspeed, 0.0, 1.4, 5.0, 12.0)
@@ -408,11 +426,8 @@ func _footsteps(distance: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# Head height, bob and catch shake.
-	var bob := sin(_bob * 6.5) * 0.018 * clampf(Vector2(velocity.x, velocity.z).length() / 2.5, 0.0, 1.0)
-	_head.position.y = _eye + bob
-	_shake = maxf(0.0, _shake - delta * 1.4)
-	cam.rotation = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.05 * _shake
+	_head.position.y = _eye
+	_move_camera(delta)
 	# Flashlight lag.
 	_rig_basis = _rig_basis.orthonormalized().slerp(cam.global_basis.orthonormalized(), clampf(delta * 13.0, 0.0, 1.0))
 	_rig.global_basis = _rig_basis
@@ -422,6 +437,32 @@ func _process(delta: float) -> void:
 		_focus_timer = 0.08
 		_update_focus()
 	_sense_stillness(delta)
+
+
+## Steps, turns, stops and breath, on the camera only: the neck above carries
+## the height and the aim, so none of this ever changes where you look.
+func _move_camera(delta: float) -> void:
+	var flat := global_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	var turned := angle_difference(_last_yaw, rotation.y)
+	_last_yaw = rotation.y
+	var ahead := -flat.z
+	var push := (ahead - _last_speed) / maxf(delta, 0.001)
+	_last_speed = ahead
+	if absf(turned) > 0.7:      # put somewhere else, not turned
+		turned = 0.0
+		push = 0.0
+	if Game.camera_motion:
+		var crouched := clampf(inverse_lerp(EYE_STAND, EYE_CROUCH, _eye), 0.0, 1.0)
+		_sway.update(delta, clampf(_step_dist / _stride, 0.0, 1.0), Vector2(flat.x, flat.z).length(), crouched,
+				turned / maxf(delta, 0.001), push, flat.x, Game.tension)
+	else:
+		_sway.still()
+	# Thrown about, not buzzed: a few slow swings that die away.
+	_shake = maxf(0.0, _shake - delta * 1.4)
+	_shake_clock += delta
+	var jolt := Vector3(sin(_shake_clock * 31.0), sin(_shake_clock * 23.0 + 1.0), sin(_shake_clock * 27.0 + 2.2)) * 0.045 * _shake * _shake
+	cam.position = _sway.move
+	cam.rotation = _sway.tilt + (jolt if Game.camera_motion else Vector3.ZERO)
 
 
 func shake(amount: float) -> void:

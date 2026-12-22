@@ -65,6 +65,151 @@ func loudest_heard(kind: StringName) -> float:
 	return best
 
 
+## How many loose bodies in the building the engine is still solving.
+func awake() -> Array[String]:
+	var out: Array[String] = []
+	for n in b.find_children("*", "RigidBody3D", true, false):
+		var body := n as RigidBody3D
+		if not body.sleeping and not body.freeze:
+			out.append("%s at %.1v" % [body.name if not body is Loose else (body as Loose).material, body.global_position])
+	return out
+
+
+func count_heard(kind: StringName, source: Node) -> int:
+	var n := 0
+	for ev in heard:
+		if ev.kind == kind and ev.source == source:
+			n += 1
+	return n
+
+
+## Glass breaks into pieces, tins roll, doors latch, and all of it comes to rest.
+func _physical() -> void:
+	print("\n== weight")
+	player.place(Vector3(1.0, 0.05, 6.8), -PI * 0.5)
+	await sim(8.0)
+	check(awake().is_empty(), "left alone, nothing in the building is awake", ", ".join(awake()))
+	var before: Array = b.find_children("*", "Shatter", true, false)
+	check(before.size() >= 1 and (before[0] as Shatter).settled, "the bottle thrown earlier is a settled pile", str(before.size()))
+
+	var hurled := Thrown.create(&"jar_peaches")
+	b.add_child(hurled)
+	hurled.global_position = Vector3(3.0, 1.2, 6.8)
+	hurled.linear_velocity = Vector3(3.0, -6.0, 0.0)
+	await sim(0.5)
+	var pile: Shatter = null
+	for s in b.find_children("*", "Shatter", true, false):
+		if not before.has(s):
+			pile = s
+	check(pile != null and pile.bodies.size() >= 12, "a jar breaks into real pieces", str(pile.bodies.size() if pile != null else 0))
+	if pile != null:
+		var fastest := 0.0
+		for s in pile.bodies:
+			fastest = maxf(fastest, s.linear_velocity.length())
+		check(fastest < 14.0, "none of them leaves faster than the throw could make it", "%.1f m/s" % fastest)
+		var took := 0.5
+		while not pile.settled and took < 6.0:
+			await frames(1)
+			took += 1.0 / 60.0
+		await frames(3)
+		check(pile.settled and pile.find_children("*", "RigidBody3D", true, false).is_empty(), "they lie still and stop being bodies", "%.1f s" % took)
+		var lowest := INF
+		var highest := -INF
+		for m in pile.find_children("*", "MeshInstance3D", true, false):
+			var box := (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
+			lowest = minf(lowest, box.position.y)
+			highest = maxf(highest, box.end.y)
+		check(lowest > -0.03 and highest < 0.2, "on the floor, not in it", "%.3f to %.3f m" % [lowest, highest])
+		check(b.surface_at(Vector3(pile.global_position.x, 0.0, pile.global_position.z)) == &"glass", "and crunch underfoot")
+
+	# A tin rolls, is heard rolling, and stops.
+	var tin := Loose.from_item(&"can_beans")
+	b.add_child(tin)
+	b.loose.append(tin)
+	tin.blame_player(10.0)
+	tin.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(4.0, 0.06, 6.9))
+	tin.linear_velocity = Vector3(1.6, 0.0, 0.0)
+	heard.clear()
+	var rolling := 0.0
+	while not tin.sleeping and rolling < 14.0:
+		await frames(1)
+		rolling += 1.0 / 60.0
+	check(tin.rolled > 0.5 and count_heard(&"roll", tin) > 0, "a tin on its side rolls and is heard", "%.1f m, %d times" % [tin.rolled, count_heard(&"roll", tin)])
+	check(tin.sleeping, "and comes to rest", "%.1f s" % rolling)
+
+	# Glass dropped from a counter breaks; set down, it does not.
+	var dropped := Loose.from_item(&"bottle")
+	b.add_child(dropped)
+	dropped.global_position = Vector3(3.6, 0.25, 7.2)
+	await sim(1.0)
+	check(is_instance_valid(dropped), "a bottle dropped a hand's width survives")
+	if is_instance_valid(dropped):
+		dropped.blame_player(5.0)
+		dropped.global_transform = Transform3D(Basis.IDENTITY, Vector3(3.6, 1.35, 7.2))
+		dropped.linear_velocity = Vector3.ZERO
+		dropped.wake()
+		heard.clear()
+		await sim(1.2)
+		check(not is_instance_valid(dropped) and loudest_heard(&"smash") >= 80.0, "from chest height it does not", "%.0f" % loudest_heard(&"smash"))
+
+	# The storeroom door: handle, latch, one bang per slam.
+	var sd: Draggable = b.doors[&"store"]
+	sd.force_closed()
+	await sim(0.5)
+	check(is_zero_approx(sd.levers[0].rotation.z), "a handle left alone is level")
+	sd.begin_grab(sd.handle_world(), true)
+	await frames(8)
+	check(sd.levers[0].rotation.z > 0.4, "taking hold turns it", "%.2f rad" % sd.levers[0].rotation.z)
+	for i in 40:
+		sd.request(0.03)
+		await frames(1)
+	check(sd.value > 0.8, "and the door follows the finger", "%.2f rad" % sd.value)
+	heard.clear()
+	for i in 14:
+		sd.request(-0.16)
+		await frames(1)
+	sd.end_grab()
+	await sim(1.5)
+	check(is_zero_approx(sd.value) and count_heard(&"shut", sd) == 1, "slammed, it bangs once", "%d, at %.2f rad" % [count_heard(&"shut", sd), sd.value])
+	check(sd._shiver == 0.0 and is_zero_approx(sd.levers[0].rotation.z), "and has stopped shaking")
+	sd.begin_grab(sd.handle_world(), true)
+	for i in 40:
+		sd.request(0.03)
+		await frames(1)
+	heard.clear()
+	for i in 6:
+		sd.request(-0.11)
+		await frames(1)
+	sd.end_grab()
+	await sim(2.0)
+	check(is_zero_approx(sd.value) and count_heard(&"shut", sd) == 1, "thrown shut and let go, once again", "%d, at %.2f rad" % [count_heard(&"shut", sd), sd.value])
+
+	# The view moves with the body, and never enough to make anyone ill.
+	var most_move := 0.0
+	var most_tilt := 0.0
+	player.place(Vector3(2.0, 0.05, 6.8), -PI * 0.5)
+	Game.touch_ui = true
+	for i in 200:
+		main.hud._stick_vec = Vector2(0, -1.0) if i < 130 else Vector2.ZERO
+		if i > 60 and i < 90:
+			player.look(Vector2(14.0 if i < 75 else -14.0, 0.0))
+		await frames(1)
+		most_move = maxf(most_move, player.cam.position.length())
+		most_tilt = maxf(most_tilt, player.cam.rotation.length())
+	check(most_move > 0.008 and most_move <= 0.035, "running is felt in the view", "%.1f cm" % (most_move * 100.0))
+	check(most_tilt <= 0.018, "but it never lurches", "%.2f degrees" % rad_to_deg(most_tilt))
+	Game.camera_motion = false
+	for i in 60:
+		main.hud._stick_vec = Vector2(0, 0.9)
+		await frames(1)
+	main.hud._stick_vec = Vector2.ZERO
+	Game.touch_ui = false
+	check(player.cam.position == Vector3.ZERO and player.cam.rotation == Vector3.ZERO, "and it can be switched off")
+	Game.camera_motion = true
+	await sim(9.0)
+	check(awake().is_empty(), "everything has settled again", ", ".join(awake()))
+
+
 func _run() -> void:
 	await frames(40)
 	b = Game.building
@@ -496,6 +641,8 @@ func _run() -> void:
 				own += 1
 		check(own == 0, "without that counting as a noise to hunt", str(own))
 		hunter.velocity = Vector3.ZERO
+
+	await _physical()
 
 	# Only what can be seen is drawn.
 	kd.force_closed()

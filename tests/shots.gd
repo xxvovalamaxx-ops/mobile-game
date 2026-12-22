@@ -70,6 +70,8 @@ func _ready() -> void:
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
 	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
 
+	await _physics_views()
+
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7
@@ -89,6 +91,37 @@ func _ready() -> void:
 	get_tree().paused = false
 	print("all shots done")
 	get_tree().quit()
+
+
+## Things that have been broken, thrown and pushed (src/world/shatter.gd, door_leaf.gd).
+func _physics_views() -> void:
+	if wants("x_physics_smash"):
+		player.place(Vector3(1.0, 0.05, 6.8), -PI * 0.5)
+		for toss: Array in [[&"bottle", Vector3(2.5, 1.3, 6.9), Vector3(2.4, -5.5, -0.3)], [&"jar_peaches", Vector3(3.2, 1.3, 7.3), Vector3(0.6, -6.0, 0.2)],
+				[&"can_beans", Vector3(2.3, 0.9, 7.3), Vector3(1.0, -3.0, 0.1)]]:
+			var t := Thrown.create(toss[0])
+			Game.building.add_child(t)
+			t.global_position = toss[1]
+			t.linear_velocity = toss[2]
+		for i in 330:
+			await get_tree().physics_frame
+		await view("x_physics_smash", Vector3(2.35, 0.05, 6.95), -PI * 0.5, -0.98, true, 1.0)
+	var kitchen: Draggable = Game.building.doors[&"kitchen"]
+	kitchen.value = 0.95
+	kitchen._apply()
+	await view("x_physics_door", Vector3(10.95, 0.05, 6.0), PI + 0.42, -0.14, true, 1.0)
+	await view("x_physics_handle", Vector3(10.9, 0.05, 7.6), PI + 0.75, -0.42, true, 1.0)
+	kitchen.force_closed()
+	await view("x_physics_store", Vector3(12.9, 0.05, 7.4), 0.0, -0.12, true, 1.0)
+	if wants("x_physics_slam"):
+		Game.building.doors[&"store"]._on_shut(3.0)
+	await view("x_physics_slam", Vector3(12.7, 0.05, 6.9), 0.0, 0.1, true, 1.0)
+	if wants("x_physics_drawer"):
+		for d in Game.building.draggables:
+			if d.mode == Draggable.Mode.SLIDE and d.position.z > 13.0:
+				d.value = d.max_value * 0.7
+				d._apply()
+	await view("x_physics_drawer", Vector3(11.4, 0.05, 11.9), PI, -0.72, true, 1.0)
 
 
 ## Where the triangles are: per room, the heaviest things in it.
