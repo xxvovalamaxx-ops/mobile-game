@@ -34,9 +34,13 @@ void vertex() {
 	// A leaf hung in the air takes light from all round: read the room where the
 	// plant opens, half the way it faces and half from above.
 	vec4 air = air_light_at(wp, normalize(wn + vec3(0.0, 0.55, 0.0)));
-	day = air.rgb;
+	// Right under a hole in the roof the air is some ten times brighter than the
+	// room, and full on it would bleach a leaf to mint. The plant's own leaves
+	// share that light out between them, so it rises ever more slowly.
+	day = air.rgb * vec3(1.04, 1.0, 0.84) / (1.0 + 0.55 * max(air.g, 0.0));
 	inside = air.a;
-	COLOR.r *= INSTANCE_CUSTOM.x;
+	// A plot drawn as one mesh has no custom data: nothing but noughts.
+	COLOR.r *= INSTANCE_CUSTOM.x > 0.0 ? INSTANCE_CUSTOM.x : 0.94;
 	COLOR.g = min(COLOR.g + INSTANCE_CUSTOM.y, 1.0);
 	float ph = INSTANCE_CUSTOM.z + wp.x * 2.3 + wp.z * 2.9;
 	float gust = 0.55 + 0.45 * sin(TIME * 0.23 + INSTANCE_CUSTOM.z);
@@ -63,11 +67,13 @@ void fragment() {
 	float open = COLOR.r * mix(1.0, map.a, 0.75);
 	seen = open * mix(1.0, open, fluff * 0.7);
 	ALBEDO = mix(tex.rgb, dead, COLOR.g);
-	through = map.b * (1.0 - 0.6 * COLOR.g) * (1.0 - fluff);
-	ROUGHNESS = mix(0.92, 0.48, COLOR.a);
+	// The sheet marks beads of water with all the light let through.
+	float wet = smoothstep(0.90, 0.97, map.b);
+	through = map.b * (1.0 - 0.6 * COLOR.g) * (1.0 - fluff) * (1.0 - wet);
+	ROUGHNESS = mix(mix(0.92, 0.48, COLOR.a), 0.16, wet);
 	SPECULAR = 0.5;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	IRRADIANCE = vec4(day * mix(0.12, 1.0, open) * (0.75 + 0.25 * n.y), inside);
+	IRRADIANCE = vec4(day * mix(0.18, 1.0, sqrt(open)) * (0.75 + 0.25 * n.y), inside);
 }
 
 void light() {
@@ -83,6 +89,6 @@ void light() {
 		float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
 		float d = nh * nh * (a * a - 1.0) + 1.0;
 		float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
-		SPECULAR_LIGHT += lit * nl * SPECULAR_AMOUNT * min(a * a / (d * d) * 0.25 / max(lh * lh * (ROUGHNESS + 0.5), 0.1), 12.0) * (0.04 + 0.96 * pow(1.0 - lh, 5.0));
+		SPECULAR_LIGHT += lit * nl * SPECULAR_AMOUNT * min(a * a / (d * d) * 0.25 / max(lh * lh * (ROUGHNESS + 0.5), 0.1), 24.0) * (0.04 + 0.96 * pow(1.0 - lh, 5.0));
 	}
 }

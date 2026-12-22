@@ -23,14 +23,17 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
-## Now (2026-12-22, 19:15)
+## Now (2026-12-22, 20:10)
 - The owner's rule for everything: AS IS, like a scan of a real ruin (`docs/DESIGN.md`, `docs/swarm/WAVE4.md`). "Much more photorealistic, all in."
-- Joined on this branch: corridor (walls round 2, doors, floor, ceiling, ivy, roots, creature round 1) and the kitchen. View 07_ is matched to owner_04 with `tone.py`; the grade in `lens.gdshader` is matched to all 15 pictures.
-- Running, one worktree each: front a3ae78b1f203e653d (new), lobby afcbbd639a1e6f924, exam ab2b681d0fa97a9e2, upper ac24cc235060c746f, green af813ab28f4c08905, creature round 2 a75f544d6143c7a42,
-  store round 2 afcdcc62caadde001, hand and torch ad50eb68e354633eb. Next: iron aea2a17d29bf811c4 (hinges done, rust a bit too orange), items, ward, living room, bedroom, then the systems (save, matter, comfort, light size, speed).
-- On each report: look at the pictures, check the diff, `git checkout --` noisy .import files, merge, import, bake in steps, tests and pictures together, show the owner.
-- Kitchen still weak: worktop edge has facets at 0.25 m, ceiling crumples like paper, laths too regular, floor pieces too alike, note card on the wall is a blank rectangle, no ripples or footprints on its floor.
-- Weight: 07_ about 700k triangles and 620 draws (goal 350k and 260). Nothing pushed since db53b33.
+- Joined on this branch, baked, 322 checks, 0 failed: corridor, kitchen, storeroom, exam room, stairs and upper hall, all pickup items, plants, creature round 2, hand and torch round 2 (with a free hand).
+- Look: grade in `lens.gdshader` measured on all 15 pictures; big surfaces use anisotropic samplers; the torch eases off near walls (five rays, `_update_bounce`); MSAA 4x (cost on a phone not measured).
+- Running, one worktree each (`.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`): front a3ae78b1f203e653d, lobby afcbbd639a1e6f924 (it has its own balcony rail: keep only the one from the upper hall),
+  creature's head a6e18b41b0883d174, ward a3c6287961b06e9a6. Next: iron aea2a17d29bf811c4 (hinges done, rust too orange), living room, bedroom, then systems (save, matter, comfort, light size, speed).
+- On each report: look at the pictures, check the diff, `git checkout HEAD --` the noisy .import files, merge, import, bake in steps, tests and pictures together, show the owner.
+- Tools: `tests/shots.tscn -- --void` paints the outside pink to find cracks; the bake's ageing step keeps its rain simulation while the building stays the same.
+- Known weak: creature's frills look like petals head-on; gouge beside the near left door looks like crumpled paper; kitchen ceiling crumples, worktop edge has facets, laths too regular; store's back wall too bright in the torch;
+  exam: stiff coat, mirror without a reflection; items are not held in the hand yet. Baked light is held back softly above 0.45 (`layers_to_light`).
+- Weight: 07_ 1.08 million triangles and 650 draws now that the exam room shows through its door (goal 350k and 260), lobby 1.2 million. Not run on a phone, not played by a person, not listened to.
 
 ## Earlier the same day
 **18:20: the corridor's walls, ceiling, floor, doors and ivy are joined on this branch (a19a5fd, 252 checks, 0 failed).** Running again, each with its list of faults: walls, doors, floor, roots, creature. Everyone else is stopped,
