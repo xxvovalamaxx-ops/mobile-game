@@ -10,6 +10,9 @@ extends RefCounted
 const KIT := ["res://assets/models/own/ward/nest.glb", "res://assets/models/own/ward/things.glb", "res://assets/models/own/ward/beds.glb", "res://assets/models/own/ward/roof.glb"]
 const PICTURES := "res://assets/textures/ward/%s.png"
 const NEST := Vector3(1.3, Building.UP, 0.5)      # its hollow opens on Building.nest_pos
+## Where each bed stands and how it is turned: the first two were pushed together, so that
+## somebody could lie down beside somebody small.
+const BEDS := [[Vector3(4.83, Building.UP, 0.06), 0.035], [Vector3(4.77, Building.UP, 1.02), -0.045], [Vector3(4.80, Building.UP, 3.28), 0.09]]
 const SIGHT := 8.5            # nothing in the ward shows through its door from further off than this
 const SMALL_SIGHT := 6.0      # nor would you notice a spoon
 const NORTH := -0.8           # the faces of the room's walls
@@ -62,6 +65,14 @@ static func _put(b: Building, id: String, pos: Vector3, yaw: float = 0.0, layers
 	mi.position = pos
 	mi.rotation.y = yaw
 	b._put(mi)
+	if shadows and mi.mesh != null:
+		# What throws the shadow is the same piece, far simpler: nobody counts twigs in a shadow.
+		var twin := piece(id, layers)
+		twin.transform = mi.transform
+		twin.lod_bias = 0.1
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		b._put(twin)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
 
@@ -231,7 +242,7 @@ static func _marks(b: Building, list: Array, out: Vector3, picture: String = "ma
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var right := Vector3.UP.cross(out)
-	var lift := 0.003
+	var lift := 0.0165      # the paint's own thickness (ward_shell.py)
 	for m: Array in list:
 		var cell := Vector2(int(m[0]) % sheet, int(m[0]) / sheet) / float(sheet)
 		var u := right.rotated(out, m[3]) * float(m[2])
@@ -267,17 +278,14 @@ static func dress(b: Building) -> void:
 	var r := b._rng
 	var kept := r.state
 	r.seed = 60244
+	HeroWard.build(b)
+	HeroWard.ivy(b)
 	_nest(b)
 	_nest_marks(b, r)
 	_shelf(b)
 	_beds(b)
 	_roof(b, r)
-	_ward_leaves(b, r)
-	var up := Building.UP
-	for run: Array in [[Vector3(0.1, up, NORTH), Vector3(5.9, up, NORTH), Vector3.BACK], [Vector3(0.1, up, NORTH), Vector3(0.1, up, SOUTH), Vector3.RIGHT],
-			[Vector3(5.9, up, NORTH), Vector3(5.9, up, SOUTH), Vector3.LEFT], [Vector3(0.1, up, SOUTH), Vector3(2.27, up, SOUTH), Vector3.FORWARD],
-			[Vector3(3.73, up, SOUTH), Vector3(5.9, up, SOUTH), Vector3.FORWARD]]:
-		b._skirting(run[0], run[1], run[2])
+	_litter(b, r)
 	r.state = kept
 
 
@@ -285,7 +293,6 @@ static func _nest(b: Building) -> void:
 	_put(b, "nest", NEST)
 	_put(b, "nest_fine", NEST, 0.0, 1, false)
 	_put(b, "nest_growth", NEST, 0.0, 1, false)
-	_put(b, "trail", Vector3(0, Building.UP, -0.9), 0.0, 1, false)
 	# The bed in it. The toy lies in the middle, where a child would be.
 	var lie := Basis(Vector3.UP, atan2(-ALONG.x, -ALONG.z))      # a thing's own -z towards the pillow
 	var middle := NEST + OUT * 0.02
@@ -316,20 +323,20 @@ static func _beds(b: Building) -> void:
 	var up := Building.UP
 	# Two have gone. The third is made, every morning, by feel.
 	for i in 3:
-		_put(b, ["bed_sunk", "bed_slid", "bed_made"][i], Vector3(4.85, up, 0.05 + i * 1.6), -PI * 0.5)
+		_put(b, ["bed_sunk", "bed_slid", "bed_made"][i], BEDS[i][0], -PI * 0.5 + float(BEDS[i][1]))
 	# The charts still hang on the bed ends; one has come down.
 	var hung := Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0))
-	for c: Array in [[Vector3(3.835, up + 0.52, 1.6), hung.rotated(Vector3.RIGHT, 0.12)], [Vector3(3.835, up + 0.52, 3.3), hung], [Vector3(3.6, up + 0.002, 0.45), Basis(Vector3.UP, 0.8)]]:
+	for c: Array in [[Vector3(3.755, up + 0.52, 1.06), hung.rotated(Vector3.RIGHT, 0.12).rotated(Vector3.UP, -0.045)], [Vector3(3.79, up + 0.52, 3.38), hung.rotated(Vector3.UP, 0.09)], [Vector3(3.5, up + 0.004, 0.32), Basis(Vector3.UP, 0.8)]]:
 		var board := Props.build("clipboard")
 		var l := b._add_loose(board, Props.size_of(board), Vector3.ZERO, 0.0, &"wood", 0.3, true, false)
 		l.display_name = "Chart"
 		l.transform = Transform3D(c[1], (c[0] as Vector3) + (c[1] as Basis) * Vector3(0, Props.size_of(board).y * 0.5, 0) + Vector3(0, 0.003, 0))
 		for g in l.find_children("*", "GeometryInstance3D", true, false):
 			(g as GeometryInstance3D).visibility_range_end = SMALL_SIGHT
-	var locker := _thing(b, "locker", "Locker", Vector3(5.6, up, 2.45), Basis(Vector3.UP, -PI * 0.5 + 0.06), &"metal", 17.0, false)
+	var locker := _thing(b, "locker", "Locker", Vector3(5.55, up, 2.50), Basis(Vector3.UP, -PI * 0.5 + 0.17), &"metal", 17.0, false)
 	for i in 2:
-		_thing(b, "mug_%d" % i, "Enamel mug", Vector3(5.62 - 0.03 * i, locker.position.y + locker.size.y * 0.5, 2.38 + 0.13 * i), Basis(Vector3.UP, 0.6 + 2.2 * i), &"metal", 0.15, true, true, 0.085)
-	_thing(b, "drip", "Drip stand", Vector3(5.2, up, 0.86), Basis(Vector3.UP, 2.4), &"metal", 4.5, false, true, 0.34)
+		_thing(b, "mug_%d" % i, "Enamel mug", Vector3(5.57 - 0.03 * i, locker.position.y + locker.size.y * 0.5, 2.43 + 0.13 * i), Basis(Vector3.UP, 0.6 + 2.2 * i), &"metal", 0.15, true, true, 0.085)
+	_thing(b, "drip", "Drip stand", Vector3(5.42, up, 1.80), Basis(Vector3.UP, 2.4), &"metal", 4.5, false, true, 0.34)
 	_put(b, "curtain", Vector3(5.9, up + 2.15, 2.46), 0.0, Building.PLANT_LAYER)
 	_put(b, "pendant", Vector3(4.75, Building.TOP, 1.0), 0.4)
 
@@ -339,56 +346,70 @@ static func _roof(b: Building, r: RandomNumberGenerator) -> void:
 	var up := Building.UP
 	var top := Building.TOP
 	_put(b, "crack", Vector3(3.3, top, 1.9), 0.25)
-	_put(b, "moss", Vector3(0, up, -0.9), 0.0, 1, false)
-	_put(b, "crumbs", Vector3(3.5, up, 1.65), 1.2)
 	b._puddle(&"ward", Vector2(3.45, 2.1), Vector2(0.6, 0.45))
-	for k in 20:
-		var a := r.randf() * TAU
-		b._strand(Vector3(3.3 + cos(a) * 0.8, top - 0.02, 1.9 + sin(a) * 0.4), 0.25 + 1.3 * pow(r.randf(), 1.6), false)
-	for k in 6:
-		var q := r.randf() * TAU
-		b._plant("shrub_sorrel_01", Building.SORRELS[r.randi() % 4], Vector3(3.35 + cos(q) * r.randf_range(0.2, 0.8), up, 1.8 + sin(q) * r.randf_range(0.2, 0.6)), r.randf_range(0.9, 1.6))
-	b._plant("fern_02", "fern_02_b", Vector3(3.55, up, 1.4), 0.7)
-	b._plant("fern_02", "fern_02_c", Vector3(4.2, up, -0.6), 0.8)
-	# Ivy has found the window and the wet corner behind the first bed, and nothing else.
-	b._ivy(Vector3(0.11, up + 0.1, 1.96), Vector3(0, 0, 0.42), Vector3(0, 2.8, 0), Vector3.RIGHT, 70, false)
-	b._ivy(Vector3(0.17, up + 1.0, 0.85), Vector3(0, 0, 1.15), Vector3(0, 1.15, 0), Vector3.RIGHT, 34, false)
-	b._drape(Vector3(0.17, up + 2.2, 0.6), Vector3(0.17, up + 2.2, 2.05), 22, 0.75)
-	b._ivy(Vector3(4.1, up + 0.1, NORTH + 0.01), Vector3(1.2, 0, 0), Vector3(0, 2.9, 0), Vector3.BACK, 120, false)
+	# Moss where the rain lands, and along the line it runs from there, deepest where the boards are gone.
+	for m: Array in [[3.02, 1.30, "a"], [3.20, 1.12, "e"], [2.86, 1.62, "e"], [3.38, 2.42, "a"], [3.05, 2.30, "e"], [4.02, 2.20, "b"], [2.72, 1.98, "a"], [3.72, 2.52, "e"], [2.95, 2.62, "e"],
+			[4.15, -0.70, "a"], [4.42, -0.74, "b"], [3.95, -0.55, "e"], [4.75, -0.72, "a"], [0.24, 2.2, "e"], [0.2, 1.5, "b"]]:
+		Greens.moss(b, Vector3(m[0], up + 0.004, m[1]), Vector3.UP, m[2], r.randf() * TAU, r.randf_range(0.7, 1.3))
+	for f: Array in [["fern_a", 3.10, 1.42, 0.62], ["fern_c", 2.92, 2.12, 0.45], ["grass_a", 3.35, 2.52, 0.8], ["ivy_b", 2.80, 1.85, 0.8], ["fern_b", 4.18, -0.62, 0.7], ["fern_a", 4.60, -0.70, 0.5], ["mushroom_a", 3.24, 1.27, 1.0],
+			["mushroom_b", 4.02, -0.68, 1.0], ["mushroom_a", 2.88, 2.40, 0.8]]:
+		Greens.on(b, f[0], Vector3(f[1], up + 0.004, f[2]), Vector3.UP, r.randf() * TAU, f[3])
 	_put(b, "roots", Vector3(4.6, top - 0.05, NORTH))
 
 
-## Leaves lie where the draught leaves them and where nobody walks: along the
-## walls, under the beds, in the nest.
-static func _ward_leaves(b: Building, r: RandomNumberGenerator) -> void:
+## Leaves lie where the draught leaves them and where nobody walks: deep against the
+## walls and behind things, thin over the boards, and none on the way to the nest.
+## Under every patch where the plaster let go lies the plaster.
+static func _litter(b: Building, r: RandomNumberGenerator) -> void:
 	var up := Building.UP
-	for i in 620:
+	var rows: Array = []
+	# [middle, along, how long, how deep, how many]: drifts, always against something
+	for d: Array in [[Vector3(1.15, up, SOUTH), Vector3.RIGHT, 2.0, 0.55, 230], [Vector3(4.9, up, SOUTH), Vector3.RIGHT, 1.7, 0.5, 170], [Vector3(0.1, up, 2.35), Vector3.BACK, 0.7, 0.4, 70],
+			[Vector3(5.9, up, 1.9), Vector3.BACK, 2.2, 0.5, 150], [Vector3(4.6, up, NORTH), Vector3.RIGHT, 2.2, 0.55, 190], [Vector3(2.9, up, NORTH), Vector3.RIGHT, 1.1, 0.35, 70]]:
+		var into := (Vector3(3.0, up, 1.9) - (d[0] as Vector3))
+		into = (into - (d[1] as Vector3) * into.dot(d[1])).normalized()
+		for i in int(d[4]):
+			var along := clampf(r.randfn(0.0, 0.36), -1.0, 1.0)
+			var off := 0.05 + absf(r.randfn(0.0, 0.42)) * float(d[3]) * (1.0 - 0.5 * absf(along))
+			var pile := 0.085 * exp(-off * 5.0) * (1.0 - along * along)
+			var p: Vector3 = (d[0] as Vector3) + (d[1] as Vector3) * along * float(d[2]) * 0.55 + into * off + Vector3(0, 0.008 + pile * r.randf(), 0)
+			if _off_trail(Vector2(p.x, p.z)) > 0.3:
+				rows.append(_leaf(r, p, 0.35 + 3.0 * pile))
+	for i in 380:
 		var p := Vector2(r.randf_range(0.2, 5.8), r.randf_range(-0.7, 4.4))
-		var wall := minf(minf(p.x, 6.0 - p.x), minf(p.y + 0.9, 4.6 - p.y))
 		var away := _off_trail(p)
-		if away < 0.42 or r.randf() > 0.16 + 0.8 * exp(-wall * 2.6) + 0.5 * exp(-pow((away - 0.55) * 5.0, 2.0)):
+		if away < 0.36 or r.randf() > 0.28 + 0.7 * exp(-pow((away - 0.5) * 5.0, 2.0)):
 			continue
-		_leaf(b, r, Vector3(p.x, up + r.randf_range(0.006, 0.05 * exp(-wall * 3.0) + 0.012), p.y), 0.5)
-	b._drift(Rect2(0.12, 3.85, 2.0, 0.64), 160, 0.1, Vector3.BACK, up)
-	b._drift(Rect2(3.9, 3.85, 1.95, 0.64), 120, 0.08, Vector3.BACK, up)
-	b._drift(Rect2(0.88, 2.15, 0.5, 1.6), 90, 0.05, Vector3.LEFT, up)
-	# Carried in, and trodden down, but brushed off the bed.
-	for i in 330:
-		var a := r.randf() * TAU
-		var d := sqrt(r.randf()) * 1.05
-		var p := Vector3(cos(a), 0.0, sin(a)) * d
-		if absf(p.dot(ALONG)) < 0.74 and absf(p.dot(OUT)) < 0.4 and r.randf() < 0.93:
-			continue
-		_leaf(b, r, NEST + p + Vector3(0, 0.05 + 0.06 * d + r.randf() * 0.03, 0), 0.4)
-	for i in 90:
-		var a := deg_to_rad(r.randf_range(-45.0, 145.0))
-		_leaf(b, r, NEST + Vector3(cos(a), 0.0, sin(a)) * r.randf_range(1.0, 1.4) + Vector3(0, r.randf_range(0.01, 0.12), 0), 0.8)
+		rows.append(_leaf(r, Vector3(p.x, up + r.randf_range(0.006, 0.016), p.y), 0.22))
+	# Blown against the nest from outside, and carried into it.
+	for i in 250:
+		var a := deg_to_rad(r.randf_range(-60.0, 160.0))
+		var d := 1.02 + absf(r.randfn(0.0, 0.14))
+		rows.append(_leaf(r, NEST + Vector3(cos(a), 0.0, sin(a)) * d + Vector3(0, 0.01 + 0.10 * r.randf() * exp(-(d - 1.0) * 9.0), 0), 0.6))
+	HeroWard.leaves(b, rows)
+
+	var bits: Array = []
+	var chalk := [Color(0.30, 0.285, 0.24), Color(0.22, 0.205, 0.17), Color(0.17, 0.185, 0.15), Color(0.36, 0.345, 0.30), Color(0.12, 0.10, 0.075)]
+	# [middle, spread along x and z, how many, biggest]
+	for h: Array in [[Vector3(3.35, up, 1.75), Vector2(0.62, 0.42), 330, 0.075], [Vector3(4.5, up, -0.62), Vector2(0.55, 0.10), 170, 0.06], [Vector3(0.22, up, 1.5), Vector2(0.06, 0.75), 120, 0.045], [Vector3(5.8, up, 2.6), Vector2(0.06, 0.9), 130, 0.05],
+			[Vector3(1.0, up, 4.4), Vector2(0.7, 0.06), 90, 0.04], [Vector3(4.9, up, 4.4), Vector2(0.6, 0.06), 90, 0.045], [Vector3(2.7, up, -0.7), Vector2(0.5, 0.07), 80, 0.04]]:
+		for i in int(h[2]):
+			var off := Vector2(r.randfn(0.0, 0.6), r.randfn(0.0, 0.6)) * (h[1] as Vector2)
+			var p: Vector3 = (h[0] as Vector3) + Vector3(off.x, 0.0, off.y)
+			p.x = clampf(p.x, 0.13, 5.87)
+			p.z = clampf(p.z, NORTH + 0.03, SOUTH - 0.03)
+			if _off_trail(Vector2(p.x, p.z)) < 0.28:
+				continue
+			var size := lerpf(0.005, float(h[3]), pow(r.randf(), 5.0))
+			bits.append([p + Vector3(0, size * 0.16, 0), size, r.randf_range(0.25, 0.7), chalk[r.randi() % chalk.size()], 0.7])
+	HeroWard.crumbs(b, bits, r)
 
 
-static func _leaf(b: Building, r: RandomNumberGenerator, p: Vector3, tilt: float) -> void:
-	var s := r.randf_range(0.055, 0.12)
-	var turn := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, -PI * 0.5 + r.randf_range(-tilt, tilt))
-	b._push_leaf(turn.scaled_local(Vector3(s, s, 1.0)), p, b._leaf_color(r.randf() < 0.95), b._cell(Building.DEAD_CELLS))
+## One leaf for HeroWard.leaves: [place, up, turn, size, kind, curl, fold, wet, light, face down].
+static func _leaf(r: RandomNumberGenerator, p: Vector3, tilt: float) -> Array:
+	var up := Vector3(r.randfn(0.0, tilt), 1.0, r.randfn(0.0, tilt)).normalized()
+	var damp := 0.75 * exp(-pow(Vector2(p.x - 3.4, p.z - 1.8).length() * 1.1, 2.0))
+	return [p, up, r.randf() * TAU, r.randf_range(0.05, 0.115), r.randi() % 8, r.randf_range(-0.6, 1.8), r.randf_range(0.05, 0.7), damp, r.randf_range(0.6, 1.0), r.randf() < 0.4]
 
 
 ## It cannot see. It has known this wall by hand since it was small: the prints

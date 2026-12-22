@@ -1309,12 +1309,12 @@ func _build_upstairs() -> void:
 	# The ward: bed frames, and the nest in the far corner.
 	_zone = &"ward"
 	for i in 3:
-		var z := 0.05 + i * 1.6
-		var frame := _model("old_bed_frame", Vector3(4.85, UP, z), -PI * 0.5, false)
+		var at: Vector3 = DressWard.BEDS[i][0]
+		var frame := _model("old_bed_frame", at, -PI * 0.5 + float(DressWard.BEDS[i][1]), false)
 		var scan := _mesh_of(frame)
 		scan.lod_bias = 0.13      # most of the scan is wire springs, and there is a mattress on them
 		scan.visibility_range_end = DressWard.SIGHT
-		_blocker(Vector3(3.85, UP, z - 0.45), Vector3(5.85, UP + 0.5, z + 0.45))
+		_blocker(at + Vector3(-1.0, 0.0, -0.46), at + Vector3(1.0, 0.5, 0.46))
 	DressWard.dress(self)
 	# The hoard: things it carried up here and never touched again.
 	_model("wooden_crate_01", Vector3(0.46, UP, 2.52), PI * 0.5 + 0.04)
