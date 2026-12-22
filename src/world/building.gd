@@ -1162,19 +1162,7 @@ func _build_corridor() -> void:
 	_drift(Rect2(9.8, 5.62, 2.6, 0.6), 230, 0.1, Vector3.FORWARD)
 	for d: Array in [[Vector3(5.15, 0.02, 7.45), 0.3], [Vector3(6.9, 0.03, 7.6), 2.0], [Vector3(10.1, 0.02, 5.95), 1.1], [Vector3(1.9, 0.02, 7.5), 2.7]]:
 		_deco(Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][_rng.randi() % 3]), Transform3D(Basis(Vector3.UP, d[1]), d[0]))
-	# What is left of the lighting, and the pipes that fed the radiators.
-	var fittings := ["lights_a", "lights_c", "lights_e", "lights_f"]
-	for i in 4:
-		var fx: float = [3.5, 7.6, 11.6, 15.0][i]
-		var vis := Props.build("mounted_fluorescent_lights", fittings[i])
-		if i == 2:
-			# One end has let go of the ceiling.
-			_deco(vis, Transform3D(Basis(Vector3.UP, 0.15) * Basis(Vector3.BACK, -0.5), Vector3(fx, H - 0.28, 6.75)))
-		else:
-			_deco(vis, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.04, 0.04)), Vector3(fx, H - 0.045, 6.75)))
-	for i in 5:
-		var pipe := Props.build("modular_industrial_pipes_01", "pipe02")
-		_deco(pipe, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(4.7 + i * 1.95, 2.72, 7.77)))
+	HeroCeiling.build(self)     # the ceiling, the beams, pipes, fittings and the torn doorway at the far end
 
 	# Broken glass in front of the kitchen door; a quiet lane runs along the far wall.
 	_surface(10.2, 6.45, 12.9, 7.9, &"glass")
@@ -1198,7 +1186,6 @@ func _build_corridor() -> void:
 	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 5.7, 15.4, 2.1), 0.0, 16, 1.5, 2.4)
 	_drip(Vector3(7.6, H - 0.05, 6.8), &"corridor")
 	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
-	_window(Vector3(15.895, 1.7, 6.75), Vector3.LEFT, 1.2, 1.3, 2.6)     # the far end
 	_window(Vector3(0.105, 1.7, 6.75), Vector3.RIGHT, 1.2, 1.3, 1.5)
 
 
