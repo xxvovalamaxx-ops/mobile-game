@@ -1,175 +1,379 @@
 class_name PortalCull
 extends Node
-## From the lobby the rest of the ground floor is only what shows through one
-## doorway, and the floor above only what shows over the balcony. The engine
-## draws all of it that lies in the camera's view, walls or no walls; this hides
-## whatever no straight line from the eye can reach through those openings.
+## The engine draws everything that lies in the camera's view, walls or no walls. This walks from the
+## eye through the openings of the building (doorways, the balcony, the stairwell, the hole in the
+## floor), room by room, and hides whatever no straight line from the eye can reach.
 ##
-## Nodes keep their own `visible`: the renderer is told directly, and only about
-## things that would be drawn anyway, so zones and distances work as before.
+## Every opening seen through another narrows the view: what is left is a sheaf of planes through the
+## eye, and a room is drawn only where its things touch one of the sheaves that reach it. The torch is
+## held an arm from the eye and needs the same openings for its shadows, so they are taken a little wide.
+##
+## Nodes keep their own `visible`: the renderer is told directly, so zones and distances work as before.
 
-const EVERY := 4                # frames between two looks at the same thing
-const DEEP := 2.2               # metres back from the doorway: what lies behind it is small on screen now, and needs less
-## These hang on the far side above the lintel, all but a few shreds: from further back than DEEP only their
-## shreds could show, so they count from this high up.
-const OVERHEAD := {"corridor_ceiling": 2.95}
-const FAR := 4.2                # metres back from it, and of what lies loose behind it two in five are enough
-## And these lie on the slab above: from below its edge hides them.
-const UNDERFOOT := ["upper_floor"]
-## The rail stands in the opening itself: always in sight, never close from below.
-const RAIL := "upper_balcony"
-const LEEWAY := 0.22            # metres added all round: a moving eye, a torch held low, a leaf that sways
-## Openings in the wall at `z`: from x, to x, from y, to y.
-const DOOR := {"z": 7.9, "x0": 3.5, "x1": 4.6, "y0": -0.1, "y1": 2.1}
-const EXAM := {"z": 4.6, "x0": 3.5, "x1": 4.6, "y0": -0.1, "y1": 2.1}      # behind the first one
-const WARD := {"z": 4.6, "x0": 2.35, "x1": 3.65, "y0": 3.2, "y1": 5.4}
-const BALCONY := {"z": 8.12, "x0": 0.1, "x1": 8.9, "y0": 3.21, "y1": 6.2}
-## What each zone has to be seen through.
-const THROUGH := {&"corridor": DOOR, &"exam": DOOR, &"stairs": DOOR, &"kitchen": DOOR, &"store": DOOR, &"upper": BALCONY, &"ward": BALCONY,
-	&"flat_hall": BALCONY, &"flat_living": BALCONY, &"flat_bed": BALCONY}
+const SLICES := 3               # a walk round all things takes this many frames; standing still it costs nothing
+const LEEWAY := 0.20            # metres added round every opening: a torch held off to the side, a leaf that sways, an eye on the move
+const THRESHOLD := 0.45         # this near to an opening the eye is in both rooms
+const STILL := 0.012            # the eye has not moved
+const JUMP := 0.30              # further than this in one frame: look at everything at once
+const DEEPEST := 5              # openings one behind the other
+
+## The air of every room, inside its walls. A few rooms are cut in two where a wall runs through them.
+const CELLS := {
+	&"lobby": [AABB(Vector3(0.1, -0.5, 8.1), Vector3(8.8, 6.8, 5.8))],
+	&"corridor": [AABB(Vector3(0.1, -0.5, 4.7), Vector3(15.8, 3.6, 3.2))],
+	&"exam": [AABB(Vector3(0.1, -0.5, -0.8), Vector3(5.8, 3.6, 5.3))],
+	&"stairs": [AABB(Vector3(6.1, -0.5, -0.8), Vector3(1.8, 3.6, 5.3)), AABB(Vector3(6.1, 3.1, 0.25), Vector3(1.9, 3.2, 4.25))],
+	&"nook": [AABB(Vector3(8.1, -0.5, -0.8), Vector3(1.8, 3.6, 5.3))],
+	&"store": [AABB(Vector3(10.1, -0.5, -0.8), Vector3(5.8, 3.6, 5.3))],
+	&"kitchen": [AABB(Vector3(9.1, -0.5, 8.1), Vector3(4.25, 3.6, 5.8))],
+	&"pantry": [AABB(Vector3(13.45, -0.5, 8.1), Vector3(2.45, 3.6, 5.8))],
+	&"upper_hall": [AABB(Vector3(0.1, 3.1, 4.7), Vector3(10.0, 3.2, 3.2))],
+	&"walkway": [AABB(Vector3(8.0, 3.1, 0.25), Vector3(1.9, 3.2, 4.35)), AABB(Vector3(6.1, 3.1, -0.8), Vector3(3.8, 3.2, 1.05))],
+	&"ward": [AABB(Vector3(0.1, 3.1, -0.8), Vector3(5.8, 3.2, 5.3))],
+	&"flat_hall": [AABB(Vector3(10.3, 3.1, 4.7), Vector3(5.6, 3.2, 3.2))],
+	&"flat_living": [AABB(Vector3(9.1, 3.1, 8.1), Vector3(6.8, 3.2, 5.8))],
+	&"flat_bed": [AABB(Vector3(10.1, 3.1, -0.8), Vector3(5.8, 3.2, 5.3))],
+	&"outside": [AABB(Vector3(-60.0, -3.0, 14.1), Vector3(140.0, 40.0, 90.0))],
+}
+## What lies in no room's air (inside a wall, on the roof) goes with its zone's.
+const ZONE_CELLS := {&"stairs": [&"stairs", &"nook"], &"kitchen": [&"kitchen", &"pantry"], &"upper": [&"upper_hall", &"walkway"], &"entry": [&"lobby", &"outside"], &"far_window": [&"corridor"]}
+## [room on the lower side, room on the higher side, one corner, the other corner, door that can shut it].
+## The corners differ along two axes; the third is the wall's.
+const GAPS := [
+	[&"lobby", &"outside", Vector3(3.95, 0.0, 14.0), Vector3(5.05, 2.1, 14.0), &"entry"],
+	[&"corridor", &"lobby", Vector3(3.5, 0.0, 8.0), Vector3(4.6, 2.1, 8.0), &""],
+	[&"exam", &"corridor", Vector3(3.5, 0.0, 4.6), Vector3(4.6, 2.1, 4.6), &""],
+	[&"stairs", &"corridor", Vector3(6.6, 0.0, 4.6), Vector3(7.7, 2.1, 4.6), &""],
+	[&"nook", &"corridor", Vector3(8.5, 0.0, 4.6), Vector3(9.6, 2.1, 4.6), &""],
+	[&"store", &"corridor", Vector3(12.5, 0.0, 4.6), Vector3(13.6, 2.1, 4.6), &"store"],
+	[&"corridor", &"kitchen", Vector3(11.0, 0.0, 8.0), Vector3(12.1, 2.1, 8.0), &"kitchen"],
+	[&"kitchen", &"pantry", Vector3(13.4, 0.0, 12.3), Vector3(13.4, 2.1, 13.4), &""],
+	[&"stairs", &"nook", Vector3(8.0, 0.0, -0.8), Vector3(8.0, 3.1, 0.25), &""],
+	[&"stairs", &"walkway", Vector3(8.0, 4.2, 0.25), Vector3(8.0, 6.2, 4.5), &""],
+	[&"walkway", &"stairs", Vector3(6.1, 3.2, 0.25), Vector3(8.0, 6.2, 0.25), &""],
+	[&"stairs", &"upper_hall", Vector3(6.0, 3.2, 4.6), Vector3(8.0, 6.2, 4.6), &""],
+	[&"walkway", &"upper_hall", Vector3(8.0, 3.2, 4.6), Vector3(10.0, 6.2, 4.6), &""],
+	[&"corridor", &"upper_hall", Vector3(7.2, 3.1, 5.8), Vector3(8.5, 3.1, 6.8), &""],
+	[&"ward", &"upper_hall", Vector3(2.4, 3.2, 4.6), Vector3(3.6, 5.3, 4.6), &""],
+	[&"upper_hall", &"lobby", Vector3(0.1, 3.2, 8.0), Vector3(8.9, 6.2, 8.0), &""],
+	[&"upper_hall", &"flat_hall", Vector3(10.2, 3.2, 6.2), Vector3(10.2, 5.3, 7.3), &"flat_front"],
+	[&"flat_hall", &"flat_living", Vector3(11.0, 3.2, 8.0), Vector3(12.1, 5.5, 8.0), &"flat_living"],
+	[&"flat_bed", &"flat_hall", Vector3(11.5, 3.2, 4.6), Vector3(12.6, 5.3, 4.6), &"flat_bed"],
+]
+
+
+## One opening, ready for use.
+class Gap extends RefCounted:
+	var to: int                 # the cell it leads to
+	var axis: int               # the wall's own axis,
+	var at: float               # where it stands on it,
+	var ahead: float            # and which way along it the opening is gone through
+	var corners: PackedVector3Array
+	var box: AABB
+	var door: StringName
+
+
+## One thing that can be drawn.
+class Thing extends RefCounted:
+	var g: GeometryInstance3D
+	var box: AABB
+	var cells: PackedInt32Array
+	var home: PackedInt32Array      # its zone's cells, for when it lies in no room's air
+	var moves := false
+	var off := false                # held back right now
+
 
 var b: Building
 var hidden := 0                 # how many it is holding back (the tests read this)
+var enabled := true
 
-var _things: Array = []         # [GeometryInstance3D, zone, world box or null if it moves, hidden?, heavy: 0 no, 1 yes, 2 only a shadow, 3 a wall, detail it had, plain now?, thinned now?, the whole it is part of]
-var _heavy := {}                # instance id -> that number
-var _next_list := 0.0
-var _turn := 0
+var _names: Array = CELLS.keys()
+var _gaps: Array = []           # cell -> Array[Gap]
+var _state := PackedByteArray() # cell -> 0 out of sight, 1 seen through `_sheaves`, 2 all of it
+var _sheaves: Array = []        # cell -> Array of sheaves, each an Array[Plane] whose far sides are out of sight
+var _things: Array[Thing] = []
+var _movers: Array[Thing] = []
+var _known := {}                # instance id -> true
+var _new: Array[GeometryInstance3D] = []
+var _shown := {}                # zone -> was its holder visible
+var _from := Vector3.INF
+var _doors := 0
+var _index := 0
+var _left := 0
+var _hunter_box := AABB()
 
 
 func _init(building: Building) -> void:
 	name = "PortalCull"
 	b = building
+	process_priority = 100      # after everything that moves the eye
+	enabled = not OS.get_cmdline_user_args().has("--no-cull")
+	for i in _names.size():
+		_gaps.append([])
+		_sheaves.append([])
+	_state.resize(_names.size())
+	for row: Array in GAPS:
+		for way in 2:
+			var gap := Gap.new()
+			var lo: Vector3 = row[2]
+			var hi: Vector3 = row[3]
+			gap.axis = (hi - lo).min_axis_index()
+			gap.at = lo[gap.axis]
+			gap.ahead = 1.0 if way == 0 else -1.0
+			gap.to = _names.find(row[1 - way])
+			gap.door = row[4]
+			var wide := Vector3.ONE * LEEWAY
+			wide[gap.axis] = 0.0
+			lo -= wide
+			hi += wide
+			gap.box = AABB(lo, hi - lo)
+			var u := (gap.axis + 1) % 3
+			var v := (gap.axis + 2) % 3
+			for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var p := lo
+				p[u] = lerpf(lo[u], hi[u], c.x)
+				p[v] = lerpf(lo[v], hi[v], c.y)
+				gap.corners.append(p)
+			(_gaps[_names.find(row[way])] as Array).append(gap)
 
 
-func _process(delta: float) -> void:
-	_next_list -= delta
-	if _next_list <= 0.0:
-		_next_list = 3.0
-		_list()
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var eye := cam.global_position
-	var active := b.graph.room_at(eye) == &"lobby" and eye.z > 8.45 and not OS.get_cmdline_user_args().has("--no-cull")
-	_turn = (_turn + 1) % EVERY
-	for i in range(_turn, _things.size(), EVERY):
-		var entry: Array = _things[i]
-		if not is_instance_valid(entry[0]):
-			continue
-		var g: GeometryInstance3D = entry[0]
-		var box: AABB = entry[2] if entry[2] != null else _box(g)
-		var gap: Dictionary = THROUGH.get(entry[1], DOOR)
-		if entry[1] == &"lobby" or (entry[1] == &"hunter" and box.get_center().y > Building.H):
-			gap = BALCONY
-		var hide: bool = active and (not _reaches(eye, box, gap) or (entry[1] == &"ward" and not _reaches(eye, box, WARD)) or (entry[1] == &"exam" and not _reaches(eye, box, EXAM))
-				or (eye.y < Building.UP and UNDERFOOT.has(entry[8])))
-		# Seen down a dark passage, or up past the edge of the balcony: coarser, and by the opening's own shadow only.
-		var back: bool = eye.z - float(gap.z) > DEEP - (0.4 if entry[6] else 0.0)
-		var plain: bool = active and entry[4] > 0 and (back if gap == DOOR else eye.y < 2.6)
-		if back and active and OVERHEAD.has(entry[8]):
-			var lift: float = OVERHEAD[entry[8]] - box.position.y
-			hide = hide or not _reaches(eye, AABB(box.position + Vector3(0, lift, 0), box.size - Vector3(0, lift, 0)), gap)
-		hide = hide or (plain and entry[4] == 2)
-		if plain != entry[6]:
-			entry[6] = plain
-			# The room behind the room, and the floor above, are further still than their boxes say.
-			g.lod_bias = float(entry[5]) * ((0.2 if entry[1] == &"corridor" or entry[1] == &"lobby" else 0.07) if plain else 1.0)
-			if entry[4] == 1:
-				RenderingServer.instance_geometry_set_cast_shadows_setting(g.get_instance(), (RenderingServer.SHADOW_CASTING_SETTING_OFF if plain else int(g.cast_shadow)) as RenderingServer.ShadowCastingSetting)
-		if entry[4] == 1 and g is MultiMeshInstance3D and gap == DOOR:
-			var thin: bool = plain and eye.z - DOOR.z > FAR - (0.4 if entry[7] else 0.0)
-			if thin != entry[7]:
-				entry[7] = thin
-				var many := (g as MultiMeshInstance3D).multimesh
-				RenderingServer.multimesh_set_visible_instances(many.get_rid(), roundi(many.instance_count * 0.4) if thin else many.visible_instance_count)
-		if hide or entry[3]:
-			# Told every time: showing a zone again resets what the renderer knew.
-			RenderingServer.instance_set_visible(g.get_instance(), not hide and g.is_visible_in_tree())
-		if hide != entry[3]:
-			entry[3] = hide
-			hidden += 1 if hide else -1
+func _ready() -> void:
+	for n in b.find_children("*", "GeometryInstance3D", true, false):
+		_new.append(n as GeometryInstance3D)
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n is GeometryInstance3D and b.is_ancestor_of(n):
+			_new.append(n as GeometryInstance3D))
 
 
 func _exit_tree() -> void:
-	for entry: Array in _things:
-		if entry[3] and is_instance_valid(entry[0]):
-			RenderingServer.instance_set_visible((entry[0] as GeometryInstance3D).get_instance(), (entry[0] as GeometryInstance3D).is_visible_in_tree())
+	_show_all()
 
 
-func _list() -> void:
-	var was := {}
-	for entry: Array in _things:
-		if is_instance_valid(entry[0]):
-			was[entry[0]] = entry
-	_things.clear()
-	hidden = 0
-	var zones: Array = THROUGH.keys()
-	zones.append(&"lobby")
-	zones.append(&"hunter")          # it walks out there too, unseen, and is as heavy as a room
-	for zone: StringName in zones:
-		var holder: Node3D = Game.hunter if zone == &"hunter" else b._zones.get(zone)
-		if holder == null:
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	# While the reflections are being taken every room has to be there.
+	if not enabled or b._open_frames > 0:
+		if hidden > 0:
+			_show_all()
+		return
+	_take_in()
+	var eye := cam.global_position
+	var doors := 0
+	for i in GAPS.size():
+		if GAPS[i][4] != &"" and _is_open(GAPS[i][4]):
+			doors |= 1 << i
+	var all := doors != _doors or eye.distance_to(_from) > JUMP
+	for zone: StringName in b._zones:
+		# Showing a zone again resets what the renderer knew of its things.
+		var on := (b._zones[zone] as Node3D).visible
+		if on != _shown.get(zone, not on):
+			_shown[zone] = on
+			all = all or on
+	if all or eye.distance_to(_from) > STILL:
+		_from = eye
+		_doors = doors
+		look(eye)
+		_left = _things.size()
+	var many := _left if all else mini(_left, ceili(_things.size() / float(SLICES)))
+	_left -= many
+	for i in many:
+		_index = (_index + 1) % _things.size()
+		_judge(_things[_index])
+	# What can move is looked at even when you stand still.
+	for i in _movers.size():
+		if (i + Engine.get_process_frames()) % 4 == 0:
+			_judge(_movers[i])
+	_follow_hunter()
+
+
+## Which rooms can be seen from here, and through which sheaves of sight.
+func look(eye: Vector3) -> void:
+	for i in _state.size():
+		_state[i] = 0
+		_sheaves[i] = []
+	_walk(cell_at(eye), eye, [], 1)
+
+
+func _walk(cell: int, eye: Vector3, sheaf: Array, trail: int) -> void:
+	if sheaf.is_empty():
+		_state[cell] = 2
+	else:
+		_state[cell] = maxi(_state[cell], 1)
+		(_sheaves[cell] as Array).append(sheaf)
+	trail |= 1 << (cell + 8)
+	if (trail & 255) > DEEPEST:
+		return
+	for gap: Gap in _gaps[cell]:
+		if trail & (1 << (gap.to + 8)) != 0 or (gap.door != &"" and not _is_open(gap.door)):
 			continue
-		for n in holder.find_children("*", "GeometryInstance3D", true, false):
-			var g := n as GeometryInstance3D
-			var moves := g is CPUParticles3D or zone == &"hunter"
-			var up: Node = g
-			var piece := ""             # the name of the whole it is a part of
-			while up != holder and up != null:
-				moves = moves or up is RigidBody3D or up is Draggable
-				piece = up.name
-				up = up.get_parent()
-			if zone == &"lobby" and piece != RAIL:
+		if sheaf.is_empty() and eye.distance_to(eye.clamp(gap.box.position, gap.box.end)) < THRESHOLD:
+			_walk(gap.to, eye, [], trail + 1)
+			continue
+		if (gap.at - eye[gap.axis]) * gap.ahead <= 0.0:
+			continue
+		var rim := gap.corners
+		for p: Plane in sheaf:
+			rim = Geometry3D.clip_polygon(rim, p)
+			if rim.is_empty():
+				break
+		if rim.size() < 3:
+			continue
+		var middle := Vector3.ZERO
+		for p in rim:
+			middle += p / rim.size()
+		var next: Array = []
+		for i in rim.size():
+			var one := rim[i]
+			var two := rim[(i + 1) % rim.size()]
+			var n := (one - eye).cross(two - eye)
+			if n.length_squared() < 1e-9:
 				continue
-			var old: Array = was.get(g, [])
-			var held: bool = not old.is_empty() and old[3]
-			_things.append([g, zone, null if moves else _box(g), held, 0 if zone == &"hunter" else _weight(g, piece), g.lod_bias if old.is_empty() else old[5], false if old.is_empty() else old[6], false if old.is_empty() else old[7], piece])
-			hidden += 1 if held else 0
+			var side := Plane(n.normalized(), eye)
+			next.append(-side if side.distance_to(middle) > 0.0 else side)
+		if next.size() >= 3:
+			_walk(gap.to, eye, next, trail + 1)
 
 
-func _weight(g: GeometryInstance3D, piece: String) -> int:
-	var id := g.get_instance_id()
-	if not _heavy.has(id):
-		var mesh: Mesh = null
-		var many := 1
-		if g is MeshInstance3D:
-			mesh = (g as MeshInstance3D).mesh
-		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
-			mesh = (g as MultiMeshInstance3D).multimesh.mesh
-			many = (g as MultiMeshInstance3D).multimesh.instance_count
-		var corners := 0
-		if mesh is ArrayMesh:
-			for s in mesh.get_surface_count():
-				corners += maxi((mesh as ArrayMesh).surface_get_array_index_len(s), (mesh as ArrayMesh).surface_get_array_len(s))
-		var weight := 1 if corners * many > 2400 else 0
-		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
-			weight = 2 if weight == 1 else 0
-		elif weight == 1 and piece.contains("walls"):
-			weight = 3
-		_heavy[id] = weight
-	return _heavy[id]
+## Could any part of `box`, standing in one of these cells, be in sight?
+func sees(box: AABB, cells: PackedInt32Array) -> bool:
+	for c in cells:
+		if _state[c] == 2:
+			return true
+		if _state[c] == 1:
+			for sheaf: Array in _sheaves[c]:
+				var out := false
+				for p: Plane in sheaf:
+					if p.distance_to(box.get_support(-p.normal)) > 0.0:
+						out = true
+						break
+				if not out:
+					return true
+	return false
+
+
+func _judge(t: Thing) -> void:
+	if not is_instance_valid(t.g) or not t.g.is_inside_tree():
+		return
+	if t.moves:
+		var now := _box(t.g)
+		if now != t.box:
+			t.box = now
+			t.cells = _cells_of(now, t.home)
+	_hold(t, not sees(t.box, t.cells))
+
+
+func _hold(t: Thing, off: bool) -> void:
+	if off:
+		RenderingServer.instance_set_visible(t.g.get_instance(), false)
+	elif t.off:
+		RenderingServer.instance_set_visible(t.g.get_instance(), t.g.is_visible_in_tree())
+	if off != t.off:
+		t.off = off
+		hidden += 1 if off else -1
+
+
+## It walks about on its own, unseen, and is as heavy as a room: one box for the whole of it.
+var _body: Array[Thing] = []
+
+func _follow_hunter() -> void:
+	if Game.hunter == null or not is_instance_valid(Game.hunter):
+		return
+	if _body.is_empty():
+		for n in Game.hunter.find_children("*", "GeometryInstance3D", true, false):
+			var t := Thing.new()
+			t.g = n
+			_body.append(t)
+	var at := Game.hunter.global_position
+	var box := AABB(at - Vector3(1.3, 0.3, 1.3), Vector3(2.6, 2.9, 2.6))
+	var off := not sees(box, _cells_of(box, PackedInt32Array()))
+	for t in _body:
+		if is_instance_valid(t.g):
+			_hold(t, off)
+
+
+func _show_all() -> void:
+	for t: Thing in _things + _movers + _body:
+		if t.off and is_instance_valid(t.g):
+			_hold(t, false)
+	hidden = 0
+	_from = Vector3.INF
+
+
+## Things built since the last frame.
+func _take_in() -> void:
+	if _new.is_empty():
+		return
+	for g in _new:
+		if not is_instance_valid(g) or not g.is_inside_tree() or _known.has(g.get_instance_id()):
+			continue
+		_known[g.get_instance_id()] = true
+		var t := Thing.new()
+		t.g = g
+		var up: Node = g
+		while up != b and up != null:
+			t.moves = t.moves or up is RigidBody3D or up is Draggable or up is AnimatableBody3D
+			var called := String(up.name)
+			if called.begins_with("Zone_"):
+				var zone := StringName(called.trim_prefix("Zone_"))
+				for cell: StringName in ZONE_CELLS.get(zone, [zone]):
+					if _names.has(cell):
+						t.home.append(_names.find(cell))
+			up = up.get_parent()
+		# Two that take turns by distance have to come and go together.
+		var other := g.get_node_or_null(g.visibility_parent) as GeometryInstance3D if not g.visibility_parent.is_empty() else null
+		t.box = _box(other if other != null else g)
+		t.cells = _cells_of(t.box, t.home)
+		if t.moves:
+			_movers.append(t)
+		_things.append(t)
+	_new.clear()
+	_things = _things.filter(func(t: Thing) -> bool: return is_instance_valid(t.g))
+	_movers = _movers.filter(func(t: Thing) -> bool: return is_instance_valid(t.g))
+	_index = 0
+	_left = _things.size()
+
+
+## The rooms a thing reaches into. A skin on a wall pokes a hand's breadth into the next room's
+## numbers without being there, so it has to reach further, or lie in it whole.
+func _cells_of(box: AABB, home: PackedInt32Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in _names.size():
+		for air: AABB in CELLS[_names[i]]:
+			var most := box.position.max(air.position)
+			var span := box.end.min(air.end) - most
+			var need := (box.size * 0.9).min(Vector3.ONE * 0.15)
+			if span.x >= need.x and span.y >= need.y and span.z >= need.z:
+				out.append(i)
+				break
+	if out.is_empty():
+		out = home.duplicate()
+	if out.is_empty():
+		out.append(cell_at(box.get_center()))
+	return out
+
+
+## The room this point is in, or the nearest.
+func cell_at(p: Vector3) -> int:
+	var best := INF
+	var pick := 0
+	for i in _names.size():
+		for air: AABB in CELLS[_names[i]]:
+			var gap := p.distance_squared_to(p.clamp(air.position, air.end))
+			if gap < best:
+				best = gap
+				pick = i
+	return pick
+
+
+func _is_open(id: StringName) -> bool:
+	if id == &"entry":
+		return b.entry_door != null and b.entry_door.open_fraction() > 0.004
+	return b._door_open(id)
 
 
 static func _box(g: GeometryInstance3D) -> AABB:
+	if g is CPUParticles3D:
+		return AABB(g.global_position - Vector3.ONE * 2.5, Vector3.ONE * 5.0)
 	return g.global_transform * (g.custom_aabb if g.custom_aabb.has_volume() else g.get_aabb())
-
-
-## Could any part of `box` show through the opening? The opening's edges are
-## carried on, straight from the eye, to the near and the far end of the box.
-static func _reaches(eye: Vector3, box: AABB, gap: Dictionary) -> bool:
-	var wall: float = gap.z
-	if box.end.z > wall + 0.2:         # it stands in the opening, or on this side of it
-		return true
-	var to := eye.z - wall
-	var x0 := INF
-	var x1 := -INF
-	var y0 := INF
-	var y1 := -INF
-	for z: float in [box.position.z, minf(box.end.z, wall)]:
-		var far := (eye.z - z) / to
-		x0 = minf(x0, eye.x + (float(gap.x0) - eye.x) * far)
-		x1 = maxf(x1, eye.x + (float(gap.x1) - eye.x) * far)
-		y0 = minf(y0, eye.y + (float(gap.y0) - eye.y) * far)
-		y1 = maxf(y1, eye.y + (float(gap.y1) - eye.y) * far)
-	return box.end.x > x0 - LEEWAY and box.position.x < x1 + LEEWAY and box.end.y > y0 - LEEWAY and box.position.y < y1 + LEEWAY
