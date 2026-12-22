@@ -1147,6 +1147,7 @@ func _build_flat() -> void:
 
 func _build_corridor() -> void:
 	_zone = &"corridor"
+	HeroFloor.build(self)
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
 	chair.display_name = "Wheelchair"
@@ -1160,7 +1161,7 @@ func _build_corridor() -> void:
 	ext.loud_scale = 1.3
 	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(14.6, 0, 4.88)))
 	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
-	_loose("can_rusted", Vector3(6.1, 0, 7.5), 0.0, &"metal", 0.15, true, true)
+	_loose("can_rusted", Vector3(5.1, 0, 7.05), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(12.0, 0, 5.1), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
 	# The bones of the building: pillars against the walls carrying beams.
 	for x: float in [1.6, 6.0, 10.0, 14.15]:
@@ -1175,12 +1176,6 @@ func _build_corridor() -> void:
 	# Over the doorways the ivy has come through from the lobby.
 	_drape(Vector3(3.4, 2.26, 7.86), Vector3(4.7, 2.26, 7.86), 20, 0.8)
 	_drape(Vector3(3.4, 2.26, 4.76), Vector3(4.7, 2.26, 4.76), 14, 0.7)
-	_drift(Rect2(0.15, 7.2, 3.2, 0.68), 300, 0.1, Vector3.BACK)
-	_drift(Rect2(4.8, 7.15, 5.4, 0.73), 420, 0.12, Vector3.BACK)
-	_drift(Rect2(4.7, 4.72, 1.8, 0.6), 200, 0.1, Vector3.FORWARD)
-	_drift(Rect2(9.7, 4.72, 2.7, 0.6), 230, 0.1, Vector3.FORWARD)
-	for d: Array in [[Vector3(5.15, 0.02, 7.45), 0.3], [Vector3(6.9, 0.03, 7.6), 2.0], [Vector3(10.1, 0.02, 5.15), 1.1], [Vector3(1.9, 0.02, 7.5), 2.7]]:
-		_deco(Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][_rng.randi() % 3]), Transform3D(Basis(Vector3.UP, d[1]), d[0]))
 	HeroCeiling.build(self)     # the ceiling, the beams, both torn slabs, pipes, fittings, the doorway at the far end
 
 	# Broken glass in front of the kitchen door; a quiet lane runs along the far wall.
@@ -1191,18 +1186,11 @@ func _build_corridor() -> void:
 	_surface(13.0, 6.5, 14.5, 7.4, &"water")
 	_puddle(&"corridor", Vector2(13.75, 6.95), Vector2(0.8, 0.5))
 	_surface(0.2, 4.8, 2.4, 6.0, &"leaves")
-	_litter(Rect2(0.2, 4.8, 2.4, 1.2), 150, false)
-	_litter(Rect2(0.2, 4.7, 15.6, 3.2), 230, false)
 	for x in [1.2, 5.0, 9.4, 13.3, 15.2]:
 		_strand(Vector3(x, H, 5.0 + _rng.randf() * 2.7), _rng.randf_range(0.5, 1.5), false)
 	_ivy(Vector3(7.9, 0.1, 7.89), Vector3(2.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 300, false)
 	_ivy(Vector3(4.8, 0.1, 4.71), Vector3(1.0, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 110, false)
 	_ivy(Vector3(14.0, 0.1, 4.71), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 4.75, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 7.45, 15.6, 0.4), 0.0, 9, 0.9, 1.5)
-	_scatter("fern_02", FERNS, Rect2(0.3, 4.9, 1.6, 0.9), 0.0, 2, 0.6, 0.9)
-	_scatter("fern_02", FERNS, Rect2(15.0, 7.2, 0.7, 0.6), 0.0, 1, 0.7, 0.9)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 4.8, 15.4, 3.0), 0.0, 16, 1.5, 2.4)
 	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
 	# Two floors of the building have fallen in here: open sky, and what comes in with it.
 	var middle := COLLAPSE_ROOF.get_center()
