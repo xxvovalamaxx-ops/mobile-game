@@ -78,3 +78,4 @@ Modelled, posed and baked in Blender by the scripts in `tools/models`.
 | Asset | Script | Starts from |
 | --- | --- | --- |
 | hand_torch | `build_hand_torch.py` | The arm of `GEO-body_male_realistic` in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle v1.4.1 (Dan Ulrich, Blender Studio; marked CC0 in the file itself). The torch, the pose, the skin and all maps are our own. |
+| corridor: ceiling, services, roof | `corridor_ceiling.py` | All our own: the plaster, slabs, bars, lamps, pipes and doorway, the map of stains and cracks (`ceiling_marks.png`) and the broken concrete (`broken_concrete_*.jpg`) come out of the script. The surfaces on them are the scans listed above. |

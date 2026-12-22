@@ -15,6 +15,8 @@ uniform sampler2D base_albedo : source_color, repeat_enable, filter_linear_mipma
 uniform sampler2D base_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D broken_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;    // stones in paste, half a metre of it
+uniform sampler2D broken_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 skin_tint : source_color = vec3(1.0);
@@ -60,6 +62,7 @@ void fragment() {
 	float strength = 1.0;
 	float wet = 0.0;
 	float shade = open;
+	float wet_in = 0.0;
 
 	if (timber) {
 		vec2 g = (UV + vec2(own * 5.3, own * 2.9)) / 1.3;
@@ -87,14 +90,20 @@ void fragment() {
 		vec4 marks = above ? texture(marks_tex, (wpos.xz - lid.xy) / lid.zw) : vec4(smoothstep(0.42, 0.8, n_mid) * 0.8, 1.0, 0.25 + 0.4 * n_fine, 0.0);
 		vec4 age = hero_age(UV2);
 
-		vec3 bare = texture(base_albedo, tuv).rgb;
+		// A broken face of concrete shows its stones; everything else the plain scan. One or the other is read.
+		bool stony = concrete && raw > 0.35;
+		vec2 buv = stony ? uv / 0.48 : tuv;
+		vec2 bdx = stony ? dFdx(uv) / 0.48 : dFdx(tuv);
+		vec2 bdy = stony ? dFdy(uv) / 0.48 : dFdy(tuv);
+		vec3 bare = stony ? textureGrad(broken_albedo, buv, bdx, bdy).rgb : textureGrad(base_albedo, buv, bdx, bdy).rgb;
 		vec3 kept = texture(skin_albedo, tuv * 0.83 + 0.37).rgb;
-		vec2 bare_n = texture(base_normal, tuv).rg;
+		vec2 bare_n = stony ? textureGrad(broken_normal, buv, bdx, bdy).rg : textureGrad(base_normal, buv, bdx, bdy).rg;
 		vec2 kept_n = texture(skin_normal, tuv * 0.83 + 0.37).rg;
 		// Paint on a painted plate has worn through in freckles; on concrete it survives in islands.
 		float hold = painted ? smoothstep(0.17, 0.25, grey(kept) * 0.55 + 0.42 * n_fine + 0.06 - 0.12 * marks.r) : 0.0;
 		hold = concrete ? smoothstep(0.50, 0.55, n_mid * 0.75 + n_fine * 0.25 + 0.10 * (grey(kept) - 0.4)) * 0.9 : hold;
 		hold *= 1.0 - raw;
+		vec3 rubble = bare * (0.78 + 0.5 * n_mid);
 		bare = mix(bare, vec3(grey(bare)), 0.62) * tint;
 		// The paint is one coat somebody rolled on: quieter than the scan of it.
 		kept = mix(vec3(grey(kept)), kept, 0.22);
@@ -107,13 +116,20 @@ void fragment() {
 			col = mix(clay, vec3(0.17, 0.16, 0.14), smoothstep(0.38, 0.72, n_mid * 0.6 + n_fine * 0.5)) * (0.5 + 1.6 * grey(bare));
 		}
 		// A broken face. Plaster crumbles to chalk and sand; concrete is stones in a grey paste.
-		float stone = texture(noise_tex, tuv * 6.3 + 0.17).r;
-		vec3 paste = mix(vec3(0.19, 0.18, 0.155), vec3(0.115, 0.11, 0.095), smoothstep(0.3, 0.7, n_fine));
-		vec3 pebble = mix(vec3(0.30, 0.285, 0.25), vec3(0.085, 0.085, 0.085), smoothstep(0.42, 0.58, texture(noise_tex, tuv * 1.9 + 0.61).r));
-		vec3 rubble = mix(paste, pebble, smoothstep(0.53, 0.57, stone) * 0.75) * (0.55 + 1.5 * grey(bare));
 		vec3 chalk = mix(vec3(0.27, 0.255, 0.215), vec3(0.13, 0.12, 0.10), smoothstep(0.30, 0.70, n_fine)) * (0.6 + 0.9 * grey(bare));
-		col = mix(col, concrete ? rubble : chalk, raw * (brick ? 0.3 : 0.9));
+		col = mix(col, stony ? rubble : chalk, stony ? smoothstep(0.35, 0.6, raw) : raw * (brick ? 0.3 : 0.9));
 		col *= 0.82 + 0.36 * own;
+		if (stony) {
+			// Damp stays in the creases; moss sits on the lips where light and rain reach.
+			float crease = smoothstep(0.85, 0.35, open);
+			col *= 1.0 - 0.52 * crease;
+			wet_in = crease * 0.7;
+			float lip = smoothstep(0.05, 0.55, n.y + 0.35 * (n_mid - 0.5)) * smoothstep(0.40, 0.58, n_mid * 0.5 + n_fine * 0.5);
+			col = mix(col, vec3(0.040, 0.050, 0.018) * (0.5 + 1.2 * n_fine), lip * 0.9);
+			// Lime has run out of it and dried on the way down.
+			float lime = smoothstep(0.66, 0.78, texture(noise_tex, vec2((wpos.x + wpos.z) * 1.9, wpos.y * 0.5)).r);
+			col = mix(col, vec3(0.30, 0.295, 0.27), lime * 0.35);
+		}
 		if (above) {
 			// Dirt has gathered in the step under the edge of the paint, and the edge itself has yellowed.
 			float from_paint = (marks.a - 0.5) * 0.08;
@@ -122,7 +138,7 @@ void fragment() {
 		}
 
 		// Water: a dark heart, and at its edge the faint brown line where it kept drying.
-		wet = max(marks.r, age.x);
+		wet = max(max(marks.r, age.x), 0.0);
 		float ragged = wet + (n_fine - 0.5) * 0.14 + (n_mid - 0.5) * 0.16;
 		float tide = smoothstep(0.17, 0.25, ragged) * smoothstep(0.38, 0.27, ragged) + 0.5 * smoothstep(0.52, 0.58, ragged) * smoothstep(0.68, 0.59, ragged);
 		col = mix(col, col * vec3(0.72, 0.62, 0.46), tide * 0.65);
@@ -130,7 +146,8 @@ void fragment() {
 		// Mould in the damp, in dots that run together; green where it has the light.
 		float mould = smoothstep(0.74, 1.02, wet * 0.55 + n_fine * 0.75 + marks.b * 0.10);
 		col = mix(col, vec3(0.024, 0.026, 0.021), mould * 0.62);
-		float green = smoothstep(0.66, 0.90, wet * 0.6 + n_mid * 0.6 + age.z * 0.5) * (1.0 - raw * 0.35);
+		float rising = above ? 0.0 : 0.30 * smoothstep(1.3, 0.1, wpos.y);       // damp comes up out of the floor
+		float green = smoothstep(0.66, 0.90, wet * 0.6 + n_mid * 0.6 + age.z * 0.5 + rising) * (1.0 - raw * 0.35);
 		vec3 moss = texture(moss_albedo, uv * 1.7).rgb;
 		col = mix(col, mix(moss, vec3(grey(moss)), 0.35) * vec3(0.46, 0.46, 0.33), green * 0.55);
 		// Hairlines: half a millimetre to a millimetre and a half, wider than a pixel or gone;
@@ -144,14 +161,14 @@ void fragment() {
 		col *= mix(vec3(1.0), vec3(0.60, 0.59, 0.55), marks.b * 0.75);
 		rough = mix(0.93, 0.70, hold);
 		strength = mix(1.25, 0.75, hold);
-		strength = concrete ? mix(strength, 1.7, raw) : strength;
+		strength = stony ? 1.25 : strength;
 	}
 
 	vec3 m = normal_from_rg(nrg, strength);
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col;
-	ROUGHNESS = mix(rough, 0.45, wet * 0.5);
+	ROUGHNESS = mix(rough, 0.42, max(wet * 0.5, wet_in));
 	SPECULAR = 0.35;
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.6;

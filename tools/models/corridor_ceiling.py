@@ -483,7 +483,8 @@ def rebar(pile, path, r=0.0078, sides=8, ribs=True, bare=0.0):
         u = unit(u - d[i] * np.dot(u, d[i]))
         ring = np.cos(a)[:, None] * u + np.sin(a)[:, None] * np.cross(d[i], u)
         # Rust has eaten some of it thinner and swollen the rest.
-        rr = r * (1 + 0.13 * perlin(np.cos(a) * 0.9 + 3, np.sin(a) * 0.9 + at[i] * 21, 5)) + high[i] * (0.55 + 0.45 * np.abs(np.sin(a))) * (0.7 + 0.5 * perlin(a * 0 + at[i] * 40, a * 0, 6))
+        worn = smooth(-0.45, 0.35, perlin(np.cos(a) * 0.6 + 9, np.sin(a) * 0.6 + at[i] * 13, 6))
+        rr = r * (1 + 0.24 * perlin(np.cos(a) * 0.9 + 3, np.sin(a) * 0.9 + at[i] * 17, 5) + 0.10 * perlin(np.cos(a) * 2 + 5, np.sin(a) * 2 + at[i] * 70, 7)) + high[i] * (0.55 + 0.45 * np.abs(np.sin(a))) * worn
         slant = 0.0062 * np.cos(a) if ribs else 0.0
         v.append(q[i] + ring * rr[:, None] + d[i] * np.reshape(slant * np.ones(sides + 1), (-1, 1)))
         n.append(ring)
@@ -537,10 +538,16 @@ def rot(axis, a):
 # ---------------------------------------------------------------- the lid
 
 def holes_at(x, z, list_, seed, amount=1.0):
+    """Where something has fallen: never an oval, always two or three falls that ran together."""
     wx, wz = jag(x, z, seed, amount)
     out = np.full(np.shape(x), -9.0, np.float32)
-    for e in list_:
-        out = np.maximum(out, ellipse(wx, wz, e))
+    for i, e in enumerate(list_):
+        r = np.random.default_rng(seed * 100 + i)
+        for k in range(3):
+            f = (1.0, 0.72, 0.55)[k] * (0.86 if k == 0 else 1)
+            a = r.uniform(0, 2 * math.pi)
+            q = (e[0] + (k > 0) * math.cos(a) * e[2] * 0.62, e[1] + (k > 0) * math.sin(a) * e[3] * 0.62, e[2] * f * r.uniform(0.85, 1.2), e[3] * f * r.uniform(0.85, 1.2))
+            out = np.maximum(out, ellipse(wx, wz, q))
     return out
 
 
@@ -743,9 +750,9 @@ def build_tear(L, pile, h, target):
     near, sd = L["rows"] == 2, h["seed"]
     count, dense = (h["count"][0], 5) if near else (h["count"][1], 2)
     # How far out from the rim, how high, and which layer: 0 underneath .. 3 the top.
-    prof = [(0.62, 0.018, 0), (0.46, 0.016, 0), (0.36, 0.013, 0), (0.285, 0.012, 0), (0.262, 0.020, 0.1), (0.250, 0.040, 0.2), (0.240, 0.056, 0.3), (0.205, 0.063, 0.7), (0.150, 0.066, 1), (0.112, 0.070, 1),
+    prof = [(0.62, 0.018, 0), (0.46, 0.016, 0), (0.36, 0.013, 0), (0.285, 0.012, 0), (0.262, 0.020, 0.1), (0.250, 0.040, 0.2), (0.242, 0.050, 0.3), (0.215, 0.054, 0.7), (0.150, 0.056, 1), (0.104, 0.059, 1),
             (0.095, 0.080, 1.1), (0.086, 0.100, 1.2), (0.078, 0.116, 1.4), (0.050, 0.122, 1.8), (0.022, 0.126, 2), (0.004, 0.136, 2.1), (-0.006, 0.156, 2.3), (-0.004, 0.180, 2.6),
-            (0.004, 0.197, 2.8), (0.030, 0.204, 3), (0.080, 0.205, 3), (0.170, 0.204, 3)]
+            (0.004, 0.197, 2.8), (0.030, 0.2035, 3)]
     if h["flat"]:
         prof = [(0.40, -0.004, 0), (0.32, -0.007, 0), (0.275, -0.008, 0)] + [(o, max(y, 0.004), k) for o, y, k in prof[4:]]
     rows = []
@@ -782,16 +789,34 @@ def build_tear(L, pile, h, target):
     mid = int(np.argmin(np.abs(rows[:, 2] - 2.3)))
     if N[mid, 0] @ np.array((-way[0, 0], 0, -way[0, 1])) < 0:
         N = -N
-    move = 0.0
-    for size, deep, lean, seed in ((0.150, 0.026, 0.20, sd + 41), (0.055, 0.011, 0.24, sd + 51), (0.021, 0.0035, 0.20, sd + 61)):
-        cx, cz = cells(S, T_, size, seed)
-        move = move + deep * perlin(cx * 37, cz * 37, seed) * 1.3 + lean * ((S - cx) * perlin(cx * 23, cz * 29, seed + 5) + (T_ - cz) * perlin(cx * 31, cz * 19, seed + 6))
-    # The layers it was poured in show as shelves.
-    move = move + 0.010 * perlin(np.floor(S / 0.022) * 3.7, T_ * 2.2, sd + 42) + 0.0022 * fbm(S, T_, 24, 2, sd + 43)
+    # Shelves first (the profile and its layers), then chunks: worn lumps with creases between
+    # them, and a few faces that split off flat. Stones and sand are in the texture.
+    def lumps(size, seed):
+        """How far into its lump each point is (0 in the crease), and a number for the lump."""
+        g1, g2 = np.floor(S / size), np.floor(T_ / size)
+        d1, d2, own = np.full(S.shape, 9.0), np.full(S.shape, 9.0), np.zeros(S.shape)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                h_ = _hash((g1 + i).astype(np.int64), (g2 + j).astype(np.int64), seed)
+                d = np.hypot(S - (g1 + i + 0.1 + 0.8 * _RA[h_]) * size, (T_ - (g2 + j + 0.1 + 0.8 * _RB[h_]) * size) * 0.72)
+                m = d < d1
+                d2 = np.where(m, d1, np.minimum(d2, d))
+                own = np.where(m, _RA[(h_ + 77) & 1023], own)
+                d1 = np.where(m, d, d1)
+        return np.clip((d2 - d1) / size, 0, 1), own
+
+    big, own1 = lumps(0.125, sd + 41)
+    mid_, own2 = lumps(0.052, sd + 51)
+    crease = 1 - smooth(0.0, 0.30, big)
+    move = 0.034 * (own1 - 0.5) + 0.008 * smooth(0.0, 0.30, big) + 0.0062 * smooth(0.0, 0.35, mid_) * (0.2 + own2) - 0.008 * crease
+    # Here and there a piece broke off clean, leaving a flat tipped face.
+    cx, cz = cells(S, T_, 0.125, sd + 41)
+    flat = (0.10 + 0.24 * (own1 > 0.45)) * ((S - cx) * perlin(cx * 23, cz * 29, sd + 5) + (T_ - cz) * perlin(cx * 31, cz * 19, sd + 6))
+    move = move + flat + 0.0030 * fbm(S, T_, 26, 3, sd + 43)
     P = P + N * (move * smooth(0.52, 0.30, rows[:, 0])[:, None] * np.where(rows[:, 2] >= 2.8, 0.12, 1.0)[:, None])[..., None]
     P[..., 1] = np.minimum(P[..., 1], h["y"] + 0.2065)
     raw = np.clip(smooth(0.42, 0.27, rows[:, 0])[:, None] * (0.85 + 0.35 * fbm(S, T_, 6, 2, sd + 44)), 0, 1)
-    open_ = 0.55 + 0.45 * smooth(-0.014, 0.010, move)
+    open_ = (0.42 + 0.58 * smooth(0.02, 0.42, big)) * (0.72 + 0.28 * smooth(0.0, 0.4, mid_))
     # The ledge above throws its shade on the break below it.
     open_ = open_ * np.interp(rows[:, 2], [0, 0.15, 0.7, 1.0, 1.15, 1.8, 2.1, 3], [1, 0.95, 0.62, 0.72, 0.95, 0.66, 0.95, 1])[:, None]
     nr = len(rows)
@@ -802,16 +827,57 @@ def build_tear(L, pile, h, target):
     if np.sum(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]) * N.reshape(-1, 3)[T[:, 0]]) < 0:
         T = T[:, [0, 2, 1]]
     col = np.stack([np.full(nr * count, 0.45), raw.ravel(), open_.ravel(), np.full(nr * count, CONCRETE)], 1)
-    # Stones that stand out of the break, and lumps lying on the ledges.
+    # Lumps lying on the ledges and stones that stand out of the break.
     rng = np.random.default_rng(sd + 60)
     inside = np.flatnonzero((rows[:, 2] > 0.1) & (rows[:, 2] < 2.6))
-    for i in range((90 if h is SLAB else 40) if near else 8):
+    for i in range((34 if h is SLAB else 14) if near else 0):
         r, c = rng.choice(inside), rng.integers(count)
-        size = rng.uniform(0.006, 0.017) if i % 4 else rng.uniform(0.020, 0.042)
-        pts = unit(rng.normal(0, 1, (10 if size > 0.02 else 8, 3))) * (size, size * 0.65, size * 0.85)
-        hull(pile, pts, (float(rng.random()), 1.0, 0.9, CONCRETE), (0, 0), turn=rot(1, rng.uniform(0, 6)) @ rot(0, rng.uniform(0, 6)), centre=P[r, c] + N[r, c] * size * 0.15)
+        size = rng.uniform(0.010, 0.022) if i % 3 else rng.uniform(0.024, 0.045)
+        pebble(pile, P[r, c] + N[r, c] * size * 0.10, size, float(rng.random()), rng)
     V, T, col = simplify(P.reshape(-1, 3), T, col, target)
-    split(pile, V, T, col, 33)
+    split(pile, V, T, col, 46)
+
+
+def pebble(pile, at, size, own, rng):
+    """A stone: rounded, one or two sides knocked flat."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2 if size > 0.02 else 1, radius=1.0)
+    v = np.array([q.co for q in bm.verts])
+    t = np.array([[q.index for q in f.verts] for f in bm.faces])
+    bm.free()
+    for _ in range(3):
+        d = unit(rng.normal(0, 1, 3))
+        over = np.maximum(v @ d - rng.uniform(0.45, 0.8), 0)
+        v = v - over[:, None] * d
+    v = v * (1 + 0.16 * perlin(v[:, 0] * 1.7 + own * 9, v[:, 1] * 1.7 + v[:, 2], 15))[:, None] * (size, size * rng.uniform(0.55, 0.85), size * rng.uniform(0.7, 1))
+    v = v @ (rot(1, rng.uniform(0, 6)) @ rot(0, rng.normal(0, 0.6))).T + at
+    split(pile, v, t, np.tile((own, 1.0, 0.95, CONCRETE), (len(v), 1)), 42)
+
+
+def shelf(pile, at, way, size, own, rng):
+    """A tongue of one layer: flat above and below, snapped off all round. `way` points into the hole."""
+    n = 15
+    a = np.arange(n) * 2 * math.pi / n + rng.uniform(-0.12, 0.12, n)
+    r = rng.uniform(0.72, 1.06, n)
+    q = np.stack([np.cos(a) * r * size[0] / 2, np.sin(a) * r * size[1] / 2], 1)
+    rings, y0 = [], size[2] / 2
+    for f, y in ((0.0, -y0), (0.55, -y0 * 1.02), (0.93, -y0 * 0.86), (1.0, -y0 * 0.30), (0.97, y0 * 0.35), (0.90, y0), (0.5, y0 * 1.04), (0.0, y0)):
+        w = f + (0.045 * rng.normal(0, 1, n) if f > 0.6 else 0)
+        rings.append(np.stack([q[:, 0] * w, y + 0.004 * rng.normal(0, 1, n) * (f > 0), q[:, 1] * w], 1))
+    v = np.vstack(rings)
+    k = np.arange(n)
+    j = (k + 1) % n
+    t = np.vstack([np.vstack([np.stack([i * n + k, i * n + n + k, i * n + j], 1), np.stack([i * n + j, i * n + n + k, i * n + n + j], 1)]) for i in range(len(rings) - 1)])
+    fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    t = t[np.linalg.norm(fn, axis=1) > 1e-9]
+    if np.sum(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]) * v[t].mean(1)) < 0:
+        t = t[:, [0, 2, 1]]
+    turn = np.stack([way, (0, 1, 0), np.cross(way, (0, 1, 0))], 1) @ rot(2, rng.uniform(-0.16, 0.04)) @ rot(0, rng.normal(0, 0.07))
+    split(pile, v @ turn.T + np.array(at), t, np.tile((own, 1.0, 0.95, CONCRETE), (len(v), 1)), 40)
+
+
+# Tongues of concrete the steel still holds: where round the hole, how deep, broad and thick, how high.
+SHELVES = ((0.35, 0.30, 0.20, 0.040, 0.095), (1.15, 0.24, 0.26, 0.034, 0.125), (2.05, 0.34, 0.22, 0.045, 0.085), (2.75, 0.22, 0.30, 0.036, 0.120), (3.45, 0.30, 0.18, 0.042, 0.080), (4.25, 0.26, 0.28, 0.034, 0.128), (4.95, 0.34, 0.20, 0.046, 0.088), (5.75, 0.24, 0.24, 0.038, 0.118))
 
 
 def build_steel(bars, stone, wood, h, near=True):
@@ -825,9 +891,10 @@ def build_steel(bars, stone, wood, h, near=True):
         p = np.zeros((len(s), 3))
         k = 0 if axis == 0 else 2
         p[:, k] = h["c"][axis] + side * (r - s)
-        p[:, 2 - k] = at + rng.normal(0, 0.10) * np.maximum(s, 0) ** 1.5
-        p[:, 1] = h["y"] + y - bend * np.maximum(s, 0) ** 2
-        rebar(bars, p, rng.uniform(0.0070, 0.0086), 6 if near else 4, near and h is SLAB, 0.20)
+        kink = 0.012 * np.sin(np.maximum(s, 0) * rng.uniform(8, 16) + rng.uniform(0, 6)) * smooth(0, 0.1, s)
+        p[:, 2 - k] = at + rng.uniform(-0.035, 0.035) + rng.normal(0, 0.07) * s + rng.normal(0, 0.16) * np.maximum(s, 0) ** 1.5 + kink
+        p[:, 1] = h["y"] + y + rng.uniform(-0.006, 0.008) - bend * np.maximum(s, 0) ** 2 + 0.6 * kink
+        rebar(bars, p, rng.uniform(0.0072, 0.0104), 6 if near else 4, near and h is SLAB, 0.20)
 
     if h is SLAB:
         # Across the corridor, and along it one bar's thickness higher.
@@ -843,6 +910,10 @@ def build_steel(bars, stone, wood, h, near=True):
                     bar(1, 7.27 + 0.21 * k, side, rng.uniform(0.08, 0.55), rng.uniform(-0.2, 0.7), 0.074)
                 if rng.random() < 0.8:
                     bar(0, 5.67 + 0.21 * k, side, rng.uniform(0.08, 0.50), rng.uniform(-0.2, 0.7), 0.090)
+    for a, deep, broad, thick, y in SHELVES if h is SLAB else SHELVES[::2]:
+        q = rim_at(np.array([a]), h)[0]
+        d = np.array((-math.cos(a), 0, -math.sin(a)))
+        shelf(stone, np.array((q[0], h["y"] + y, q[1])) - d * (0.10 if y < 0.1 else 0.05), d, (deep, broad, thick), 0.45, rng)
     if h is SLAB:
         # A length of batten that spanned the hole; the lamp's far chain is still round it.
         box(wood, (8.36, 3.045, 6.02), (0.92, 0.036, 0.085), (0.5, 0, 0.95, 0), uv=(0.7, 0.2, 0), turn=basis((-1, -0.03, 0.05)), taper=(0.75, -0.2, 0.3, 0.04))
@@ -857,19 +928,19 @@ def hair_roots(pile, at, n, long, rng, spread=0.05, near=True):
     at = np.array(at, float)
     for i in range(n if near else n // 3):
         big = i < max(2, n // 9)
-        thick = rng.uniform(0.0030, 0.0062) if big else 0.0026 * rng.random() ** 2 + 0.0008
+        thick = rng.uniform(0.0036, 0.0078) if big else 0.0026 * rng.random() ** 2 + 0.0008
         length = long * (rng.uniform(0.7, 1.05) if big else rng.uniform(0.25, 0.9))
         k = max(7, int(length / (0.030 if big else 0.042))) if near else 4
         p = [at + (rng.normal(0, spread), rng.uniform(-0.01, 0.05), rng.normal(0, spread))]
-        d = np.array((rng.normal(0, 0.6), -0.4, rng.normal(0, 0.6)))
-        turn, curl = np.zeros(3), 0.16 if big else 0.24
+        d = np.array((rng.normal(0, 0.30), -0.8, rng.normal(0, 0.30)))
+        turn, curl = np.zeros(3), 0.17 if big else 0.22
         for j in range(k - 1):
             turn = turn * 0.72 + rng.normal(0, curl, 3) * (1, 0.4, 1)         # bends run on for a while before they change
-            d = unit(d * 0.86 + turn * 0.55 + np.array((0, -0.20, 0)))
+            d = unit(d * 0.70 + turn * 0.60 + np.array((0, -0.42, 0)))
             p.append(p[-1] + d * length / k)
         shade = rng.uniform(0.55, 1.5)
         c = (ROOT[0] * shade, ROOT[1] * shade, ROOT[2] * shade, 0)
-        fat = thick * np.linspace(1, 0.25, k) * (1 + 0.22 * np.array([float(perlin(j * 0.9, i * 3.3, 14)) for j in range(k)]))
+        fat = thick * np.linspace(1, 0.30, k) ** 1.3 * (1 + 0.22 * np.array([float(perlin(j * 0.9, i * 3.3, 14)) for j in range(k)]))
         tube(pile, p, fat * (1 if near else 1.6), (6 if big else 3) if near else 3, c, (0.95, 0), wob=0.25)
         if near:
             for j in range(2, k - 1):
@@ -1059,16 +1130,78 @@ def marks(bays):
     img.save()
 
 
+def concrete():
+    """Broken concrete, half a metre of it, repeating: stones of three sizes standing out of sandy paste."""
+    n, wide = 1024, 0.48
+    ax = (np.arange(n, dtype=np.float32) + 0.5) / n
+    U, V = np.meshgrid(ax, ax, indexing="ij")
+    wrap = lambda f, seed: sum(0.5 ** k * _wrapped(U, V, f * 2 ** k, seed + k) for k in range(4)) / 1.9
+    height = 0.0016 * wrap(9, 900) + 0.0007 * wrap(60, 910)
+    paste = np.array((0.158, 0.150, 0.128)) * (0.80 + 0.55 * np.clip(wrap(6, 920) + 0.5, 0, 1))[..., None] * (0.82 + 0.40 * np.clip(wrap(120, 930) + 0.5, 0, 1))[..., None]
+    col = paste
+    palette = np.array([(0.205, 0.200, 0.185), (0.120, 0.122, 0.120), (0.255, 0.235, 0.195), (0.190, 0.140, 0.090), (0.070, 0.070, 0.072), (0.165, 0.160, 0.145)])
+    for count, share, tall, seed in ((90, 0.75, 0.0011, 950), (42, 0.62, 0.0026, 960), (17, 0.55, 0.0056, 970)):
+        gu, gv = np.floor(U * count), np.floor(V * count)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                k = _hash(((gu + i) % count).astype(np.int64), ((gv + j) % count).astype(np.int64), seed)
+                here = _RA[(k + 311) & 1023] < share
+                du, dv = U * count - (gu + i + 0.2 + 0.6 * _RA[k]), V * count - (gv + j + 0.2 + 0.6 * _RB[k])
+                a = _RA[(k + 57) & 1023] * math.pi
+                x, y = du * np.cos(a) + dv * np.sin(a), (dv * np.cos(a) - du * np.sin(a)) * (1.05 + 0.75 * _RB[(k + 91) & 1023])
+                # Not round: a stone has five or six dull corners.
+                th = np.arctan2(y, x)
+                r = np.hypot(x, y) / (0.30 + 0.24 * _RB[(k + 19) & 1023]) * (1 + 0.10 * np.cos(th * 3 + k) + 0.07 * np.cos(th * 5 + k * 1.7))
+                dome = np.where(here & (r < 1), np.sqrt(np.clip(1 - r ** 2.6, 0, 1)), 0) * tall * (0.6 + 0.6 * _RA[(k + 5) & 1023])
+                top = dome - tall * 0.12 + 0.35 * height
+                m = (dome > 0) & (top > height)
+                height = np.where(m, top, height)
+                tone = palette[k % len(palette)] * (0.80 + 0.4 * _RB[(k + 33) & 1023])[..., None] * (0.90 + 0.25 * np.clip(wrap(40, 940) + 0.5, 0, 1))[..., None]
+                col = np.where(m[..., None], tone * 0.72 + paste * 0.28, col)
+    low = height
+    for k in (2, 4, 8):
+        low = (np.roll(low, k, 0) + np.roll(low, -k, 0) + np.roll(low, k, 1) + np.roll(low, -k, 1) + low) / 5
+    shade = np.clip(1 + (height - low) * 520, 0.42, 1.12)
+    col = np.clip(col * shade[..., None], 0, 1)
+    step = wide / n
+    nx, ny = -(np.roll(height, -1, 0) - np.roll(height, 1, 0)) / (2 * step), -(np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * step)
+    k = 1 / np.sqrt(nx ** 2 + ny ** 2 + 1)
+    # In the picture V runs down; Godot's normal maps count green upwards.
+    normal = np.stack([nx * k * 0.5 + 0.5, -ny * k * 0.5 + 0.5, k * 0.5 + 0.5], 2)
+    srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.maximum(col, 1e-6) ** (1 / 2.4) - 0.055)
+    for name, a in (("broken_concrete_diff", srgb), ("broken_concrete_nor_gl", normal)):
+        img = bpy.data.images.new(name, n, n, alpha=False, is_data=name.endswith("gl"))
+        px = np.dstack([a.transpose(1, 0, 2)[::-1], np.ones((n, n))])
+        img.pixels.foreach_set(px.astype(np.float32).ravel())
+        img.filepath_raw = os.path.join(OUT, name + ".jpg")
+        img.file_format = "JPEG"
+        img.save(quality=93)
+
+
+def _wrapped(u, v, f, seed):
+    """Noise that meets itself at the edges of the tile."""
+    x, z = u * f, v * f
+    xi, zi = np.floor(x), np.floor(z)
+    fx, fz = x - xi, z - zi
+    a, b = fx * fx * fx * (fx * (fx * 6 - 15) + 10), fz * fz * fz * (fz * (fz * 6 - 15) + 10)
+
+    def corner(i, j):
+        h = _hash(((xi + i) % f).astype(np.int64), ((zi + j) % f).astype(np.int64), seed)
+        return _COS[h] * (fx - i) + _SIN[h] * (fz - j)
+
+    return 1.5 * ((corner(0, 0) * (1 - a) + corner(1, 0) * a) * (1 - b) + (corner(0, 1) * (1 - a) + corner(1, 1) * a) * b)
+
+
 # ---------------------------------------------------------------- pipes, fittings, wires
 # Vertex colour for hero_services.gdshader: rgb what it was painted, a how much of it has
 # rusted. The first UV is not a place: x is roughness, y how much it is still metal.
 
 PAINT = (0.205, 0.210, 0.180)
-ENAMEL = (0.235, 0.250, 0.225)
+ENAMEL = (0.150, 0.162, 0.150)
 RUST = (0.13, 0.07, 0.04)
-GLASS = (0.30, 0.315, 0.30, 0.0)
+GLASS = (0.120, 0.128, 0.124, 0.0)
 CABLE = (0.035, 0.034, 0.031, 0.0)
-ROOT = (0.105, 0.078, 0.050, 0.0)
+ROOT = (0.066, 0.046, 0.030, 0.0)
 PIPE_Y, PIPE_Z, PIPE_R = 2.622, 7.668, 0.056
 FLANGES = [2.10, 5.25, 8.60, 11.30, 13.45]
 WEEPS = 5.25
@@ -1176,7 +1309,7 @@ def build_fitting(pile, turn, at, tubes, bar=1.26, near=True):
     # Across it, going round: up one flared side of the reflector, over the box, down the other, and back underneath.
     shell = [(-0.128, -0.100), (-0.128, -0.082), (-0.070, -0.050), (-0.062, -0.048), (-0.062, 0.0), (0.062, 0.0), (0.062, -0.048), (0.070, -0.050), (0.128, -0.082), (0.128, -0.100),
              (0.122, -0.100), (0.121, -0.085), (0.066, -0.055), (-0.066, -0.055), (-0.121, -0.085), (-0.122, -0.100)]
-    m = 15 if near else 3
+    m = 27 if near else 3
     xs = np.linspace(-bar / 2, bar / 2, m)
     for i, (z0, y0) in enumerate(shell):
         z1, y1 = shell[(i + 1) % len(shell)]
@@ -1199,20 +1332,45 @@ def build_fitting(pile, turn, at, tubes, bar=1.26, near=True):
         t = np.array(t)
         if np.cross(v[t[0, 1]] - v[t[0, 0]], v[t[0, 2]] - v[t[0, 0]]) @ n < 0:
             t = t[:, [0, 2, 1]]
-        x = np.abs(xs) / (bar / 2)
-        ends = 0.30 + 0.30 * x ** 6 + (0.12 if i in (0, 8, 9, 15) else 0.0) + 0.10 * perlin(xs * 3, xs * 0 + i, 13)
-        c = np.concatenate([np.tile(ENAMEL, (len(v), 1)), np.repeat(np.clip(ends, 0.05, 1), 2)[:, None]], 1)
-        pile.add(into(v), turn @ n, t, c, (0.5, 0.15))
+        # Rust: from the seams along both edges of every fold, from the end caps, and in runs down from them.
+        q0, q1 = v[0::2], v[1::2]
+        cuts = (0.0, 0.16, 0.5, 0.84, 1.0) if near and math.hypot(z1 - z0, y1 - y0) > 0.03 else (0.0, 1.0)
+        vv = np.stack([q0 + (q1 - q0) * f for f in cuts], 1).reshape(-1, 3)
+        x = 1 - np.abs(xs) / (bar / 2)                                           # 0 at the caps
+        cap_ = np.exp(-x / 0.055) * 0.62 + np.exp(-x / 0.20) * 0.16
+        seam = {0: 0.52, 8: 0.52, 9: 0.55, 15: 0.55}.get(i, 0.30)
+        runs = np.clip(perlin(xs * 9.0, xs * 0 + i * 2.3, 13), 0, 1) * 0.42
+        rust = []
+        for f in cuts:
+            side = seam * (math.exp(-f / 0.10) + math.exp(-(1 - f) / 0.10))
+            rust.append(np.clip(0.06 + cap_ + side + runs * (1 - abs(f - 0.3)), 0, 0.98))
+        w = len(cuts)
+        t2 = []
+        flip = t[0][1] != 1
+        for k in range(m - 1):
+            for j in range(w - 1):
+                a, b_ = k * w + j, (k + 1) * w + j
+                t2 += [(a, a + 1, b_), (a + 1, b_ + 1, b_)] if not flip else [(a, b_, a + 1), (a + 1, b_, b_ + 1)]
+        c = np.concatenate([np.tile(ENAMEL, (len(vv), 1)), np.stack(rust, 1).reshape(-1, 1)], 1)
+        pile.add(into(vv), turn @ n, t2, c, (0.5, 0.15))
     for s in (-1, 1):
         x = s * (bar / 2 + 0.0015)
         p = [(x, y_, z_) for z_, y_ in shell[:10]]
         for way in (1, -1):
-            t = [(0, 1, 2), (0, 2, 7), (0, 7, 8), (0, 8, 9), (2, 3, 6), (2, 6, 7), (3, 4, 5), (3, 5, 6)]
-            q = np.array(p) + (way * 0.0012, 0, 0)
+            # As a small grid, so the rust can keep to the rim, the corners and the bolt.
+            ys = np.linspace(-0.100, 0.0, 7 if near else 3)
+            half = np.interp(ys, [-0.100, -0.082, -0.050, -0.048, 0.0], [0.128, 0.128, 0.070, 0.062, 0.062])
+            us = np.linspace(-1, 1, 9 if near else 3)
+            q = np.array([(x + way * 0.0012, y_, u_ * h_) for y_, h_ in zip(ys, half) for u_ in us])
+            rim = np.minimum(np.minimum(-q[:, 1], q[:, 1] + 0.100), np.repeat(half, len(us)) - np.abs(q[:, 2]))
+            bolt = np.hypot(q[:, 1] + 0.024, q[:, 2])
+            below = (np.abs(q[:, 2]) < 0.018) * (q[:, 1] < -0.024) * 0.35
+            a_ = np.clip(0.10 + 0.70 * np.exp(-np.maximum(rim, 0) / 0.010) + 0.62 * np.exp(-bolt / 0.013) + below, 0, 0.98)
+            t = [f for r in range(len(ys) - 1) for k in range(len(us) - 1) for f in ((r * len(us) + k, r * len(us) + k + 1, (r + 1) * len(us) + k), (r * len(us) + k + 1, (r + 1) * len(us) + k + 1, (r + 1) * len(us) + k))]
             a, b, c = t[0]
             if np.cross(q[b] - q[a], q[c] - q[a])[0] * way < 0:
-                t = [(a_, c_, b_) for a_, b_, c_ in t]
-            pile.add(into(q), turn @ np.array((way, 0, 0.0)), t, (*ENAMEL, 0.52), (0.55, 0.15))
+                t = [(f[0], f[2], f[1]) for f in t]
+            pile.add(into(q), turn @ np.array((way, 0, 0.0)), t, np.concatenate([np.tile(ENAMEL, (len(q), 1)), a_[:, None]], 1), (0.5, 0.15))
         tube(pile, into([(x, -0.024, 0), (x + s * 0.009, -0.024, 0)]), 0.0085, 6, (*RUST, 1.0), (0.85, 0.4), cap=True)
         ring = [(x + s * 0.0014, -0.024 + math.cos(w) * 0.014, math.sin(w) * 0.014) for w in np.arange(9) * math.pi / 4]
         if near:
@@ -1253,7 +1411,7 @@ def build_fitting(pile, turn, at, tubes, bar=1.26, near=True):
 def chain(pile, a, b, near=True):
     """Welded links, every second one turned a quarter."""
     a, b = np.array(a, float), np.array(b, float)
-    d, pitch = unit(b - a), 0.0215
+    d, pitch = unit(b - a), 0.0275
     if not near:
         tube(pile, [a, b], 0.0055, 4, (0.10, 0.055, 0.032, 1.0), (0.85, 0.4))
         return
@@ -1264,8 +1422,8 @@ def chain(pile, a, b, near=True):
         c = a + d * pitch * i
         an = np.arange(11) * 2 * math.pi / 10
         # A long link, not a ring: straight sides.
-        p = [c + d * (math.sin(q) * 0.0088 + math.copysign(0.0060, math.sin(q)) * min(1, abs(math.sin(q)) * 4)) + side * math.cos(q) * 0.0082 for q in an]
-        tube(pile, p, 0.0027, 5, (0.10, 0.055, 0.032, 1.0), (0.85, 0.4))
+        p = [c + d * (math.sin(q) * 0.0085 + math.copysign(0.0070, math.sin(q)) * min(1, abs(math.sin(q)) * 4)) + side * math.cos(q) * 0.0095 for q in an]
+        tube(pile, p, 0.0033, 5, (0.10, 0.055, 0.032, 1.0), (0.85, 0.4))
 
 
 def hang_wire(a, b, slack, n=14):
@@ -1289,7 +1447,9 @@ def build_lamp(pile, near=True):
     for i in range(7):
         a = into([(-0.575 + 0.010 * i, -0.058, -0.035 + 0.010 * i)])[0]
         c = [(0.10, 0.03, 0.02, 0.0), (0.03, 0.03, 0.03, 0.0), (0.06, 0.05, 0.03, 0)][i % 3]
-        tube(pile, hang_wire(a, a + (rng.uniform(-0.05, 0.05), -rng.uniform(0.08, 0.24), rng.uniform(-0.05, 0.05)), rng.uniform(-0.05, 0.05), 7), 0.0016, 4, c, (0.6, 0))
+        k = np.linspace(0, 1, 11)
+        n, r, w = rng.uniform(0.10, 0.27), rng.uniform(0.006, 0.022), rng.uniform(4, 9)
+        tube(pile, np.stack([a[0] + r * np.sin(k * w + i) * k + 0.02 * k * rng.normal(), a[1] + 0.012 - n * k, a[2] + r * np.cos(k * w * 0.8) * k], 1), 0.0015, 4, c, (0.6, 0))
     tube(pile, hang_wire(into([(0.60, -0.02, 0.0)])[0], (8.70, 3.02, 6.30), 0.17, 14), 0.0036, 5, CABLE, (0.65, 0))
     tube(pile, hang_wire((7.10, 3.02, 6.30), into([(-0.60, -0.02, 0.0)])[0], 0.20, 14), 0.0034, 5, CABLE, (0.65, 0))
 
@@ -1414,7 +1574,7 @@ def build_hanging(metal, stone, wood, hole, near=True):
             hair_roots(metal, (x, 3.045, z), n, long, rng, 0.034, near)
 
 
-BUNCHES = (((7.22, 5.88), 34, 0.60), ((8.49, 6.02), 26, 0.52), ((8.32, 6.76), 30, 0.66), ((7.42, 6.82), 18, 0.36), ((7.92, 5.75), 14, 0.30))
+BUNCHES = (((7.22, 5.88), 46, 0.62), ((8.49, 6.02), 34, 0.50), ((8.32, 6.76), 42, 0.70), ((7.42, 6.82), 24, 0.36), ((7.92, 5.75), 18, 0.30))
 
 
 # ---------------------------------------------------------------- the way out at the far end
@@ -1640,6 +1800,7 @@ def main():
     if "ceiling" in parts:
         obs, bays = [], [bay_plates(k) for k in range(len(BAYS))]
         marks(bays)
+        concrete()
         for k in only:
             for name, L in (("near", NEAR), ("far", FAR)):
                 p, w = Pile(), Pile()

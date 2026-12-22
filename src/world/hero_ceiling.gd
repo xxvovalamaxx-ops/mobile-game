@@ -10,6 +10,8 @@ const SERVICES := preload("res://src/shaders/hero_services.gdshader")
 const HAZE := preload("res://src/shaders/hero_haze.gdshader")
 const SKYLINE := preload("res://src/shaders/hero_skyline.gdshader")
 const MARKS := preload("res://assets/models/own/corridor/ceiling_marks.png")
+const BROKEN := preload("res://assets/models/own/corridor/broken_concrete_diff.jpg")
+const BROKEN_N := preload("res://assets/models/own/corridor/broken_concrete_nor_gl.jpg")
 
 ## Closer than this to the middle of a thing, its full detail is drawn.
 const NEAR := 5.6
@@ -25,18 +27,36 @@ static func build(b: Building) -> void:
 	_forget_far_window(b)
 	var mats := materials()
 	_by_distance(Hero.place(b, "corridor", "ceiling", mats, &"corridor", [&"ceiling"]))
-	_by_distance(Hero.place(b, "corridor", "services", mats))
+	var fixed := Hero.place(b, "corridor", "services", mats)
+	_by_distance(fixed)
+	# The plaster round the far doorway is a wall's, greener and damper than the ceiling's.
+	var wall := _plaster({"tint": Color(0.68, 0.70, 0.62), "skin_tint": Color(0.80, 0.815, 0.72)})
+	for mi in fixed:
+		for i in mi.mesh.get_surface_count():
+			if String(mi.name).begins_with("way_out") and mi.get_surface_override_material(i) == mats["plaster"]:
+				mi.set_surface_override_material(i, wall)
+	_outdoors(b)
+	roof(b)
+	b._zone = &"corridor"
+
+
+## The rim of the hole in the roof and the skyline above it. A stand-in for the upper
+## hall's own dressing: whoever makes that drops this call and nothing else changes.
+static func roof(b: Building) -> void:
+	var mats := materials()
 	mats["plaster"] = _plaster({"sky_at": Vector3(7.9, 9.4, 6.3), "sky_half": Vector2(3.0, 3.0), "opening": Vector4(7.9, 6.3, 1.0, 1.0)})
 	_by_distance(Hero.place(b, "corridor", "roof", mats, &"upper"))
-	_outdoors(b)
-	b._zone = &"corridor"
+	b._zone = &"upper"
+	var hole := Building.COLLAPSE_ROOF
+	var down := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
+	_card(b, Mats._shader_mat(SKYLINE, {}), hole.size + Vector2(0.5, 0.5), Transform3D(down, Vector3(hole.get_center().x, Building.TOP + 0.24, hole.get_center().y)))
 
 
 static func _plaster(more: Dictionary = {}) -> ShaderMaterial:
 	var p := {
 		"base_albedo": Mats.tex("grey_plaster_02", "diff"), "base_normal": Mats.tex("grey_plaster_02", "nor_gl"),
 		"skin_albedo": Mats.tex("worn_mossy_plasterwall", "diff"), "skin_normal": Mats.tex("worn_mossy_plasterwall", "nor_gl"),
-		"moss_albedo": Mats.tex("concrete_moss", "diff"), "marks_tex": MARKS,
+		"moss_albedo": Mats.tex("concrete_moss", "diff"), "marks_tex": MARKS, "broken_albedo": BROKEN, "broken_normal": BROKEN_N,
 		"tint": Color(0.74, 0.745, 0.70), "skin_tint": Color(0.92, 0.915, 0.84), "sky_power": SKY_POWER}
 	p.merge(more, true)
 	return Mats._shader_mat(LID, p)
@@ -110,15 +130,10 @@ static func _card(b: Building, mat: Material, size: Vector2, xf: Transform3D) ->
 	b._put(mi)
 
 
-## The skyline over the broken roof, the dust its light falls through, and the dark
-## beyond the doorway.
+## The dust the sky lights up under the hole, and the dark beyond the doorway.
 static func _outdoors(b: Building) -> void:
-	var down := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 	var back := Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
-	var roof := Building.COLLAPSE_ROOF
-	b._zone = &"upper"
-	_card(b, Mats._shader_mat(SKYLINE, {}), roof.size + Vector2(0.5, 0.5), Transform3D(down, Vector3(roof.get_center().x, Building.TOP + 0.24, roof.get_center().y)))
 	b._zone = &"corridor"
 	_card(b, Mats._shader_mat(HAZE, {}), DOOR_SIZE, Transform3D(back, DOOR_AT))
 	var hole := Building.COLLAPSE.get_center()
-	_card(b, Mats._shader_mat(Mats.SHAFT, {"slats": 0.0, "strength": 0.085, "color": Color(0.70, 0.80, 0.82)}), Vector2(1.5, 3.1), Transform3D(back, Vector3(hole.x, 1.55, hole.y)))
+	_card(b, Mats._shader_mat(Mats.SHAFT, {"slats": 0.0, "strength": 0.05, "color": Color(0.70, 0.80, 0.82)}), Vector2(1.5, 3.1), Transform3D(back, Vector3(hole.x, 1.55, hole.y)))
