@@ -52,6 +52,34 @@ func _check_held_torch() -> void:
 	player._set_flashlight(was, true)
 
 
+## The corridor's ivy (src/world/hero_ivy.gd): cheap, out of the doorways, and alive to a draught.
+func _check_ivy() -> void:
+	var leaves := 0
+	var in_the_way := 0
+	var draws := 0
+	var blade: ShaderMaterial
+	for n in get_tree().get_nodes_in_group(HeroIvy.GROUP):
+		draws += 1
+		var mmi := n as MultiMeshInstance3D
+		if mmi == null or mmi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or mmi.visibility_range_begin != HeroIvy.NEAR:
+			continue
+		blade = mmi.material_override
+		leaves += mmi.multimesh.instance_count
+		for i in mmi.multimesh.instance_count:
+			var p := mmi.position + mmi.multimesh.get_instance_transform(i).origin
+			if g.room_at(Vector3(p.x, 0.1, p.z)) != &"corridor" or p.y > 1.6:
+				continue
+			for side: Array in [[4.7, 3.5], [4.7, 6.6], [4.7, 8.5], [4.7, 12.5], [7.9, 3.5], [7.9, 11.0]]:
+				if absf(p.z - float(side[0])) < 0.3 and p.x > float(side[1]) + 0.1 and p.x < float(side[1]) + 1.0:
+					in_the_way += 1
+	check(leaves > 4000 and draws <= 110, "the ivy is there, a few draws in all", "%d leaves, %d pieces" % [leaves, draws])
+	check(in_the_way == 0, "no ivy hangs across a doorway at head height", "%d leaves" % in_the_way)
+	Mats.set_wind(1.0)
+	var blown: float = blade.get_shader_parameter(&"sway") if blade != null else 0.0
+	Mats.set_wind(0.0)
+	check(blade != null and blown > float(blade.get_shader_parameter(&"sway")) * 2.0, "a draught moves the ivy", "%.3f" % blown)
+
+
 func check(ok: bool, what: String, detail: String = "") -> void:
 	checks += 1
 	if not ok:
@@ -248,6 +276,7 @@ func _run() -> void:
 	check(absf(hunter.global_position.y - Building.UP) < 0.25, "hunter rests on the ward floor", str(hunter.global_position))
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
 	_check_held_torch()
+	_check_ivy()
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 
 	print("\n== rooms")
