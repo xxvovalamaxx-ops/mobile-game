@@ -38,7 +38,7 @@ def bar_(part, along, x0, x1, y0, y1, z0, z1, tone_seed=None, **kw):
     cracks = kw.pop("cracks", 1)
     m = (a0 + a1) / 2
     sec = [(a0, z0, 0.7, 0.4), (a0, z1, 0.8, 0.05)] + (crack(m + 0.004, z1) if cracks else []) + [(a1, z1, 0.8, 0.05), (a1, z0, 0.7, 0.4)]
-    kw.setdefault("base", 0.20)
+    kw.setdefault("base", 0.13)
     kw.setdefault("tol", 0.0016)
     kw.setdefault("gap", 0.12)
     kw.setdefault("chips", 4)
@@ -51,7 +51,7 @@ def bar_(part, along, x0, x1, y0, y1, z0, z1, tone_seed=None, **kw):
 def porch():
     p = Part("porch")
     z0, z1 = 13.962, 14.030
-    base = 0.24
+    base = 0.13
     x0, x1, top = PORCH
     # Posts to the ground: outer jambs, then the two the door hangs between, their feet rotted off.
     for a, b, wide in ((x0 + 0.005, x0 + 0.105, 0), (3.80, 3.945, 1), (5.055, 5.20, 1), (x1 - 0.105, x1 - 0.005, 0)):
@@ -93,7 +93,7 @@ def leaf_():
     p = Part("leaf")
     w, h, t = 1.094, 2.066, 0.046
     xf = (np.stack([UP, X, -Z], 1), np.array([0.003, 0.010, t / 2]))
-    leaf(p, w, h, t, xf, 1700, base=0.20, fine=1.35, flake=7, broken=True, tol=0.0009)
+    leaf(p, w, h, t, xf, 1700, base=0.11, fine=1.35, flake=7, broken=True, tol=0.0009)
     lock(p, xf, w, t, knobs=())
     for s in (1, -1):              # long plates behind the handles, one screw short
         f = (np.stack([UP, X * -s, Z * s], 1), np.array([0.0, 0.0, s * t / 2]))

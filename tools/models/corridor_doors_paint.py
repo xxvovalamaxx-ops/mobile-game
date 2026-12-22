@@ -1,42 +1,75 @@
-"""One shared 2k set of old wood and old oil paint for every door and casing of the
-corridor (assets/models/own/corridor/wood_*.png). Numpy only:
+"""One shared 2k set of old wood and old oil paint for every door and casing
+(assets/models/own/corridor/wood_*.png), cut from two scans of real boards. Needs numpy and ffmpeg.
 
-  python tools/models/corridor_doors_paint.py [--look FOLDER]
+  python tools/models/corridor_doors_paint.py --scans FOLDER [--look FOLDER]
 
-The picture is a plank 1.024 m long (across the image, 0.5 mm a pixel, the way the
-grain runs) and 0.512 m wide (down the image, 0.25 mm a pixel), and it tiles.
+The scans are Poly Haven's (CC0): "blue_painted_planks", a wall whose paint hangs off in long flakes, and
+"rough_wood", one old split plank. What is missing from FOLDER is fetched there first (about 33 MB at 4k); the
+scans themselves do not ship.
 
-  wood_albedo.png  rgb: grey weathered wood. a: how well the paint holds here, spread
-                   evenly from 0 to 1, so "bare where a < wear" loses that share of the
-                   paint. It lets go in slivers between the cracks that follow the grain.
-  wood_normal.png  rg: relief of the bare wood (growth rings, fibres, checks, knots)
-  wood_coat.png    rg: relief of the paint (brush marks, cracks, cupped flakes). b: its cracks
+The picture is a board 1.024 m long (across the image, 0.5 mm a pixel, the way the grain runs) and 0.512 m wide
+(down the image, 0.25 mm a pixel): four planks of the wall side by side, two that have kept their paint and two
+that have not. It tiles.
+
+  wood_albedo.png  rgb: bare wood. a: how well the paint holds here. Up to 0.30 the scan itself is bare, the
+                   deepest inside first; from 0.42 it has paint, the loosest first. So "bare where a < wear"
+                   gives a whole coat at 0, the very edges somebody scanned at 0.36, and bare wood at 1.
+  wood_normal.png  rg: relief of the bare wood
+  wood_coat.png    rg: relief of the paint, lifted edges and all. b: its light and dark, 0.5 on average
 """
+import json
 import os
-import sys
-import zlib
 import struct
+import subprocess
+import sys
+import urllib.request
+import zlib
 
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "models", "own", "corridor")
-N = 2048
-LONG, WIDE = 1024.0, 512.0          # millimetres
-DU, DV = LONG / N, WIDE / N
+N, SCAN = 2048, 4096
+DU, DV = 0.5, 0.25                    # millimetres a pixel
 F4 = np.float32
+PLANKS = [2632, 1266, 3302, 1950]     # rows where the flat face of each chosen plank begins: worn, whole, worn, whole
+SEAM = 28                             # rows over which one plank passes into the next
+AGENT = {"User-Agent": "asset-fetch-script/1.0"}
 
-U = (np.arange(N, dtype=F4) * DU)[None, :]
-V = (np.arange(N, dtype=F4) * DV)[:, None]
-_FU = np.fft.rfftfreq(N, DU).astype(F4)[None, :]
-_FV = np.fft.fftfreq(N, DV).astype(F4)[:, None]
+
+def arg(name):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else ""
+
+
+def scan(name, kind):
+    """A 4k map as floats, fetched once."""
+    path = os.path.join(arg("--scans"), "%s_%s_4k.jpg" % (name, {"Diffuse": "diff"}.get(kind, kind)))
+    if not os.path.exists(path):
+        ask = urllib.request.Request("https://api.polyhaven.com/files/" + name, headers=AGENT)
+        url = json.load(urllib.request.urlopen(ask, timeout=60))[kind]["4k"]["jpg"]["url"]
+        with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=300) as got, open(path, "wb") as f:
+            f.write(got.read())
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdin=subprocess.DEVNULL, capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(SCAN, SCAN, 3).astype(F4) / 255
+
+
+def linear(x):
+    return np.where(x < 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4).astype(F4)
+
+
+def srgb(x):
+    x = np.clip(x, 0, 1)
+    return np.where(x < 0.0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - 0.055)
+
+
+def blur(img, su, sv):
+    """Smooth over `su` mm along the grain and `sv` mm across; wraps round."""
+    fu, fv = np.fft.rfftfreq(N, DU)[None, :], np.fft.fftfreq(N, DV)[:, None]
+    return np.fft.irfft2(np.fft.rfft2(img) * np.exp(-2 * np.pi ** 2 * ((fu * su) ** 2 + (fv * sv) ** 2)), s=(N, N)).astype(F4)
 
 
 def noise(su, sv, seed):
-    """Smooth random relief that tiles: features about `su` mm along the grain and `sv` across it."""
-    white = np.random.default_rng(seed).standard_normal((N, N), dtype=F4)
-    spec = np.fft.rfft2(white) * np.exp(-2 * np.pi ** 2 * ((_FU * su) ** 2 + (_FV * sv) ** 2))
-    out = np.fft.irfft2(spec, s=(N, N)).astype(F4)
+    out = blur(np.random.default_rng(seed).standard_normal((N, N), dtype=F4), su, sv)
     return (out - out.mean()) / out.std()
 
 
@@ -45,15 +78,36 @@ def step(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def lines(rng, mean, spread, total):
-    """Positions of lines that cross a strip `total` wide, about `mean` apart, and tile."""
-    gaps = mean * np.exp(rng.normal(0, spread, int(total / mean * 1.1)))
-    gaps *= total / gaps.sum()
-    return np.concatenate([[0.0], np.cumsum(gaps)]).astype(np.float64)
+def boards(img):
+    """The chosen planks laid side by side, 512 rows each, two scan pixels to one along the grain."""
+    img = (img[:, 0::2] + img[:, 1::2]) / 2
+    out = np.zeros((N,) + img.shape[1:], F4)
+    fade = step(0, 1, (np.arange(SEAM, dtype=F4) + 0.5) / SEAM).reshape(SEAM, *([1] * (img.ndim - 1)))
+    for k, row in enumerate(PLANKS):
+        part = img[row:row + 512 + SEAM].copy()
+        part[:SEAM] *= fade
+        part[-SEAM:] *= 1 - fade
+        for i, line in ((np.arange(512 + SEAM) + k * 512) % N, part), :
+            out[i] += line
+    return out
 
 
-def slope(h, axis, d):
-    return (np.roll(h, -1, axis) - np.roll(h, 1, axis)) / (2 * d)
+def planed(img):
+    """The old plank turned so its grain runs along, twice, the second time the other way round."""
+    img = np.swapaxes(img, 0, 1)
+    img = img.reshape(N, 2, 1024, 4, -1).mean((1, 3))
+    other = np.roll(img, 700, 0)[:, ::-1]
+    u = np.arange(N) * DU
+    k = (step(-22, 22, u - 512 + 9 * np.sin(np.arange(N)[:, None] * 0.011)) * step(-22, 22, 1002 - u + 7 * np.sin(np.arange(N)[:, None] * 0.017)))[..., None]
+    return np.tile(img, (1, 2, 1)) * (1 - k) + np.tile(other, (1, 2, 1)) * k, k
+
+
+def ranked(key, at, lo, hi, out):
+    """Spread `key` evenly from lo to hi over the pixels `at`."""
+    order = np.argsort(key[at])
+    got = np.empty(len(order), F4)
+    got[order] = np.linspace(lo, hi, len(order), dtype=F4)
+    out[at] = got
 
 
 def png(path, img):
@@ -68,119 +122,80 @@ def png(path, img):
                 + chunk(b"IDAT", zlib.compress(raw, 8)) + chunk(b"IEND", b""))
 
 
-def srgb(x):
-    x = np.clip(x, 0, 1)
-    return np.where(x < 0.0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - 0.055)
-
-
-def normal(h):
-    """Relief in millimetres -> tangent-space normal, green up the image."""
-    nx, ny = -slope(h, 1, DU), slope(h, 0, DV)
+def packed(nx, ny):
     k = 1 / np.sqrt(nx * nx + ny * ny + 1)
     return np.stack([nx * k, ny * k, k], -1) * 0.5 + 0.5
 
 
+def slopes(n):
+    n = n * 2 - 1
+    z = np.maximum(n[..., 2], 0.25)
+    return n[..., 0] / z, n[..., 1] / z
+
+
 def main():
-    rng = np.random.default_rng(1974)
+    wall = scan("blue_painted_planks", "Diffuse")
+    # Where is paint? It is blue; the wood is brown and its old primer green.
+    grey = wall.mean(-1)
+    blue = (wall[..., 2] - (wall[..., 0] + wall[..., 1]) / 2) / (grey + 0.03)
+    paint = boards(step(0.02, 0.10, blue))
+    seen = boards(linear(wall))
+    wx, wy = slopes(boards(scan("blue_painted_planks", "nor_gl")))
+    for w in (wx, wy):
+        w -= blur(w, 30, 22)                                           # the planks were bevelled; ours are not
+    old, turned = planed(linear(scan("rough_wood", "Diffuse")))
+    nor = scan("rough_wood", "nor_gl")
+    ox, oy = slopes(nor)
+    flat, _ = planed(np.stack([-oy, -ox], -1))                          # on its side: right was down, up was left
+    ox, oy = flat[..., 0] * (1 - 2 * turned[..., 0]), flat[..., 1]
+    ox -= blur(ox, 40, 30)
+    oy -= blur(oy, 40, 30)
 
-    # ------------------------------------------------------------ the tree
-    # `y` is which growth ring we are in: across the plank, bent along it, and parting round the knots.
-    bend = 15 * noise(230, 60, 1) + 6 * noise(130, 24, 2) + 1.0 * noise(50, 6, 3)
-    y = V + bend
-    knot = np.zeros((N, N), F4)
-    knot_ring = np.zeros((N, N), F4)
-    for _ in range(3):
-        ku, kv, r = rng.uniform(0, LONG), rng.uniform(0, WIDE), rng.uniform(5, 12)
-        du = (U - ku + LONG / 2) % LONG - LONG / 2
-        dv = (V - kv + WIDE / 2) % WIDE - WIDE / 2
-        d2 = (du / 1.9) ** 2 + dv ** 2
-        # Rings flow round a knot as water does round a post.
-        y -= dv * np.minimum((r * 1.25) ** 2 / np.maximum(d2, r * r), 1.0)
-        inside = step(r * 1.25, r * 0.9, np.sqrt(d2))
-        knot = np.maximum(knot, inside)
-        knot_ring = np.where(inside > 0, np.sqrt(d2), knot_ring)
-    ring_at = lines(rng, 4.2, 0.33, WIDE)
-    yw = np.mod(y, WIDE).astype(np.float64)
-    ring = np.clip(np.searchsorted(ring_at, yw, "right") - 1, 0, len(ring_at) - 2)
-    width = (ring_at[1:] - ring_at[:-1])[ring].astype(F4)
-    f = ((yw - ring_at[ring]) / width).astype(F4)
-    steep = np.clip(np.abs(slope(np.unwrap(y, axis=0), 0, DV)), 0.12, 4)       # how tightly the rings are cut here
-    late = f ** 3 * step(1.0, 0.9, f)                     # the hard dark edge of each year
-    late = late * (1 - knot) + knot * (0.5 + 0.5 * np.sin(knot_ring * 3.1))
-    fibre = 0.5 * noise(38, 0.45, 5) + 0.35 * noise(9, 0.3, 6) + 0.3 * noise(3, 0.16, 7)
-    # Checks: it dried, and split along the rings. Some run for half a metre.
-    hashes = rng.random((len(ring_at), 1)).astype(F4)[ring][..., 0]
-    away = np.minimum(f, 1 - f) * width / steep
-    open_ = step(1.15, 2.1, noise(130, 7, 8) + (hashes - 0.5) * 3.4)
-    check = np.exp(-(away / (0.22 + 0.55 * open_ * hashes)) ** 2) * open_
-    check = np.maximum(check, knot * step(0.7, 1.4, noise(12, 0.6, 9)))
-    relief = 0.34 * late + 0.15 * fibre + 0.1 * noise(70, 9, 10) + 0.13 * np.abs(noise(16, 1.1, 38)) - 1.1 * check - 0.25 * knot * (1 - late)
+    # ------------------------------------------------------------ how well it holds
+    bare = paint < 0.5
+    near = 0.55 * blur(1 - paint, 13, 2.6) + 0.45 * blur(1 - paint, 45, 9)
+    key = -near + 0.035 * noise(16, 2.0, 1) + 0.02 * noise(3, 0.7, 2)
+    hold = np.empty((N, N), F4)
+    ranked(key, bare, 0.004, 0.30, hold)
+    ranked(key, ~bare, 0.42, 1.0, hold)
 
-    # ------------------------------------------------------------ its colour (linear)
-    silver = np.array([0.212, 0.198, 0.164], F4)
-    brown = np.array([0.128, 0.108, 0.079], F4)
-    tan = np.array([0.188, 0.15, 0.104], F4)
-    fade = noise(200, 50, 11)
-    k = np.clip(0.18 + 0.62 * late + 0.13 * noise(90, 12, 12) + 0.35 * knot, 0, 1)[..., None]
-    col = silver * (1 - k) + brown * k
-    fresh = (0.45 * step(0.7, 1.9, fade + 0.5 * noise(45, 8, 13)))[..., None]     # lost its paint last, still warm
-    col = col * (1 - fresh) + tan * (0.45 + 0.75 * (1 - k)) * fresh
-    col *= (1 + 0.24 * fibre + 0.17 * noise(20, 2.2, 14))[..., None]
-    col *= (1 - 0.8 * check)[..., None]
-    stain = step(0.9, 2.2, noise(90, 26, 15))[..., None]
-    col *= 1 - stain * np.array([0.22, 0.24, 0.28], F4)
+    # ------------------------------------------------------------ the wood
+    # Beside the paint it is the wall's own, with the shadows of the flakes on it; under paint that the
+    # scan still has, it is the old plank's.
+    lum = seen @ np.array([0.25, 0.6, 0.15], F4)
+    own = np.clip(1.3 * step(0.55, 0.15, paint), 0, 1)[..., None]
+    tone = np.array([0.150, 0.132, 0.106], F4)
+    mean = lum[bare].mean()
+    here = tone * (0.12 + 0.88 * lum[..., None] / mean) * (0.7 + 0.3 * seen / np.maximum(lum[..., None], 0.01) * np.array([1.0, 0.88, 1.1], F4))
+    olum = old @ np.array([0.25, 0.6, 0.15], F4)
+    there = tone * (olum / olum.mean())[..., None] ** 0.9 * (0.6 + 0.4 * old / np.maximum(olum[..., None], 0.01))
+    wood = here * own + there * (1 - own)
+    nx = wx * own[..., 0] + ox * (1 - own[..., 0])
+    ny = wy * own[..., 0] + oy * (1 - own[..., 0])
 
     # ------------------------------------------------------------ the paint
-    # Cracks follow the grain; short jagged ones join them. Between them sit the slivers.
-    py = V + bend * 0.92 + 0.8 * noise(26, 2.2, 20) + 0.4 * noise(6, 1.1, 21) + 0.13 * noise(1.6, 0.6, 33)
-    cuts = lines(rng, 9.5, 0.8, WIDE)
-    pw = np.mod(py, WIDE).astype(np.float64)
-    strip = np.clip(np.searchsorted(cuts, pw, "right") - 1, 0, len(cuts) - 2)
-    wide = (cuts[1:] - cuts[:-1])
-    across = np.minimum(pw - cuts[strip], cuts[strip + 1] - pw).astype(F4)
-    jag = np.mod(U + 0.7 * noise(1.3, 0.7, 22) + 1.5 * noise(3.2, 1.6, 32) + 4.5 * noise(9, 3, 23), LONG).astype(np.float64)
-    ends, owner = [], []
-    for s, w in enumerate(wide):
-        at = lines(rng, 66 * (w / 8) ** 0.5, 0.75, LONG)
-        ends.append(s * (LONG + 1) + at)
-    ends = np.concatenate(ends)
-    key = strip * (LONG + 1) + jag
-    cell = np.clip(np.searchsorted(ends, key, "right") - 1, 0, len(ends) - 2)
-    along = np.minimum(key - ends[cell], np.maximum(ends[cell + 1] - key, 0)).astype(F4)
-    luck = rng.standard_normal(len(ends)).astype(F4)[cell]
-    luck += 0.8 * rng.standard_normal(len(wide)).astype(F4)[strip]
-    grain = np.convolve(rng.standard_normal(len(ring_at) + 8), np.ones(5) / 5 ** 0.5, "same").astype(F4)[ring]
-    hold = 1.3 * noise(50, 12, 24) + 0.75 * noise(130, 30, 39) + 0.4 * noise(17, 5, 25) + 0.16 * noise(6, 3.0, 36) + 0.2 * luck + 0.12 * grain + 0.12 * noise(5, 0.8, 26) + 0.05 * noise(1.4, 0.4, 34)
-    hold -= 0.3 * np.exp(-across / 0.6) + 0.25 * np.exp(-along / 1.6)       # edges go first
-    hold -= 0.1 * check + 0.6 * knot
-    order = np.argsort(hold, axis=None)
-    rank = np.empty(N * N, F4)
-    rank[order] = np.linspace(0, 1, N * N, dtype=F4)
-    rank = rank.reshape(N, N)
-
-    crack = np.exp(-(across / 0.34) ** 2) * step(0.0, 1.0, noise(70, 6, 27)) + 0.7 * np.exp(-(along / 0.9) ** 2)
-    crack = np.clip(crack, 0, 1)
-    curl = np.exp(-across / 1.7) * step(-0.5, 1.5, luck)
-    coat = 0.022 * noise(45, 0.7, 28) + 0.009 * noise(14, 1.7, 40) + 0.03 * noise(150, 2.5, 29) + 0.034 * noise(0.8, 0.55, 30) + 0.05 * np.maximum(noise(2.4, 1.8, 37) - 1.1, 0) + 0.06 * noise(30, 9, 31) + 0.05 * np.minimum(noise(1.7, 1.2, 35) + 1.3, 0)
-    coat += 0.2 * curl - 0.42 * crack + 0.05 * late
+    # Its own light and dark where the scan has it; elsewhere the grain of the wood shows through a whole coat.
+    coat = lum / lum[~bare].mean()
+    through = 1 + 0.22 * (lum / np.maximum(blur(lum, 6, 1.6), 0.01) - 1)
+    shade = np.clip(coat * paint + through * (1 - paint), 0.1, 2.0)
+    shade /= np.maximum(blur(shade, 60, 22), 0.2) ** 0.7               # the wall hung in uneven light
 
     os.makedirs(OUT, exist_ok=True)
-    png(os.path.join(OUT, "wood_albedo.png"), np.concatenate([srgb(col), rank[..., None]], -1))
-    png(os.path.join(OUT, "wood_normal.png"), normal(relief))
-    skin = normal(coat)
-    skin[..., 2] = crack
+    png(os.path.join(OUT, "wood_albedo.png"), np.concatenate([srgb(wood), hold[..., None]], -1))
+    png(os.path.join(OUT, "wood_normal.png"), packed(nx, ny))
+    skin = packed(wx, wy)
+    skin[..., 2] = shade * 0.5
     png(os.path.join(OUT, "wood_coat.png"), skin)
-    if LOOK:
-        # Raked by a torch from the top left, more paint gone in each band.
-        w = np.linspace(0.05, 0.75, 6)[np.minimum((np.arange(N) * 6) // N, 5)][:, None]
-        gone = step(-0.015, 0.015, w - rank)[..., None]
-        base = col * gone + np.array([0.45, 0.445, 0.41], F4) * (1 - 0.5 * crack[..., None]) * (1 - gone)
-        h = relief * gone[..., 0] + (coat + 0.8) * (1 - gone[..., 0])
-        n = normal(h) * 2 - 1
-        lit = np.clip(n @ np.array([-0.5, 0.6, 0.62], F4), 0, 1)[..., None]
-        png(os.path.join(LOOK, "wood_look.png"), srgb(base * lit * 1.6)[:1400, :1400])
+    print("bare in the scan %.0f %%" % (bare.mean() * 100))
+    if arg("--look"):
+        # Raked from the top left; more paint gone in each band along the grain.
+        w = np.array([0.0, 0.1, 0.2, 0.36, 0.55, 0.75])[np.minimum((np.arange(N) * 6) // N, 5)][None, :]
+        gone = (hold < w)[..., None]
+        base = wood * gone + np.array([0.262, 0.274, 0.233], F4) * shade[..., None] * (1 - gone)
+        n = packed(np.where(gone[..., 0], nx, wx), np.where(gone[..., 0], ny, wy)) * 2 - 1
+        lit = np.clip(n @ np.array([-0.35, 0.62, 0.7], F4), 0, 1)[..., None]
+        png(os.path.join(arg("--look"), "wood_look.png"), srgb(base * lit * 2.2))
 
 
-LOOK = sys.argv[sys.argv.index("--look") + 1] if "--look" in sys.argv else ""
 if __name__ == "__main__":
     main()
