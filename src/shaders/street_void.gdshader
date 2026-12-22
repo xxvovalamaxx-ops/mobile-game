@@ -14,6 +14,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 dir = normalize(wpos - CAMERA_POSITION_WORLD);
 	dir = sign(dir) * max(abs(dir), vec3(1e-4));
 	vec3 cell = vec3(floor((wpos.x - 0.45) / ROOM.x) * ROOM.x + 0.45, wpos.y > 3.2 ? 3.2 : 0.0, wpos.z - ROOM.z);
@@ -30,6 +31,6 @@ void fragment() {
 	col *= flat_face ? (dir.y < 0.0 ? 1.5 : 0.7) : 1.0;
 	col *= mix(1.3, 0.35, clamp(into, 0.0, 1.0));
 	// A roof with a hole in it: grey light from the far side of the room.
-	col += vec3(0.04, 0.056, 0.046) * COLOR.r * (0.35 + stain) * smoothstep(0.1, 1.0, into) * smoothstep(0.0, 1.0, (p.y - cell.y) / ROOM.y + 0.35);
+	col += vec3(0.04, 0.056, 0.046) * vcol.r * (0.35 + stain) * smoothstep(0.1, 1.0, into) * smoothstep(0.0, 1.0, (p.y - cell.y) / ROOM.y + 0.35);
 	ALBEDO = col;
 }

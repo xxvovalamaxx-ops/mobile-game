@@ -23,8 +23,19 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
-## Now (2026-12-22, afternoon)
-Goal: the first corridor at the level of the owner's 15 pictures (`look_targets/owner_01..15`, git-ignored), then the creature, kitchen and storeroom, then every other room.
+## Now (2026-12-22, 19:15)
+- The owner's rule for everything: AS IS, like a scan of a real ruin (`docs/DESIGN.md`, `docs/swarm/WAVE4.md`). "Much more photorealistic, all in."
+- Joined on this branch: corridor (walls round 2, doors, floor, ceiling, ivy, roots, creature round 1) and the kitchen. View 07_ is matched to owner_04 with `tone.py`; the grade in `lens.gdshader` is matched to all 15 pictures.
+- Running, one worktree each: front a3ae78b1f203e653d (new), lobby afcbbd639a1e6f924, exam ab2b681d0fa97a9e2, upper ac24cc235060c746f, green af813ab28f4c08905, creature round 2 a75f544d6143c7a42,
+  store round 2 afcdcc62caadde001, hand and torch ad50eb68e354633eb. Next: iron aea2a17d29bf811c4 (hinges done, rust a bit too orange), items, ward, living room, bedroom, then the systems (save, matter, comfort, light size, speed).
+- On each report: look at the pictures, check the diff, `git checkout --` noisy .import files, merge, import, bake in steps, tests and pictures together, show the owner.
+- Kitchen still weak: worktop edge has facets at 0.25 m, ceiling crumples like paper, laths too regular, floor pieces too alike, note card on the wall is a blank rectangle, no ripples or footprints on its floor.
+- Weight: 07_ about 700k triangles and 620 draws (goal 350k and 260). Nothing pushed since db53b33.
+
+## Earlier the same day
+**18:20: the corridor's walls, ceiling, floor, doors and ivy are joined on this branch (a19a5fd, 252 checks, 0 failed).** Running again, each with its list of faults: walls, doors, floor, roots, creature. Everyone else is stopped,
+unmerged, in their worktrees (do not clean them up); restart at most about 6 at a time, 24 at once used a 5-hour allowance in 40 minutes. Next in line: kitchen, store, hand, iron, then the other rooms, then the systems.
+Known in the joined corridor: 2.1 million triangles in view 07_ (budget 350k), old red extinguisher and wheelchair look too new, far doorway is a flat blue, light not baked for the new parts yet.
 - The building was rebuilt to the picture's proportions (corridor 3.2 m wide, doors in pairs, hole through roof and upper floor, FOV 62). Briefs: `docs/swarm/CORRIDOR.md` + `CORRIDOR_2.md` (numbers), `OBJECTS.md`
   (every object judged alone, makers do not pass their own work), `CREATURE.md` (look decided by the owner: exactly the picture), `ROOMS.md` (kitchen, storeroom).
 - Specialists at work in `.claude/worktrees/agent-*`, one branch each (`worktree-agent-<id>`): walls a62537e74ab3c558a, floor a63ca1c305e1c061a, ceiling a913fb7a9d7e881c8, doors a3013eeeaee7b5667, ivy a4ca966fdb5295359,

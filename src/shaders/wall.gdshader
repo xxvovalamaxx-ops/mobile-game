@@ -9,12 +9,12 @@ shader_type spatial;
 #include "res://src/shaders/shell_light.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D base_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D base_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D base_arm : hint_default_white, repeat_enable, filter_linear_mipmap;
-uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap;   // the damaged scan
-uniform sampler2D paint_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D base_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D base_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D base_arm : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;   // the damaged scan
+uniform sampler2D paint_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 paint_tint : source_color = vec3(1.0);   // colour of the painted band
 uniform float tex_size = 2.4;        // metres covered by one tile of the scan
