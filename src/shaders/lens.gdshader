@@ -8,7 +8,7 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform float vignette = 0.55;
 uniform float grain = 0.05;
 uniform float split = 0.0009;
-uniform vec3 balance = vec3(0.95, 1.0, 1.17);   // cold morning air: measured against the look target
+uniform vec3 balance = vec3(0.965, 1.0, 1.09);   // measured against all 15 of the owner's pictures
 uniform vec3 air = vec3(0.016, 0.02, 0.019);     // damp air is never quite black
 uniform vec3 shadow_tint = vec3(0.95, 1.01, 1.03);
 uniform vec3 light_tint = vec3(1.02, 1.0, 0.97);
