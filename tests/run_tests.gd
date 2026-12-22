@@ -553,6 +553,58 @@ func _run() -> void:
 			worst_room = String(id)
 	check(worst <= 8, "no room is reached by more than eight spotlights", "%d in %s" % [worst, worst_room])
 
+	print("\n== water")
+	var w := b.water
+	check(w.depth_at(Vector3(7.6, 0.0, 6.8)) > 0.9 and w.depth_at(Vector3(3.0, 0.0, 6.8)) == 0.0 and w.depth_at(Vector3(7.6, Building.UP, 6.8)) == 0.0,
+		"the corridor puddle is where it looks, and only downstairs")
+	hunter.set_physics_process(false)
+	await sim(16.0)      # whatever was walked in earlier has dried
+	check(w.live_prints() == 0, "old footprints have dried", str(w.live_prints()))
+	# The player walks through the corridor puddle and out the other side.
+	player.place(Vector3(8.0, 0.05, 6.8), PI * 0.5)
+	await frames(4)
+	var before := w.prints
+	for i in 170:
+		player.velocity = Vector3(-1.7, 0.0, 0.0)
+		player._footsteps(1.7 / 60.0)
+		player.global_position.x -= 1.7 / 60.0
+		await frames(1)
+	var left := w.prints - before
+	check(left >= 3, "stepping out of a puddle leaves wet footprints", str(left))
+	check(w.live_rings(&"corridor") > 0, "and wading rings the water", str(w.live_rings(&"corridor")))
+	var lowest := INF
+	for i in Water.PRINTS:
+		if w._mark_left[i] > 0.0:
+			lowest = minf(lowest, 1.0 - w.depth_at(w._marks.get_instance_transform(i).origin))
+	check(lowest > 0.4, "none of them under water", "%.2f" % lowest)
+	# So does the hunter, and its prints are its own.
+	before = w.prints
+	hunter.global_position = Vector3(7.6, 0.02, 6.8)
+	await frames(2)
+	for i in 220:
+		hunter.global_position.x += 1.4 / 60.0
+		await frames(1)
+	var its := 0
+	for i in Water.PRINTS:
+		if w._mark_left[i] > 0.0 and w._mark_data[i].g > 0.5:
+			its += 1
+	check(w.prints - before >= 3 and its == w.prints - before, "the hunter leaves its own trail", "%d, %d bare" % [w.prints - before, its])
+	await sim(Water.PRINT_LIFE[Water.BARE] + 0.5)
+	check(w.live_prints() == 0 and w._marks.visible_instance_count == 0, "all of it dries up", str(w.live_prints()))
+	# A tin kicked into the water disturbs it.
+	var tin: Loose = null
+	for l in b.loose:
+		if is_instance_valid(l) and l.small and l.material == &"metal":
+			tin = l
+			break
+	var was_splashes := w.splashes
+	w._rings.clear()
+	tin.global_position = Vector3(7.6, 0.5, 6.6)
+	tin.linear_velocity = Vector3(0.4, -1.0, 0.0)
+	tin.sleeping = false
+	await sim(0.7)
+	check(w.live_rings(&"corridor") > 0 and w.splashes > was_splashes, "a tin landing in a puddle splashes", "%d rings" % w.live_rings(&"corridor"))
+
 	main.overlays.open_pause()
 	await frames(3)
 	check(get_tree().paused, "pause menu pauses")

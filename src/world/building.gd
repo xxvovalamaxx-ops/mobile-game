@@ -67,6 +67,7 @@ var nest_pos := Vector3(1.5, UP + 0.05, 1.6)
 var exit_line_z := 17.4
 var nav_map: RID
 var gust := 0.0                       # 0..1, a draught moving through right now
+var water: Water                      # puddles, drips, wet footprints
 
 var _nav_region: NavigationRegion3D
 var _zone: StringName = &"lobby"      # which draw zone the builders are filling
@@ -78,9 +79,6 @@ var _batches: Dictionary = {}         # [zone, material, layers] -> SurfaceTool
 var _lumps: Array[ArrayMesh] = []
 var _door_light: SpotLight3D
 var _day_lights: Array = []           # [Light3D, base energy]
-var _drips: Array[Dictionary] = []
-var _ripples: Dictionary = {}         # floor material -> PackedVector4Array
-var _puddles: Dictionary = {}         # floor material -> PackedVector4Array
 var _leaf_fall: CPUParticles3D
 var _dust_cooldown := 0.0
 var _ambient_cd := 14.0
@@ -535,20 +533,18 @@ func _surface(x0: float, z0: float, x1: float, z1: float, type: StringName) -> v
 	surfaces.append({"rect": Rect2(x0, z0, x1 - x0, z1 - z0), "type": type})
 
 
-## Standing water on a room's floor (up to four per room).
+## Everything wet is kept by src/world/water.gd. Made the first time a room asks.
+func _wet() -> Water:
+	if water == null:
+		water = Water.new()
+		water.setup(self)
+		add_child(water)
+	return water
+
+
+## Standing water on a room's floor (up to six per room).
 func _puddle(room: StringName, center: Vector2, radius: Vector2) -> void:
-	var mat: ShaderMaterial = floors.get(room)
-	if mat == null:
-		return
-	var list: PackedVector4Array = _puddles.get(mat, PackedVector4Array())
-	if list.size() >= 4:
-		return
-	list.append(Vector4(center.x, center.y, radius.x, radius.y))
-	_puddles[mat] = list
-	var padded := list.duplicate()
-	while padded.size() < 4:
-		padded.append(Vector4.ZERO)
-	mat.set_shader_parameter("puddles", padded)
+	_wet().puddle(room, center, radius)
 
 
 func _item(id: StringName, pos: Vector3, yaw: float = 0.0, parent: Node3D = null) -> Pickup:
@@ -2031,76 +2027,18 @@ func ceiling_dust(upper_pos: Vector3) -> void:
 ## it lands, and a ring on the puddle. `catch_height` > 0 means it lands in
 ## something before it reaches the floor.
 func _drip(pos: Vector3, room: StringName, catch_height: float = 0.0) -> void:
-	var drop := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.008
-	sm.height = 0.034
-	sm.radial_segments = 6
-	sm.rings = 3
-	drop.mesh = sm
-	drop.material_override = Mats.get_mat(&"water_drop")
-	drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	drop.visible = false
-	drop.position = pos
-	add_child(drop)
-	_drips.append({"pos": pos, "room": room, "catch": catch_height, "drop": drop, "wait": _rng.randf_range(0.5, 3.0), "speed": -1.0})
+	_wet().drip(pos, room, catch_height, _rng.randf_range(0.5, 3.0))
 
 
 func _update_drips(delta: float) -> void:
-	for d: Dictionary in _drips:
-		var drop: MeshInstance3D = d.drop
-		if float(d.speed) < 0.0:
-			d.wait = float(d.wait) - delta
-			if float(d.wait) <= 0.0:
-				d.speed = 0.0
-				drop.position = d.pos
-				drop.visible = true
-			continue
-		d.speed = float(d.speed) + 9.8 * delta
-		drop.position.y -= float(d.speed) * delta
-		var land: float = maxf(float(d.catch), 0.012)
-		if drop.position.y <= land:
-			drop.visible = false
-			d.speed = -1.0
-			d.wait = _rng.randf_range(1.3, 4.2)
-			var at := Vector3(drop.position.x, land, drop.position.z)
-			Sfx.play_at(&"drip", at, -9.0, Sfx.rpitch(1.0 if float(d.catch) <= 0.0 else 0.8, 0.25), 2.0)
-			if float(d.catch) <= 0.0:
-				ripple_at(at, 1.0, d.room)
-	# Age the rings that are spreading.
-	for mat: ShaderMaterial in _ripples:
-		var rings: PackedVector4Array = _ripples[mat]
-		var live := false
-		for i in rings.size():
-			if rings[i].z >= 0.0:
-				rings[i].z += delta
-				if rings[i].z > 3.2:
-					rings[i].z = -1.0
-				live = true
-		if live:
-			mat.set_shader_parameter("ripples", rings)
+	if water != null:
+		water.tick(delta)
 
 
-## A ring spreading on standing water (a drip landing, a foot going in).
+## Something touched standing water (a foot going in, a thing landing).
 func ripple_at(pos: Vector3, strength: float, room: StringName = &"") -> void:
-	if room == &"":
-		room = graph.room_at(pos)
-	var mat: ShaderMaterial = floors.get(room)
-	if mat == null:
-		return
-	if not _ripples.has(mat):
-		_ripples[mat] = PackedVector4Array([Vector4(0, 0, -1, 0), Vector4(0, 0, -1, 0), Vector4(0, 0, -1, 0), Vector4(0, 0, -1, 0)])
-	var rings: PackedVector4Array = _ripples[mat]
-	var slot := 0
-	for i in rings.size():
-		if rings[i].z < 0.0:
-			slot = i
-			break
-		if rings[i].z > rings[slot].z:
-			slot = i
-	rings[slot] = Vector4(pos.x, pos.z, 0.0, strength)
-	_ripples[mat] = rings
-	mat.set_shader_parameter("ripples", rings)
+	if water != null:
+		water.disturb(pos, strength, room)
 
 
 ## The building is never silent and never still: it settles, the wind finds a
