@@ -1,6 +1,8 @@
 // Baked daylight (src/world/baked_light.gd). Two layers: rgb is the daylight
 // that is always there, a is what an open front door adds.
 
+#include "res://src/shaders/street_light.gdshaderinc"
+
 global uniform sampler3D air_light : filter_linear, repeat_disable;
 global uniform vec3 air_origin;
 global uniform vec3 air_size;
@@ -19,14 +21,17 @@ vec3 layers_to_light(vec4 baked) {
 }
 
 // Light arriving at a point in the building's air on a surface facing `n`.
-// Returns it with a = how much the bake applies here (0 out in the street).
+// Out in the street that is the open sky. Returns it with a = how much of it is known here
+// (0 indoors as long as there is no bake).
 vec4 air_light_at(vec3 wpos, vec3 n) {
 	vec3 p = (wpos + n * 0.13 - air_origin) / air_size;
 	vec3 room = step(vec3(0.0), p) * step(p, vec3(1.0));
 	// The outer face of the front door is in the street, though the door is not.
 	float inside = room.x * room.y * room.z * light_levels.w * smoothstep(14.35, 14.05, wpos.z + max(n.z, 0.0) * 0.32);
+	float outside = smoothstep(14.05, 14.35, wpos.z + max(n.z, 0.0) * 0.32);
+	vec3 open = outside > 0.0 ? street_light(n, n, 1.0) : vec3(0.0);
 	if (inside <= 0.0) {
-		return vec4(0.0);
+		return vec4(open, outside);
 	}
 	// Six slabs stacked in depth: +x -x +y -y +z -z. Keep clear of the joins.
 	float deep = clamp(p.z * air_cells.z, 0.5, air_cells.z - 0.5);
@@ -36,5 +41,5 @@ vec4 air_light_at(vec3 wpos, vec3 n) {
 	vec4 got = textureLod(air_light, vec3(p.xy, (deep + slab.x * air_cells.z) / stack), 0.0) * share.x
 			+ textureLod(air_light, vec3(p.xy, (deep + slab.y * air_cells.z) / stack), 0.0) * share.y
 			+ textureLod(air_light, vec3(p.xy, (deep + slab.z * air_cells.z) / stack), 0.0) * share.z;
-	return vec4(layers_to_light(got), inside);
+	return vec4((layers_to_light(got) * inside + open * outside) / (inside + outside), min(inside + outside, 1.0));
 }

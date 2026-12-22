@@ -32,5 +32,5 @@ void fragment() {
 	col *= mix(1.3, 0.35, clamp(into, 0.0, 1.0));
 	// A roof with a hole in it: grey light from the far side of the room.
 	col += vec3(0.04, 0.056, 0.046) * vcol.r * (0.35 + stain) * smoothstep(0.1, 1.0, into) * smoothstep(0.0, 1.0, (p.y - cell.y) / ROOM.y + 0.35);
-	ALBEDO = col;
+	ALBEDO = col * vec3(0.30, 0.28, 0.25);      // after the yard's daylight the eye makes out next to nothing in there
 }

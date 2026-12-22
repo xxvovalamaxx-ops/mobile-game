@@ -239,6 +239,13 @@ func _ready() -> void:
 	await view("x_upper_landing", Vector3(7.0, Building.UP + 0.05, -0.3), PI, -0.5, true, 1.0)
 	await view("x_upper_steps", Vector3(7.0, 0.9, 3.6), 0.25, -0.35, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_lobby_wide", Vector3(4.15, 0.05, 13.5), -0.02, 0.2, false, 1.0)
+	await view("x_lobby_west", Vector3(4.6, 0.05, 12.0), 1.0, 0.03, true, 1.0)
+	await view("x_lobby_mound", Vector3(4.0, 0.05, 13.4), -0.32, -0.32, false, 1.0)
+	await view("x_lobby_heart", Vector3(4.15, 0.05, 12.6), -0.62, -0.62, true, 1.0)
+	await view("x_lobby_up", Vector3(3.6, 0.05, 13.0), -0.45, 0.85, false, 1.0)
+	await view("x_lobby_behind", Vector3(6.1, 0.05, 8.75), -PI * 0.5 - 0.1, -0.3, true, 1.0)
+	await view("x_lobby_south", Vector3(4.2, 0.05, 9.2), PI + 0.35, -0.12, true, 1.0)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
 	kitchen_door.value = -1.72
 	kitchen_door._apply()
@@ -406,6 +413,19 @@ func _door_views() -> void:
 	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+	# The street face: from the gate, and up close.
+	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, false, 0.0)
+	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, false, 0.0)
+	await view("x_front_right", Vector3(6.0, 0.05, 17.6), -0.50, 0.10, false, 0.0)
+	await view("x_front_porch", Vector3(4.2, 0.05, 16.4), -0.12, 0.12, false, 0.0)
+	await view("x_front_wall", Vector3(6.75, 0.05, 15.1), 0.05, 0.12, false, 0.0)
+	await view("x_front_ivy", Vector3(8.6, 0.05, 15.7), -0.65, 0.05, false, 0.0)
+	await view("x_front_sill", Vector3(7.4, 0.05, 15.2), 0.1, -0.12, false, 0.0)
+	await view("x_front_ground", Vector3(4.4, 0.05, 18.0), 0.5, -0.75, false, 0.0)
+	await view("x_front_yard", Vector3(4.4, 0.05, 16.0), PI + 0.5, -0.08, false, 0.0)
+	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
+	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
+	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).

@@ -83,6 +83,35 @@ func _check_hands() -> void:
 	check(not held.left.visible, "and is put away afterwards")
 
 
+## The street face stands in for the flat one: its door is the one that opens, its steps can be walked.
+func _check_front() -> void:
+	var flat := 0
+	for s: Dictionary in b.shell:
+		if s.facade and is_instance_valid(s.mesh) and (s.mesh as MeshInstance3D).visible:
+			flat += 1
+	check(flat == 0, "no flat box is left on the street side", "%d show" % flat)
+	var leaf := b.entry_door.get_node_or_null(^"FrontLeaf") as MeshInstance3D
+	check(leaf != null and leaf.visible and not (b.entry_door.get_node(^"Leaf") as Node3D).visible, "the front door wears its own leaf")
+	var size := leaf.mesh.get_aabb() if leaf != null else AABB()
+	check(size.position.x > -0.04 and size.end.x < 1.13 and size.size.y > 2.0, "and that leaf hangs on its hinge", str(size))
+	var space := b.get_world_3d().direct_space_state
+	var last := NAN
+	var worst := 0.0
+	var ends := Vector2.ZERO
+	var z := 17.0
+	while z > 14.2:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(4.5, 1.0, z), Vector3(4.5, -1.0, z), 1))
+		var y: float = hit.position.y if not hit.is_empty() else -9.0
+		if is_nan(last):
+			ends.x = y
+		else:
+			worst = maxf(worst, absf(y - last))
+		last = y
+		ends.y = y
+		z -= 0.05
+	check(worst < 0.03 and absf(ends.x - HeroFront.YARD) < 0.01 and absf(ends.y) < 0.02, "two steps go up to the door without a stumble", "from %.2f to %.2f, %.3f at most" % [ends.x, ends.y, worst])
+
+
 ## The corridor's ivy (src/world/hero_ivy.gd): cheap, out of the doorways, and alive to a draught.
 func _check_ivy() -> void:
 	var leaves := 0
@@ -308,6 +337,7 @@ func _run() -> void:
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
 	_check_held_torch()
 	_check_ivy()
+	_check_front()
 	TestItems.run(self)
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 
@@ -361,6 +391,11 @@ func _run() -> void:
 			var ok := Vector2(last.x - wp.x, last.z - wp.z).length() < 0.6 and absf(last.y - wp.y) < 0.6
 			check(ok, "path from the nest to %s %s" % [id, wp], "%d points, %.1f m, ends %s" % [path.size(), length, last])
 
+	# The lobby is full of things now. None of them may shut a way through it.
+	for to: Array in [["behind the reception desk", Vector3(6.6, 0.0, 9.0)], ["the front door, past the birch", Vector3(4.5, 0.0, 13.4)], ["the front of the desk", Vector3(7.2, 0.0, 10.8)]]:
+		var way := b.find_path(Vector3(3.5, 0.0, 7.0), to[1])
+		var stop := way[way.size() - 1]
+		check(Vector2(stop.x - to[1].x, stop.z - to[1].z).length() < 0.4, "the lobby leaves a way to %s" % to[0], "ends %s" % stop)
 	# The corridor's old doors stand where they stopped (src/world/hero_doors.gd):
 	# solid, and out of the way.
 	var room_for := SphereShape3D.new()
@@ -554,10 +589,19 @@ func _run() -> void:
 		guard += 1
 	player.crouching = false
 	player.inventory.append(&"can_beans")
+	# Beside it, on a side where there is floor: it may have stopped against a
+	# wall, and a player placed inside one is thrown clear before it can touch.
 	var at := hunter.global_position + Vector3(0.5, 0.0, 0.0)
+	var closest := INF
+	for i in 8:
+		var spot := hunter.global_position + Vector3(0.5, 0.0, 0.0).rotated(Vector3.UP, i * PI / 4.0)
+		var off := b.snap_to_nav(spot).distance_to(spot)
+		if off < closest - 0.02:
+			closest = off
+			at = spot
 	player.place(at, 0.0)
 	await frames(4)
-	check(Game.state == Game.State.CAUGHT, "touching it gets you caught", str(Game.state))
+	check(Game.state == Game.State.CAUGHT, "touching it gets you caught", "state %s, it at %s, player put at %s" % [Game.state, hunter.global_position, at])
 	await sim(4.5)
 	check(Game.state == Game.State.PLAYING and Game.catches == 1, "no game over: play continues")
 	check(not g.is_inside(player.global_position), "you wake up outside", str(player.global_position))
