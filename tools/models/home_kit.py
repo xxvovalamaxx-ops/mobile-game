@@ -226,6 +226,20 @@ class Shape:
         return ob
 
 
+def eased(pts, radii, n=4):
+    """The same path with `n` steps for every one, bent like a handle and not like a paper clip."""
+    P, r = np.array(pts, float), np.array(radii, float)
+    E = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    out, rr = [], []
+    for i in range(len(P) - 1):
+        a, b, c, d = E[i:i + 4]
+        for k in range(n):
+            t = k / n
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+            rr.append(r[i] + (r[i + 1] - r[i]) * t)
+    return [tuple(q) for q in out] + [tuple(P[-1])], rr + [r[-1]]
+
+
 def rounded(x0, y0, x1, y1, radii, z, seg=6):
     """A ring round a rectangle with its own radius at each corner
     (bottom left, bottom right, top right, top left)."""

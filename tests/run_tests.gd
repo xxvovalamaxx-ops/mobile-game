@@ -1000,6 +1000,7 @@ func _run() -> void:
 	preload("res://tests/test_greens.gd").new().run(self)
 	preload("res://tests/test_roots.gd").new().run(self)
 	await preload("res://tests/test_upper.gd").new().run(self)
+	await preload("res://tests/test_living.gd").new().run(self)
 
 	await _hud()
 

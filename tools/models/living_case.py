@@ -116,7 +116,7 @@ def shell(s, h, seed):
             x, z = math.cos(a2) * rr - math.sin(a2) * past, math.sin(a2) * rr + math.cos(a2) * past
             return dent((sx * (W / 2 - R + x), y + 0.0004, sz * (D / 2 - R + z)), seed)
         flip = sx * sz > 0
-        s.sheet((lambda u, v, c=cap: c(1 - u, v)) if flip else cap, 14, 6, 'hide', 0.0025)
+        s.sheet((lambda u, v, c=cap: c(1 - u, v)) if flip else cap, 10, 4, 'hide', 0.0025)
         for u in (0.16, 0.5, 0.84):
             x, y, z = cap(u, 0.72)
             n = V(sx * (1 if u < 0.6 else 0.1), 0, sz * (1 if u > 0.4 else 0.1)).normalized()
@@ -155,7 +155,7 @@ def build_lid():
         x, r = (u - 0.5) * (W - 0.05), v * 0.21
         sag = 0.020 * v * (0.6 + 0.5 * math.sin(u * math.pi)) + 0.0055 * math.sin(u * 95 + 2 * math.sin(v * 3)) * (0.25 + v)
         return x, HL - 0.010 - sag - 0.012 * v * max(0, wob(u * 4, 1, 2, 1.0)), 0.195 - r - 0.022 * v * abs(wob(u * 3, 5, 1, 1.0))
-    s.sheet(pocket, 90, 9, 'lining', 0.0009, back='lining')
+    s.sheet(pocket, 60, 7, 'lining', 0.0009, back='lining')
     s.warp(lambda x, y, z: (x, y, z + D / 2))
     return s.finish(M, 45)
 

@@ -94,6 +94,7 @@ static func print_of(cell: StringName, size: Vector2, bow: float = 0.0) -> MeshI
 				var u := (i + c.x) / steps
 				st.set_uv(Vector2(r.position.x + 1.0 + u * (r.size.x - 2.0), r.end.y - 1.0 - c.y * (r.size.y - 2.0)) / 1024.0)
 				st.add_vertex(Vector3((u - 0.5) * size.x, (c.y - 0.5) * size.y, bow * (4.0 * (u - 0.5) * (u - 0.5) + 0.5 * absf(c.y - 0.5) * u)))
+		st.index()
 		st.generate_normals()
 		st.generate_tangents()
 		_pieces[key] = st.commit()

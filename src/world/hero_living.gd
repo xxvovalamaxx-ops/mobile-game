@@ -153,9 +153,9 @@ static func _drop_flat(b: Building) -> void:
 		if s.facade or hi.x < 9.0 or hi.z < 4.5 or hi.y < Building.UP - 0.3:
 			continue
 		var mi := s.mesh as MeshInstance3D
-		var arrays := mi.mesh.surface_get_arrays(0) if mi.mesh.get_surface_count() > 0 else []
-		if arrays.is_empty():
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:      # another room has had all of it
 			continue
+		var arrays := mi.mesh.surface_get_arrays(0)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var index := PackedInt32Array()
