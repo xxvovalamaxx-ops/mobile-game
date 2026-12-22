@@ -1,5 +1,5 @@
 extends SceneTree
-## Step 4 of the light bake: wrap what pack.py wrote into the resource the game loads.
+## Step 5 of the light bake: wrap what pack.py and age.py wrote into the resource the game loads.
 ##
 ##   godot --headless --script res://tools/bake/build_res.gd -- --in=DIR
 
@@ -15,6 +15,7 @@ func _init() -> void:
 	b.layout = int(info.layout)
 	b.atlas = ImageTexture.create_from_image(Image.create_from_data(size, size, false, Image.FORMAT_RGBAH, _raw(dir, "atlas.rgbah")))
 	b.lean = ImageTexture.create_from_image(Image.create_from_data(size, size, false, Image.FORMAT_RGB8, _raw(dir, "lean.rgb8")))
+	b.age = ImageTexture.create_from_image(Image.create_from_data(size, size, false, Image.FORMAT_RGBA8, _raw(dir, "age.rgba8")))
 	var charts := PackedVector4Array()
 	for c: Array in info.charts:
 		charts.append(Vector4(c[0], c[1], c[2], c[3]))

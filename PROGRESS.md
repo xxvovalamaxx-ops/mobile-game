@@ -22,3 +22,15 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - Moving a wall, floor or window (anything with a WALL or FLOOR material) changes `shell_layout()`: the bake no
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
+
+## Now (2026-12-22, afternoon)
+Goal: the first corridor at the level of the owner's 15 pictures (`look_targets/owner_01..15`, git-ignored), then the creature, kitchen and storeroom, then every other room.
+- The building was rebuilt to the picture's proportions (corridor 3.2 m wide, doors in pairs, hole through roof and upper floor, FOV 62). Briefs: `docs/swarm/CORRIDOR.md` + `CORRIDOR_2.md` (numbers), `OBJECTS.md`
+  (every object judged alone, makers do not pass their own work), `CREATURE.md` (look decided by the owner: exactly the picture), `ROOMS.md` (kitchen, storeroom).
+- Specialists at work in `.claude/worktrees/agent-*`, one branch each (`worktree-agent-<id>`): walls a62537e74ab3c558a, floor a63ca1c305e1c061a, ceiling a913fb7a9d7e881c8, doors a3013eeeaee7b5667, ivy a4ca966fdb5295359,
+  creature a75f544d6143c7a42, kitchen a9300ecc5535b8fd0, store afcdcc62caadde001. Merge as each reports: read its renders and diff first, expect clashes in `_build_corridor()`.
+- After merging parts: `python tools/bake/run.py --samples 256`, full tests, `tests/shots` 07_ 08_ 24_, compare with owner_04, fresh critic, repeat.
+- Known: one test ("no room is reached by more than eight spotlights") fails while the baked light does not match the layout, because the live lamps stand in.
+- Paused, unreviewed, on the OLD layout (rooms north of the corridor have moved 0.9 m north since): lobby afcbbd639a1e6f924, ward a3c6287961b06e9a6, speed test and quality settings a3563362493f99b94, living room a2ec7fe589e8263d9, bedroom a7d80fd622733f92d.
+- Never yet done: run on a phone, played by a person, listened to.
+

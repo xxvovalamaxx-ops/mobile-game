@@ -3,6 +3,7 @@
 #include "res://src/shaders/baked.gdshaderinc"
 
 global uniform sampler2D shell_light : filter_linear, repeat_disable;
+global uniform sampler2D shell_age : filter_linear, repeat_disable;
 global uniform sampler2D shell_lean : filter_linear, repeat_disable;
 
 // `n` is the flat face, `bumped` the same with the scan's relief. The lean map
