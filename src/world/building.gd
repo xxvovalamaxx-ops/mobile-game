@@ -985,58 +985,19 @@ func _build_doors() -> void:
 
 func _build_lobby() -> void:
 	_zone = &"lobby"
-	# Reception desk: public side faces the entrance, staff side faces north.
-	_box(Vector3(5.74, 0.98, 9.36), Vector3(8.26, 1.035, 10.16), &"wood_pale")  # top
-	_box(Vector3(5.8, 0.0, 10.04), Vector3(8.2, 0.98, 10.1), &"wood")           # public panel
-	_box(Vector3(5.8, 0.0, 9.4), Vector3(5.86, 0.98, 10.04), &"wood")
-	_box(Vector3(8.14, 0.0, 9.4), Vector3(8.2, 0.98, 10.04), &"wood")
-	for i in 6:
-		_trim(Vector3(5.84 + i * 0.46, 0.06, 10.1), Vector3(5.9 + i * 0.46, 0.94, 10.114), &"door")
-	_trim(Vector3(5.78, 0.0, 10.1), Vector3(8.22, 0.07, 10.125), &"metal")
-	_box(Vector3(6.1, 0.0, 9.42), Vector3(7.0, 0.6, 10.0), &"wood_pale")        # pedestal under the drawer
 	_drawer(Vector3(6.55, 0.63, 9.42), PI, 0.8, 0.55, 0.3, [&"battery", &"bandage"])
 	_item(&"keys", Vector3(6.35, 1.04, 9.78), 0.6)
 	_item(&"note_reception", Vector3(7.55, 1.04, 9.8), 0.2)
-	_deco(Props.build("clipboard"), Transform3D(Basis(Vector3.UP, 0.4), Vector3(7.05, 1.036, 9.7)))
-	_loose("SchoolChair_01", Vector3(7.45, 0, 8.85), 0.3, &"plastic", 4.0, false)
-
-	# Waiting chairs where the bench used to be, a dead set in the corner.
-	_loose("SchoolChair_01", Vector3(0.5, 0, 9.5), PI * 0.5, &"plastic", 4.0, false)
-	_loose("SchoolChair_01", Vector3(0.52, 0, 10.2), PI * 0.5 + 0.1, &"plastic", 4.0, false)
-	_loose("SchoolChair_01", Vector3(1.5, 0, 11.3), 2.2, &"plastic", 4.0, false, false, "", 0.0, true)
-	_model("wooden_crate_01", Vector3(8.35, 0, 8.6), 0.15)
-	_deco(Props.build("Television_01"), Transform3D(Basis(Vector3.UP, -0.35), Vector3(8.35, 0.35, 8.6)))
-	_deco(Props.build("wall_clock"), Transform3D(Basis.IDENTITY, Vector3(7.0, 2.25, 8.105)))
+	DressLobby._materials()
+	DressLobby._seat(self, Vector3(7.45, 0, 8.85), 0.3, 1)
+	# Everything else in the room: the birch, the ivy, the desk, who waited here.
+	DressLobby.dress(self)
 	_model("trashbag", Vector3(8.45, 0, 13.4), 0.7)
-
-	# Rubble from the skylight and a sapling growing towards it.
-	_rubble(Vector3(6.75, 0, 12.7), Vector3(1.1, 0.35, 1.0), 0.3)
-	_rubble(Vector3(7.05, 0.3, 12.9), Vector3(0.8, 0.3, 0.7), -0.5)
-	_rubble(Vector3(2.45, 0, 13.25), Vector3(0.9, 0.25, 0.7), 0.2)
-	_tree(Vector3(3.3, 0.0, 10.55), 4.4, 0.05, false)
 
 	_surface(2.6, 11.9, 6.4, 13.9, &"leaves")
 	_surface(3.6, 10.1, 5.5, 11.7, &"glass")
-	_puddle(&"lobby", Vector2(4.6, 11.0), Vector2(1.25, 0.85))
-	_litter(Rect2(1.5, 10.5, 6.0, 3.4), 420, false)
-	_litter(Rect2(0.2, 8.2, 8.6, 5.7), 240, false)
-	_shards(Rect2(3.6, 10.1, 1.9, 1.6), 260)
-	# What grows where the light falls.
-	_scatter("fern_02", FERNS, Rect2(2.4, 9.7, 3.0, 2.6), 0.0, 5, 0.55, 0.95)
-	_scatter("fern_02", FERNS, Rect2(0.3, 12.2, 3.2, 1.5), 0.0, 3, 0.7, 1.1)
-	_scatter("nettle_plant", NETTLES, Rect2(0.3, 12.7, 3.3, 1.1), 0.0, 7, 2.4, 3.6)
-	_scatter("nettle_plant", NETTLES, Rect2(5.4, 12.9, 3.3, 0.9), 0.0, 6, 2.2, 3.4)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, 8.3, 8.4, 5.5), 0.0, 14, 0.9, 1.7)
-	_scatter("shrub_03", SHRUBS, Rect2(1.6, 11.6, 5.6, 2.2), 0.0, 5, 0.9, 1.6)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(2.2, 9.4, 4.8, 4.2), 0.0, 14, 1.6, 2.6)
-	# Growth spilling over the balcony, around the door and down the walls.
-	for i in 9:
-		_strand(Vector3(0.6 + i * 0.95 + _rng.randf() * 0.3, UP + 0.1, 8.12), _rng.randf_range(0.8, 2.3), false)
-	for i in 5:
-		_strand(Vector3(3.2 + i * 0.6, TOP, 10.1 + _rng.randf() * 2.3), _rng.randf_range(1.0, 2.8), false)
-	_ivy(Vector3(0.11, 0.3, 9.0), Vector3(0, 0, 4.5), Vector3(0, 4.5, 0), Vector3.RIGHT, 170, false)
-	_ivy(Vector3(1.0, 2.5, 13.89), Vector3(6.5, 0, 0), Vector3(0, 3.2, 0), Vector3.FORWARD, 150, false)
-	_ivy(Vector3(8.89, 0.2, 10.6), Vector3(0, 0, 3.0), Vector3(0, 3.6, 0), Vector3.LEFT, 110, false)
+	_puddle(&"lobby", DressLobby.POOL, Vector2(0.85, 0.7))
+	_puddle(&"lobby", Vector2(4.35, 12.2), Vector2(0.75, 0.4))
 
 	# The lobby's own windows.
 	_window(Vector3(1.95, 1.65, 13.895), Vector3.FORWARD, 1.5, 1.3, 2.2)
@@ -1044,24 +1005,7 @@ func _build_lobby() -> void:
 	for wx in [1.95, 4.75, 7.75]:
 		_window(Vector3(wx, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.3, 0.0, false)
 
-	# Light shaft under the skylight, the dust in it, and what drifts down.
-	for yaw in [0.0, PI * 0.5]:
-		var shaft := MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(2.6, TOP)
-		shaft.mesh = quad
-		shaft.material_override = Mats.get_mat(&"shaft")
-		shaft.position = Vector3(4.5, TOP * 0.5, 11.25)
-		shaft.rotation.y = yaw
-		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_put(shaft)
-	var motes := dust_emitter(40, Vector3(1.1, 2.6, 1.0), 9.0)
-	motes.position = Vector3(4.5, 3.0, 11.25)
-	motes.one_shot = false
-	motes.gravity = Vector3(0, -0.02, 0)
-	motes.preprocess = 6.0
-	_put(motes)
-	motes.emitting = true
+	# What drifts down through the skylight.
 	_leaf_fall = CPUParticles3D.new()
 	_leaf_fall.amount = 5
 	_leaf_fall.lifetime = 7.6
@@ -1082,7 +1026,11 @@ func _build_lobby() -> void:
 	_leaf_fall.anim_offset_max = 1.0
 	var leaf_quad := QuadMesh.new()
 	leaf_quad.size = Vector2(0.085, 0.085)
-	leaf_quad.material = Mats.get_mat(&"falling_leaf")
+	# They are only ever seen in the beam, so they carry its light with them.
+	var lit := (Mats.get_mat(&"falling_leaf") as StandardMaterial3D).duplicate() as StandardMaterial3D
+	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lit.albedo_color = Color(0.66, 0.5, 0.25)
+	leaf_quad.material = lit
 	_leaf_fall.mesh = leaf_quad
 	_leaf_fall.position = Vector3(4.5, TOP + 0.1, 11.25)
 	_leaf_fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

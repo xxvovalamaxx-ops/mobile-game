@@ -46,6 +46,7 @@ TEXTURES = {
     "weathered_brown_planks": (1024, ["diff", "nor_gl", "arm"]),
     "bark_brown_02": (1024, ["diff", "nor_gl"]),
     "concrete_floor_damaged_01": (1024, ["diff", "nor_gl"]),
+    "plywood": (512, ["diff", "nor_gl", "arm"]),
 }
 
 # What the street's wall and yard are painted from (tools/models/front_wall.py, front_ground.py). They are laid into

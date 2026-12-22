@@ -7,6 +7,7 @@ Every texture and model in `assets/textures` and `assets/models` (except
 They are photo scans or artist-made models. Nothing here came out of an
 image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 
+`assets/textures/papers` (the lobby's forms, letters and photographs) is drawn with plain maths by `tools/models/papers.py`.
 `assets/textures/street` (the street's foliage atlas, birch bark and the clinic's
 sign) is made by the scripts in `tools/models`: Blender renders and painted noise,
 using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships with Blender).
@@ -26,6 +27,7 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 | [leaves_forest_ground](https://polyhaven.com/a/leaves_forest_ground) | texture | Dario Barresi, Dimitrios Savva |
 | [mud_forest](https://polyhaven.com/a/mud_forest) | texture | eye-candy.xyz |
 | [old_wood_floor](https://polyhaven.com/a/old_wood_floor) | texture | Guillaume Monsergent |
+| [plywood](https://polyhaven.com/a/plywood) | texture | Rob Tuytel |
 | [plastered_stone_wall](https://polyhaven.com/a/plastered_stone_wall) | texture | Rob Tuytel |
 | [plastered_wall](https://polyhaven.com/a/plastered_wall) | texture | Amal Kumar |
 | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) | texture | Amal Kumar |

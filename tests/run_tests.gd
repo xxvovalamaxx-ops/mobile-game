@@ -391,6 +391,11 @@ func _run() -> void:
 			var ok := Vector2(last.x - wp.x, last.z - wp.z).length() < 0.6 and absf(last.y - wp.y) < 0.6
 			check(ok, "path from the nest to %s %s" % [id, wp], "%d points, %.1f m, ends %s" % [path.size(), length, last])
 
+	# The lobby is full of things now. None of them may shut a way through it.
+	for to: Array in [["behind the reception desk", Vector3(6.6, 0.0, 9.0)], ["the front door, past the birch", Vector3(4.5, 0.0, 13.4)], ["the front of the desk", Vector3(7.2, 0.0, 10.8)]]:
+		var way := b.find_path(Vector3(3.5, 0.0, 7.0), to[1])
+		var stop := way[way.size() - 1]
+		check(Vector2(stop.x - to[1].x, stop.z - to[1].z).length() < 0.4, "the lobby leaves a way to %s" % to[0], "ends %s" % stop)
 	# The corridor's old doors stand where they stopped (src/world/hero_doors.gd):
 	# solid, and out of the way.
 	var room_for := SphereShape3D.new()
@@ -567,10 +572,19 @@ func _run() -> void:
 		guard += 1
 	player.crouching = false
 	player.inventory.append(&"can_beans")
+	# Beside it, on a side where there is floor: it may have stopped against a
+	# wall, and a player placed inside one is thrown clear before it can touch.
 	var at := hunter.global_position + Vector3(0.5, 0.0, 0.0)
+	var closest := INF
+	for i in 8:
+		var spot := hunter.global_position + Vector3(0.5, 0.0, 0.0).rotated(Vector3.UP, i * PI / 4.0)
+		var off := b.snap_to_nav(spot).distance_to(spot)
+		if off < closest - 0.02:
+			closest = off
+			at = spot
 	player.place(at, 0.0)
 	await frames(4)
-	check(Game.state == Game.State.CAUGHT, "touching it gets you caught", str(Game.state))
+	check(Game.state == Game.State.CAUGHT, "touching it gets you caught", "state %s, it at %s, player put at %s" % [Game.state, hunter.global_position, at])
 	await sim(4.5)
 	check(Game.state == Game.State.PLAYING and Game.catches == 1, "no game over: play continues")
 	check(not g.is_inside(player.global_position), "you wake up outside", str(player.global_position))
