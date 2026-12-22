@@ -77,7 +77,7 @@ void fragment() {
 		rough = mix(rough, 0.62, hold);
 	}
 	// Torn fibres: pale and yellow once, fifty years duller now.
-	col = mix(col, mix(vec3(0.165, 0.125, 0.080), vec3(0.070, 0.058, 0.043), n_fine) * (0.25 + 1.5 * fibre), torn * 0.85);
+	col = mix(col, mix(vec3(0.112, 0.088, 0.061), vec3(0.050, 0.043, 0.034), n_fine) * (0.25 + 1.5 * fibre), torn * 0.85);
 
 	float up = smoothstep(0.5, 0.95, n.y);
 	if (rail) {

@@ -60,7 +60,7 @@ void fragment() {
 	vec3 col = mix(paint, scab, rust);
 	// Dust lies on whatever faces up.
 	float dust = smoothstep(0.35, 0.9, n.y) * (0.5 + 0.5 * n_mid);
-	col = mix(col, vec3(0.135, 0.128, 0.110), dust * (bar ? 0.25 : 0.7));
+	col = mix(col, vec3(0.135, 0.128, 0.110), dust * (bar ? 0.25 : 0.40));
 	// Years of drips have left dark runs down whatever hangs.
 	col *= 1.0 - 0.35 * smoothstep(0.50, 0.75, texture(noise_tex, vec2((wpos.x + wpos.z) * 3.1, wpos.y * 0.35)).r) * (1.0 - rust) * (1.0 - abs(n.y));
 	// What faces down keeps its cobwebs and soot, thickest in the corners.

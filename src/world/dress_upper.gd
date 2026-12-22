@@ -54,6 +54,7 @@ static func stairs(b: Building) -> void:
 ## throw a shadow on does without; the flight borrows the shadow of sixteen plain boxes.
 static func _quiet(placed: Array[MeshInstance3D], but: Array = []) -> void:
 	for mi in placed:
+		mi.lod_bias = 0.6            # nothing here is met nose to nose but the steps and the rail
 		if mi.name == &"shade":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		elif not but.has(String(mi.name)):
@@ -103,7 +104,7 @@ static func corridor_from(b: Building, room: StringName, p: Vector3) -> bool:
 				if not g.visible:
 					continue
 				_shades[g] = g.cast_shadow
-				if box.end.x < 5.7 or box.position.x > 10.1 or g.visibility_range_end > 0.0:
+				if box.end.x < 6.2 or box.position.x > 9.6 or g.visibility_range_end > 0.0:
 					_away.append(g)          # out of sight, or a copy for noses held against it
 				elif g.visibility_range_begin > 0.0:
 					_coarse[g] = g.visibility_range_begin
@@ -224,18 +225,17 @@ static func _rain(b: Building) -> void:
 ## What took root where the rain comes in: along both broken edges, on the heaps, in the nook.
 static func _green(b: Building) -> void:
 	b._zone = &"upper"
-	for f: Array in [[7.02, 0.0, 6.72, 0.62], [7.08, 0.0, 5.62, 0.48], [8.72, 0.0, 5.60, 0.55], [8.60, 0.0, 6.98, 0.70], [5.05, 0.16, 7.55, 0.62], [9.72, 0.12, 7.78, 0.50],
-			[6.55, 3.22, 6.9, 0.8], [7.3, 3.22, 7.72, 0.7], [9.6, 3.22, 7.5, 0.8], [9.95, 3.22, 6.0, 0.7], [8.9, 3.22, 4.95, 0.8], [6.7, 3.22, 5.2, 0.7]]:
+	for f: Array in [[7.02, 0.0, 6.72, 0.62], [8.72, 0.0, 5.60, 0.55], [5.05, 0.16, 7.55, 0.62], [9.6, 3.22, 7.5, 0.8], [8.9, 3.22, 4.95, 0.8]]:
 		b._plant("fern_02", Building.FERNS[int(f[0] * 7.0) % 4], Vector3(f[0], Building.UP + f[1], f[2]), f[3], false, f[0] * 5.0)
 	# Over the lips themselves, leaning out into the light.
-	for a: float in [0.4, 1.35, 2.5, 3.6, 4.4, 5.5]:
+	for a: float in [0.4, 2.5, 3.6, 5.5]:
 		var c := Vector3(cos(a), 0.0, sin(a))
 		Greens.ledge(b, Vector3(7.85 + c.x * 0.70, Building.UP + 0.01, 6.30 + c.z * 0.56), -c, "fern_d" if int(a * 10.0) % 2 == 0 else "moss_d", 0.9)
-		Greens.ledge(b, Vector3(OPENING.x + c.x * 1.66, Building.TOP + 0.21, OPENING.y + c.z * 1.32), -c, "moss_d" if int(a * 10.0) % 2 == 0 else "fern_d", 1.1)
-	for m: Array in [[7.0, 6.2], [7.15, 5.75], [8.62, 6.2], [8.3, 5.66], [7.6, 6.95], [8.2, 6.96], [9.0, 5.3], [6.4, 5.0], [9.4, 7.2]]:
+		Greens.ledge(b, Vector3(OPENING.x + c.x * 1.66, Building.TOP + 0.21, OPENING.y + c.z * 1.32), -c, "moss_d" if a > 1.0 else "fern_d", 1.1)
+	for m: Array in [[7.0, 6.2], [8.62, 6.2], [7.6, 6.95], [6.4, 5.0]]:
 		Greens.moss(b, Vector3(m[0], Building.UP + 0.004, m[1]))
 	b._zone = &"stairs"
-	for m: Array in [[6.5, -0.4], [7.3, -0.55], [8.3, 0.1], [8.25, 2.4], [9.7, 3.9], [9.75, 1.9], [8.4, 4.2]]:
+	for m: Array in [[7.3, -0.55], [8.3, 0.1], [9.75, 1.9], [8.4, 4.2]]:
 		Greens.moss(b, Vector3(m[0], 0.003, m[1]))
 
 

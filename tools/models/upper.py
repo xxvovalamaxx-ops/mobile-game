@@ -76,15 +76,16 @@ def splinters(pile, at, along, up, w, h, own, rng, kind=BOARD, long=0.13, u0=0.0
     `at` is the middle of the end the splinters start from, `along` the way they point."""
     along, up = unit(along), unit(up)
     side = unit(np.cross(up, along))
-    n = n or max(5, int(w / (0.013 if h < 0.03 else 0.0085)))
+    thickset = h >= 0.028            # a joist or a rail comes apart in slivers, a board in tongues
+    n = n or max(5, int(w / (0.0055 if thickset else 0.013)))
     cut = np.sort(np.concatenate([[0, 1], (np.arange(1, n) + rng.uniform(-0.38, 0.38, n - 1)) / n])) * w - w / 2
     swing = rng.uniform(0, 6)
     deep = long * np.clip(0.42 + 0.38 * np.sin(np.arange(n) * 0.9 + swing) + rng.normal(0, 0.26, n), 0.06, 1.25)
-    layers = max(1, int(h / 0.022))
+    layers = max(1, int(h / (0.0125 if thickset else 0.022)))
     for j in range(layers):
         y0, y1 = (j / layers - 0.5) * h, ((j + 1) / layers - 0.5) * h
         for i in range(n):
-            d = deep[i] * (1 if j == 0 else rng.uniform(0.35, 1.1))
+            d = deep[i] * (1 if j == 0 else rng.uniform(0.35, 1.1)) * (0.30 + 1.0 * rng.random() ** 1.6 if thickset else 1)
             a, b = cut[i], cut[i + 1]
             mid = a + (b - a) * rng.uniform(0.15, 0.85)
             lift = rng.normal(0, 0.05) * d
@@ -106,6 +107,8 @@ def splinters(pile, at, along, up, w, h, own, rng, kind=BOARD, long=0.13, u0=0.0
                     q, nn, f = q[[0, 2, 1]], -nn, (f[0], f[2], f[1])
                 top = f in ((3, 7, 6), (3, 6, 2), (3, 6, 7), (3, 2, 6))
                 fresh = np.array([0.35 if k < 4 else 0.85 for k in f]) if top else np.full(3, 0.95)
+                if thickset:
+                    fresh = fresh * rng.uniform(0.35, 0.9)
                 c = np.stack([np.full(3, own), fresh, np.full(3, 0.9), np.full(3, kind)], 1)
                 pile.add(q, unit(nn), [(0, 1, 2)], c, u[list(f)])
 

@@ -84,6 +84,8 @@ void fragment() {
 	vec3 chalk = mix(vec3(0.27, 0.255, 0.215), vec3(0.13, 0.12, 0.10), smoothstep(0.30, 0.70, n_fine)) * (0.6 + 0.9 * grey(bare));
 	col = mix(col, stony ? rubble : chalk, stony ? smoothstep(0.35, 0.6, raw) : raw * 0.9);
 	col *= 0.82 + 0.36 * own;
+	// Up at the hole every broken edge has fifty years of soot and rain on it; clean chalk would shine like wire.
+	col *= mix(1.0, concrete ? 0.66 : 0.34, raw * smoothstep(5.6, 6.1, wpos.y));
 
 	if (tread > 0.0) {
 		bool step_ = concrete && raw < 0.9;
@@ -133,7 +135,7 @@ void fragment() {
 	col *= mix(0.62, 1.0, smoothstep(0.30, 0.62, n_mid * 0.6 + n_fine * 0.4)) * (n.y < -0.5 ? 1.0 : 0.86);
 	// Lime has run out of the cracks and dried on the way down.
 	float lime = smoothstep(0.66, 0.78, texture(noise_tex, vec2((wpos.x + wpos.z) * 1.9, wpos.y * 0.5)).r) * (1.0 - abs(n.y));
-	col = mix(col, vec3(0.30, 0.295, 0.27), lime * 0.35);
+	col = mix(col, vec3(0.30, 0.295, 0.27), lime * mix(0.35, 0.10, tread));
 
 	vec3 m = normal_from_rg(nrg, strength);
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
