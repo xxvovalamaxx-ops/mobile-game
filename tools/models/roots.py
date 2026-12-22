@@ -153,7 +153,7 @@ def off_wall(x, z):
 def ceiling(x, z):
     """How high a root may stand here."""
     d = off_wall(x, z)
-    return LOW + np.maximum(CLEAR - 0.01 - d, 0) * 0.62
+    return LOW + np.maximum(CLEAR - 0.008 - d, 0) * 1.15
 
 
 # ---------------------------------------------------------------- growing
@@ -297,6 +297,7 @@ class Cluster:
                 y = np.minimum(y, top - tall * 1.06)
                 y[1:-1] = y[1:-1] * 0.5 + (y[:-2] + y[2:]) * 0.25
             y = np.minimum(y, top - tall * 1.06)
+            y = np.maximum(y, np.minimum(g.at(g.soft, x, z) - tall * (0.25 + 0.5 * smooth(0.012, 0.005, r)), top - tall * 1.06))
             root.path = np.column_stack([x, y, z])
             # Whatever comes later has to climb over this one, if there is room.
             for k in range(0, len(x), 2):
@@ -575,6 +576,7 @@ class Cluster:
         k = np.clip(1 - np.maximum(d, 0) / np.maximum(far, 0.006), 0, 1)
         fork = np.clip(1 - np.maximum(d, 0) / 0.05, 0, 1) * np.clip(1 - np.maximum(e, 0) / 0.05, 0, 1)
         tall = size * 0.48 * k ** 2 * (0.75 + 0.45 * rough) + 0.012 * fork * near + 0.0012
+        tall *= 1 - 0.95 * smooth(0.0, 0.45, -d / np.maximum(size, 0.004))         # none on its back
         base = np.max([g.at(g.soft, x + a * cell * 0.5, z + b * cell * 0.5) for a in (-1, 0, 1) for b in (-1, 0, 1)], 0)
         y = np.minimum(base + tall, ceiling(x, z) - 0.002)
         p = np.column_stack([x, y, z])
