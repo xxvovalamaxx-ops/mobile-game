@@ -127,6 +127,7 @@ for s in ivy.strands:
         key = int(np.clip(pts[:, 0].mean() // ivy.CHUNK, 0, 7)) + (10 if pts[:, 2].mean() > 9.3 else 0)      # tens: by the rim of the skylight
         fine = pts[:, 1].min() < 2.2 and (s.thick > 0.0030 or s.kind == "dead")
         ivy.tube(parts, s, pts, not fine, "near_%d" % key)
-        ivy.tube(parts, s, pts, True, "far_%d" % key)
+        if s.thick > 0.0024 or s.kind == "dead":      # the finest are lost behind their own leaves
+            ivy.tube(parts, s, pts, True, "far_%d" % key)
 ivy.write_glb(os.path.join(OUT, "ivy.glb"), parts)
 print("KIT leaves", len(ivy.leaves), "strands", len(ivy.strands), ivy.write_leaves(os.path.join(OUT, "ivy.tres")))

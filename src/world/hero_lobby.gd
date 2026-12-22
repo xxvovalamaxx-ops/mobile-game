@@ -12,7 +12,7 @@ const DIR := "res://assets/models/own/lobby/"
 const BIRCH := Vector3(5.3, 0.0, 11.0)
 const NEAR := 3.2           # folded ivy leaves up to here, from the middle of a clump
 const FOLDED := 0.30        # the share of them worth folding
-const FAR := 0.62           # the share drawn at all from further off
+const FAR := 0.52           # the share drawn at all from further off
 const SHADE := 0.12         # and the share that throws the shadow
 const STEMS := 2.6          # knots and forks in the stems up to here, from the middle of a piece
 const PATCH := 3.0          # litter goes in squares of this, so that only the one you stand in is drawn in full
@@ -64,9 +64,7 @@ static func _shell(b: Building) -> void:
 	for file: String in ["shell_walls", "shell_ceiling"]:
 		var parts := _parts(file)
 		for id: String in parts:
-			# The boxes behind throw the walls' shadows; laths round the hole and skirting throw their own.
-			var mi := _stand(b, parts[id], low, id in ["rim", "skirting"])
-			mi.lod_bias = 0.2 if id in ["rim", "skirting"] else 0.42
+			_stand(b, parts[id], low).lod_bias = 0.2 if id in ["rim", "skirting", "tongues"] else 0.28      # the boxes behind throw the shadows
 
 
 static func _floor(b: Building) -> void:
@@ -86,7 +84,7 @@ static func _floor(b: Building) -> void:
 	var soil := Mats._organic("mud_forest", {"tint": Color(0.36, 0.32, 0.27), "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
 	var silt := Mats._organic("mud_forest", {"tint": Color(0.27, 0.235, 0.19), "tex_size": 1.1, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
 	for id: String in parts:
-		_stand(b, parts[id], soil if id == "soil" else silt if id == "silt" else slab).lod_bias = 0.4
+		_stand(b, parts[id], soil if id == "soil" else silt if id == "silt" else slab).lod_bias = 0.26
 	# Rain water over silt is brown and thin, not a hole in the floor.
 	(b.floors[&"lobby"] as ShaderMaterial).set_shader_parameter(&"murk", Vector3(0.75, 0.80, 1.05))
 
@@ -111,7 +109,8 @@ static func _birch(b: Building) -> void:
 		return
 	var bark := Mats._shader_mat(load("res://src/shaders/lobby_bark.gdshader"), {"white_tex": load("res://assets/textures/street/birch_diff.jpg"), "white_normal": load("res://assets/textures/street/birch_nor_gl.jpg"),
 		"brown_tex": Mats.tex("bark_brown_02", "diff"), "brown_normal": Mats.tex("bark_brown_02", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff")})
-	_stand(b, parts["wood"], bark, true).lod_bias = 0.36
+	for id: String in ["trunk", "crown", "roots"]:
+		_stand(b, parts[id], bark, id == "trunk").lod_bias = 0.36
 	if b.for_baking:        # leaves move, so the baked light must not know them
 		return
 	var leaf := ShaderMaterial.new()
@@ -168,7 +167,7 @@ static func _undergrowth(b: Building) -> void:
 		bed.material_override = Greens.material()
 		bed.layers = Building.PLANT_LAYER
 		bed.lod_bias = 0.5
-		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind.begins_with("fern") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "fern_a" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b._put(bed)
 
 
@@ -234,7 +233,7 @@ static func _ivy(b: Building) -> void:
 			mi.visibility_range_end = STEMS
 		else:
 			mi.visibility_range_begin = STEMS
-			mi.lod_bias = 0.4
+			mi.lod_bias = 0.25
 
 
 ## The space a share of leaves takes up, and a little to swing in.

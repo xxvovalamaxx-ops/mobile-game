@@ -28,10 +28,12 @@ TOP = 6.12
 kit.reset()
 rng = np.random.default_rng(1978)
 V, T, UV, C, count = [], [], [], [], 0
+part, starts = "trunk", {}                       # trunk (throws the shadow), crown, roots: each steps down by its own distance
 
 
 def add(v, t, uv, c):
     global count
+    starts.setdefault(part, []).append(len(V))
     V.append(v)
     T.append(np.asarray(t) + count)
     UV.append(np.asarray(uv)[np.asarray(t)])
@@ -206,6 +208,7 @@ def bough(at, way, long, r):
         tube(q, rad, 6 if r > 0.004 else 4, (1.0, 0.0, 0.0, 1.0))
 
 
+part = "crown"
 turn = 0.6
 for i in range(0, len(trunk), 5):
     h = trunk[i, 1]
@@ -221,7 +224,9 @@ for i in range(0, len(trunk), 5):
 bough(trunk[-1], np.array((0.1, 1.0, 0.0)), 0.5, 0.005)
 for pts, r in (([(-0.07, -0.02, -0.05), (-0.17, 0.65, -0.09), (-0.21, 1.5, -0.14), (-0.27, 2.5, -0.08), (-0.22, 3.5, 0.02)], 0.017), ([(0.08, -0.02, -0.07), (0.20, 0.55, -0.13), (0.26, 1.25, -0.11), (0.30, 1.85, -0.04)], 0.0105)):
     q = curve([FOOT + p for p in pts], 0.09)
+    part = "trunk"
     tube(q, np.linspace(r, 0.003, len(q)), 8, (1.0, 0.15, 0.0, 1.0))
+    part = "crown"
     for i in range(int(len(q) * 0.42), len(q), 2):
         turn += 2.4
         bough(q[i], np.array((math.cos(turn), 0.7, math.sin(turn))), rng.uniform(0.18, 0.42), 0.0034)
@@ -258,6 +263,7 @@ def root(at, heading, long, r, level=0):
     tube(np.array(pts), np.array(rad), 9 if level == 0 else 6, (1.0, 0.45, 0.0, 1.0), lump)
 
 
+part = "roots"
 for k in range(10):
     a = k * math.tau / 10 + rng.normal(0, 0.18)
     root(FOOT + (math.cos(a) * 0.045, floor_at(FOOT[0], FOOT[2]) + 0.12, math.sin(a) * 0.045), a, rng.uniform(0.7, 1.7), rng.uniform(0.016, 0.034))
@@ -309,10 +315,19 @@ def leaves_png():
 
 
 leaves_png()
-uv = np.vstack([u.reshape(-1, 2) for u in UV])
-wood = write("wood", np.vstack(V), np.vstack(T), uv, uv, np.vstack(C))
+wood = []
+for name, runs in starts.items():
+    first, v, t, uv, c = 0, [], [], [], []
+    for i in runs:
+        v.append(V[i])
+        t.append(T[i] - T[i].min() + first)
+        uv.append(UV[i].reshape(-1, 2))
+        c.append(C[i])
+        first += len(V[i])
+    uv = np.vstack(uv)
+    wood.append(write(name, np.vstack(v), np.vstack(t), uv, uv, np.vstack(c)))
 uv = np.vstack([u.reshape(-1, 2) for u in LUV])
 blades = write("leaves", np.vstack(LV), np.vstack(LT), uv, uv, np.vstack(LC))
-kit.pick([wood, blades])
+kit.pick(wood + [blades])
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "birch.glb"), export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_yup=True, export_apply=True)
-print("KIT birch", len(wood.data.polygons), "wood", len(blades.data.polygons) // 4, "leaves", os.path.getsize(os.path.join(OUT, "birch.glb")) // 1024, "KB")
+print("KIT birch", {o.name: len(o.data.polygons) for o in wood}, "wood", len(blades.data.polygons) // 4, "leaves", os.path.getsize(os.path.join(OUT, "birch.glb")) // 1024, "KB")

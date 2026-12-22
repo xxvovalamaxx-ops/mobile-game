@@ -452,7 +452,18 @@ static func _desk(b: Building, st: Stock, rng: RandomNumberGenerator) -> void:
 	_solid(b, Vector3(5.8, 0.0, 10.02), Vector3(EAST, 0.98, 10.11))
 	_solid(b, Vector3(5.8, 0.0, 9.4), Vector3(5.88, 0.98, 10.04))
 	_solid(b, Vector3(6.1, 0.0, 9.42), Vector3(7.0, 0.6, 10.0))
-	_fixed(b, "counter", Transform3D(Basis.IDENTITY, Vector3(5.8, 0.0, 10.086)), 5.0, 0.85, 0.5)
+	var desk := _fixed(b, "counter", Transform3D(Basis.IDENTITY, Vector3(5.8, 0.0, 10.086)), 5.0, 0.6, 0.5)
+	desk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	desk.lod_bias = 0.2
+	# Three boxes throw its shadow as well as thirteen thousand triangles would.
+	for part: Array in [[Vector3(5.75, 0.98, 9.35), Vector3(EAST, DESK_TOP - 0.004, 10.13)], [Vector3(5.81, 0.0, 10.05), Vector3(EAST, 0.98, 10.08)], [Vector3(5.81, 0.0, 9.42), Vector3(5.84, 0.98, 10.05)]]:
+		var shade := MeshInstance3D.new()
+		var block := BoxMesh.new()
+		block.size = (part[1] as Vector3) - part[0]
+		shade.mesh = block
+		shade.position = ((part[0] as Vector3) + part[1]) * 0.5
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		b._put(shade)
 	# On it: a lamp, a telephone off its hook, and the book everyone signed.
 	_lifted(b, "lamp", Vector3(8.02, DESK_TOP, 9.66), -0.5, &"metal", 2.6, true, "Desk lamp", 9.0)
 	_lifted(b, "phone", Vector3(8.45, DESK_TOP, 9.84), 0.5, &"plastic", 1.9, true, "Telephone", 13.0)

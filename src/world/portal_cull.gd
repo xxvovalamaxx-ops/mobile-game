@@ -12,7 +12,8 @@ const EVERY := 4                # frames between two looks at the same thing
 const DEEP := 2.2               # metres back from the doorway: what lies behind it is small on screen now, and needs less
 ## These hang on the far side above the lintel, all but a few shreds: from further back than DEEP only their
 ## shreds could show, so they count from this high up.
-const OVERHEAD := {"corridor_ceiling": 2.45}
+const OVERHEAD := {"corridor_ceiling": 2.95}
+const FAR := 4.2                # metres back from it, and of what lies loose behind it two in five are enough
 const LEEWAY := 0.35            # metres added all round: a moving eye, a torch held low, a leaf that sways
 ## Openings in the wall at `z`: from x, to x, from y, to y.
 const DOOR := {"z": 7.9, "x0": 3.5, "x1": 4.6, "y0": -0.1, "y1": 2.1}
@@ -25,7 +26,7 @@ const THROUGH := {&"corridor": DOOR, &"exam": DOOR, &"stairs": DOOR, &"kitchen":
 var b: Building
 var hidden := 0                 # how many it is holding back (the tests read this)
 
-var _things: Array = []         # [GeometryInstance3D, zone, world box or null if it moves, hidden?, heavy: 0 no, 1 yes, 2 only a shadow, 3 a wall, detail it had, plain now?]
+var _things: Array = []         # [GeometryInstance3D, zone, world box or null if it moves, hidden?, heavy: 0 no, 1 yes, 2 only a shadow, 3 a wall, detail it had, plain now?, thinned now?]
 var _heavy := {}                # instance id -> that number
 var _next_list := 0.0
 var _turn := 0
@@ -53,7 +54,9 @@ func _process(delta: float) -> void:
 			continue
 		var g: GeometryInstance3D = entry[0]
 		var box: AABB = entry[2] if entry[2] != null else _box(g)
-		var gap: Dictionary = THROUGH[entry[1]]
+		var gap: Dictionary = THROUGH.get(entry[1], DOOR)
+		if entry[1] == &"hunter" and box.get_center().y > Building.H:
+			gap = BALCONY
 		var hide: bool = active and (not _reaches(eye, box, gap) or (entry[1] == &"ward" and not _reaches(eye, box, WARD)))
 		# Seen down a dark passage, or up past the edge of the balcony: coarser, and by the opening's own shadow only.
 		var back: bool = eye.z - float(gap.z) > DEEP - (0.4 if entry[6] else 0.0)
@@ -64,9 +67,15 @@ func _process(delta: float) -> void:
 		hide = hide or (plain and entry[4] == 2)
 		if plain != entry[6]:
 			entry[6] = plain
-			g.lod_bias = float(entry[5]) * (0.3 if plain else 1.0)
+			g.lod_bias = float(entry[5]) * (0.2 if plain else 1.0)
 			if entry[4] == 1:
 				RenderingServer.instance_geometry_set_cast_shadows_setting(g.get_instance(), (RenderingServer.SHADOW_CASTING_SETTING_OFF if plain else int(g.cast_shadow)) as RenderingServer.ShadowCastingSetting)
+		if entry[4] == 1 and g is MultiMeshInstance3D and gap == DOOR:
+			var thin: bool = plain and eye.z - DOOR.z > FAR - (0.4 if entry[7] else 0.0)
+			if thin != entry[7]:
+				entry[7] = thin
+				var many := (g as MultiMeshInstance3D).multimesh
+				RenderingServer.multimesh_set_visible_instances(many.get_rid(), roundi(many.instance_count * 0.4) if thin else many.visible_instance_count)
 		if hide or entry[3]:
 			# Told every time: showing a zone again resets what the renderer knew.
 			RenderingServer.instance_set_visible(g.get_instance(), not hide and g.is_visible_in_tree())
@@ -88,20 +97,22 @@ func _list() -> void:
 			was[entry[0]] = entry
 	_things.clear()
 	hidden = 0
-	for zone: StringName in THROUGH:
-		var holder: Node3D = b._zones.get(zone)
+	var zones: Array = THROUGH.keys()
+	zones.append(&"hunter")          # it walks out there too, unseen, and is as heavy as a room
+	for zone: StringName in zones:
+		var holder: Node3D = Game.hunter if zone == &"hunter" else b._zones.get(zone)
 		if holder == null:
 			continue
 		for n in holder.find_children("*", "GeometryInstance3D", true, false):
 			var g := n as GeometryInstance3D
-			var moves := g is CPUParticles3D
+			var moves := g is CPUParticles3D or zone == &"hunter"
 			var up := g.get_parent()
 			while up != holder and up != null and not moves:
 				moves = up is RigidBody3D or up is Draggable
 				up = up.get_parent()
 			var old: Array = was.get(g, [])
 			var held: bool = not old.is_empty() and old[3]
-			_things.append([g, zone, null if moves else _box(g), held, _weight(g), g.lod_bias if old.is_empty() else old[5], false if old.is_empty() else old[6]])
+			_things.append([g, zone, null if moves else _box(g), held, 0 if zone == &"hunter" else _weight(g), g.lod_bias if old.is_empty() else old[5], false if old.is_empty() else old[6], false if old.is_empty() else old[7]])
 			hidden += 1 if held else 0
 
 

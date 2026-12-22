@@ -135,7 +135,7 @@ def tongues(name, origin, along, rims, seed):
             up = peel[1]                                # 1: held at its foot, and falls over; -1: held at the top
             wide, long = rng.uniform(0.13, 0.36), rng.uniform(0.22, 0.52) * (1.0 if up < 0.3 else 0.85)
             most = rng.uniform(1.7, 2.7) if up > 0.3 else rng.uniform(0.35, 1.1) if up < -0.5 else rng.uniform(0.7, 1.7)
-            n, m = 9, 13
+            n, m = 7, 11
             s, t = np.meshgrid(np.linspace(-0.5, 0.5, n), np.linspace(0, 1, m), indexing="ij")
             bite = 1 - (rng.uniform(0.35, 0.95) * t ** rng.uniform(1.4, 2.8)) + 0.24 * perlin(t * 4.1 + k, s * 1.2 + seed, seed + k)
             skew = rng.uniform(-0.35, 0.35) * t + 0.10 * perlin(t * 3.0, s * 0 + k, seed + 9)
@@ -176,8 +176,8 @@ def tongues(name, origin, along, rims, seed):
             f = (e + 1) % c
             side = np.vstack([np.stack([e, f, e + c], 1), np.stack([f, f + c, e + c], 1)])
             mid = w.mean(0)
-            g = np.cross(rim[side[m + 2, 1]] - rim[side[m + 2, 0]], rim[side[m + 2, 2]] - rim[side[m + 2, 0]])
-            side = side if g @ (rim[side[m + 2, 0]] - mid) > 0 else side[:, ::-1]
+            g = np.cross(rim[side[1, 1]] - rim[side[1, 0]], rim[side[1, 2]] - rim[side[1, 0]])
+            side = side if g @ (rim[side[1, 0]] - mid) > 0 else side[:, ::-1]
             mm = np.vstack([mask[ring], mask[ring]])
             mm[:, 3] = 1.0
             b.add(rim, side, "coat", np.vstack([flow[ring], flow[ring]]), mm)
