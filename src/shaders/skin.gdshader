@@ -11,8 +11,8 @@ uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap
 uniform sampler2D orm_tex : hint_default_white, repeat_disable, filter_linear_mipmap;     // shade, roughness, how thin
 uniform vec3 tone = vec3(1.0, 0.875, 0.79);         // what the cool air of the place takes out of skin
 uniform float shade_amount = 1.0;       // the shade is baked for the grip on the torch
-uniform vec3 around : source_color = vec3(0.30, 0.12, 0.07);
-uniform vec3 through : source_color = vec3(0.80, 0.22, 0.09);
+uniform vec3 around : source_color = vec3(0.26, 0.15, 0.11);
+uniform vec3 through : source_color = vec3(0.36, 0.13, 0.07);
 
 varying vec3 wpos;
 varying float thin;

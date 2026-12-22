@@ -97,9 +97,10 @@ vec3 daylight_in(vec3 from, vec3 dir, float rough) {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(wnrm);
 	vec2 p = wpos.xz;
-	float stone = smoothstep(0.2, 0.45, COLOR.a);
+	float stone = smoothstep(0.2, 0.45, vcol.a);
 	vec4 map = texture(map_tex, (p - map_rect.xy) / map_rect.zw);
 	float n_large = texture(noise_tex, p * 0.09).r;
 	// Whatever is laid on from above runs on down the sides instead of smearing.
@@ -125,7 +126,7 @@ void fragment() {
 	// runs across joints and leaves corners dry; a crooked tile only bends it.
 	float film = map.g * 24.0 - 14.0;
 	float bent = map.g > 0.5 ? film + clamp(depth - film, -2.5, 2.5) * 0.30 - grain * 1.9 - (n_fine - 0.5) * 2.4 : -2.5;
-	float face_up = stone * smoothstep(0.6, 0.95, COLOR.g);
+	float face_up = stone * smoothstep(0.6, 0.95, vcol.g);
 	depth = mix(depth, bent, face_up);
 
 	vec3 wave = vec3(0.0);
@@ -156,26 +157,26 @@ void fragment() {
 	// Worn even: the scan is blotchier than a floor that has been walked on.
 	col = mix(col, vec3(0.190, 0.176, 0.140) * tint, 0.56);
 	// No two stones came out of the same bed.
-	float tone = fract(COLOR.r * 7.13);
-	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 1.0, 0.9), 0.25 + 0.5 * tone) * mix(0.80, 1.16, COLOR.r);
+	float tone = fract(vcol.r * 7.13);
+	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 1.0, 0.9), 0.25 + 0.5 * tone) * mix(0.80, 1.16, vcol.r);
 	col *= 0.70 + 0.60 * n_large;
 	// Dirt keeps to the rims and low places; a fresh break is paler than the face.
-	float face = COLOR.g;
+	float face = vcol.g;
 	float rim = 1.0 - smoothstep(0.62, 1.0, face);
-	col *= mix(vec3(1.0), vec3(0.62, 0.56, 0.46), rim * (1.0 - COLOR.b) * smoothstep(0.25, 0.6, n_fine + rim * 0.2));
-	col *= 1.0 - 0.45 * COLOR.b * rim;
+	col *= mix(vec3(1.0), vec3(0.62, 0.56, 0.46), rim * (1.0 - vcol.b) * smoothstep(0.25, 0.6, n_fine + rim * 0.2));
+	col *= 1.0 - 0.45 * vcol.b * rim;
 	col *= mix(0.35, 1.0, smoothstep(0.0, 0.5, face));
 
 	// Fifty years of dust and seepage dried onto it, in patches.
 	col *= mix(vec3(1.0), vec3(0.62, 0.53, 0.41), smoothstep(0.38, 0.72, n_fine * 0.55 + n_large * 0.35 + (0.5 - hra.r) * 0.35) * 0.75);
 	// Soil spilled out of the banks and swept into the joints, and over their edges.
-	float sill = stone * (1.0 - smoothstep(0.55, 0.8, COLOR.a));
-	float dust = map.a * 0.95 - sill * 0.2 + (n_fine - 0.5) * 0.95 + (0.5 - hra.r) * 0.45 + rim * mix(0.34, 0.12, COLOR.b);
+	float sill = stone * (1.0 - smoothstep(0.55, 0.8, vcol.a));
+	float dust = map.a * 0.95 - sill * 0.2 + (n_fine - 0.5) * 0.95 + (0.5 - hra.r) * 0.45 + rim * mix(0.34, 0.12, vcol.b);
 	float dirt = max(smoothstep(0.50, 0.66, dust), 1.0 - stone);
 	float dusk = dot(soil, vec3(0.3, 0.59, 0.11));
 	vec3 mould = (mix(soil, vec3(dusk) * vec3(1.35, 1.0, 0.68), 0.65) * 1.1 + vec3(0.016, 0.012, 0.008)) * mix(0.7, 1.4, n_fine);
 	col = mix(col, mould, dirt * 0.93);
-	float grow = smoothstep(0.56, 0.72, n_large * 0.62 + map.a * 0.24 + (1.0 - face) * 0.20 + (n_fine - 0.5) * 0.5 - COLOR.b * 0.1);
+	float grow = smoothstep(0.56, 0.72, n_large * 0.62 + map.a * 0.24 + (1.0 - face) * 0.20 + (n_fine - 0.5) * 0.5 - vcol.b * 0.1);
 	grow *= 1.0 - smoothstep(-1.0, 1.0, depth);
 	col = mix(col, texture(moss_albedo, laid * 2.1).rgb * vec3(0.42, 0.46, 0.27), grow * 0.8);
 

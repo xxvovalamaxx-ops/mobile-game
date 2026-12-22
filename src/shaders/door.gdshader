@@ -28,15 +28,16 @@ void vertex() {
 }
 
 void fragment() {
-	float exposed = COLOR.r;
-	float dirt = COLOR.g;
-	float tone = COLOR.a;
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
+	float exposed = vcol.r;
+	float dirt = vcol.g;
+	float tone = vcol.a;
 	vec3 n = normalize(onrm);
 	vec2 uv;
 	vec3 t;
 	vec3 b;
 	planar_frame(n, opos, uv, t, b);
-	if (COLOR.b < 0.5) {     // the scan's grain runs sideways: turn it up the board
+	if (vcol.b < 0.5) {     // the scan's grain runs sideways: turn it up the board
 		uv = vec2(-uv.y, uv.x);
 		vec3 old_t = t;
 		t = -b;

@@ -51,6 +51,14 @@ func _ready() -> void:
 		if a.begins_with("--hide="):
 			for n in get_tree().get_nodes_in_group(a.trim_prefix("--hide=")):
 				(n as Node3D).visible = false
+	if OS.get_cmdline_user_args().has("--void"):
+		# Whatever lies outside every wall turns pink: a pink dot indoors is a crack you can see through.
+		main._env.background_mode = Environment.BG_COLOR
+		main._env.background_color = Color(1.0, 0.0, 1.0)
+		main._env.background_energy_multiplier = 6.0
+		main._env.fog_enabled = false
+		main._env.glow_enabled = false
+		(main.get_node("Lens") as CanvasLayer).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
 	if Game.building.baked == null:
@@ -121,6 +129,7 @@ func _ready() -> void:
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
 	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	await ladder_view("x_walls_lintel", Vector3(2.9, 2.35, 7.2), -PI * 0.5 - 0.85, 0.05)
 	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
 	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)
 	await ladder_view("x_ceiling_lamp", Vector3(6.75, 2.05, 6.75), -PI * 0.5 + 0.45, 0.35)

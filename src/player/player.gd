@@ -7,6 +7,7 @@ extends CharacterBody3D
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
 const TORCH := 15.0            # the torch at full strength, a few metres off
+const SPILL := 1.65            # what leaves its glass sideways
 const AIM_DOWN := -0.13
 const HAND_REST := Vector3(0.144, -0.157, -0.365)     # the lens, seen from the eye; LENS in build_hand_torch.py
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
@@ -130,7 +131,7 @@ func _ready() -> void:
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
-	_spill.light_energy = 1.65
+	_spill.light_energy = SPILL
 	_spill.light_color = Color(1.0, 0.97, 0.9)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
@@ -250,20 +251,31 @@ func _update_bounce(delta: float) -> void:
 	if not flashlight_on:
 		return
 	var from := _light.global_position
-	var dir := -_light.global_basis.z
-	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 12.0, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var at := from + dir * 6.0
+	var aim := _light.global_basis
+	var space := get_world_3d().direct_space_state
+	var at := from - aim.z * 6.0
 	var energy := 0.5
-	var glare := 1.0
-	if not hit.is_empty():
-		var far := from.distance_to(hit.position)
-		# The eye stops down for a wall in its face: without this everything within a metre burns white.
-		glare = clampf(remap(far, 0.35, 2.6, 0.16, 1.0), 0.16, 1.0)
-		at = (hit.position as Vector3) + (hit.normal as Vector3) * minf(0.7, far * 0.4)
-		energy = 3.2 / (1.0 + far * far * 0.07)
+	# The eye stops down for a wall in its face: the spot stays readable, never burnt white. It looks at the
+	# middle of the beam and four places round it, so a door frame beside a dark doorway counts too.
+	var least := 1.0
+	var mean := 0.0
+	for side: Vector2 in [Vector2.ZERO, Vector2(0.24, 0.0), Vector2(-0.24, 0.0), Vector2(0.0, 0.2), Vector2(0.0, -0.2)]:
+		var way := (aim.x * side.x + aim.y * side.y - aim.z).normalized()
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * 12.0, 1))
+		var most := 1.0
+		if not hit.is_empty():
+			var far := from.distance_to(hit.position)
+			# How much light should land there, against how much would.
+			most = clampf(lerpf(2.4, 9.0, smoothstep(0.6, 5.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, 1.0)
+			if side == Vector2.ZERO:
+				at = (hit.position as Vector3) + (hit.normal as Vector3) * minf(0.7, far * 0.4)
+				energy = 3.2 / (1.0 + far * far * 0.07)
+		least = minf(least, most)
+		mean += most * 0.2
+	var glare := lerpf(least, mean, 0.35)
 	var k := 1.0 - exp(-delta * 14.0)
 	_light.light_energy = lerpf(_light.light_energy, TORCH * glare, 1.0 - exp(-delta * 7.0))
+	_spill.light_energy = lerpf(_spill.light_energy, SPILL * lerpf(0.35, 1.0, glare), 1.0 - exp(-delta * 7.0))
 	_bounce.global_position = _bounce.global_position.lerp(at, k) if _bounce.global_position.distance_to(at) < 6.0 else at
 	_bounce.light_energy = lerpf(_bounce.light_energy, energy, k)
 

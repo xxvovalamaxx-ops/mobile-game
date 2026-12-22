@@ -17,10 +17,11 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 orm = texture(orm_tex, UV).rgb;
 	vec2 rg = texture(normal_tex, UV).rg * 2.0 - 1.0;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL * sqrt(max(1.0 - dot(rg, rg), 0.04)));
-	float shade = mix(1.0, COLOR.r, shade_amount);
+	float shade = mix(1.0, vcol.r, shade_amount);
 	ALBEDO = texture(albedo_tex, UV).rgb * mix(0.55, 1.0, shade);
 	ROUGHNESS = orm.g;
 	METALLIC = orm.b;

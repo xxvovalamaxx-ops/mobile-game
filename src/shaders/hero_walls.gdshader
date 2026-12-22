@@ -52,6 +52,7 @@ vec3 pattern(vec3 scan, vec3 mean, float colour) {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(wnrm);
 	float back = FRONT_FACING ? 0.0 : 1.0;
 	n = FRONT_FACING ? n : -n;
@@ -66,12 +67,12 @@ void fragment() {
 	float steep = kind == 0 ? 0.0 : smoothstep(0.75, 0.25, side == 1 ? abs(n.x) : abs(n.z));
 	vec4 mask = texture(mask_tex, at, steep * 4.0);
 	// A loose sheet hangs clear of the dirt and shade of the wall behind it.
-	mask.r = mix(mask.r, COLOR.g, kind == 0 ? COLOR.a : 0.0);
-	mask.a = mix(mask.a, 1.0, kind == 0 ? COLOR.a * 0.8 : 0.0);
+	mask.r = mix(mask.r, vcol.g, kind == 0 ? vcol.a : 0.0);
+	mask.a = mix(mask.a, 1.0, kind == 0 ? vcol.a * 0.8 : 0.0);
 	vec3 noise = vec3(texture(noise_tex, p * 0.09 + 0.31).r, texture(noise_tex, p * 0.43 + 0.17).r, texture(noise_tex, p * 2.3).r);
 	vec4 age = hero_age(UV2);
 	float wet = clamp(mask.b * (0.55 + 0.9 * noise.y) + age.x * 0.4, 0.0, 1.0);
-	float edge = max(mask.r, COLOR.g);
+	float edge = max(mask.r, vcol.g);
 	float shade = mask.a;
 
 	// Into a hole the scans run on along its sides instead of smearing.
@@ -109,8 +110,8 @@ void fragment() {
 		m.xy += (textureGrad(craze_normal, cq, cx, cy).rg * 2.0 - 1.0) * 1.5 * (1.0 - 0.6 * gone);
 		m.xy += vec2(gx - gone, gone - gy) * 0.9 * close;
 		// The rim of the sheet: grey dirt over chalk, no two hands of it alike.
-		col = mix(col, mix(vec3(0.13, 0.12, 0.095), older, cz.b * 0.6 + noise.z * 0.5), 0.75 * COLOR.g);
-		rough = 0.6 + 0.3 * (noise.z - 0.5) + 0.25 * gone + 0.1 * COLOR.a;
+		col = mix(col, mix(vec3(0.13, 0.12, 0.095), older, cz.b * 0.6 + noise.z * 0.5), 0.75 * vcol.g);
+		rough = 0.6 + 0.3 * (noise.z - 0.5) + 0.25 * gone + 0.1 * vcol.a;
 	} else if (kind == 1) {
 		// The plasterer's last thin coat, with what is left of a distemper on it: cream here, ochre there.
 		vec2 q = p / 1.35;
@@ -126,8 +127,8 @@ void fragment() {
 		col = mix(col, vec3(0.19, 0.165, 0.13), smoothstep(0.3, 0.05, cz.g) * 0.7);
 		col *= scan * mix(vec3(1.0), dirt, 0.55) * (1.0 - 0.45 * cz.r);
 		float grit = texture(noise_tex, p * 11.0).r;
-		col = mix(col, mix(vec3(0.085, 0.074, 0.056), vec3(0.24, 0.215, 0.17), smoothstep(0.35, 0.68, grit)), 0.9 * COLOR.g);
-		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * COLOR.g;
+		col = mix(col, mix(vec3(0.085, 0.074, 0.056), vec3(0.24, 0.215, 0.17), smoothstep(0.35, 0.68, grit)), 0.9 * vcol.g);
+		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * vcol.g;
 		rough = 0.92;
 	} else if (kind == 2) {
 		// Brown coat: sand, lime and whatever was in the bucket.
@@ -139,13 +140,13 @@ void fragment() {
 		m.xy += (texture(noise_tex, p * 13.0).r - texture(noise_tex, p * 13.0 + vec2(0.012, 0.0)).r) * vec2(3.0, 2.4) * clamp(1.0 - length(dx) / 0.003, 0.0, 1.0);
 		col = mix(vec3(0.17, 0.15, 0.12), vec3(0.245, 0.22, 0.178), noise.y) * mix(vec3(1.0), scan, 0.75);
 		float grit = texture(noise_tex, p * 9.0).r;
-		col *= mix(1.0, 0.45 + 1.0 * smoothstep(0.3, 0.7, grit), COLOR.g);
-		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * COLOR.g;
+		col *= mix(1.0, 0.45 + 1.0 * smoothstep(0.3, 0.7, grit), vcol.g);
+		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * vcol.g;
 		rough = 0.95;
 	} else if (kind == 5) {
 		// Ribbed reinforcing bars, all rust: slanted ribs every 11 mm and a seam along each side.
-		float r = texture(noise_tex, vec2(UV.x * 5.0, UV.y * 0.6) + COLOR.b).r;
-		float r2 = texture(noise_tex, vec2(UV.x * 17.0, UV.y * 2.0) + COLOR.b).r;
+		float r = texture(noise_tex, vec2(UV.x * 5.0, UV.y * 0.6) + vcol.b).r;
+		float r2 = texture(noise_tex, vec2(UV.x * 17.0, UV.y * 2.0) + vcol.b).r;
 		float half_turn = fract(UV.y * 2.0);
 		float turn = UV.x / 0.0135 + half_turn * 0.7 + step(0.5, UV.y) * 0.5;
 		float blur = clamp(1.0 - fwidth(UV.x) / 0.006, 0.0, 1.0);
@@ -163,13 +164,13 @@ void fragment() {
 		shade = 1.0;
 	} else if (kind == 6) {
 		// Laths: grey split wood.
-		float g = texture(noise_tex, vec2(p.x * 0.8, p.y * 30.0) + COLOR.b).r;
-		col = mix(vec3(0.07, 0.055, 0.042), vec3(0.2, 0.17, 0.135), smoothstep(0.3, 0.7, g)) * mix(1.0, 0.35, step(COLOR.a, -1.0));
+		float g = texture(noise_tex, vec2(p.x * 0.8, p.y * 30.0) + vcol.b).r;
+		col = mix(vec3(0.07, 0.055, 0.042), vec3(0.2, 0.17, 0.135), smoothstep(0.3, 0.7, g)) * mix(1.0, 0.35, step(vcol.a, -1.0));
 		m = vec3(0.0, (g - 0.5) * 0.8, 1.0);
 		rough = 0.9;
 	} else if (kind == 9) {
 		// Skirting: grey paint on a deal board, knocked by fifty years of trolleys before the fifty of rain.
-		vec2 grain = vec2(p.x * 1.7, p.y * 21.0) + COLOR.b * 3.0;
+		vec2 grain = vec2(p.x * 1.7, p.y * 21.0) + vcol.b * 3.0;
 		float g = texture(noise_tex, grain).r;
 		vec3 wood = mix(vec3(0.045, 0.039, 0.032), vec3(0.115, 0.103, 0.086), smoothstep(0.3, 0.7, g));
 		vec2 cq = p.yx / 0.62;
@@ -189,9 +190,9 @@ void fragment() {
 		rough = mix(0.6, 0.92, max(gone, ledge));
 	} else if (kind == 7) {
 		// Crushed stones out of the concrete, each its own rock.
-		vec2 q = p / 0.35 + COLOR.b * 7.0;
+		vec2 q = p / 0.35 + vcol.b * 7.0;
 		vec3 scan = pattern(textureGrad(stone_albedo, q, dx / 0.35, dy / 0.35).rgb, STONE_MEAN, 0.4);
-		vec3 rock = COLOR.b < 0.45 ? vec3(0.2, 0.2, 0.19) : (COLOR.b < 0.7 ? vec3(0.135, 0.134, 0.128) : (COLOR.b < 0.86 ? vec3(0.24, 0.17, 0.115) : vec3(0.3, 0.28, 0.24)));
+		vec3 rock = vcol.b < 0.45 ? vec3(0.2, 0.2, 0.19) : (vcol.b < 0.7 ? vec3(0.135, 0.134, 0.128) : (vcol.b < 0.86 ? vec3(0.24, 0.17, 0.115) : vec3(0.3, 0.28, 0.24)));
 		col = rock * mix(vec3(1.0), scan, 0.6);
 		m = vec3((noise.z - 0.5) * 0.5, (noise.y - 0.5) * 0.5, 1.0);
 		rough = 0.75;
@@ -202,7 +203,7 @@ void fragment() {
 		float f1 = texture(noise_tex, p * 17.0).r;
 		float f2 = texture(noise_tex, p * 41.0 + 0.37).r;
 		float fur = mix(0.5, smoothstep(0.3, 0.7, f1 * 0.5 + f2 * 0.5), near);
-		float tip = clamp(COLOR.g * 0.75 + (fur - 0.5) * 0.85 + 0.1, 0.0, 1.0);
+		float tip = clamp(vcol.g * 0.75 + (fur - 0.5) * 0.85 + 0.1, 0.0, 1.0);
 		vec3 bright = mix(vec3(0.075, 0.093, 0.02), vec3(0.135, 0.12, 0.036), smoothstep(0.42, 0.68, noise.y));
 		col = mix(vec3(0.012, 0.016, 0.005), bright, tip * tip * 1.1);
 		shade = 0.35 + 0.65 * tip;
@@ -215,10 +216,10 @@ void fragment() {
 		vec3 base = vec3(0.215, 0.205, 0.18);
 		if (kind == 4) {
 			// Bricks: one fired harder than the next, sooty in front, raw red where a corner broke.
-			base = mix(vec3(0.15, 0.074, 0.048), vec3(0.088, 0.056, 0.045), fract(COLOR.b * 7.0));
-			base = mix(base, vec3(0.16, 0.122, 0.086), 0.5 * step(0.8, COLOR.b));
-			base = mix(base, vec3(0.135, 0.12, 0.096), 0.75 * smoothstep(0.42, 0.62, noise.z * 0.6 + noise.y * 0.4) * (1.0 - COLOR.g));
-			base = mix(base, vec3(0.2, 0.082, 0.047), 0.7 * COLOR.g);
+			base = mix(vec3(0.15, 0.074, 0.048), vec3(0.088, 0.056, 0.045), fract(vcol.b * 7.0));
+			base = mix(base, vec3(0.16, 0.122, 0.086), 0.5 * step(0.8, vcol.b));
+			base = mix(base, vec3(0.135, 0.12, 0.096), 0.75 * smoothstep(0.42, 0.62, noise.z * 0.6 + noise.y * 0.4) * (1.0 - vcol.g));
+			base = mix(base, vec3(0.2, 0.082, 0.047), 0.7 * vcol.g);
 			m.xy *= 0.45;
 			shade = mix(shade, 1.0, 0.5);
 		} else if (kind == 10) {
@@ -234,12 +235,12 @@ void fragment() {
 	float tide = smoothstep(0.08, 0.3, wet) * smoothstep(0.7, 0.35, wet);
 	col *= mix(vec3(1.0), vec3(0.95, 0.8, 0.54), tide * (0.25 + 0.6 * noise.y));
 	col *= mix(vec3(1.0), vec3(0.5, 0.5, 0.4), wet * 0.85);
-	rough = mix(rough, 0.42, wet * 0.6 * (1.0 - 0.5 * COLOR.g));
+	rough = mix(rough, 0.42, wet * 0.6 * (1.0 - 0.5 * vcol.g));
 	// Green film first, then moss.
 	// Green keeps low, where the wall dries last; higher up a run leaves only its dark streak.
 	float low = smoothstep(1.45, 0.25, wpos.y + (noise.x - 0.5) * 1.1);
 	float green = max(low, smoothstep(0.05, 0.3, mask.g)) * smoothstep(0.34, 0.74, wet * 0.8 + (noise.z - 0.5) * 0.8 + noise.y * 0.35) * (kind >= 5 ? 0.0 : 1.0);
-	col = mix(col, col * vec3(0.44, 0.47, 0.2) + vec3(0.013, 0.015, 0.0035), green * 0.85 * (1.0 - 0.5 * COLOR.g));
+	col = mix(col, col * vec3(0.44, 0.47, 0.2) + vec3(0.013, 0.015, 0.0035), green * 0.85 * (1.0 - 0.5 * vcol.g));
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
 	float moss = smoothstep(0.2, 0.5, mask.g * 0.9 + (noise.z - 0.5) * 0.9 + (tuft - 0.16) * 2.2 + (texture(noise_tex, p * 7.0).r - 0.5) * 0.7 - 0.14) * step(0.02, mask.g) * (bar || kind == 8 ? 0.0 : (kind == 7 ? 0.6 : 1.0));
 	vec3 cushion = mix(vec3(0.02, 0.024, 0.008), vec3(0.072, 0.077, 0.025), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35));
@@ -248,7 +249,7 @@ void fragment() {
 	m.xy *= 1.0 - 0.45 * moss;
 
 	// Dust and dirt where a sheet ends, and the dry pale underside of a loose one.
-	col *= 1.0 - 0.35 * mask.r * (1.0 - COLOR.g) * (kind == 0 ? 0.35 : 1.0);
+	col *= 1.0 - 0.35 * mask.r * (1.0 - vcol.g) * (kind == 0 ? 0.35 : 1.0);
 	// Seen from behind, a tongue of paint shows the plaster dust it took with it.
 	col = mix(col, vec3(0.3, 0.27, 0.215) * (0.7 + 0.5 * noise.z), kind == 0 ? back * 0.85 : 0.0);
 	col = mix(col, vec3(dot(col, vec3(0.333))) * vec3(1.05, 1.0, 0.9), age.w * 0.25);
