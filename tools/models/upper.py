@@ -1,6 +1,6 @@
 """The upper hall where the roof came down and went on through the floor, and the stairs up to it.
 
-  blender -b --factory-startup -P tools/models/upper.py -- [--part floor,lid,stairs,rubble]
+  blender -b --factory-startup -P tools/models/upper.py -- [--part floor,lid,nook,stairs,rubble]
 
 Writes assets/models/own/upper/<part>.glb, placed by src/world/dress_upper.gd.
 
@@ -28,7 +28,7 @@ from upper_kit import (CONCRETE, NEAR, PLASTER, ROOT, RUST, SKIN, Face, Pile, ba
                        pebble, perlin, rebar, rot, samp, sheet, smooth, split, thin, tube, unit)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--part", default="floor,lid,stairs,rubble")
+ap.add_argument("--part", default="floor,lid,nook,stairs,rubble")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets", "models", "own", "upper")
 os.makedirs(OUT, exist_ok=True)
@@ -489,6 +489,75 @@ def tear(X, Z, seed, amount):
     return out_of(wx, wz, SKY, SKY_HALF, 2.8)
 
 
+def plates(pile, X, Z, o, g, room, y, seeds, shed_at, gone, rng):
+    """Plaster under a slab, cracked into plates that hang each their own way, with paint curling
+    off them. `room` is how far inside the walls a place is, `gone` where nothing is left (+)."""
+    wx, wz = jag(X, Z, 640)
+    best, label = np.full(X.shape, np.inf, np.float32), np.zeros(X.shape, np.int32)
+    for i, s in enumerate(seeds):
+        d = np.sqrt(((wx - s[0]) * 0.7) ** 2 + (wz - s[1]) ** 2)
+        m = d < best
+        best, label = np.where(m, d, best), np.where(m, i, label)
+    shed = np.full(X.shape, -9.0, np.float32)
+    for i, e in enumerate(shed_at):
+        for k in range(3):
+            a = rng.uniform(0, 6.3)
+            q = (e[0] + (k > 0) * math.cos(a) * e[2] * 0.6, e[1] + (k > 0) * math.sin(a) * e[3] * 0.6, e[2] * (1, .7, .55)[k], e[3] * (1, .7, .55)[k])
+            shed = np.maximum(shed, ellipse(wx, wz, q))
+    bare = np.maximum(shed, gone)
+    gap = 0.0004 + 0.009 * smooth(0.1, 0.8, fbm(X, Z, 1.6, 3, 651)) + 0.0016 * smooth(-0.2, 0.7, fbm(X, Z, 14, 2, 652))
+    keep = 0.16 + fbm(X + 0.25 * fbm(X, Z, 2.0, 2, 655), Z, 1.05, 3, 656) + 0.16 * fbm(X, Z, 7, 3, 657) - 0.5 * np.exp(-np.maximum(0, -bare) / 0.25)
+    curl = smooth(-0.1, 0.65, fbm(X, Z, 3.1, 2, 658))
+    PL = dict(NEAR, tol=0.0065, ring=0.022, grid=0.26, rows=1, small=0.003)
+    face = Face((0, y, 0), (1, 0, 0), (0, 0, 1))
+    for i in range(len(seeds)):
+        mine = label == i
+        if mine.sum() < 200:
+            continue
+        ii, jj = np.nonzero(mine)
+        w = (slice(max(0, ii.min() - 3), ii.max() + 4), slice(max(0, jj.min() - 3), jj.max() + 4))
+        ow = (o[0] + w[0].start * g, o[1] + w[1].start * g)
+        E = edt(np.pad(mine[w], 1, constant_values=True), g)[1:-1, 1:-1] - 0.5 * g
+        F = np.minimum(np.minimum(np.where(mine[w], E - gap[w], -0.004), -bare[w]), room[w])
+        if (F > 0).sum() < 60:
+            continue
+        pid, off, turn = float(rng.random()), 0.013 + 0.006 * rng.random(), rng.normal(0, 0.006, 2)
+        mid = np.array(seeds[i])
+        near = lambda p, b=bare[w], ow=ow: np.exp(-np.maximum(0, -samp(b, ow, p, g)) / 0.10)
+        hang = lambda p, off=off, turn=turn, mid=mid, near=near: np.clip(off + (p - mid) @ turn + 0.010 * near(p) + 0.0015 * fbm(p[:, 0], p[:, 1], 6, 2, 661), 0.008, 0.030)
+        flat(pile, face, F, ow, hang, PL, (pid, 0, 1, PLASTER), g, rows=1, thick=0.013)
+        S = np.where(keep[w] > 0, np.minimum(F - 0.006, edt(np.pad(keep[w] > 0, 1, constant_values=False), g)[1:-1, 1:-1] - 0.5 * g), -0.004)
+        if (S > 0).sum() < 60:
+            continue
+        ES, cu = np.minimum(np.maximum(S, 0), 0.2), curl[w]
+        cling = lambda p, ES=ES, cu=cu, hang=hang, ow=ow: hang(p) + 0.0024 + 0.011 * samp(cu, ow, p, g) * np.exp(-samp(ES, ow, p, g) / 0.014)
+        flat(pile, face, S, ow, cling, PL, (pid, 0, 1, SKIN), g, rows=1, thick=0.003)
+
+
+def build_nook():
+    """The ceiling of the corner under the landing and the walkway: the wettest plaster in the house."""
+    pile, iron = Pile(), Pile()
+    g, y = 0.008, 3.0
+    rng = np.random.default_rng(3000)
+    o = (6.02, -0.86)
+    X, Z = np.meshgrid(np.arange(o[0], 10.0, g, dtype=np.float32), np.arange(o[1], 4.6, g, dtype=np.float32), indexing="ij")
+    room = np.minimum(np.minimum(np.where(Z > 0.235, X - 8.07, X - 6.07), 9.98 - X), np.minimum(Z + 0.83, 4.53 - Z)).astype(np.float32)
+    old, K.G = K.G, g
+    flat(pile, Face((0, y - 0.0005, 0), (1, 0, 0), (0, 0, 1)), room, o, lambda p: 0.0016 * fbm(p[:, 0], p[:, 1], 6, 2, 731), dict(NEAR, tol=0.006, ring=0.02, grid=0.35, small=0.002), (0.45, 0.0, 0.8, CONCRETE), g)
+    seeds = [(x + rng.uniform(-0.2, 0.2), z_ + rng.uniform(-0.2, 0.2)) for x in np.arange(6.4, 10.2, 0.8) for z_ in np.arange(-0.6, 4.6, 0.8)]
+    gone = [(7.1, -0.3, 0.75, 0.34), (9.2, 0.9, 0.55, 0.42), (8.6, 3.3, 0.34, 0.60), (9.6, 4.1, 0.30, 0.25)]
+    plates(pile, X, Z, o, g, room, y, seeds, gone, np.full(X.shape, -9.0, np.float32), rng)
+    K.G = old
+    for e in gone[:3]:
+        for k in (-1, 0, 1):
+            q = np.linspace(-1, 1, 8) * e[2] * 0.8
+            rebar(iron, np.stack([e[0] + q, y + 0.002 - 0.016 * np.cos(q * 4) * (k == 0), np.full(8, e[1] + k * 0.13) + 0.004 * np.sin(q * 20)], 1), 0.0075, 6, k == 0)
+    hair_roots(iron, (6.9, y - 0.01, -0.35), 4, 0.5, rng, 0.06)
+    hair_roots(iron, (6.9, y - 0.01, -0.35), 40, 0.45, rng, 0.14, near=False)
+    hair_roots(iron, (9.3, y - 0.01, 0.85), 30, 0.35, rng, 0.12, near=False)
+    export(os.path.join(OUT, "nook.glb"), [make("nook", [("stone", pile), ("iron", iron)])])
+
+
 def build_lid():
     plaster, iron = Pile(), Pile()
     g = 0.008
@@ -521,49 +590,9 @@ def build_lid():
     G5 = np.maximum(tear(X, Z, 790, 0.9) + 0.05 + 0.04 * fbm(X, Z, 5, 3, 791), gaps[3] + 0.006)
     flat(plaster, Face((0, TOP + 0.206, 0), (1, 0, 0), (0, 0, 1)), np.minimum(G5, 0.07 - gaps[3]), o, lambda p: 0.006 * fbm(p[:, 0], p[:, 1], 18, 2, 792) + 0.012 * smooth(0.02, -0.05, samp(gaps[3], o, p, g)), L, (0.9, 1.0, 0.7, PLASTER), g, rows=1, thick=0.022)
 
-    # Plaster, cracked into plates that hang each their own way.
-    wx, wz = jag(X, Z, 640)
     seeds = [(x + rng.uniform(-0.25, 0.25), z_ + rng.uniform(-0.2, 0.2)) for x in np.arange(0.4, 10.4, 1.0) for z_ in np.arange(4.95, 8.1, 0.78)]
     seeds += [(x + rng.uniform(-0.25, 0.25), z_ + rng.uniform(-0.2, 0.2)) for x in np.arange(6.4, 10.2, 0.95) for z_ in np.arange(-0.5, 4.6, 0.85)]
-    best, label = np.full(X.shape, np.inf, np.float32), np.zeros(X.shape, np.int32)
-    for i, s in enumerate(seeds):
-        d = np.sqrt(((wx - s[0]) * 0.7) ** 2 + (wz - s[1]) ** 2)
-        m = d < best
-        best, label = np.where(m, d, best), np.where(m, i, label)
-    shed = np.full(X.shape, -9.0, np.float32)
-    for i, e in enumerate(SHED):
-        for k in range(3):
-            a = rng.uniform(0, 6.3)
-            q = (e[0] + (k > 0) * math.cos(a) * e[2] * 0.6, e[1] + (k > 0) * math.sin(a) * e[3] * 0.6, e[2] * (1, .7, .55)[k], e[3] * (1, .7, .55)[k])
-            shed = np.maximum(shed, ellipse(wx, wz, q))
-    bare = np.maximum(shed, 0.20 + 0.22 * fbm(X, Z, 1.7, 3, 650) - gaps[0])
-    gap = 0.0004 + 0.009 * smooth(0.1, 0.8, fbm(X, Z, 1.6, 3, 651)) + 0.0016 * smooth(-0.2, 0.7, fbm(X, Z, 14, 2, 652))
-    keep = 0.16 + fbm(X + 0.25 * fbm(X, Z, 2.0, 2, 655), Z, 1.05, 3, 656) + 0.16 * fbm(X, Z, 7, 3, 657) - 0.5 * np.exp(-np.maximum(0, -bare) / 0.25)
-    curl = smooth(-0.1, 0.65, fbm(X, Z, 3.1, 2, 658))
-    PL = dict(NEAR, tol=0.0065, ring=0.022, grid=0.26, rows=1, small=0.003)
-    face = Face((0, TOP, 0), (1, 0, 0), (0, 0, 1))
-    for i in range(len(seeds)):
-        mine = label == i
-        if mine.sum() < 200:
-            continue
-        ii, jj = np.nonzero(mine)
-        w = (slice(max(0, ii.min() - 3), ii.max() + 4), slice(max(0, jj.min() - 3), jj.max() + 4))
-        ow = (x0 + w[0].start * g, z0 + w[1].start * g)
-        E = edt(np.pad(mine[w], 1, constant_values=True), g)[1:-1, 1:-1] - 0.5 * g
-        F = np.minimum(np.minimum(np.where(mine[w], E - gap[w], -0.004), -bare[w]), room[w])
-        if (F > 0).sum() < 60:
-            continue
-        pid, off, turn = float(rng.random()), 0.013 + 0.006 * rng.random(), rng.normal(0, 0.006, 2)
-        mid = np.array(seeds[i])
-        near = lambda p, b=bare[w], ow=ow: np.exp(-np.maximum(0, -samp(b, ow, p, g)) / 0.10)
-        hang = lambda p, off=off, turn=turn, mid=mid, near=near: np.clip(off + (p - mid) @ turn + 0.010 * near(p) + 0.0015 * fbm(p[:, 0], p[:, 1], 6, 2, 661), 0.008, 0.030)
-        flat(plaster, face, F, ow, hang, PL, (pid, 0, 1, PLASTER), g, rows=1, thick=0.013)
-        S = np.where(keep[w] > 0, np.minimum(F - 0.006, edt(np.pad(keep[w] > 0, 1, constant_values=False), g)[1:-1, 1:-1] - 0.5 * g), -0.004)
-        if (S > 0).sum() < 60:
-            continue
-        ES, cu = np.minimum(np.maximum(S, 0), 0.2), curl[w]
-        cling = lambda p, ES=ES, cu=cu, hang=hang, ow=ow: hang(p) + 0.0024 + 0.011 * samp(cu, ow, p, g) * np.exp(-samp(ES, ow, p, g) / 0.014)
-        flat(plaster, face, S, ow, cling, PL, (pid, 0, 1, SKIN), g, rows=1, thick=0.003)
+    plates(plaster, X, Z, o, g, room, TOP, seeds, SHED, 0.20 + 0.22 * fbm(X, Z, 1.7, 3, 650) - gaps[0], rng)
     K.G = old
 
     # Steel: the mat the slab was cast on, both ways, torn out of the edge and bent down by what fell.
@@ -625,7 +654,8 @@ STEPS, BOTTOM, HEAD = 16, 4.5, 0.25
 RUN = (BOTTOM - HEAD) / STEPS
 RISE = UP / STEPS
 LEFT, RIGHT = 6.1, 7.9
-NO_STEEL = {4, 11}               # steps that lost their nosing
+NO_STEEL = {1, 4, 5, 9, 12}      # steps that lost their nosing,
+SNAPPED = {3: (0.0, 1.05), 7: (0.62, 1.8), 10: (0.0, 0.70), 14: (0.35, 1.8)}      # those that kept a length of it (from, to, across the step),
 SPRUNG = 8                       # and one that is letting go
 
 
@@ -643,13 +673,14 @@ def build_stairs():
         z1 = z0 - RUN
         if i == STEPS:                      # the edge of the landing, two fingers up
             y0, y1, z1 = UP - 0.034, UP, z0 - 0.13
+        kept = SNAPPED.get(i, (0.0, 1.8))
         steel = i not in NO_STEEL
-        w = tread_wear(xs) * (0.8 + 0.4 * rng.random()) * (0.45 if steel else 1.0)
+        under = np.where((xs - LEFT > kept[0] + 0.02) & (xs - LEFT < kept[1] - 0.02), 1.0, 0.0) if steel else 0.0 * xs
+        w = tread_wear(xs) * (0.8 + 0.4 * rng.random()) * (1.0 - 0.55 * under)
         high = y1 - y0
         # Corners go first, then wherever something heavy was dragged.
         cx, _ = cells(xs + 0.02 * perlin(xs * 13, xs * 0, 30 + i), xs * 0 + i, 0.10, 40 + i)
-        chip = np.maximum(0, perlin(cx * 31, cx * 0 + i * 3.1, 50 + i) - (0.40 if steel else 0.02)) * (0.028 if steel else 0.060)
-        chip *= 1 - 0.75 * np.exp(-((xs - 7.0) / 0.5) ** 2) * steel
+        chip = np.maximum(0, perlin(cx * 31, cx * 0 + i * 3.1, 50 + i) - (0.02 + 0.55 * under)) * (0.066 - 0.042 * under)
         chip += (0.004 + 0.004 * perlin(xs * 40, xs * 0, 60 + i)) * (chip > 0)
         n2 = lambda f, s: perlin(xs * f, xs * 0 + i * 1.7, s)
         prof = [(z0 + 0.001 * n2(9, 70), np.full_like(xs, y0 - 0.006), 0.30, 0.0), (z0 + 0.002 * n2(9, 71), np.full_like(xs, y0 + high * 0.12), 0.62, 0.0), (z0 + 0.0022 * n2(9, 72), np.full_like(xs, y0 + high * 0.5), 0.85, 0.0),
@@ -664,7 +695,7 @@ def build_stairs():
             c[:, j, 1] = p[3] * np.minimum(1, chip / 0.006)
             c[:, j, 2] = p[2] * (1 - 0.55 * np.exp(-np.minimum(xs - LEFT, RIGHT - xs).clip(0) / 0.05))
         if steel:
-            sunk = ((xs > LEFT + 0.07) & (xs < RIGHT - 0.07)).astype(float)
+            sunk = under * ((xs > LEFT + 0.07) & (xs < RIGHT - 0.07))
             v[:, 4:8, 1] -= 0.0050 * sunk[:, None]
             v[:, 3:7, 2] -= 0.0050 * sunk[:, None]
         silt = np.maximum(0, 0.010 + 0.016 * fbm(xs, xs * 0 + i * 2.3, 3.1, 3, 77) + 0.020 * np.exp(-np.minimum(xs - LEFT, RIGHT - xs).clip(0) / 0.13))
@@ -674,13 +705,10 @@ def build_stairs():
         a, b, e, d = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()
         split(stone, v.reshape(-1, 3), np.vstack([np.stack([a, b, e], 1), np.stack([a, e, d], 1)]), c.reshape(-1, 4), 34)
         if steel:
-            nosing(iron, i, z0, y1, rng)
+            nosing(iron, i, z0, y1, rng, kept)
         # Grit in the corners, and what came down from the ceiling.
-        for _ in range(16 if i < STEPS else 4):
-            side = rng.random()
-            x = LEFT + abs(rng.normal(0, 0.16)) + 0.01 if side < 0.42 else (RIGHT - abs(rng.normal(0, 0.16)) - 0.01 if side < 0.84 else rng.uniform(LEFT + 0.1, RIGHT - 0.1))
-            size = rng.uniform(0.004, 0.010) if rng.random() < 0.8 else rng.uniform(0.012, 0.026)
-            crumb(stone, (x, y1 - 0.002, z1 + abs(rng.normal(0, 0.05)) + size), size, rng)
+        if i < STEPS:
+            litter_step(stone, i, y1, z0, z1, rng)
     # A painted band up both walls, kicked and swollen.
     for wall, face in ((0, Face((LEFT, 0, 0), (0, 1, 0), (0, 0, 1))), (1, Face((RIGHT, 0, 0), (0, 0, 1), (0, 1, 0)))):
         g = 0.006
@@ -704,10 +732,84 @@ def build_stairs():
     export(os.path.join(OUT, "stairs.glb"), [make("flight", [("stone", stone)]), make("nosings", [("iron", iron)]), make("handrail", [("wood", wood)])])
 
 
-def nosing(pile, i, z0, y1, rng):
+def fallen(side, i):
+    """How much of the wall lies on this step at its left (0) or right (1) end, 0..1."""
+    return (0.45 * math.exp(-((i - 5.5) / 1.8) ** 2) + 0.7 * math.exp(-((i - 11.5) / 1.6) ** 2), 1.0 * math.exp(-((i - 3.2) / 2.3) ** 2) + 0.55 * math.exp(-((i - 10.5) / 1.7) ** 2))[side]
+
+
+def litter_step(pile, i, y1, z0, z1, rng):
+    """Plaster comes off the walls and lies where it landed: a drift against each wall, higher at the back
+    of the tread, and slabs of it that slid until something stopped them. Feet and water keep the middle."""
+    for side in (0, 1):
+        much = fallen(side, i)
+        wall, way = (LEFT, 1.0) if side == 0 else (RIGHT, -1.0)
+        reach_ = 0.12 + 0.46 * much
+        high = 0.018 + 0.085 * much
+        # The drift itself: grit and dust, a height field over half the tread.
+        nx, nz = 12, 7
+        fx, fz = np.meshgrid(np.linspace(0, 1, nx), np.linspace(0, 1, nz), indexing="ij")
+        x = wall + way * fx * reach_ * (1 + 0.25 * perlin(fz * 3.1, fz * 0 + i * 1.7 + side, 91))
+        z = z1 + 0.002 + fz * (RUN - 0.020) * (0.55 + 0.45 * much)
+        cx, cz = cells(x, z, 0.045, 92 + i)
+        lump = 0.010 * perlin(cx * 31, cz * 37, 93 + i) + 0.006 * perlin(x * 60, z * 60, 94)
+        y = y1 - 0.004 + (high * (1 - fx) ** 1.3 * (1 - 0.75 * fz) + lump * (0.35 + much)) * np.clip(4 * (1 - fx), 0, 1) * np.clip(5 * (1 - fz), 0, 1)
+        idx = np.arange(nx * nz).reshape(nx, nz)
+        a, b, c, d = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()
+        t = np.vstack([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+        v = np.stack([x, y, z], 2).reshape(-1, 3)
+        w = v[t]
+        if np.cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0])[:, 1].sum() < 0:
+            t = t[:, [0, 2, 1]]
+        split(pile, v, t, np.tile((0.35, 0.8, 0.70, PLASTER), (len(v), 1)), 45)
+        for _ in range(int(5 + 26 * much)):
+            f = min(1.35, abs(rng.normal(0, 0.55)))
+            q = np.array((wall + way * (0.012 + f * reach_), 0, z1 + rng.uniform(0.012, RUN - 0.02)))
+            top = high * max(0, 1 - f) ** 1.3 * (1 - 0.75 * (q[2] - z1) / RUN)
+            size = float(np.clip(0.0085 * math.exp(rng.normal(0, 0.6)), 0.004, 0.036))
+            if size > 0.016:
+                rock(pile, (q[0], y1 + top - 0.003, q[2]), size, rng, 1)
+            else:
+                crumb(pile, (q[0], y1 + top - 0.002, q[2]), size, rng)
+        # Plates of plaster with their paint still on, lying as they slid.
+        for _ in range(rng.binomial(3, min(1, 0.15 + 0.7 * much))):
+            size = rng.uniform(0.06, 0.17)
+            piece = scale_of_plaster(size, rng)
+            f = rng.uniform(0.1, 0.9)
+            lean = rng.uniform(0.05, 0.55) * way
+            at = (wall + way * (size * 0.45 + f * reach_ * 0.6), y1 + 0.010 + high * (1 - f) * 0.7 + abs(math.sin(lean)) * size * 0.32, z1 + RUN * rng.uniform(0.35, 0.70))
+            put(pile, piece, rot(2, -lean) @ rot(0, rng.normal(0, 0.22)) @ rot(1, rng.uniform(0, 6.3)), at)
+
+
+def scale_of_plaster(size, rng):
+    """One plate off the wall: brown coat below, skim and paint on top, broken edges."""
+    out = Pile()
+    n = rng.integers(7, 11)
+    a = np.sort(np.arange(n) + rng.uniform(-0.35, 0.35, n)) * 2 * math.pi / n
+    r = size * 0.5 * rng.uniform(0.62, 1.1, n)
+    q = np.stack([np.cos(a) * r, np.sin(a) * r * rng.uniform(0.6, 0.95)], 1)
+    own, thick, up = float(rng.random()), rng.uniform(0.008, 0.016), rng.random() < 0.7
+    ring = lambda k, y: np.stack([q[:, 0] * k, np.full(n, y) + 0.0012 * rng.normal(0, 1, n), q[:, 1] * k], 1)
+    v = np.vstack([ring(0.93, 0), ring(1.0, thick * 0.4), ring(0.985, thick), ring(0.96, thick), [[0, 0, 0]], [[0, thick + 0.0015, 0]]])
+    j = np.arange(n)
+    k = (j + 1) % n
+    t = [(0 * n + j, 1 * n + j, 1 * n + k), (0 * n + j, 1 * n + k, 0 * n + k), (1 * n + j, 2 * n + j, 2 * n + k), (1 * n + j, 2 * n + k, 1 * n + k), (2 * n + j, 3 * n + j, 3 * n + k), (2 * n + j, 3 * n + k, 2 * n + k)]
+    t = np.vstack([np.stack([np.broadcast_to(z, n) for z in f], 1) for f in t] + [np.stack([3 * n + j, np.full(n, 4 * n + 1), 3 * n + k], 1), np.stack([j, k, np.full(n, 4 * n)], 1)])
+    w = v[t]
+    if np.sum(np.cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0]) * (w.mean(1) - (0, thick / 2, 0))) < 0:
+        t = t[:, [0, 2, 1]]
+    c = np.tile((own, 1.0, 0.9, PLASTER), (len(v), 1))
+    c[3 * n:4 * n] = c[4 * n + 1] = (own, 0.0, 1.0, SKIN)
+    if not up:
+        v = v * (1, -1, 1) + (0, thick, 0)
+        t = t[:, [0, 2, 1]]
+    split(out, v, t, c, 40)
+    return out
+
+
+def nosing(pile, i, z0, y1, rng, kept=(0.0, 1.8)):
     """An angle of ribbed steel let into the edge: bright where feet go, rust where they do not."""
-    x0, x1 = LEFT + 0.055 + rng.uniform(0, 0.02), RIGHT - 0.055 - rng.uniform(0, 0.02)
-    xs = np.linspace(x0, x1, 15)
+    x0, x1 = LEFT + max(kept[0], 0.055 + rng.uniform(0, 0.02)), LEFT + min(kept[1], 1.745 - rng.uniform(0, 0.02))
+    xs = np.linspace(x0, x1, max(5, int((x1 - x0) * 8.5)))
     # (z, y) from the foot of the front leaf round to the back of the top one, with three grooves.
     prof = [(0.0125, -0.0290), (0.0155, -0.0280), (0.0155, -0.0020), (0.0130, 0.0012), (0.0085, 0.0022), (0.0040, 0.0022), (0.0030, 0.0006), (0.0010, 0.0006), (0.0000, 0.0022), (-0.0060, 0.0022), (-0.0070, 0.0006), (-0.0090, 0.0006),
             (-0.0100, 0.0022), (-0.0160, 0.0022), (-0.0170, 0.0006), (-0.0190, 0.0006), (-0.0200, 0.0022), (-0.0265, 0.0020), (-0.0275, -0.0030)]
@@ -717,6 +819,10 @@ def nosing(pile, i, z0, y1, rng):
         lift = 0.030 * np.maximum(0, (xs - 7.30) / 0.5) ** 1.8
     if i == 13:
         lift = 0.010 * np.maximum(0, (6.55 - xs) / 0.4) ** 1.5
+    if kept[0] > 0:         # torn off: the end that is left curls up
+        lift = lift + 0.022 * np.maximum(0, 1 - (xs - x0) / 0.24) ** 2
+    if kept[1] < 1.8:
+        lift = lift + 0.018 * np.maximum(0, 1 - (x1 - xs) / 0.20) ** 2
     worn = np.clip(w / 0.0115, 0, 1)
     v, n_, c, u = [], [], [], []
     for j, (z, y) in enumerate(prof):
@@ -866,24 +972,48 @@ def bracket(pile, at, wall, rng, loose=0.0):
 
 
 def build_handrail(wood, iron, rng):
-    """Up the left wall: hands kept it bright for thirty years and nobody has touched it for fifty."""
-    x = LEFT + 0.072
+    """Up the left wall: a steel tube, painted once a year, worn through on top by hands, then rust. A piece
+    of the roof hit it half way up: it is bent out of line there, and its bracket is out of the wall."""
+    x = LEFT + 0.078
     y = lambda z: (BOTTOM - z) / RUN * RISE + 0.92
-    low, high = 4.62, 0.12
-    knee = lambda t: t
-    z = np.concatenate([[4.78, 4.70, 4.64], np.linspace(4.56, 1.52, 16)])
-    p = np.stack([np.full(len(z), x), np.where(z > 4.6, y(4.60) + 0.006 * (z - 4.6), y(z)), z], 1)
-    polish = lambda f: 0.55 + 0.45 * math.sin(min(1, f * 1.4) * math.pi * 0.5) * (1 - 0.3 * f)
-    # The joint near the top has opened; the lower length has dropped off its bracket and split.
-    p[:, 1] -= 0.045 * np.maximum(0, (2.6 - p[:, 2]) / 1.1) ** 2
-    p[:, 0] += 0.022 * np.maximum(0, (2.6 - p[:, 2]) / 1.1) ** 2
-    rail(wood, p, 0.31, rng, torn=(False, True), wear=polish)
-    z = np.concatenate([np.linspace(1.40, 0.36, 7), [0.28, 0.20, 0.10, -0.02]])
-    p = np.stack([np.full(len(z), x), np.where(z < 0.3, y(0.30) + 0.12 * (0.3 - z).clip(0, 0.08), y(z)), z], 1)
-    rail(wood, p, 0.31, rng, torn=(True, False), wear=lambda f: 0.8 - 0.3 * f)
-    for zz, loose in ((4.40, 0.0), (3.55, 0.0), (2.70, 0.0), (1.84, 0.026), (1.20, 0.0), (0.42, 0.0)):
-        drop = 0.045 * max(0, (2.6 - zz) / 1.1) ** 2 if zz > 1.5 else 0.0
-        bracket(iron, (x + drop * 0.5, y(zz) - drop, zz), LEFT, rng, loose)
+    z = np.concatenate([[4.86, 4.80, 4.70], np.linspace(4.58, 0.34, 58), [0.26, 0.18, 0.08, 0.0, -0.06]])
+    p = np.stack([np.full(len(z), x), np.where(z > 4.6, y(4.60) + 0.004, np.where(z < 0.3, y(0.30) + 0.02, y(z))), z], 1)
+    p[0, 0] -= 0.055            # both ends turn in to the wall
+    p[1, 0] -= 0.012
+    p[-1, 0] -= 0.055
+    p[-2, 0] -= 0.012
+    hit = np.exp(-(np.abs(z - 2.02) / 0.34) ** 1.6)
+    p[:, 0] += 0.085 * hit
+    p[:, 1] -= 0.115 * hit + 0.010 * np.sin(z * 2.1)
+    ring = 14
+    a_ = np.arange(ring) * 2 * math.pi / ring
+    d = unit(np.gradient(p, axis=0))
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    v, c, u = [], [], []
+    for i in range(len(p)):
+        side = unit(np.cross(d[i], (0, 1, 0)))
+        up = np.cross(side, d[i])
+        # Dented where it was struck, swollen with scale underneath.
+        dent = 1 - 0.30 * hit[i] ** 3 * np.clip(np.sin(a_), 0, 1) ** 2
+        scab = 1 + 0.045 * np.clip(perlin(np.cos(a_) * 1.5 + 3, np.sin(a_) * 1.5 + along[i] * 9, 31) + 0.25 * -np.sin(a_), 0, 1)
+        r = 0.0212 * dent * scab
+        v.append(p[i] + (np.cos(a_)[:, None] * side + np.sin(a_)[:, None] * up) * r[:, None])
+        held = smooth(0.05, 0.75, np.sin(a_) + 0.35 * np.cos(a_))          # where palms ran: on top, on the open side
+        rust = np.clip(0.50 + 0.42 * held + 0.35 * hit[i] - 0.16 * smooth(0.2, 0.9, -np.sin(a_)) + 0.25 * perlin(np.full(ring, along[i] * 1.7), a_ * 0.4, 32), 0.2, 1)
+        c.append(np.stack([np.full(ring, 0.105), np.full(ring, 0.118), np.full(ring, 0.098), rust], 1))
+        u.append(np.stack([0.62 - 0.22 * held, np.full(ring, 0.3)], 1))
+    idx = np.arange(len(p) * ring).reshape(len(p), ring)
+    a, b, e, f = idx[:-1].ravel(), idx[1:].ravel(), np.roll(idx, -1, 1)[1:].ravel(), np.roll(idx, -1, 1)[:-1].ravel()
+    T = np.vstack([np.stack([a, b, e], 1), np.stack([a, e, f], 1)])
+    V = np.vstack(v)
+    q = V[T]
+    fn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+    if np.sum(fn * (q.mean(1) - np.tile(np.repeat(p[:-1], ring, 0), (2, 1)))) < 0:
+        T = T[:, [0, 2, 1]]
+    hard(iron, V, T, np.vstack(c), np.vstack(u), 60)
+    for zz, loose in ((4.30, 0.0), (3.35, 0.0), (2.30, 0.070), (1.35, 0.0), (0.50, 0.0)):
+        i = int(np.argmin(np.abs(p[:, 2] - zz)))
+        bracket(iron, p[i], LEFT, rng, loose)
 
 
 def build_guard(wood, iron, rng):
@@ -995,4 +1125,4 @@ def build_rubble():
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for part in A.part.split(","):
-    {"floor": build_floor, "lid": build_lid, "stairs": build_stairs, "rubble": build_rubble}[part]()
+    {"floor": build_floor, "lid": build_lid, "nook": build_nook, "stairs": build_stairs, "rubble": build_rubble}[part]()

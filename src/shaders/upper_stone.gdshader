@@ -83,13 +83,24 @@ void fragment() {
 	col = mix(col, stony ? rubble : chalk, stony ? smoothstep(0.35, 0.6, raw) : raw * 0.9);
 	col *= 0.82 + 0.36 * own;
 
-	if (tread > 0.0 && concrete) {
-		// Both sides of every step were painted once a year; the middle was left to the feet.
-		float side = smoothstep(0.56, 0.62, abs(wpos.x - 7.0) + 0.05 * (n_mid - 0.5));
-		float coat = side * smoothstep(0.40, 0.47, n_mid * 0.45 + n_fine * 0.40 + 0.20 * grey(bare) + 0.10 * (1.0 - n.y)) * (1.0 - raw) * smoothstep(0.2, 0.7, open);
-		col = mix(col, vec3(0.092, 0.098, 0.082) * (0.7 + 0.6 * n_mid + 0.3 * n_fine), coat * 0.92);
+	if (tread > 0.0) {
+		bool step_ = concrete && raw < 0.9;
+		col *= concrete && !stony ? 0.62 : 0.80;
+		// Both sides of every step and the band up the walls were painted once a year; the middle was left to the feet.
+		float side = concrete ? smoothstep(0.52, 0.60, abs(wpos.x - 7.0) + 0.06 * (n_mid - 0.5)) : (painted ? 1.0 : 0.0) * step(0.89, abs(wpos.x - 7.0));
+		float coat = side * smoothstep(0.42, 0.49, n_mid * 0.45 + n_fine * 0.42 + 0.20 * grey(bare) + 0.08 * (1.0 - n.y)) * (1.0 - raw) * smoothstep(0.2, 0.7, open);
+		col = mix(col, vec3(0.062, 0.067, 0.056) * (0.6 + 0.7 * n_mid + 0.4 * n_fine), coat * 0.92);
 		rough = mix(rough, 0.55, coat);
 		strength = mix(strength, 0.7, coat);
+		// Water has come down the middle of the flight every winter: a clean pale thread, dark and green at its banks.
+		float bend = 7.02 + 0.13 * sin(wpos.y * 2.3 + 1.0) + 0.10 * (texture(noise_tex, vec2(wpos.y * 0.21, 0.37)).r - 0.5);
+		float off = abs(wpos.x - bend) + 0.10 * (n_fine - 0.5);
+		float run = step_ ? smoothstep(0.20, 0.10, off) : 0.0;
+		float bank = step_ ? smoothstep(0.40, 0.24, off) * (1.0 - run) : 0.0;
+		col = mix(col, col * vec3(0.46, 0.44, 0.36), bank * 0.85 + run * 0.5);
+		col = mix(col, vec3(0.034, 0.038, 0.016) * (0.5 + n_fine), bank * smoothstep(0.45, 0.62, n_fine) * 0.8);
+		rough = mix(rough, 0.24, run * 0.85);
+		strength = mix(strength, 0.6, run);
 	}
 
 	// Rain comes in under the hole in the roof and runs from there.
@@ -107,7 +118,7 @@ void fragment() {
 	float flat_up = smoothstep(0.55, 0.95, n.y);
 	float walked = tread * exp(-pow((wpos.x - 7.02) / 0.52, 2.0)) * flat_up;
 	vec3 silt = mix(vec3(0.115, 0.102, 0.080), vec3(0.060, 0.050, 0.037), smoothstep(0.35, 0.65, n_fine * 0.6 + n_mid * 0.4));
-	float dirt = flat_up * smoothstep(0.30, 0.75, 0.30 + 0.55 * n_mid + 0.35 * crease - 0.40 * walked);
+	float dirt = flat_up * smoothstep(0.30, 0.75, 0.30 + 0.25 * tread + 0.55 * n_mid + 0.35 * crease - 0.52 * walked);
 	col = mix(col, silt * (0.8 + 0.5 * grey(bare)), dirt * (stony ? 0.45 : 0.80));
 	col = mix(col, col * 1.22, walked * (1.0 - dirt));
 	rough = mix(rough, 0.58, walked * (1.0 - dirt) * (0.4 + 0.6 * n_fine));

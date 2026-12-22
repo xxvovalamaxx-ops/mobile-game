@@ -72,7 +72,7 @@ void fragment() {
 		// Grey-green oil paint, gone where hands and damp had it.
 		vec3 flakes = texture(paint_albedo, vec2(UV.x * 0.62 + own * 3.1, wpos.x * 0.9 + UV.y + own * 1.9)).rgb;
 		float hold = smoothstep(0.085, 0.045, flakes.r - flakes.b + 0.035 * (n_fine - 0.5)) * (1.0 - torn);
-		col = mix(col, vec3(0.21, 0.225, 0.195) * (0.75 + 0.5 * n_mid), hold);
+		col = mix(col, vec3(0.105, 0.113, 0.096) * (0.55 + 0.6 * n_mid + 0.35 * n_fine), hold * 0.92);
 		rough = mix(rough, 0.62, hold);
 	}
 	// Torn fibres: pale and yellow once, fifty years duller now.

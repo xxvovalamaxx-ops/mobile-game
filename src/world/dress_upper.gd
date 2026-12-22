@@ -8,22 +8,146 @@ extends RefCounted
 const STONE := preload("res://src/shaders/upper_stone.gdshader")
 const WOOD := preload("res://src/shaders/upper_wood.gdshader")
 const IRON := preload("res://src/shaders/upper_iron.gdshader")
+const TOWERS := preload("res://src/shaders/upper_towers.gdshader")
+const RAIN := preload("res://src/shaders/upper_rain.gdshader")
+const OPENING := Vector2(8.22, 6.30)      ## Middle of the hole in the roof as it is modelled, wider than the cut in the shell.
 ## Stones in paste: made for the ceiling downstairs and shared with it.
 const BROKEN := "res://assets/models/own/corridor/broken_concrete_%s.jpg"
 
 
+const OWN := "res://assets/models/own/upper/%s"
+const NEAR := 3.0            ## Metres from the middle of a stretch of wall at which its fine mesh takes over.
+## The well: rise per metre of z, z where the steps start, z where they end.
+const CLIMB := Vector4(Building.UP / 4.25, 4.5, 0.25, 1.0)
+
+
 static func dress(b: Building) -> void:
 	var mats := materials()
-	_drop_flat(b)
+	_walls(b, "walls_up", &"upper", wall_material("up", Building.UP))
 	Hero.place(b, "upper", "floor", mats, &"upper", [&"floor"])
 	Hero.place(b, "upper", "lid", mats, &"upper", [&"ceiling"])
 	Hero.place(b, "upper", "rubble", mats, &"upper")
+	_sky(b)
+	_rain(b)
+	UpperIvy.build(b)
+	_heaps(b, mats["stone"])
 	b._zone = &"upper"
 
 
+## The flight, what is nailed to it, and the walls it climbs between.
 static func stairs(b: Building) -> void:
+	_drop_flat(b)
+	_walls(b, "walls_low", &"stairs", wall_material("low", 0.0, CLIMB))
+	_walls(b, "walls_well", &"stairs", wall_material("up", Building.UP))
 	Hero.place(b, "upper", "stairs", materials(true), &"stairs")
+	Hero.place(b, "upper", "nook", materials(), &"stairs", [&"ceiling"])
 	b._zone = &"stairs"
+
+
+## The corridor's wall shader over our own two maps (tools/models/upper_walls.py).
+static func wall_material(storey: String, foot: float, climb := Vector4.ZERO) -> ShaderMaterial:
+	var m := HeroWalls.material()
+	m.set_shader_parameter(&"mask_tex", load(OWN % "walls_%s_mask.png" % storey))
+	m.set_shader_parameter(&"relief_tex", load(OWN % "walls_%s_relief.png" % storey))
+	m.set_shader_parameter(&"foot", foot)
+	m.set_shader_parameter(&"climb", climb)
+	return m
+
+
+## Every stretch is there twice, fine and coarse, and takes turns by distance (as in hero_walls.gd).
+static func _walls(b: Building, file: String, room: StringName, mat: Material) -> void:
+	var placed := Hero.place(b, "upper", file, {"walls": mat}, room, [&"wall"])
+	var boxes := {}
+	for mi in placed:
+		var stretch := String(mi.name).trim_suffix("_far")
+		boxes[stretch] = (boxes[stretch] as AABB).merge(mi.mesh.get_aabb()) if boxes.has(stretch) else mi.mesh.get_aabb()
+	for mi in placed:
+		var called := String(mi.name)
+		mi.custom_aabb = boxes[called.trim_suffix("_far")]
+		if called.ends_with("shade"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if called.ends_with("_far"):
+			mi.visibility_range_begin = NEAR
+		elif boxes.has(called) and called.length() == 3:      # la0, not "skirting" or "fillers"
+			mi.visibility_range_end = NEAR
+
+
+## The sky over the torn roof, with the towers that stand round the clinic; and the light it lets down.
+static func _sky(b: Building) -> void:
+	b._zone = &"upper"
+	var towers := Mats._shader_mat(TOWERS, {"towers": load(OWN % "towers.png")})
+	HeroCeiling._card(b, towers, Vector2(4.4, 3.7), Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(OPENING.x, Building.TOP + 0.30, OPENING.y)))
+	for yaw: float in [0.35, 0.35 + PI * 0.5]:
+		HeroCeiling._card(b, Mats._shader_mat(Mats.SHAFT, {"slats": 0.0, "strength": 0.02, "color": Color(0.70, 0.80, 0.82)}), Vector2(2.7, 3.1),
+			Transform3D(Basis(Vector3.UP, yaw), Vector3(OPENING.x, Building.UP + 1.55, OPENING.y)))
+
+
+## Fifty years of rain still finds its way down: from the bars, the roots and the rim, to the boards
+## or on through the second hole to the corridor's puddle.
+static func _rain(b: Building) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.0045, 1.0)
+	mm.mesh = quad
+	mm.instance_count = 46
+	for i in mm.instance_count:
+		var a := rng.randf() * TAU
+		var r := pow(rng.randf(), 0.35)
+		var at := Vector3(OPENING.x + cos(a) * r * 1.62, Building.TOP + rng.randf_range(-0.25, 0.1), OPENING.y + sin(a) * r * 1.25)
+		var through := Building.COLLAPSE.grow(-0.08).has_point(Vector2(at.x, at.z))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
+		mm.set_instance_custom_data(i, Color(rng.randf(), at.y - (0.02 if through else Building.UP + 0.02), rng.randf_range(0.25, 0.8), rng.randf_range(0.25, 0.6)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = Mats._shader_mat(RAIN, {})
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(6.4, 0.0, 4.8), Vector3(3.7, 6.5, 3.0))
+	b._zone = &"upper"
+	b._put(mi)
+
+
+## What a body bumps into and the hunter walks round. The lanes stay open: 1.1 m north of the
+## hole, 1.1 m south of it, and past both heaps. Loose pieces can be picked up and thrown.
+static func _heaps(b: Building, stone: Material) -> void:
+	for h: Array in [[Vector3(4.55, Building.UP, 6.95), Vector3(6.1, Building.UP + 0.42, 7.92)], [Vector3(9.25, Building.UP, 7.45), Vector3(10.05, Building.UP + 0.36, 7.92)]]:
+		_solid(b, h[0], h[1])
+	if b.for_baking:
+		return
+	var set_ := (load(OWN % "lumps.glb") as PackedScene).instantiate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var spots := [Vector3(6.35, 0, 6.9), Vector3(6.55, 0, 7.45), Vector3(4.35, 0, 6.75), Vector3(9.05, 0, 7.35), Vector3(6.6, 0, 5.15)]
+	for i in spots.size():
+		var from := set_.find_child("lump_%d" % i, true, false) as MeshInstance3D
+		var vis := Node3D.new()
+		var mi := MeshInstance3D.new()
+		mi.mesh = from.mesh
+		mi.material_override = stone
+		vis.add_child(mi)
+		var size := from.mesh.get_aabb().size
+		var lump := b._add_loose(vis, size, (spots[i] as Vector3) + Vector3.UP * Building.UP, rng.randf() * TAU, &"stone", size.x * size.y * size.z * 1400.0, true, false)
+		lump.display_name = "Piece of concrete"
+	set_.free()
+
+
+static func _solid(b: Building, from: Vector3, to: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = (from + to) * 0.5
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = to - from
+	cs.shape = shape
+	body.add_child(cs)
+	body.add_to_group(&"nav")
+	b.add_child(body)
 
 
 ## By the names they have in Blender.
@@ -49,15 +173,37 @@ static func _broken(map: String) -> Texture2D:
 	return load(path) if ResourceLoader.exists(path) else Mats.tex("grey_plaster_02", map)
 
 
-## Without a bake the flat boxes are also what is drawn. They stay for collisions,
-## sound and the light, but nobody should see them through the cracks.
+## Without a bake for this layout the flat boxes are also what is drawn. They stay for collisions,
+## sound and the light, but lose every face that looks into these rooms: sculpted ones stand there.
 static func _drop_flat(b: Building) -> void:
 	if b.for_baking:
 		return
 	for s: Dictionary in b.shell:
 		var lo: Vector3 = s.a
-		var hi: Vector3 = s.b
-		var mi := s.mesh as MeshInstance3D
-		var here := hi.x < 10.3 and hi.z < 8.2 and not (hi.x < 6.1 and hi.z < 4.7)      # the ward's own stay
-		if here and ((is_equal_approx(hi.y, Building.UP) and lo.y > Building.H + 0.07) or lo.y >= Building.TOP):
-			mi.visible = false
+		var size: Vector3 = s.b - s.a
+		if s.facade or lo.x > 10.3 or lo.z > 8.3:
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var lost := false
+		var middle := lo + size * 0.5
+		for side: Array in Building.SIDES:
+			var n: Vector3 = side[0]
+			var u: Vector3 = size * (side[1] as Vector3)
+			var v: Vector3 = size * (side[2] as Vector3)
+			var corner := lo + size * n.max(Vector3.ZERO)
+			var ours := false
+			for i in 3:
+				for k in 3:
+					var room := b.graph.room_at(corner + u * (0.1 + 0.4 * i) + v * (0.1 + 0.4 * k) + n * 0.17)
+					ours = ours or room == &"upper_hall" or (room == &"stairs" and n.y < 0.5)
+			if ours:
+				lost = true
+				continue
+			var flip := u.cross(v).dot(n) > 0.0
+			for c: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
+					else [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]):
+				st.set_normal(n)
+				st.add_vertex(corner + u * c.x + v * c.y - middle)
+		if lost:
+			(s.mesh as MeshInstance3D).mesh = st.commit()

@@ -927,7 +927,7 @@ func _build_shell() -> void:
 	_wall_x(4.6, 0.1, 6.0, UP, TOP, &"wall_ward", [Vector3(2.4, 3.6, 2.1)])
 	_zone = &"upper"
 	_frame_x(4.6, 2.4, 3.6, 2.1, UP)
-	_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")              # guard over the stair hole
+	_mesh_of(_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")).free()      # guard over the stair hole: its looks are in upper/stairs.glb
 	# The apartment: papered walls inside, clinic plaster on the hall side.
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_bedroom", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, -0.05)
@@ -968,7 +968,7 @@ func _build_shell() -> void:
 
 func _build_stairs() -> void:
 	_zone = &"stairs"
-	# One smooth ramp to walk on, visual steps on top.
+	# One smooth ramp to walk on; the steps you see are only a picture of it.
 	var rise := UP
 	var z_bottom := 4.5
 	var z_top := 0.25
@@ -988,18 +988,8 @@ func _build_stairs() -> void:
 	body.position = Vector3(7.0, rise * 0.5, (z_bottom + z_top) * 0.5) - normal * 0.1
 	body.add_to_group(&"nav")
 	add_child(body)
-	var steps := 16
-	for i in steps:
-		var z0 := z_bottom - run * float(i) / steps
-		var z1 := z_bottom - run * float(i + 1) / steps
-		_trim(Vector3(6.1, 0.0, z1), Vector3(7.9, rise * float(i + 1) / steps - 0.03, z0), &"concrete")
-	# A handrail on the open side.
-	_trim_at(Transform3D(Basis(Vector3.RIGHT, angle), Vector3(6.17, rise * 0.5 + 0.95, (z_bottom + z_top) * 0.5)), Vector3(0.05, 0.05, length), &"metal")
-	for i in 5:
-		var f := (float(i) + 0.5) / 5.0
-		_trim(Vector3(6.155, rise * f, z_bottom - run * f - 0.015), Vector3(6.185, rise * f + 0.95, z_bottom - run * f + 0.015), &"metal")
+	DressUpper.stairs(self)     # the worn flight, its rail, the walls it climbs between
 	_scatter("weed_plant_02", WEEDS, Rect2(8.2, 0.9, 1.6, 3.4), 0.0, 5, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(8.2, -0.6, 1.6, 5.0), 0.0, 6, 1.5, 2.4)
 
 
 func _build_doors() -> void:
@@ -1356,11 +1346,7 @@ func _build_upstairs() -> void:
 		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
 	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
 	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
-	for side: Rect2 in [Rect2(0.3, 4.8, 6.5, 3.0), Rect2(8.8, 4.8, 3.5, 3.0)]:
-		_scatter("weed_plant_02", WEEDS, side, UP, 7, 0.9, 1.5)
-		_scatter("shrub_sorrel_01", SORRELS, side, UP, 6, 1.5, 2.4)
-	for x in [1.5, 4.4, 6.5, 10.6, 13.9]:
-		_strand(Vector3(x, TOP, 5.8 + _rng.randf() * 1.9), _rng.randf_range(0.8, 2.0), false)
+	DressUpper.dress(self)      # the hall where the roof came down and went on through the floor
 	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
 	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
 
