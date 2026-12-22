@@ -12,8 +12,8 @@ const BARK := preload("res://src/shaders/hero_bark.gdshader")
 const CRUMB := preload("res://src/shaders/hero_crumb.gdshader")
 const TEX := "res://assets/textures/corridor_floor/%s.png"
 
-const NEAR := 6.5              # metres from which a leaf is only four triangles
-const CRUMBS_TO := 8.0
+const NEAR := 3.6              # metres from which a leaf is only four triangles
+const CRUMBS_TO := 5.0
 ## Low places the player can step in, beside the ones the building already has.
 ## They match BASINS in corridor_floor.py.
 const POOLS := [Rect2(4.40, 6.74, 0.72, 0.36), Rect2(4.30, 5.72, 0.46, 0.26)]   # centre, radii
@@ -38,14 +38,16 @@ static func build(b: Building) -> void:
 	leaf.set_shader_parameter("normal_tex", load(TEX % "leaves_nor"))
 	leaf.set_shader_parameter("map_tex", load(TEX % "floor_map"))
 	var crumb := Mats._shader_mat(CRUMB, {})
-	var close := _leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.05, 0.94, 1.0, 0.72, 0.04])
-	var far := _leaf_mesh([0.0, 0.4, 1.0], [0.1, 1.0, 0.1])
+	var close := _leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
+	var far := _leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
 	var bit := _crumb_mesh()
 	for mi in Hero.place(b, "corridor", "debris", mats):
 		var kind := String(mi.name).get_slice("_", 0)
 		if kind == "leaves":
-			_show(b, _leaves(mi.mesh, close), leaf, 0.0, NEAR, true)
+			_show(b, _leaves(mi.mesh, close), leaf, 0.0, NEAR, false)
 			_show(b, _leaves(mi.mesh, far), leaf, NEAR, 0.0, false)
+			# Shadows pay no heed to those distances: one plain set for all, every second leaf.
+			_show(b, _leaves(mi.mesh, far, 2), leaf, 0.0, 0.0, true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			mi.queue_free()
 		elif kind == "crumbs":
 			_show(b, _crumbs(mi.mesh, bit), crumb, 0.0, CRUMBS_TO, false)
@@ -62,7 +64,7 @@ static func _floor_material(b: Building) -> ShaderMaterial:
 	var old: ShaderMaterial = b.floors[&"corridor"]
 	var mat := Mats._shader_mat(FLOOR, {
 		"albedo_tex": load(TEX % "stone_diff"), "normal_tex": load(TEX % "stone_nor"), "hra_tex": load(TEX % "stone_hra"), "map_tex": load(TEX % "floor_map"),
-		"soil_albedo": Mats.tex("mud_forest", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.86, 0.82, 0.71),
+		"soil_albedo": Mats.tex("mud_forest", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.93, 0.89, 0.77),
 	})
 	for key in ["room_rect", "puddles", "ripples", "spring", "wall_tone", "room_top"]:
 		var was: Variant = old.get_shader_parameter(key)
@@ -113,7 +115,7 @@ static func _grow(b: Building) -> void:
 		b._put(mmi)
 
 
-static func _show(b: Building, mm: MultiMesh, mat: Material, from: float, to: float, shadow: bool) -> void:
+static func _show(b: Building, mm: MultiMesh, mat: Material, from: float, to: float, shadow: bool) -> MultiMeshInstance3D:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = mat
@@ -121,6 +123,7 @@ static func _show(b: Building, mm: MultiMesh, mat: Material, from: float, to: fl
 	mmi.visibility_range_begin = from
 	mmi.visibility_range_end = to
 	b._put(mmi)
+	return mmi
 
 
 ## Half of the leaf at a time, joined at the midrib: across in x, along in z.
@@ -134,8 +137,11 @@ static func _leaf_mesh(at: Array, wide: Array) -> ArrayMesh:
 	for i in at.size() - 1:
 		for side: float in [-0.5, 0.5]:
 			var quad := [Vector2(0.0, at[i]), Vector2(side * wide[i], at[i]), Vector2(side * wide[i + 1], at[i + 1]), Vector2(0.0, at[i + 1])]
-			for k: int in ([0, 1, 2, 0, 2, 3] if side < 0.0 else [0, 2, 1, 0, 3, 2]):
-				put.call(quad[k].x, quad[k].y)
+			for tri: Array in [[0, 1, 2], [0, 2, 3]]:
+				if quad[tri[0]] == quad[tri[1]] or quad[tri[1]] == quad[tri[2]]:
+					continue      # it comes to a point here
+				for k: int in (tri if side < 0.0 else [tri[0], tri[2], tri[1]]):
+					put.call(quad[k].x, quad[k].y)
 	st.index()
 	var mesh := st.commit()
 	# The shader curls it out of its plane.
@@ -149,7 +155,7 @@ static func _turned(up: Vector3, yaw: float) -> Basis:
 	return Basis(side, up, side.cross(up))
 
 
-static func _leaves(points: Mesh, mesh: Mesh) -> MultiMesh:
+static func _leaves(points: Mesh, mesh: Mesh, every: int = 1) -> MultiMesh:
 	var arrays := points.surface_get_arrays(0)
 	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var nor: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -160,20 +166,21 @@ static func _leaves(points: Mesh, mesh: Mesh) -> MultiMesh:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = mesh
-	mm.instance_count = pos.size()
+	mm.instance_count = pos.size() / every
 	var rng := RandomNumberGenerator.new()
 	rng.seed = pos.size()
-	for i in pos.size():
+	for n in mm.instance_count:
+		var i := n * every
 		var flags := int(uv[i].x)
 		var frame := _turned(nor[i].normalized(), fposmod(uv[i].x, 1.0) * TAU)
 		# The point is the middle of the leaf, the mesh starts at the stalk.
-		mm.set_instance_transform(i, Transform3D(frame.scaled_local(Vector3.ONE * uv[i].y), pos[i]))
+		mm.set_instance_transform(n, Transform3D(frame.scaled_local(Vector3.ONE * uv[i].y), pos[i]))
 		# Most have gone dark; now and then one still has its colour.
-		var light := 0.34 + 0.62 * pow(rng.randf(), 1.5)
+		var light := 0.48 + 0.72 * pow(rng.randf(), 1.4)
 		if int(col[i].r * 8.0) in [3, 6]:
 			light *= 0.72      # the grey ones
-		mm.set_instance_color(i, Color(light * rng.randf_range(0.94, 1.08), light, light * rng.randf_range(0.8, 1.05), col[i].a))
-		mm.set_instance_custom_data(i, Color(col[i].r, col[i].g * 4.0 - 1.5, col[i].b * 1.2, float(flags % 8) / 7.01 + (2.0 if flags >= 8 else 0.0)))
+		mm.set_instance_color(n, Color(light * rng.randf_range(0.94, 1.08), light, light * rng.randf_range(0.8, 1.05), col[i].a))
+		mm.set_instance_custom_data(n, Color(col[i].r, col[i].g * 4.0 - 1.5, col[i].b * 1.2, float(flags % 8) / 7.01 + (2.0 if flags >= 8 else 0.0)))
 	return mm
 
 
