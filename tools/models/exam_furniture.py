@@ -809,7 +809,7 @@ def sink():
         c = s.p((0, 0.672, 0.255), (0.09, -0.417), 1.0)
         for i in range(28):
             s.face(rows[-1][i], rows[-1][i + 1], c)
-    streak = lambda p, w: w + 0.2 * smooth(0.76, 0.7, p.y) * (p.z > 0.13) + 0.55 * math.exp(-((p.x + 0.075) / 0.018) ** 2) * (1 if 0.12 < p.z < 0.26 and p.y < 0.82 else 0) + 0.3 * math.exp(-((p.x - 0.075) / 0.014) ** 2) * (1 if 0.12 < p.z < 0.24 and p.y < 0.82 else 0)
+    streak = lambda p, w: w + 0.3 * smooth(0.80, 0.69, p.y) * (p.z > 0.13) + 0.45 * math.exp(-(math.hypot(abs(p.x) - 0.115, p.z - 0.062) / 0.035) ** 2) * (p.y > 0.8) + 0.2 * smooth(0.10, 0.03, p.z) * (p.y > 0.8) + 0.55 * math.exp(-((p.x + 0.075) / 0.018) ** 2) * (1 if 0.12 < p.z < 0.26 and p.y < 0.82 else 0) + 0.3 * math.exp(-((p.x - 0.075) / 0.014) ** 2) * (1 if 0.12 < p.z < 0.24 and p.y < 0.82 else 0)
     part(s, basin, CHINA, None, streak)
     lathe(s, [(0.022, 0.0), (0.0235, 0.002), (0.018, 0.0028), (0.012, 0.0), (0.0, -0.002)], (0, 0.6835, 0.255), CHROME, 14, 0.5)
     # Two pillar taps. The left one still has its china button; it dripped for years.
@@ -835,6 +835,12 @@ def sink():
     for x in (-0.19, 0.19):       # cast brackets
         pipe(s, bend([(x, 0.5, 0.012), (x, 0.53, 0.012), (x, 0.735, 0.2), (x, 0.755, 0.33)], 0.05, 4), 0.0085, IRON, 7, 0.75)
         box(s, (x - 0.017, 0.47, 0.0), (x + 0.017, 0.78, 0.008), 0.002, IRON, 1, 0.1, 0.7, 0.3)
+    # What has blown and fallen into it lies round the waste: black mud, flakes, three leaves' worth of crumbs.
+    q = random.Random(41)
+    for k in range(26 if kit.COARSE == 1 else 8):
+        a, d = q.uniform(0, TAU), abs(q.gauss(0, 0.055))
+        x, z = math.sin(a) * d * 1.3, 0.262 + math.cos(a) * d * 0.62
+        plate(s, (x, 0.6875 + 0.10 * (d / 0.13) ** 3, z), q.uniform(0.004, 0.022), 0.0022, (CARD, CARD) if k % 4 else (RUBBER, RUBBER), 700 + k, 0.2, (5, 8))
     # Soap: a dish, and a sliver cracked like a river bed.
     tray(s, move(0.185, 0.8245, 0.056, 0.1), 0.1, 0.07, 0.014, CHINA, 0.1)
     box(s, (0.158, 0.829, 0.036), (0.21, 0.842, 0.074), 0.006, CLOTH, 2, 0.02, 0.6, 0.6, None, 0.004, 7.0)

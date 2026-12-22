@@ -11,7 +11,7 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D rust_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;          // r cracks, g order of falling, b chance
 uniform vec3 coat = vec3(0.245, 0.237, 0.19);      // the enamel, once white
-uniform float wear = 0.0;                        // more or less gone than the mesh says
+uniform float wear = 0.045;                        // more or less gone than the mesh says
 
 varying vec3 wpos;
 
@@ -99,7 +99,13 @@ void fragment() {
 		float stain = smoothstep(0.10, 0.80, COLOR.g * (0.45 + 0.75 * n2 + 0.5 * n1) + run * 0.30 * (0.3 + n1));
 		col *= mix(vec3(1.0), vec3(0.56, 0.475, 0.335), smoothstep(0.36, 0.66, n1 * 0.55 + n2 * 0.45) * 0.85);
 		col = mix(col, mix(vec3(0.115, 0.075, 0.038), vec3(0.05, 0.034, 0.021), smoothstep(0.45, 0.95, g)), stain * 0.92);
-		col *= mix(vec3(1.0), vec3(0.5, 0.46, 0.36), run * 0.5);
+		// Iron out of the pipes: orange where it ran, nearly black where it lay; and where the glaze has
+		// flown off, the biscuit has drunk it all.
+		float iron = smoothstep(0.30, 0.75, COLOR.g * 0.75 + (broad - 0.5) * 1.1 + (thin - 0.5) * 0.7 + (n2 - 0.5) * 0.5);
+		col = mix(col, mix(vec3(0.145, 0.066, 0.024), vec3(0.052, 0.027, 0.014), smoothstep(0.45, 0.7, n2 * 0.6 + n3 * 0.4)), iron * smoothstep(0.12, 0.4, COLOR.g) * 0.9);
+		float flown = 1.0 - smoothstep(COLOR.g * 0.34 - 0.035, COLOR.g * 0.34 - 0.015, order);
+		col = mix(col, mix(vec3(0.075, 0.052, 0.034), vec3(0.15, 0.12, 0.085), n4), flown);
+		stain = max(stain, max(iron * 0.8, flown));
 		float film = smoothstep(0.35, 0.65, n2 * 0.6 + n1 * 0.4);
 		rough = mix(0.14, 0.5, clamp(film * 0.6 + stain, 0.0, 1.0));
 		m = (vec2(n3, n2) - 0.5) * 0.12 * (film + stain);
@@ -115,10 +121,10 @@ void fragment() {
 		col = mix(col, vec3(0.075, 0.048, 0.027), tide * 0.6 + smoothstep(0.5, 1.0, g) * 0.35);
 		m = (vec2(n3, n2) - 0.5) * 0.5;
 		if (COLOR.g > 0.97) {
-			col = mix(vec3(0.105, 0.05, 0.033), vec3(0.185, 0.095, 0.062), n2 * 0.6 + n4 * 0.4);
+			col = mix(vec3(0.078, 0.039, 0.027), vec3(0.135, 0.075, 0.051), n2 * 0.6 + n4 * 0.4);
 			col = mix(col, vec3(0.05, 0.034, 0.028), smoothstep(0.55, 0.75, n1) * 0.7);
-			col = mix(col, vec3(0.225, 0.2, 0.158) * (0.7 + 0.6 * n3), smoothstep(0.55, 0.62, cz.g * 0.45 + n1 * 0.7));      // the mortar it lay in
-			m = (vec2(n4, n3) - 0.5) * 1.5;
+			col = mix(col, vec3(0.165, 0.146, 0.115) * (0.7 + 0.6 * n3), smoothstep(0.52, 0.60, n1 * 0.8 + cz.g * 0.2) * 0.8);      // the mortar it lay in
+			m = (vec2(n4, n3) - 0.5) * 1.0 * near;
 		}
 		rough = 0.95;
 		spec = 0.2;
