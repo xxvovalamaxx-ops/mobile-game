@@ -64,8 +64,9 @@ static func room(b: Building, set_name: String, zone: StringName, lid: Vector4) 
 	var flake: ShaderMaterial = (mats["plaster"] as ShaderMaterial).duplicate()
 	flake.set_shader_parameter(&"loose", true)
 	for mi in Hero.place(b, set_name, "lid", mats, zone, [&"ceiling"]) + Hero.place(b, set_name, "flakes", {"": flake}, zone):
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # nothing stands behind it; the dark behind a flake is in the lid's map
 		mi.lod_bias = 0.5
+		if String(mi.name).begins_with("lid"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # nothing stands behind it
 
 
 static func _plaster(more: Dictionary = {}) -> ShaderMaterial:

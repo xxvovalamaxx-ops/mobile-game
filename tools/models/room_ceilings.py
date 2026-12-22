@@ -25,7 +25,8 @@ ap.add_argument("--room", default="kitchen,exam")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 
 HOME = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FINE = dict(tol=0.0068, ring=0.018, grid=0.28, rows=2, small=0.0028)
+# Nobody gets his eye closer than 1.3 m to these, so an edge is one step, not two.
+FINE = dict(tol=0.0064, ring=0.018, grid=0.28, rows=1, near=True, small=0.0028)
 PLAIN = dict(tol=0.0080, ring=0.0, grid=0.34, rows=1, small=0.005)
 
 ROOMS = {
@@ -124,6 +125,22 @@ def let_go(room, b, pile, L, count):
     b["skin"] = np.where(keep > 0, cc.edt(keep > 0, reach=0.05), -cc.edt(keep <= 0, reach=0.05))
 
 
+def quarters(pile, xs, zs):
+    """The same triangles in parts, by where each one lies: no seam, but the far parts can be drawn
+    simpler and those behind you not at all."""
+    v, n, t, c, u = np.vstack(pile.v), np.vstack(pile.n), np.vstack(pile.t), np.vstack(pile.c), np.vstack(pile.u)
+    mid = v[t].mean(1)
+    part = np.searchsorted(xs, mid[:, 0]) * (len(zs) + 1) + np.searchsorted(zs, mid[:, 2])
+    out = []
+    for k in range((len(xs) + 1) * (len(zs) + 1)):
+        q = cc.Pile()
+        if (part == k).any():
+            used, back = np.unique(t[part == k], return_inverse=True)
+            q.add(v[used], n[used], back.reshape(-1, 3), c[used], u[used])
+        out.append(q)
+    return out
+
+
 def make_room(name):
     room = ROOMS[name]
     cc.OUT = os.path.join(HOME, "assets", "models", "own", name)
@@ -141,10 +158,14 @@ def make_room(name):
         cc.build_bay(b, L, plaster, timber)
         for x0, x1, y, za, zb in room["heads"] if k == 0 else []:
             cc.box(plaster, ((x0 + x1) / 2, y - 0.0015, (za + zb) / 2), (x1 - x0, 0.002, zb - za), (0.4, 0, 0.8, cc.CONCRETE), skip=((1, 1),))
-        obs.append(cc.make("lid_%d" % k, [("plaster", plaster), ("timber", timber)]))
+        (x0, x1), (z0, z1) = room["bays"][k], room["sides"]
+        cuts = ([(x0 + x1) / 2], [z0 + (z1 - z0) / 3, z0 + (z1 - z0) * 2 / 3]) if L is FINE else ([], [])
+        for j, (p, w) in enumerate(zip(quarters(plaster, *cuts), quarters(timber, *cuts))):
+            obs.append(cc.make("lid_%d%s" % (k, "abcdef"[j]), [("plaster", p), ("timber", w)]))
         bays.append(b)
     cc.marks(bays, "lid_marks", room["spread"], room["size"], room["walls"], room["wet"], leaky=9, lines=10, piped=False)
-    low = max(cc.LID - min((np.array([q.co for q in ob.data.vertices])[:, 2]).min() for ob in obs) if not room["heads"] else 0, 0)
+    down = np.concatenate([np.array([q.co for q in ob.data.vertices])[:, 2] for ob in obs])
+    low = cc.LID - down[down > cc.LID - 0.5].min()          # the heads of doorways do not count
     cc.export(os.path.join(cc.OUT, "lid.glb"), obs)
     cc.export(os.path.join(cc.OUT, "flakes.glb"), [cc.make("flakes", [("plaster", loose)])])
     v = np.vstack(loose.v)

@@ -69,7 +69,7 @@ static func mat(id: String) -> Material:
 			m.set_shader_parameter(&"craze_normal", load(HeroWalls.DIR + "walls_craze_nrm.png"))
 			m.set_shader_parameter(&"moss_tex", Mats.tex("concrete_moss", "diff"))
 		"board":
-			m = _sheet({"core": Color(0.42, 0.38, 0.3), "core_from": 0.62, "albedo_tex": _tex("store_tile_diff.jpg"), "normal_tex": _tex("store_tile_nor.jpg"), "arm_tex": null})
+			m = _sheet({"core": Color(0.42, 0.38, 0.3), "core_from": 0.62, "tint": Color(0.80, 0.795, 0.75), "soil": 0.2, "soil_tex": Mats.noise(), "albedo_tex": _tex("store_tile_diff.jpg"), "normal_tex": _tex("store_tile_nor.jpg"), "arm_tex": null})
 		"fallen":
 			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.52, 0.5, 0.45), "soil": 0.8, "soil_tex": Mats.noise()})
 		"page":

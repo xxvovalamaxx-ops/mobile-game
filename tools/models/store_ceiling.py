@@ -63,7 +63,7 @@ def tee(bars, points, twist=lambda t: 0.0, web=0.03):
         for m, (x, y) in enumerate(prof + prof[:1]):
             if m:
                 q += math.hypot(x - prof[m - 1][0], y - prof[m - 1][1])
-            w = 0.30 + 0.4 * wobble(p * 1.7, 1.0, 3) + 0.30 * smooth(1.1, 0.2, math.hypot(p.x - HOLE[0], p.z - HOLE[1])) + (0.2 if m in (0, 1, 2, 7) else 0)
+            w = 0.10 + 0.45 * wobble(p * 1.7, 1.0, 3) + 0.34 * smooth(1.1, 0.2, math.hypot(p.x - HOLE[0], p.z - HOLE[1])) + (0.2 if m in (0, 1, 2, 7) else 0)
             row.append(bars.p(p + side * x + top * y, (run, q + ps[0].x), w))
         rows.append(row)
     bars.strip(rows, flip=True)
@@ -104,7 +104,7 @@ def grid(bars, r):
         rows, n = [], 14
         for k in range(n + 1):
             c = p.lerp(q, k / n) + d * 0.030
-            w = 0.35 + 0.45 * wobble(c * 1.3, 1.0, 8)
+            w = 0.18 + 0.45 * wobble(c * 1.3, 1.0, 8)
             y = DROP - 0.001 + 0.004 * wobble(c * 1.1, 1.0, 9)
             ln = (q - p).length * k / n
             rows.append([bars.p(c + d * o + UP * (y + h), (ln, u), w) for o, h, u in ((0.0, 0.024, 0.0), (0.0, 0.0, 0.024), (0.024, 0.0, 0.048), (0.024, 0.0015, 0.05))])

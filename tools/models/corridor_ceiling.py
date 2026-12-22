@@ -629,7 +629,7 @@ def bay_plates(k):
 
 def build_bay(b, L, plaster, wood):
     o, rng = b["o"], np.random.default_rng(500 + b["k"])
-    label, near = b["label"], L["rows"] == 2
+    label, near = b["label"], L.get("near", L["rows"] == 2)
     for i, seed in enumerate(b["seeds"]):
         pid, off = float(rng.random()), 0.0085 * rng.random()
         tilt = rng.normal(0, 0.0095, 2)
