@@ -18,6 +18,11 @@ const CABINET := [Vector3(4.0, 0.0, -0.8), 0.0]
 const SCALE := [Vector3(5.46, 0.0, -0.755), -0.10]
 const CHARTS := [Vector3(5.02, 0.0, -0.8), 0.0]
 const SINK := [Vector3(5.9, 0.0, 3.45), -PI * 0.5]
+const RADIATOR := [Vector3(0.1, 0.0, 1.80), PI * 0.5]
+const COAT := [Vector3(3.08, 0.0, 4.5), PI]
+const PENDANT := [Vector3(3.15, Building.H, 1.95), 0.6]
+const SWITCH := [Vector3(3.24, 1.34, 4.5), PI]
+const BIN := [Vector3(5.62, 0.0, 2.66), -1.9]
 
 const PLAIN := ["couch", "cabinet", "scale", "desk", "sink"]      ## Drawn once: something simpler stands in for their shadow.
 
@@ -273,6 +278,13 @@ static func _furniture(b: Building) -> void:
 	_stand(b, "scale", SCALE)
 	_stand(b, "charts", CHARTS)
 	_stand(b, "sink", SINK)
+	_stand(b, "radiator", RADIATOR)
+	_stand(b, "coat", COAT)
+	_stand(b, "pendant", PENDANT)
+	_stand(b, "switch", SWITCH).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stand(b, "bin", BIN)
+	DressKitchen._solid(b, Vector3(0.1, 0.0, 1.43), Vector3(0.29, 0.69, 2.17))
+	DressKitchen._solid(b, Vector3(5.49, 0.0, 2.53), Vector3(5.75, 0.36, 2.79))
 	DressKitchen._solid(b, Vector3(0.1, 0.0, 2.52), Vector3(0.75, 0.782, 3.92))
 	DressKitchen._solid(b, Vector3(3.39, 0.0, -0.8), Vector3(4.61, 0.966, -0.2))
 	DressKitchen._solid(b, Vector3(3.42, 0.966, -0.8), Vector3(4.58, 1.96, -0.45))

@@ -17,7 +17,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 face = NORMAL;      // the engine has already turned it on a back face
 	vec3 up_n = (INV_VIEW_MATRIX * vec4(face, 0.0)).xyz;
 	vec2 dx = dFdx(UV);
 	vec2 dy = dFdy(UV);

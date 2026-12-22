@@ -10,7 +10,7 @@ render_mode cull_disabled;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform vec3 hide = vec3(0.046, 0.021, 0.0145);
+uniform vec3 hide = vec3(0.043, 0.0235, 0.0155);
 
 varying vec3 wpos;
 
@@ -20,7 +20,7 @@ void vertex() {
 
 void fragment() {
 	int kind = int(COLOR.a * 4.0 + 0.5);
-	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 face = NORMAL;      // the engine has already turned it on a back face
 	vec3 up_n = (INV_VIEW_MATRIX * vec4(face, 0.0)).xyz;
 	vec2 dx = dFdx(UV);
 	vec2 dy = dFdy(UV);
@@ -43,13 +43,13 @@ void fragment() {
 		float order = cz.g * 0.6 + smoothstep(0.28, 0.72, n2) * 0.4;
 		float soft = 0.02 + (length(dx) + length(dy)) * 9.0;
 		float bare = 1.0 - smoothstep(gone - soft, gone + soft, order);
-		vec3 suede = mix(vec3(0.082, 0.05, 0.029), vec3(0.158, 0.107, 0.064), n3 * 0.6 + n2 * 0.4);
+		vec3 suede = mix(vec3(0.066, 0.041, 0.025), vec3(0.125, 0.086, 0.053), n3 * 0.6 + n2 * 0.4);
 		col = mix(col, suede, bare * 0.92);
 		float line = cz.r * near * smoothstep(0.0, 0.35, COLOR.g + n1 - 0.35);
 		col = mix(col, mix(vec3(0.02, 0.011, 0.007), suede * 0.9, 0.35), line * 0.8);
 		// Bloom of mildew, in rings.
 		float mould = smoothstep(0.55, 0.7, n1 * 0.55 + n2 * 0.45) * (1.0 - 0.5 * bare);
-		col = mix(col, vec3(0.2, 0.205, 0.165), mould * smoothstep(0.35, 0.7, n3) * 0.55);
+		col = mix(col, vec3(0.13, 0.13, 0.1), mould * smoothstep(0.35, 0.7, n3) * 0.55);
 		m = grain * 0.42 * near + crack * (0.35 + 0.75 * line);
 		rough = mix(0.42 + 0.2 * n2, 0.93, max(bare, mould * 0.8));
 		spec = mix(0.42, 0.2, bare);
@@ -65,7 +65,12 @@ void fragment() {
 		m = vec2(f1 - 0.5, f2 - 0.5) * 0.9 * near;
 	} else if (kind == 2) {
 		float w = sin(UV.x * 4200.0) * sin(UV.y * 4200.0) * near;
-		col = mix(vec3(0.19, 0.155, 0.1), vec3(0.32, 0.275, 0.195), n2) * (0.9 + 0.25 * w);
+		col = mix(vec3(0.150, 0.132, 0.095), vec3(0.235, 0.215, 0.165), n2 * 0.5 + n1 * 0.5) * (0.92 + 0.2 * w);
+		// Damp climbed it and dried, over and over: brown edges inside each other, black mildew in the wet end.
+		float tide = n1 * 0.7 + n2 * 0.3 + COLOR.g * 0.22;
+		col *= mix(vec3(1.0), vec3(0.60, 0.51, 0.38), smoothstep(0.44, 0.62, tide) * 0.6 + smoothstep(0.60, 0.66, tide) * 0.35);
+		col = mix(col, vec3(0.03, 0.029, 0.022), smoothstep(0.55, 0.75, n2 * 0.6 + n3 * 0.3 + COLOR.g * 0.22) * smoothstep(0.35, 0.8, COLOR.g) * 0.85);
+		m = (vec2(n3, n2) - 0.5) * 0.35;
 	} else if (kind == 3) {
 		float g = texture(noise_tex, vec2(UV.x * 1.6, UV.y * 42.0)).r;
 		col = mix(vec3(0.05, 0.034, 0.021), vec3(0.17, 0.125, 0.08), smoothstep(0.3, 0.7, g));
@@ -82,7 +87,7 @@ void fragment() {
 		m = (vec2(n3, n2) - 0.5) * mix(0.15, 0.7, raw_) + (texture(craze_normal, UV / 0.33).rg * 2.0 - 1.0) * 0.6 * (1.0 - raw_);
 	}
 	float dust = smoothstep(0.4, 0.97, up_n.y) * COLOR.b * smoothstep(0.2, 0.62, n2 * 0.45 + n3 * 0.2 + n1 * 0.55 - 0.1) * (kind == 4 ? 0.3 : 1.0);
-	col = mix(col, mix(vec3(0.07, 0.061, 0.047), vec3(0.14, 0.125, 0.098), n3), dust * 0.55);
+	col = mix(col, mix(vec3(0.050, 0.043, 0.031), vec3(0.098, 0.085, 0.062), n3), dust * 0.6);
 	rough = mix(rough, 0.97, dust);
 	m *= 1.0 - 0.35 * dust;
 	float shut = COLOR.r;

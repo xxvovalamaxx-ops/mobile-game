@@ -1143,6 +1143,181 @@ def fallen():
     done(s, shade=0.12, rays=24)
 
 
+def radiator():
+    """Cast iron, fourteen sections on two feet, its back to a wall at z = 0. The winter after the boiler died it froze
+    and one section split; the pipe that fed it still climbs to the ceiling."""
+    s = Shape("radiator")
+    s.use("solid")
+    r = random.Random(14)
+    n, pitch, zc = 14, 0.052, 0.105
+    age = lambda p, w: w + 0.5 * smooth(0.22, 0.05, p.y + 0.05 * wobble(p, 9.0, 4.0)) + 0.35 * math.exp(-((p.x - 0.12) / 0.07) ** 2) * smooth(0.75, 0.1, p.y)
+    for i in range(n):
+        x = (i - (n - 1) / 2) * pitch
+        lean = r.gauss(0, 0.0012)
+        for k, z in enumerate((-0.046, 0.0, 0.046)):
+            pts = [Vector((x + lean, 0.125, zc + z)), Vector((x, 0.36 + 0.1 * r.random(), zc + z)), Vector((x - lean, 0.625, zc + z))]
+            burst = i == 9 and k == 2
+            part(s, lambda: s.tube(pts, (lambda t: 0.0145 + 0.006 * math.exp(-((t - 0.45) / 0.2) ** 2)) if burst else 0.0145, n=8, wear=0.95 if burst else 0.1, caps=False), ENAMEL, None, age)
+        for y in (0.105, 0.645):
+            box(s, (x - 0.0235, y - 0.027, zc - 0.066), (x + 0.0235, y + 0.027, zc + 0.066), 0.017, ENAMEL, 1, 0.2, 0.1, 0.25, None, 0.0, i * 0.61, (), age)
+            if i:
+                part(s, lambda: s.tube([Vector((x - pitch + 0.02, y, zc)), Vector((x - 0.02, y, zc))], 0.0205, n=8, wear=0.8, caps=False), IRON)
+        if i in (1, n - 2):
+            for z in (-0.045, 0.045):
+                pipe(s, [(x, 0.09, zc + z), (x, 0.012, zc + z * 1.15), (x, 0.0, zc + z * 1.35)], lambda t: 0.012 + 0.007 * t * t, ENAMEL, 7, 0.7)
+    # The split: a black lip of iron pushed open.
+    x = (9 - (n - 1) / 2) * pitch
+    for sd in (-1, 1):
+        pipe(s, [(x + sd * 0.0035, 0.27, zc + 0.0605), (x + sd * 0.0085, 0.345, zc + 0.0685), (x + sd * 0.004, 0.43, zc + 0.0605)], 0.0032, IRON, 5, 0.9)
+    box(s, (x - 0.0065, 0.29, zc + 0.05), (x + 0.0065, 0.41, zc + 0.0642), 0.003, RUBBER, 1, 0.1, 0.9, 0.2)
+    end = (n / 2) * pitch
+    for sx, y in ((1, 0.645), (-1, 0.105), (1, 0.105), (-1, 0.645)):
+        lathe(s, [(0.02, 0.0), (0.021, 0.006), (0.014, 0.009), (0.013, 0.018), (0.0, 0.018)], (sx * (end - 0.003), y, zc), IRON, 6, 0.7, tilt=Matrix.Rotation(-sx * math.pi / 2, 4, 'Z'))
+    # Valve and pipes: one up to the ceiling, one down through the floor.
+    v = Vector((end + 0.05, 0.645, zc))
+    pipe(s, [(end + 0.01, 0.645, zc), v], 0.0105, IRON, 9, 0.6)
+    lathe(s, [(0.012, -0.02), (0.017, -0.016), (0.017, 0.016), (0.012, 0.022), (0.006, 0.026), (0.006, 0.04), (0.02, 0.042), (0.022, 0.05), (0.018, 0.058), (0.0, 0.06)], v, BRASS, 10, 0.5)
+    pipe(s, bend([v, (end + 0.05, 0.71, 0.035), (end + 0.05, 0.85, 0.033), (end + 0.047, 1.9, 0.031), (end + 0.05, 3.0, 0.033)], 0.03, 4), 0.0105, ENAMEL, 9, 0.32)
+    pipe(s, bend([(-end - 0.01, 0.105, zc), (-end - 0.06, 0.105, zc), (-end - 0.06, 0.0, zc)], 0.025, 4), 0.0105, IRON, 9, 0.7)
+    for y in (1.15, 2.3):
+        lathe(s, [(0.0108, -0.007), (0.0145, -0.006), (0.0145, 0.006), (0.0108, 0.007)], (end + 0.048, y, 0.032), IRON, 9, 0.8)
+        pipe(s, [(end + 0.048, y, 0.032), (end + 0.048, y, 0.0)], 0.004, IRON, 5, 0.8)
+    done(s, shade=0.12)
+
+
+def coat():
+    """The doctor's white coat on the end hook of a rail, its back to a wall at z = 0 (x = 0 at the hook)."""
+    s = Shape("coat")
+    s.use("wood")
+    rail = Matrix.Translation((0.26, 1.73, 0.0)) @ Matrix.Rotation(-0.035, 4, 'Z')
+    box(s, (-0.36, -0.045, 0.003), (0.36, 0.045, 0.021), 0.003, 0.0, 1, 0.12, 0.35, 0.5, rail, 0.0, 3.0)
+    s.use("solid")
+    for x in (-0.26, -0.085, 0.09, 0.265):
+        if x == 0.09:              # this one has rusted off; its screws are left
+            screw(s, rail @ Vector((x, 0.02, 0.021)), (0, 0, 1), 0.004, IRON, None, 4)
+            continue
+        pipe(s, [rail @ q for q in bend([(x, 0.03, 0.022), (x, 0.01, 0.034), (x, -0.035, 0.036), (x, -0.045, 0.066), (x, -0.012, 0.074)], 0.014, 4)], lambda t: 0.0048 - 0.0012 * t, IRON, 7, 0.75)
+        lathe(s, [(0.0, -0.0065), (0.0062, -0.003), (0.0062, 0.003), (0.0, 0.0065)], rail @ Vector((x, -0.01, 0.0745)), IRON, 8, 0.7)
+        pipe(s, [rail @ Vector((x, 0.03, 0.022)), rail @ Vector((x, 0.055, 0.056)), rail @ Vector((x, 0.066, 0.06))], 0.004, IRON, 7, 0.75)
+        box(s, (x - 0.012, -0.012, 0.0205), (x + 0.012, 0.038, 0.0235), 0.001, IRON, 1, 0.1, 0.7, 0.3, rail)
+    s.use("soft")
+    top = 1.70
+    half = lambda v: float(np.interp(v, [0, 0.05, 0.12, 0.24, 0.5, 1.05], [0.022, 0.05, 0.115, 0.165, 0.18, 0.205]))
+    thick = lambda v: float(np.interp(v, [0, 0.05, 0.15, 0.4, 1.05], [0.028, 0.045, 0.055, 0.06, 0.075]))
+    drop = lambda a, v: float(np.interp(v, [0, 0.05, 0.12, 0.24, 1.05], [0.0, 0.012, 0.055, 0.045, 0.0])) * abs(math.sin(a)) ** 1.5       # the shoulders slope away from the hook
+
+    def body(u, v, d=0.0):
+        """u 0..2 round it, starting at the front opening; v metres down from the collar."""
+        a = math.pi * u
+        w, t = half(v), thick(v)
+        fold = smooth(0.06, 0.45, v)
+        ripple = 0.017 * fold * math.sin(a * 5 + 1.3 + 0.8 * math.sin(v * 3.1)) + 0.010 * fold * math.sin(a * 9 - 0.6 + 1.1 * v) + 0.006 * float(field(u * 2.0, v * 1.3, 2.4, 61, 3))
+        x = math.sin(a) * (w + ripple * 0.6) + 0.02 * math.sin(v * 2.2) * fold
+        z = 0.052 + t * 0.55 + math.cos(a) * (t + ripple) * 0.9
+        if u < 0.10 or u > 1.90:         # the two fronts hang open, one over the other
+            k = min(u, 2 - u) / 0.10
+            z += (1 - k) * (0.018 if u < 1 else -0.004)
+            x += (1 - k) * (0.014 if u > 1 else -0.03) * smooth(0.1, 0.6, v)
+        return Vector((x, top - v - drop(a, v), max(z, 0.008 + 0.004 * abs(math.sin(a * 7)))))
+
+    P = 0.40                              # metres of cloth per unit of u, more or less
+    hem = lambda x, y: np.minimum(np.minimum(x - 0.002, 2 * P - 0.002 - x), np.minimum(y - 0.002, 1.04 + 0.03 * field(x, y * 0, 5.0, 62) + 0.02 * field(x, y * 0, 26.0, 63, 2) - y))
+    eaten = lambda x, y: np.maximum(0.048 * (field(x, y, 6.0, 64, 4) - 1.12 + 0.62 * np.clip((y - 0.55) / 0.5, 0, 1)), 0.02 * (field(x, y, 21.0, 65, 2) - 1.30 + 0.40 * np.clip((y - 0.4) / 0.6, 0, 1)))
+    s.torn(hem, eaten, lambda x, y, d: body(2 - x / P, y), 0.0012, lambda x, y: (x, y), 0.026, lambda x, y, d: (0.25 + 0.5 * smooth(0.5, 1.05, y) + 0.4 * math.exp(-d / 0.02), 0.6, CANVAS), tol=0.003, step=0.004, bounds=(0, 0, 2 * P, 1.12), rim=(1.0, 0.0, CANVAS), back=False, seed=3)
+    # Sleeves: empty, flat, one turned out at the cuff.
+    for sd in (-1, 1):
+        rows = []
+        for j in range(17):
+            v = j / 16
+            c = Vector((sd * (0.150 + 0.045 * smooth(0, 0.3, v) + 0.012 * math.sin(v * 5 + sd)), top - 0.125 - 0.60 * v, 0.085 + 0.018 * math.sin(v * 4 + sd)))
+            rr = 0.052 - 0.012 * v
+            if j < 4:                 # it is sewn on at the shoulder, and closes over it
+                k = (4 - j) / 4
+                c += Vector((-sd * 0.062 * k * k, 0.050 * math.sqrt(1 - (1 - k) ** 2), -0.012 * k))
+                rr *= math.sqrt(max(1 - k * k * 0.96, 0.03))
+            row = []
+            for i in range(15):
+                a = TAU * i / 14
+                f = 1 + 0.16 * math.sin(a * 3 + v * 9 + sd) + 0.10 * wobble((math.cos(a) * 2, v * 6, sd * 3 + math.sin(a) * 2), 1.0, 6)
+                row.append(s.p(c + Vector((math.cos(a) * rr * f, 0.018 * math.cos(a) * sd * (1 - v), -math.sin(a) * rr * 0.55 * f)), (a * 0.05 + sd, v * 0.6), 0.25 + 0.5 * v ** 3, 0.6, CANVAS))
+            rows.append(row)
+        s.strip(rows, flip=True)
+    # The collar, folded over.
+    rows = []
+    for j in range(4):
+        row = []
+        for i in range(17):
+            u = 0.14 + 1.72 * i / 16
+            p = body(u, 0.012 + 0.0 * j)
+            out = Vector((math.sin(math.pi * u), 0, math.cos(math.pi * u)))
+            q = p + out * (0.004 + 0.013 * j / 3) + Vector((0, 0.022 * (1 - (j / 3 * 1.6 - 0.35) ** 2) - 0.045 * (j / 3) ** 1.5, 0))
+            row.append(s.p((q.x, q.y, max(q.z, 0.006)), (u * 0.1, 0.02 * j), 0.45, 0.6, CANVAS))
+        rows.append(row)
+    s.strip(rows, flip=True)
+    done(s, shade=0.10, ground=None)
+
+
+def pendant():
+    """The ceiling lamp: a rose, a flex tube, an opal globe with its lower half gone. y = 0 at the ceiling."""
+    s = Shape("pendant")
+    s.use("solid")
+    lathe(s, [(0.058, 0.0), (0.058, -0.004), (0.046, -0.016), (0.022, -0.026), (0.013, -0.036), (0.0075, -0.038)][::-1], (0, 0, 0), ENAMEL, 20, 0.4)
+    tip = Matrix.Rotation(0.07, 4, 'Z') @ Matrix.Rotation(-0.04, 4, 'X')
+    pipe(s, [(0, -0.03, 0), tip @ Vector((0, -0.42, 0))], 0.0068, BRASS, 8, 0.45)
+    m = tip @ Matrix.Translation((0, -0.42, 0))
+    lathe(s, [(0.0, -0.075), (0.017, -0.074), (0.018, -0.05), (0.056, -0.047), (0.058, -0.030), (0.052, -0.026), (0.022, -0.014), (0.012, 0.0), (0.0, 0.002)], (0, 0, 0), BRASS, 18, 0.5, m)
+    for k in range(3):
+        a = TAU * k / 3
+        lathe(s, [(0.0, 0.0), (0.0045, 0.001), (0.0045, 0.009), (0.0, 0.01)], (math.sin(a) * 0.057, -0.038, math.cos(a) * 0.057), BRASS, 6, 0.3, m, Matrix.Rotation(a, 4, 'Y') @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+    R = 0.135
+    globe = lambda x, y: m @ Vector((math.sin(x / R) * math.sin(0.40 + y / R) * R, -0.045 - R * (math.cos(0.40) - math.cos(0.40 + y / R)), math.cos(x / R) * math.sin(0.40 + y / R) * R))
+    edge = lambda x, y: np.minimum(y - 0.0005, 0.185 + 0.055 * np.sin(x / R * 1.0 + 0.6) + 0.030 * field(np.cos(x / R), np.sin(x / R), 2.3, 71, 2) + 0.006 * field(np.cos(x / R) * 1.0, np.sin(x / R), 7.0, 72, 2) - y)
+    s.torn(lambda x, y: np.minimum(edge(x, y), np.minimum(x + 0.0005, TAU * R + 0.0005 - x)), lambda x, y: np.full(np.shape(x), -1.0), lambda x, y, d: globe(x, y), 0.0028, lambda x, y: (x, y), 0.03, lambda x, y, d: (0.12, 0.8, CHINA), tol=0.0012, step=0.0025, bounds=(-0.004, -0.004, TAU * R + 0.004, 0.32), rim=(0.05, 0.0, CHINA), back=True, seed=8)
+    done(s, shade=0.1, ground=None)
+
+
+def switch():
+    """A round Bakelite switch with its conduit up to the ceiling, on a wall at z = 0; the middle clip has let go. x = 0, y = 0 at the switch."""
+    s = Shape("switch")
+    s.use("solid")
+    z_way = Matrix.Rotation(math.pi / 2, 4, 'X')
+    box(s, (-0.045, -0.045, 0.0), (0.045, 0.045, 0.010), 0.004, 0.0, 1, 0.1, 0.4, 0.4)
+    lathe(s, [(0.034, 0.0), (0.034, 0.012), (0.031, 0.020), (0.022, 0.026), (0.008, 0.028), (0.0, 0.028)], (0, 0, 0.010), RUBBER, 20, 0.35, tilt=z_way)
+    pipe(s, [(0, 0.0, 0.034), (0.002, 0.010, 0.048), (0.003, 0.017, 0.053)], lambda t: 0.0042 + 0.0016 * t, RUBBER, 8, 0.3)
+    for x in (-0.021, 0.021):
+        screw(s, (x, 0, 0.034), (0, 0, 1), 0.003, BRASS, None, x * 60)
+    pipe(s, [(0, 0.044, 0.012), (0.001, 0.35, 0.012), (0.004, 0.7, 0.020), (0.014, 0.95, 0.033), (0.006, 1.25, 0.020), (0.0, 1.66, 0.013)], 0.0088, IRON, 9, 0.55)
+    for y, off in ((0.25, 0.0), (1.42, 0.003)):
+        box(s, (-0.024, y - 0.009, 0.0), (0.024, y + 0.009, 0.0022), 0.0006, IRON, 1, wear=0.8)
+        pipe(s, [(-0.0115, y, 0.0), (-0.0105, y, 0.015 + off), (0.0, y, 0.0225 + off), (0.0105, y, 0.015 + off), (0.0115, y, 0.0)], 0.0028, IRON, 5, 0.8)
+        for x in (-0.018, 0.018):
+            screw(s, (x, y, 0.0022), (0, 0, 1), 0.003, IRON, None, y + x)
+    done(s, shade=0.06, ground=None)
+
+
+def bin_():
+    """A pedal bin, enamelled, its lid fallen half shut on what was thrown away that day."""
+    s = Shape("bin")
+    s.use("solid")
+    ding = lambda p: Vector((p.x * (1 - 0.10 * math.exp(-((p.y - 0.2) / 0.07) ** 2 - ((math.atan2(p.x, p.z) - 0.5) / 0.35) ** 2)), p.y, p.z * (1 - 0.13 * math.exp(-((p.y - 0.2) / 0.07) ** 2 - ((math.atan2(p.x, p.z) - 0.5) / 0.35) ** 2))))
+    foot = rust_down(0.75, 0.16)
+    part(s, lambda: s.lathe([(0.0, 0.004), (0.118, 0.004), (0.126, 0.0), (0.128, 0.012), (0.122, 0.018), (0.122, 0.09), (0.123, 0.16), (0.124, 0.23), (0.125, 0.33), (0.131, 0.334), (0.132, 0.342), (0.128, 0.346), (0.119, 0.342), (0.117, 0.24), (0.116, 0.14)], n=30, wear=0.12, squash=ding), ENAMEL, None, foot)
+    lid = Matrix.Translation((0, 0.349, -0.128)) @ Matrix.Rotation(-0.42, 4, 'X') @ Matrix.Translation((0, 0, 0.128))
+    lathe(s, [(0.132, -0.012), (0.135, -0.008), (0.133, 0.0), (0.10, 0.017), (0.05, 0.028), (0.0, 0.031)], kind=ENAMEL, n=30, wear=0.2, xf=lid)
+    lathe(s, [(0.0, 0.024), (0.10, 0.013), (0.130, -0.004)], kind=ENAMEL, n=30, wear=0.4, xf=lid @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Scale(-1, 4, (0, 1, 0)) if False else lid @ Matrix.Translation((0, -0.004, 0)))
+    pipe(s, bend([(0.03, 0.012, 0.10), (0.03, 0.02, 0.15), (0.03, 0.012, 0.175)], 0.01, 3), 0.005, IRON, 6, 0.7)
+    box(s, (0.008, 0.012, 0.165), (0.052, 0.018, 0.20), 0.002, IRON, 1, wear=0.8)
+    for sd in (-1, 1):
+        pipe(s, bend([(sd * 0.02, 0.33, -0.127), (sd * 0.02, 0.352, -0.14)], 0.004, 2), 0.004, IRON, 6, 0.7)
+    r = random.Random(9)
+    s.use("soft")
+    for k in range(9):          # dressings, long rotted into each other
+        a, d = r.uniform(0, TAU), r.uniform(0, 0.07)
+        q = [Vector((math.sin(a) * d, 0.17 + 0.02 * r.random(), math.cos(a) * d)) + Vector((r.gauss(0, 0.032), r.gauss(0, 0.018), r.gauss(0, 0.032))) for _ in range(9)]
+        hull(s, q, CANVAS, 0.8, 0.6, None, k)
+    done(s, shade=0.12)
+
+
 def shades():
     """Plain bodies that only throw shadows, for what is too finely made to be drawn twice."""
     def body(name, make):
@@ -1204,7 +1379,7 @@ def shades():
         body(name, make)
 
 
-MAKERS = {"shades": shades, "fallen": fallen, "couch": couch, "cabinet": cabinet, "scale": scale, "lamp": lamp, "sink": sink, "desk": desk, "desk_things": desk_things, "charts": charts}
+MAKERS = {"shades": shades, "radiator": radiator, "coat": coat, "pendant": pendant, "switch": switch, "bin": bin_, "fallen": fallen, "couch": couch, "cabinet": cabinet, "scale": scale, "lamp": lamp, "sink": sink, "desk": desk, "desk_things": desk_things, "charts": charts}
 
 
 def main():

@@ -28,8 +28,14 @@ const VIEWS := {
 	"mirror": ["sink", "", Vector3(0.05, 1.4, 0.02), 0.7, 0.35, 0.05, -0.8, 0.3],
 	"charts": ["charts", "", Vector3(0.0, 1.35, 0.0), 0.8, 0.3, 0.0, -0.9, 0.2],
 	"eyes": ["charts", "", Vector3(-2.02, 1.42, 0.0), 0.6, 0.3, 0.0, -0.9, 0.2],
+	"radiator": ["radiator", "", Vector3(0.1, 0.4, 0.1), 1.0, 0.45, 0.3, -0.9, 0.4],
+	"radiator_near": ["radiator", "", Vector3(0.13, 0.36, 0.17), 0.33, 0.3, 0.25, -0.9, 0.4],
+	"coat": ["coat", "", Vector3(0.06, 1.25, 0.1), 1.3, 0.35, 0.1, -0.9, 0.3],
+	"pendant": ["pendant", "", Vector3(0.03, -0.5, 0.0), 0.75, 0.4, -0.35, -0.9, -0.2],
+	"switch": ["switch", "", Vector3(0.0, 0.05, 0.02), 0.4, 0.5, 0.15, -0.9, 0.3],
+	"bin": ["bin", "", Vector3(0.0, 0.22, 0.0), 0.8, 0.5, 0.65, -0.9, 0.5],
 	"bricks": ["fallen", "", Vector3(0.5, 0.08, -0.4), 0.7, 0.5, 0.7, -0.9, 0.4],
-	"slab": ["fallen", "", Vector3(0.75, 0.08, 0.0), 0.5, 0.2, 0.6, -1.1, 0.35],
+	"slab": ["fallen", "", Vector3(1.0, 0.03, 0.15), 0.6, 0.5, 0.7, 1.4, 0.4],
 }
 
 var _cam := Camera3D.new()
@@ -99,7 +105,7 @@ func _ready() -> void:
 		add_child(mi)
 		var target: Vector3 = v[2]
 		# What hangs on a wall gets one; what stands in the room has it further off.
-		back.position = Vector3(0, 2, -0.052 if v[0] in ["sink", "charts", "scale", "cabinet"] else -1.6)
+		back.position = Vector3(0, 2, -0.052 if v[0] in ["sink", "charts", "scale", "cabinet", "radiator", "coat", "switch"] else -1.6)
 		var round_ := func(turn: float, up: float) -> Vector3:
 			return Vector3(sin(turn) * cos(up), sin(up), cos(turn) * cos(up))
 		_cam.position = target + (round_.call(v[4], v[5]) as Vector3) * float(v[3])

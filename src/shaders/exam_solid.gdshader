@@ -10,7 +10,7 @@ shader_type spatial;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D rust_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;          // r cracks, g order of falling, b chance
-uniform vec3 coat = vec3(0.285, 0.275, 0.222);      // the enamel, once white
+uniform vec3 coat = vec3(0.245, 0.237, 0.19);      // the enamel, once white
 uniform float wear = 0.0;                        // more or less gone than the mesh says
 
 varying vec3 wpos;
@@ -93,12 +93,12 @@ void fragment() {
 		spec = 0.3;
 	} else if (kind == 4) {
 		// Glaze: fine cracks gone brown, and where water stood a crust of lime and iron.
-		col = vec3(0.285, 0.272, 0.225) * mix(vec3(1.0), vec3(0.9, 0.84, 0.68), n1);
+		col = vec3(0.225, 0.215, 0.178) * mix(vec3(1.0), vec3(0.9, 0.84, 0.68), n1);
 		col *= 1.0 - 0.55 * cz.r * near * smoothstep(0.35, 0.65, n1);
 		// What water left behind: brown film everywhere, rust where it ran, sludge where it stood.
 		float stain = smoothstep(0.10, 0.80, COLOR.g * (0.45 + 0.75 * n2 + 0.5 * n1) + run * 0.30 * (0.3 + n1));
 		col *= mix(vec3(1.0), vec3(0.56, 0.475, 0.335), smoothstep(0.36, 0.66, n1 * 0.55 + n2 * 0.45) * 0.85);
-		col = mix(col, mix(vec3(0.24, 0.14, 0.055), vec3(0.075, 0.05, 0.03), smoothstep(0.45, 0.95, g)), stain * 0.92);
+		col = mix(col, mix(vec3(0.115, 0.075, 0.038), vec3(0.05, 0.034, 0.021), smoothstep(0.45, 0.95, g)), stain * 0.92);
 		col *= mix(vec3(1.0), vec3(0.5, 0.46, 0.36), run * 0.5);
 		float film = smoothstep(0.35, 0.65, n2 * 0.6 + n1 * 0.4);
 		rough = mix(0.14, 0.5, clamp(film * 0.6 + stain, 0.0, 1.0));
