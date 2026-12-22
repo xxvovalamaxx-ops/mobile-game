@@ -15,7 +15,7 @@ extends RigidBody3D
 
 const BIG := 1 << 7       # physics layer 8
 const SMALL := 1 << 8     # physics layer 9
-const HIT_CLIP := {&"metal": &"tin", &"glass": &"clink", &"wood": &"knock", &"plastic": &"knock", &"cloth": &"rustle", &"paper": &"rustle"}
+const HIT_CLIP := {&"metal": &"tin", &"glass": &"clink", &"wood": &"knock", &"plastic": &"knock", &"cloth": &"rustle", &"paper": &"rustle", &"card": &"rustle", &"stone": &"knock"}
 const ITEM_MASS := {&"bottle": 0.45, &"jar": 0.8, &"can": 0.42, &"vial": 0.12, &"tin": 0.35, &"canister": 1.6, &"battery": 0.14,
 	&"roll": 0.08, &"coil": 0.7, &"keys": 0.1, &"paper": 0.02}
 const ROUND: Array[StringName] = [&"bottle", &"jar", &"can", &"vial", &"battery", &"roll"]
@@ -59,6 +59,7 @@ var _awake := 0.0
 var _look := 0.0
 var _far := false
 var _strike_until := -1.0
+var _stirred_on := -1
 
 
 ## `visual` has its origin at the middle of its base; `round` gives it a
@@ -247,6 +248,12 @@ func blamed() -> bool:
 	return Game.now() < _player_until
 
 
+## Things settling into place as the building is put up are nobody's noise. This
+## one was put here later: it is heard from the start.
+func hear() -> void:
+	_quiet_until = 0.0
+
+
 ## Something walked into it. `velocity` is how fast that something was moving.
 func shove(velocity: Vector3, by_player: bool, strength: float = 1.0) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
@@ -293,8 +300,16 @@ func _on_sleep_changed() -> void:
 
 ## It has begun to move: what stood on it feels that.
 func _stirred() -> void:
-	if is_inside_tree() and not _smashed:
-		Matter.unsettle(self)
+	# Once a step is enough: two things that touch would wake each other for ever.
+	if not is_inside_tree() or _smashed or freeze or _stirred_on == Engine.get_physics_frames():
+		return
+	_stirred_on = Engine.get_physics_frames()
+	# Whoever moved what it stood on has moved this too.
+	if not blamed():
+		for o in Matter._against(self, Vector3.DOWN * 0.04):
+			if o.blamed():
+				blame_player(4.0)
+	Matter.unsettle(self)
 
 
 ## Thrown: until it has hit something, it can hit the hunter as well.
@@ -313,6 +328,19 @@ func jam(door: Draggable, newtons: float) -> void:
 	jam_hold = newtons
 	_jam_at = global_position
 	door.wedges.append(self)
+
+
+## What it holds shut, for whoever keeps the run: the door by its name.
+func jam_state() -> Dictionary:
+	if jam_door == null or not is_instance_valid(jam_door):
+		return {}
+	return {"door": Game.building.doors.find_key(jam_door), "hold": jam_hold}
+
+
+func restore_jam(d: Dictionary) -> void:
+	var door: Draggable = Game.building.doors.get(d.get("door", &""))
+	if door != null:
+		jam(door, float(d.get("hold", 0.0)))
 
 
 func free_jam() -> void:
@@ -443,13 +471,18 @@ func _on_hit(body: Node) -> void:
 		_spent.call_deferred()
 	var soft := Matter.softness(body, global_position)
 	var jolt := (linear_velocity - _prev_velocity).length() * (1.0 - soft * 0.75)
-	if Items.has_tag(item_id, &"fragile") and jolt > SMASH_JOLT:
+	if brittle() and jolt > SMASH_JOLT:
 		_smash()
 		return
 	var speed := jolt + (angular_velocity - _prev_spin).length() * maxf(size.y, 0.1) * 0.35
 	if speed < 0.55 or Game.now() < maxf(_next_hit, _quiet_until):
 		return
 	_sound(clampf(speed / 4.5, 0.1, 1.0), soft)
+
+
+## Glass breaks, whatever it was made into.
+func brittle() -> bool:
+	return material == &"glass"
 
 
 ## Caught between two things that are both stronger than glass.
@@ -465,7 +498,9 @@ func _smash() -> void:
 	hits += 1
 	Sfx.play_at(&"glass_smash", global_position, 1.0, Sfx.rpitch(), 5.0)
 	_emit(85.0, &"smash")
-	Shatter.burst(item_id, global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -size.y * 0.5, 0)), _prev_velocity, linear_velocity - _prev_velocity)
+	# A jar nobody can put in a pack breaks like one that can, without the fruit.
+	var plain := item_id == &""
+	Shatter.burst((&"bottle" if size.y > 0.2 else &"jar_peaches") if plain else item_id, global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -size.y * 0.5, 0)), _prev_velocity, linear_velocity - _prev_velocity, plain)
 	if Game.building != null:
 		Game.building.loose.erase(self)
 	queue_free()

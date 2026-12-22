@@ -2,21 +2,19 @@ class_name Changes
 extends RefCounted
 ## The first visit is always the same building: its opening is directed. Every
 ## visit after that has a seed of its own, and a few things are not where they
-## were: the key, what lies in four containers out of ten, and one door that has
+## were: the keys, four in ten of the things worth taking, and one door that has
 ## rusted into its frame.
 ##
-## Nothing here touches the walls (the baked light would no longer fit) or the
-## generator the decoration uses, so the place itself stays the place you know.
-## The plan is worked out first and applied after, so that it can be checked.
+## Done at the end of `Building.assemble`, before anybody has looked. It touches
+## no wall (the baked light would no longer fit) and has dice of its own, so the
+## decoration stays the place you know, and the same seed is the same visit.
 
-## Where the keys may lie: [x, z, how high to look down from]. The first is the
-## directed one. The others are found by looking down for whatever stands there,
-## so a room can be furnished differently without losing them. None of them is
-## behind a lock.
-const KEY_SPOTS := [
-	[6.35, 9.78, 1.6],                    # the reception desk
-	[0.75, 3.05, 1.6],                    # the doctor's desk
-	[0.5, 3.15, Building.UP + 1.6],     # on the hoard, beside its nest
+## Where the keys may lie. The first is the directed place, and none is behind a
+## lock. tests/test_matter.gd checks that something really holds them up there.
+const KEY_SPOTS: Array[Vector3] = [
+	Vector3(6.35, 1.04, 9.78),                      # the reception desk
+	Vector3(0.57, 0.789, 2.66),                     # the doctor's desk
+	Vector3(0.36, Building.UP + 0.708, 3.52),       # on the hoard, beside its nest
 ]
 const SWAPPED := 0.4
 const STICKS: Array[StringName] = [&"kitchen", &"flat_living", &"flat_bed"]    # never the way out
@@ -35,10 +33,11 @@ static func slots(b: Building) -> Array[Pickup]:
 	return out
 
 
-static func plan(b: Building, run_seed: int) -> Dictionary:
+## What this visit changes: { key, swaps: [[a, b], ...], door }.
+static func plan(b: Building, visit: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(run_seed)
-	var out := {"seed": run_seed, "key": rng.randi() % KEY_SPOTS.size(), "swaps": [], "door": STICKS[rng.randi() % STICKS.size()]}
+	rng.seed = hash(visit)
+	var out := {"key": rng.randi() % KEY_SPOTS.size(), "swaps": [], "door": STICKS[rng.randi() % STICKS.size()]}
 	var all := slots(b)
 	var order: Array[int] = []
 	for i in all.size():
@@ -56,9 +55,8 @@ static func plan(b: Building, run_seed: int) -> Dictionary:
 		if done.has(i):
 			continue
 		for j in order:
-			if j == i or done.has(j) or all[i].item_id == all[j].item_id:
-				continue
-			if _fits(all[i], all[j].item_id) and _fits(all[j], all[i].item_id):
+			if j != i and not done.has(j) and all[i].item_id != all[j].item_id \
+					and _fits(all[i], all[j].item_id) and _fits(all[j], all[i].item_id):
 				done[i] = true
 				done[j] = true
 				out.swaps.append([i, j])
@@ -66,15 +64,24 @@ static func plan(b: Building, run_seed: int) -> Dictionary:
 	return out
 
 
-## Room enough over that spot for the other thing to stand in it.
+## Room enough over that spot for the other thing to stand in it. Shelves, tables
+## and the fridge take a bottle; a drawer takes what is flatter than itself.
 static func _fits(p: Pickup, id: StringName) -> bool:
 	var tray := p.get_parent() as Draggable
-	if tray == null:
-		return true         # shelves, tables, the fridge: all of them take a bottle
-	return Loose.bounds(Items.build_visual(id)).y < tray.leaf_size.y - 0.05
+	return tray == null or _height(id) < tray.leaf_size.y - 0.03
 
 
-## Doing the same plan twice puts the contents back; `back` does it all.
+static var _heights: Dictionary = {}
+
+static func _height(id: StringName) -> float:
+	if not _heights.has(id):
+		var vis := Items.build_visual(id)
+		_heights[id] = Loose.bounds(vis).y
+		vis.free()
+	return _heights[id]
+
+
+## `back` undoes it: the same swaps again, the keys on the desk, the door free.
 static func apply(b: Building, p: Dictionary, back: bool = false) -> void:
 	var all := slots(b)
 	for pair: Array in p.swaps:
@@ -83,8 +90,7 @@ static func apply(b: Building, p: Dictionary, back: bool = false) -> void:
 		all[pair[1]].become(first)
 	var keys := key_of(b)
 	if keys != null and (int(p.key) != 0 or back):
-		var spot: Array = KEY_SPOTS[0 if back else int(p.key)]
-		keys.global_position = resting_place(b, Vector3(spot[0], spot[2], spot[1]))
+		keys.global_position = KEY_SPOTS[0 if back else int(p.key)]
 	var d: Draggable = b.doors[p.door]
 	d.force_closed()
 	d.stiction = 0.0 if back else STUCK_PULL
@@ -100,10 +106,3 @@ static func key_of(b: Building) -> Pickup:
 		if n is Pickup and Items.has_tag((n as Pickup).item_id, &"key") and not n.is_queued_for_deletion():
 			return n as Pickup
 	return null
-
-
-## Straight down to the first thing that would hold a set of keys up.
-static func resting_place(b: Building, from: Vector3) -> Vector3:
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.0, 1 | Loose.BIG)
-	var hit := b.get_world_3d().direct_space_state.intersect_ray(q)
-	return from + Vector3.DOWN * 1.6 if hit.is_empty() else (hit.position as Vector3) + Vector3.UP * 0.005

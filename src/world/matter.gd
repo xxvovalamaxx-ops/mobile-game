@@ -18,10 +18,12 @@ const G := 9.81
 const OF := {
 	&"metal": {"friction": 0.42, "bounce": 0.24, "low": 0.04, "soft": 0.0, "brace": 1400.0, "jam": 150.0},
 	&"glass": {"friction": 0.36, "bounce": 0.14, "low": 0.12, "soft": 0.0, "brace": 60.0, "jam": 0.0},      # the base is the heavy end
-	&"wood": {"friction": 0.6, "bounce": 0.1, "low": 0.06, "soft": 0.1, "brace": 1200.0, "jam": 640.0},
-	&"plastic": {"friction": 0.48, "bounce": 0.2, "low": 0.08, "soft": 0.1, "brace": 420.0, "jam": 370.0},
+	&"wood": {"friction": 0.6, "bounce": 0.1, "low": 0.06, "soft": 0.1, "brace": 1200.0, "jam": 800.0},
+	&"plastic": {"friction": 0.48, "bounce": 0.2, "low": 0.08, "soft": 0.1, "brace": 420.0, "jam": 450.0},
 	&"cloth": {"friction": 0.9, "bounce": 0.0, "low": 0.0, "soft": 0.85, "brace": 40.0, "jam": 260.0},
 	&"paper": {"friction": 0.55, "bounce": 0.05, "low": 0.0, "soft": 0.4, "brace": 30.0, "jam": 60.0},
+	&"card": {"friction": 0.5, "bounce": 0.02, "low": 0.0, "soft": 0.5, "brace": 160.0, "jam": 190.0},
+	&"stone": {"friction": 0.7, "bounce": 0.05, "low": 0.0, "soft": 0.0, "brace": 3000.0, "jam": 700.0},
 	&"organic": {"friction": 0.7, "bounce": 0.0, "low": 0.0, "soft": 0.6, "brace": 60.0, "jam": 80.0},
 }
 
@@ -61,15 +63,18 @@ static func burden(l: Loose, seen: Array = []) -> float:
 	return total
 
 
-## Newtons it takes to slide it over the floor, load and all.
-static func drag(l: Loose) -> float:
-	return burden(l) * G * float(of(l.material).friction)
+## Newtons it takes to slide it over the floor, load and all. `seen` holds what has
+## been weighed already, so that nothing in a pile counts twice.
+static func drag(l: Loose, seen: Array = []) -> float:
+	return burden(l, seen) * G * float(of(l.material).friction)
 
 
 ## What it puts up against being pushed towards `dir`: its weight, the weight of
 ## whatever it is pushed into, and a great deal more once it has nowhere to go.
-static func resist(l: Loose, dir: Vector3, depth: int = 0) -> float:
-	var f := drag(l)
+static func resist(l: Loose, dir: Vector3, depth: int = 0, seen: Array = []) -> float:
+	if seen.has(l):
+		return 0.0
+	var f := drag(l, seen)
 	if depth > 4 or not l.is_inside_tree():
 		return f
 	var hit := KinematicCollision3D.new()
@@ -79,8 +84,18 @@ static func resist(l: Loose, dir: Vector3, depth: int = 0) -> float:
 		return f
 	var next := hit.get_collider() as Loose
 	if next != null:
-		return f + resist(next, dir, depth + 1)
+		return f + resist(next, dir, depth + 1, seen)
 	return f + float(of(l.material).brace) * clampf(l.mass / 2.5, 0.04, 1.0)
+
+
+## True when it has nowhere to go that way: against the building, or against
+## something heavier than it is strong.
+static func pinned(l: Loose, dir: Vector3) -> bool:
+	var hit := KinematicCollision3D.new()
+	if not l.test_move(l.global_transform.translated(Vector3.UP * 0.012), dir * 0.015, hit):
+		return false
+	var next := hit.get_collider() as Loose
+	return next == null or drag(next) > float(of(l.material).brace)
 
 
 ## 0..1: how much of its speed is left to something that pushes `load` with `push`.
@@ -110,6 +125,7 @@ static func load_on(d: Draggable, target: float, push: float) -> float:
 	q.transform = leaf * Transform3D(Basis.IDENTITY, Vector3(d.leaf_size.x * 0.5, d.leaf_size.y * 0.5 + 0.01, -turn * 0.012))
 	q.collision_mask = Loose.BIG | Loose.SMALL
 	var inv := d.global_transform.affine_inverse()
+	var seen: Array = []
 	var way := -leaf.basis.z.normalized() * turn
 	for hit in d.get_world_3d().direct_space_state.intersect_shape(q, 12):
 		var l := hit.collider as Loose
@@ -118,12 +134,12 @@ static func load_on(d: Draggable, target: float, push: float) -> float:
 		var at := inv * l.global_position
 		if at.z * turn > 0.0:      # behind the leaf: it is moving away from it
 			continue
-		var f := resist(l, way)
-		if l.jam_door == d:
-			f += l.jam_hold
-		elif Items.has_tag(l.item_id, &"fragile") and f > drag(l) + 1.0 and push > float(of(l.material).brace):
+		if l.brittle() and push > float(of(l.material).brace) and pinned(l, way):
 			l.crush()
 			continue
+		var f := resist(l, way, 0, seen)
+		if l.jam_door == d:
+			f += l.jam_hold
 		total += f * clampf(at.x / (d.leaf_size.x * 0.85), 0.12, 1.15)
 	return total
 
@@ -142,13 +158,22 @@ static func set_against(l: Loose, d: Draggable, from: Vector3, x: float) -> Dict
 	if side == 0.0:
 		side = 1.0
 	var out := d.global_basis.z.normalized() * side        # away from the door, towards you
-	var along := clampf(x, l.size.x * 0.5, maxf(l.size.x * 0.5, d.leaf_size.x - 0.12))
 	var tall := l.size.y > 0.62 and l.size.y < 1.25 and not l.small
 	var flat := minf(l.size.y, minf(l.size.x, l.size.z)) < 0.16
+	# Under the handle, wherever you pointed; a wedge goes where you put it.
+	var wide := maxf(l.size.x, l.size.z) * 0.5
+	var along := clampf(d.leaf_size.x * 0.85 if tall else x, wide, maxf(wide, d.leaf_size.x - wide - 0.02))
 	var b := Basis.looking_at(out, Vector3.UP)             # its front (-Z) faces you, its back the door
 	b = b * Basis(Vector3.UP, l.back_turn())
 	if tall:
-		b = Basis(out.cross(Vector3.UP).normalized(), LEAN) * b
+		var near := INF
+		var far := -INF
+		for p in l.outline():
+			near = minf(near, (b * p).dot(out))
+			far = maxf(far, (b * p).dot(out))
+		# Past its own balance, or it would drop back on its feet.
+		var lean := atan2(far - near, l.size.y * (1.0 - 2.0 * float(of(l.material).low))) + 0.14
+		b = Basis(out.cross(Vector3.UP).normalized(), clampf(lean, 0.3, 0.85)) * b
 	elif flat and l.size.y > 0.16:
 		b = b * Basis(Vector3.BACK, PI * 0.5)              # laid down, so that it fits under
 	# Where its outline ends, below and towards the door.
@@ -165,8 +190,6 @@ static func set_against(l: Loose, d: Draggable, from: Vector3, x: float) -> Dict
 	if tall or flat:
 		hold = float(of(l.material).jam) * clampf(l.size.length() / 0.4, 0.0, 1.0)
 	return {"xf": Transform3D(b, at), "hold": hold}
-
-const LEAN := 0.5      # rad: past its own balance, so that it rests on the door
 
 
 # ------------------------------------------------------------ what lies on what
@@ -194,7 +217,7 @@ static func unsettle(l: Loose) -> void:
 	if not l.is_inside_tree() or Game.building == null:
 		return
 	for o in _against(l, Vector3.UP * 0.03):
-		if o.sleeping:
+		if o.sleeping and not o.freeze:
 			if l.blamed():
 				o.blame_player(4.0)
 			o.wake()
@@ -222,6 +245,7 @@ static func loosen(p: Pickup) -> Loose:
 	var at := p.global_transform.orthonormalized()
 	Game.building.add_child(l)
 	Game.building.loose.append(l)
+	l.hear()
 	l.global_transform = at * Transform3D(Basis.IDENTITY, Vector3.UP * (l.size.y * 0.5 + 0.003))
 	p.collision_layer = 0
 	p.queue_free()

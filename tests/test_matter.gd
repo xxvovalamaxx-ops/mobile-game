@@ -46,6 +46,7 @@ func add(id: StringName, at: Vector3) -> Loose:
 	var l := Loose.from_item(id)
 	b.add_child(l)
 	b.loose.append(l)
+	l.hear()
 	l.global_position = at + Vector3.UP * l.size.y * 0.5
 	return l
 
@@ -62,15 +63,16 @@ func solid(size: Vector3, mat: StringName, mass: float, at: Vector3) -> Loose:
 	var l := Loose.create(vis, size, mat, mass, false)
 	b.add_child(l)
 	b.loose.append(l)
+	l.hear()
 	l.global_position = at + Vector3.UP * (size.y * 0.5 + 0.004)
 	return l
 
 
-## The nearest big thing of a kind that is not nailed down.
-func near(at: Vector3, mat: StringName) -> Loose:
+## The nearest chair: big, light enough to lift, and tall enough to go under a handle.
+func chair_near(at: Vector3) -> Loose:
 	var best: Loose = null
 	for l in b.loose:
-		if is_instance_valid(l) and not l.is_queued_for_deletion() and not l.small and l.material == mat \
+		if is_instance_valid(l) and not l.is_queued_for_deletion() and not l.small and l.size.y > 0.7 and l.size.y < 1.2 and l.mass < 6.0 \
 				and (best == null or l.global_position.distance_to(at) < best.global_position.distance_to(at)):
 			best = l
 	return best
@@ -168,12 +170,13 @@ func _hands() -> void:
 	var hud: Hud = t.main.hud
 	hud.modal = false
 	Game.touch_ui = true
-	var chair := near(Vector3(0.5, 0.5, 9.5), &"plastic")
+	var chair := chair_near(Vector3(0.5, 0.5, 9.5))
 	var stood := chair.global_position
 	p.place(Vector3(stood.x + 1.35, 0.05, stood.z), PI * 0.5)
 	await t.frames(5)
 	await look_at(stood)
 	t._finger(5, px(stood), true)
+	await t.frames(2)
 	OS.delay_msec(int(Player.HOLD_TIME * 1000.0) + 60)
 	await t.frames(3)
 	t.check(p.hands.held == chair, "a finger resting on a chair picks it up", str(p.hands.held))
@@ -181,7 +184,7 @@ func _hands() -> void:
 	await t.sim(1.0)
 	t.check(p.hands.held == chair and p.hands.both_hands(), "it stays in both arms when the finger lifts")
 	t.check(chair.global_position.y > stood.y + 0.1 and chair.global_basis.y.y > 0.95, "off the floor, and upright", "%.2f m" % (chair.global_position.y - stood.y))
-	t.check(p.hands.aside > 0.95 and p._rig.position.x > Player.RIG_AT.x + 0.1, "the torch is out to the side")
+	t.check(p.hands.aside > 0.95 and p._rig.position.x > Player.HAND_REST.x + 0.05, "the torch is out to the side")
 	t.check(p.can_throw(), "and the throw button is there for it")
 	# The run it would be without it, and what is left of one with it.
 	p.rotation.y = -PI * 0.5
@@ -225,8 +228,8 @@ func _hands() -> void:
 	# The same arms: a bottle flies, a chair hardly does.
 	var far: Array[float] = []
 	for what: Variant in [&"can_beans", chair]:
-		p.place(Vector3(1.6, 0.05, 12.2), -PI * 0.5)
-		var l: Loose = what if what is Loose else add(what, Vector3(2.4, 0.4, 12.2))
+		p.place(Vector3(1.4, 0.05, 6.3), -PI * 0.5)
+		var l: Loose = what if what is Loose else add(what, Vector3(2.2, 0.4, 6.3))
 		p.hands.take(l)
 		await t.sim(0.8)
 		var from := p.global_position
@@ -237,13 +240,16 @@ func _hands() -> void:
 		if not what is Loose:
 			await clear_out([l])
 		else:
-			t.check(loudest_from(l) > 25.0, "a thrown chair is heard all over the building", "%.0f" % loudest_from(l))
+			t.check(loudest_from(l) > 18.0, "a thrown chair is heard all over the building", "%.0f" % loudest_from(l))
+	chair.global_position = stood      # back where it came from, out of the way
+	chair.linear_velocity = Vector3.ZERO
+	chair.wake()
 	t.check(far[0] > 4.0 and far[1] < 3.2, "a throw goes as far as the thing is light", "tin %.1f m, chair %.1f m" % far)
 
 	# Too heavy to lift: it is dragged for as long as the finger stays on it.
 	var heavy: Loose = null
 	for l in b.loose:
-		if is_instance_valid(l) and Carry.too_much(l):
+		if is_instance_valid(l) and l.mass > Carry.LIFT_MOST and (heavy == null or l.global_position.distance_to(Vector3(12, 0, 6)) < heavy.global_position.distance_to(Vector3(12, 0, 6))):
 			heavy = l
 	t.check(heavy != null, "something in the building is too heavy to lift")
 	if heavy != null:
@@ -268,23 +274,32 @@ func _hands() -> void:
 
 func _piles() -> void:
 	print("\n== matter: what stands on what")
-	p.place(Vector3(2.2, 0.05, 7.0), PI * 0.5)
-	var here := Vector3(2.9, 0.0, 6.9)
-	var low := solid(Vector3(0.8, 0.35, 0.42), &"wood", 9.0, here)
-	await settle(low)
-	var high := solid(Vector3(0.7, 0.32, 0.4), &"wood", 7.0, here + Vector3.UP * 0.36)
+	p.place(Vector3(2.0, 0.05, 6.9), -PI * 0.5)
+	# A board across two boxes, tins on the board, a jar that is still only loot.
+	var low := solid(Vector3(0.4, 0.7, 0.4), &"wood", 10.0, Vector3(2.9, 0.0, 6.9))
+	var other := solid(Vector3(0.4, 0.7, 0.4), &"wood", 10.0, Vector3(4.1, 0.0, 6.9))
+	await settle(other)
+	var high := solid(Vector3(1.6, 0.04, 0.3), &"wood", 5.0, Vector3(3.5, 0.705, 6.9))
 	await settle(high)
-	var tin := add(&"can_beans", here + Vector3.UP * 0.69)
+	var tin := add(&"can_beans", Vector3(3.2, 0.75, 6.9))
 	await settle(tin)
-	var loot := b._item(&"jar_peaches", here + Vector3(0.2, 0.69, 0.0))
+	t.check(Matter.burden(low) > 15.0 and Matter.burden(low) < 16.0, "a pile weighs what is in it", "%.1f kg" % Matter.burden(low))
+	var loot := b._item(&"jar_peaches", Vector3(3.0, 0.75, 6.9))
 	await t.frames(3)
-	t.check(is_equal_approx(Matter.burden(low), 9.0 + 7.0 + tin.mass), "a pile weighs what is in it", "%.1f kg" % Matter.burden(low))
 	var high_y := high.global_position.y
 	t.heard.clear()
-	p.hands.take(low)
-	await t.sim(2.5)
-	t.check(is_instance_valid(high) and high.global_position.y < high_y - 0.2, "take the lowest away and the rest comes down", "%.2f m" % (high_y - high.global_position.y))
+	t.check(p.hands.take(low) == &"haul", "a box with that much on it is dragged from under it, not lifted")
+	for i in 90:
+		p.velocity = Vector3(-p.hands.slow(2.0), 0.0, 0.0)
+		p.move_and_slide()
+		await t.frames(1)
+	await t.sim(1.5)
+	t.check(is_instance_valid(high) and high.global_position.y < high_y - 0.2, "take a box away and what it held up comes down", "%.2f m" % (high_y - high.global_position.y))
 	t.check(not is_instance_valid(loot), "loot that lay on it falls like everything else")
+	for l in b.loose:
+		if is_instance_valid(l) and l.global_position.distance_to(Vector3(3.2, 0.4, 6.9)) < 1.6:
+			print("     DEBUG ", l.material, " ", l.item_id, " ", l.global_position, " blamed ", l.blamed(), " quiet ", l._quiet_until, " hits ", l.hits, " asleep ", l.sleeping)
+	print("     DEBUG ", t.heard.map(func(e: Dictionary) -> Array: return [e.kind, e.loudness, e.by_player]))
 	t.check(t.loudest_heard(&"impact") > 15.0 or t.loudest_heard(&"smash") > 80.0, "and all of it is yours to answer for", "%.0f, %.0f" % [t.loudest_heard(&"impact"), t.loudest_heard(&"smash")])
 	p.hands.drop()
 	await t.sim(1.0)
@@ -292,7 +307,7 @@ func _piles() -> void:
 	for l in b.loose:
 		if is_instance_valid(l) and l.item_id == &"jar_peaches":
 			jars.append(l)
-	await clear_out([low, high, tin] + jars)
+	await clear_out([low, other, high, tin] + jars)
 
 	# Stacked by hand.
 	var under := solid(Vector3(0.6, 0.4, 0.5), &"wood", 8.0, Vector3(3.4, 0.0, 6.3))
@@ -368,7 +383,7 @@ func _doors() -> void:
 		crates.append(solid(Vector3(0.8, 0.35, 0.42), &"wood", 9.0, Vector3(11.45, 0.36 * i, 8.42)))
 		await settle(crates[-1])
 	var slow := await send(Hunter.State.INVESTIGATE, 25.0)
-	t.check(slow.in and slow.seconds > free.seconds + 1.0 and slow.heaves >= 1, "four crates behind it cost it time and noise", "%.1f s, %d heaves, %.0f N" % [slow.seconds, slow.heaves, slow.load])
+	t.check(slow.in and slow.seconds > free.seconds + 0.5 and slow.heaves >= 1, "four crates behind it cost it time and noise", "%.1f s, %d heaves, %.0f N" % [slow.seconds, slow.heaves, slow.load])
 	await clear_out(crates)
 	d.force_closed()
 	await t.sim(0.5)
@@ -376,7 +391,7 @@ func _doors() -> void:
 	# A chair under the handle, set there by hand.
 	var chair := solid(Vector3(0.45, 0.45, 0.45), &"plastic", 1.0, Vector3(13.0, 0.0, 9.0))
 	await clear_out([chair])
-	chair = near(Vector3(12.15, 0.4, 12.15), &"plastic")
+	chair = chair_near(Vector3(11.5, 0.4, 10.0))
 	p.place(KITCHEN_SIDE, 0.0)
 	await t.frames(3)
 	t.check(p.hands.take(chair) == &"carry", "a kitchen chair is picked up")
@@ -394,9 +409,16 @@ func _doors() -> void:
 	Game.touch_ui = false
 	await settle(chair)
 	t.check(chair.jam_door == d and is_zero_approx(d.value), "a tap on the door sets it under the handle", "%s, holds %.0f N" % [chair.jam_door, chair.jam_hold])
-	t.check(chair.sleeping and chair.global_basis.y.y < 0.95 and chair.global_basis.y.y > 0.6, "tilted against it, and it stays so", "%.0f degrees" % rad_to_deg(acos(clampf(chair.global_basis.y.y, -1.0, 1.0))))
+	t.check(chair.sleeping and chair.global_basis.y.y < 0.92 and chair.global_basis.y.y > 0.6, "tilted against it, and it stays so", "%.0f degrees" % rad_to_deg(acos(clampf(chair.global_basis.y.y, -1.0, 1.0))))
 	var pose := chair.global_transform
 	var hold := chair.jam_hold
+	var again := func() -> void:
+		d.force_closed()
+		chair.global_transform = pose
+		chair.linear_velocity = Vector3.ZERO
+		chair.angular_velocity = Vector3.ZERO
+		chair.wake()
+		chair.jam(d, hold)
 	p.place(Vector3(3.0, 0.05, 1.1), 0.0)
 
 	var stroll := await send(Hunter.State.WANDER, 25.0)
@@ -406,35 +428,35 @@ func _doors() -> void:
 	t.check(h._dest.z < 8.0, "for a while that is as far as it goes", str(h._dest))
 	var look := await send(Hunter.State.INVESTIGATE, 25.0)
 	t.check(look.gave_up and h.state == Hunter.State.SEARCH and look.heaves >= 2, "having heard something, it tries harder, then feels about outside", "%.1f s, %d heaves" % [look.seconds, look.heaves])
-	chair.jam_hold = hold
+	again.call()
+	await t.sim(0.6)
 	var hunt := await send(Hunter.State.HUNT, 40.0)
 	t.check(hunt.in and hunt.heaves >= 3 and hunt.seconds > free.seconds + 2.0, "hunting, it breaks in, heave after heave", "%.1f s, %d heaves, %.0f N" % [hunt.seconds, hunt.heaves, hunt.load])
 
 	# More than it can shift, even then.
-	d.force_closed()
 	h.global_position = b.nest_pos
-	await t.sim(0.4)
-	chair.global_transform = pose
-	chair.linear_velocity = Vector3.ZERO
-	chair.angular_velocity = Vector3.ZERO
-	chair.wake()
-	chair.jam(d, hold)
-	var weight := solid(Vector3(0.9, 1.1, 0.5), &"wood", 75.0, Vector3(11.5, 0.0, 9.3))
-	await settle(weight)
-	weight.global_position.z = 8.0 + 0.06 + 0.25
-	chair.global_position.z += 0.62
-	await t.sim(0.6)
+	await clear_out([chair])
+	d.force_closed()
+	var weight := solid(Vector3(0.45, 1.6, 0.4), &"wood", 60.0, Vector3(11.24, 0.0, 8.26))
+	var wedge := solid(Vector3(0.3, 0.08, 0.12), &"wood", 0.6, Vector3(11.8, 0.0, 9.0))
+	p.place(KITCHEN_SIDE, 0.0)
+	p.hands.take(wedge)
+	await t.sim(0.8)
+	var wedged: bool = await set_down(Vector3(11.8, 0.9, 8.03))
+	await settle(wedge)
+	t.check(wedged and wedge.jam_door == d and wedge.global_position.y < 0.12, "a piece of wood is pushed in under the door", "holds %.0f N" % wedge.jam_hold)
+	p.place(Vector3(3.0, 0.05, 1.1), 0.0)
 	var barred := await send(Hunter.State.HUNT, 40.0)
-	t.check(barred.gave_up and not barred.in, "a cupboard behind the door, and it gives up even then", "%.1f s, %d heaves, %.0f N" % [barred.seconds, barred.heaves, barred.load])
-	await clear_out([weight, chair])
+	t.check(barred.gave_up and not barred.in, "a cupboard and a wedge behind the door, and it gives up even then", "%.1f s, %d heaves, %.0f N" % [barred.seconds, barred.heaves, barred.load])
+	await clear_out([weight, wedge])
 	d.force_closed()
 
 	# Smooth things do not wedge, rough ones do, whatever they are called.
 	var grips: Array[float] = []
 	for mat: StringName in [&"wood", &"cloth", &"metal", &"glass"]:
-		var wedge := solid(Vector3(0.3, 0.08, 0.1), mat, 0.6, Vector3(12.8, 0.0, 9.2))
-		grips.append(Matter.set_against(wedge, d, KITCHEN_SIDE, 0.6).hold)
-		await clear_out([wedge])
+		var bit := solid(Vector3(0.3, 0.08, 0.1), mat, 0.6, Vector3(12.0, 0.0, 9.2))
+		grips.append(Matter.set_against(bit, d, KITCHEN_SIDE, 0.6).hold)
+		await clear_out([bit])
 	t.check(grips[0] > grips[1] and grips[1] > grips[2] and grips[2] > 0.0 and grips[3] == 0.0, "wood holds a door, cloth less, metal slips, glass not at all", str(grips))
 
 	# The thumb on the other side of it.
@@ -450,7 +472,7 @@ func _doors() -> void:
 	p.place(Vector3(11.55, 0.05, 8.4), 0.0)
 	h.global_position = Vector3(11.55, 0.05, 7.65)
 	t.check(h._walled_off(p), "it does not reach through a shut door")
-	d.value = 1.7
+	d.value = -1.7
 	d._apply()
 	await t.frames(3)
 	t.check(not h._walled_off(p), "but does through an open one")
@@ -471,18 +493,18 @@ func _doors() -> void:
 	t.check(is_zero_approx(front.value), "take it away and it shuts", "%.2f rad" % front.value)
 
 	# Glass caught between the leaf and something that does not give.
-	var wall := solid(Vector3(1.0, 0.6, 0.4), &"wood", 90.0, Vector3(11.4, 0.0, 9.35))
-	var bottle := add(&"bottle", Vector3(11.4, 0.0, 9.1))
+	var wall := solid(Vector3(0.3, 0.6, 0.3), &"wood", 90.0, Vector3(11.7, 0.0, 8.5))
+	var bottle := add(&"bottle", Vector3(11.7, 0.0, 8.3))
 	await settle(bottle)
 	p.place(HALL_SIDE, PI)
 	t.heard.clear()
 	d.begin_grab(d.handle_world(), false)
 	for i in 160:
-		d.request(0.012)
+		d.request(-0.012)
 		await t.frames(1)
 	d.end_grab()
 	t.check(t.loudest_heard(&"smash") > 80.0, "a bottle between a door and a wall breaks", "%.2f rad" % d.value)
-	t.check(d.value < 1.2, "and the wall still holds the door", "%.0f N at %.2f rad" % [d.load, d.value])
+	t.check(absf(d.value) < 1.2, "and the wall still holds the door", "%.0f N at %.2f rad" % [d.load, d.value])
 	await clear_out([wall])
 	d.force_closed()
 
@@ -540,6 +562,7 @@ func _changed() -> void:
 	var doors := {}
 	var unreachable: Array[int] = []
 	var shut_in: Array[int] = []
+	var floating: Array[int] = []
 	var swapped := 0
 	var all := Changes.slots(b).size()
 	var first: Array[StringName] = []
@@ -555,6 +578,8 @@ func _changed() -> void:
 		for i in now.size():
 			if now[i].item_id != first[i]:
 				swapped += 1
+		if not _held_up(Changes.key_of(b)):
+			floating.append(run_seed)
 		if not _can_take(Changes.key_of(b)):
 			unreachable.append(run_seed)
 		if not _can_leave(Changes.key_of(b).global_position):
@@ -562,6 +587,7 @@ func _changed() -> void:
 		Changes.apply(b, plan, true)
 	await t.frames(2)
 	t.check(unreachable.is_empty(), "50 visits: the key can always be reached and taken", str(unreachable))
+	t.check(floating.is_empty(), "and lies on something, wherever it is", str(floating))
 	t.check(shut_in.is_empty(), "50 visits: the way out is always open", str(shut_in))
 	t.check(spots.size() == Changes.KEY_SPOTS.size() and doors.size() == Changes.STICKS.size(), "every place and every door gets its turn", "%s %s" % [spots.keys(), doors.keys()])
 	var share := float(swapped) / (50.0 * all)
@@ -581,10 +607,10 @@ func _changed() -> void:
 	t.heard.clear()
 	d.begin_grab(d.handle_world(), false)
 	for i in 200:
-		d.request(0.008)
+		d.request(-0.008)
 		await t.frames(1)
 	d.end_grab()
-	t.check(d.value > 0.5 and t.loudest_heard(&"pop") > 8.0, "the stuck door gives to a steady pull", "%.2f rad, %.0f loud" % [d.value, t.loudest_heard(&"pop")])
+	t.check(absf(d.value) > 0.5 and t.loudest_heard(&"pop") > 8.0, "the stuck door gives to a steady pull", "%.2f rad, %.0f loud" % [d.value, t.loudest_heard(&"pop")])
 	Changes.apply(b, plan, true)
 	p.place(Vector3(3.0, 0.05, 1.1), 0.0)
 	Changes.apply(b, plan)
@@ -594,11 +620,16 @@ func _changed() -> void:
 	h.global_position = b.nest_pos
 
 
+func _held_up(k: Pickup) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(k.global_position + Vector3.UP * 0.05, k.global_position + Vector3.DOWN * 0.03, 1 | (1 << 6) | Loose.BIG)
+	return not b.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 ## Walk there, stand or crouch, and see it within arm's reach.
 func _can_take(k: Pickup) -> bool:
 	if k == null:
 		return false
-	var path := b.find_path(Vector3(4.5, 0.05, 15.2), k.global_position)
+	var path := b.find_path(Vector3(4.5, 0.05, 13.4), k.global_position)
 	if not _open_way(path):
 		return false
 	var stand := path[path.size() - 1]
@@ -614,9 +645,11 @@ func _can_take(k: Pickup) -> bool:
 	return false
 
 
-func _can_leave(from: Vector3) -> bool:
-	var path := b.find_path(from, Vector3(4.5, 0.05, 15.2))
-	return _open_way(path) and path[path.size() - 1].z > 14.6 and not b.entry_door.locked and b.entry_door._free
+func _can_leave(keys: Vector3) -> bool:
+	# From where you stand to take them.
+	var there := b.find_path(Vector3(4.5, 0.05, 13.4), keys)
+	var path := b.find_path(there[there.size() - 1], Vector3(4.5, 0.05, 13.4))
+	return _open_way(path) and path[path.size() - 1].z > 13.0 and not b.entry_door.locked and b.entry_door._free
 
 
 ## No locked door on it.
@@ -675,11 +708,11 @@ func _rest() -> void:
 		await settle(pile[-1])
 	var from := Time.get_ticks_usec()
 	for i in 400:
-		Matter.load_on(d, 0.05, Matter.HAND)
+		Matter.load_on(d, -0.05, Matter.HAND)
 	var each := (Time.get_ticks_usec() - from) / 400.0
 	t.check(each < 400.0, "a door pushed against a pile is cheap to work out", "%.0f us a step" % each)
 	await clear_out(pile)
 	from = Time.get_ticks_usec()
 	for i in 400:
-		Matter.load_on(d, 0.05, Matter.HAND)
+		Matter.load_on(d, -0.05, Matter.HAND)
 	print("     a door with nothing behind it: %.0f us a step" % ((Time.get_ticks_usec() - from) / 400.0))

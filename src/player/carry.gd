@@ -11,7 +11,7 @@ extends RefCounted
 ## away when it is caught on something.
 
 const LIFT_MOST := 12.0        # kg: more than this is dragged, not lifted
-const LIFT_LONGEST := 1.35     # m
+const LIFT_LONGEST := 2.2      # m: a drip stand goes through a door upright, a wardrobe does not
 const ONE_HAND := 1.6          # kg, and
 const ONE_HAND_SIZE := 0.36    # m: more than either needs both arms
 const HAUL_SPEED := 1.3        # m/s
@@ -33,6 +33,7 @@ var _placing_for := 0.0
 var _door: Draggable           # and the door it is being set against
 var _door_hold := 0.0
 var _clearing: Array[Loose] = []   # let go of, but not clear of the body yet
+var _winding := 0.0            # seconds until a throw leaves the hand
 var _taught := {}
 
 
@@ -45,15 +46,16 @@ func busy() -> bool:
 
 
 func both_hands() -> bool:
-	return held != null and is_instance_valid(held) and _needs_both(held)
+	return held != null and is_instance_valid(held) and needs_both(held)
 
 
-static func _needs_both(l: Loose) -> bool:
+static func needs_both(l: Loose) -> bool:
 	return l.mass > ONE_HAND or maxf(l.size.x, maxf(l.size.y, l.size.z)) > ONE_HAND_SIZE
 
 
+## With whatever is piled on it: the lowest box is dragged from under the others.
 static func too_much(l: Loose) -> bool:
-	return l.mass > LIFT_MOST or maxf(l.size.x, maxf(l.size.y, l.size.z)) > LIFT_LONGEST
+	return Matter.burden(l) > LIFT_MOST or maxf(l.size.x, maxf(l.size.y, l.size.z)) > LIFT_LONGEST
 
 
 ## Take hold of a thing: &"carry" when it is up in the hands, &"haul" when it is
@@ -69,6 +71,10 @@ func take(node: Node3D) -> StringName:
 		return &""
 	l.blame_player(4.0)
 	l.free_jam()
+	for c in l.get_children():
+		if c is Hung:           # off its nail
+			c.queue_free()
+			l.freeze = false
 	_since = 0.0
 	if too_much(l):
 		hauled = l
@@ -89,7 +95,13 @@ func take(node: Node3D) -> StringName:
 	_clearing.erase(l)
 	_placing = false
 	# Held the way it stood, as seen from here; a thing on its side is righted.
+	# One hand closes round the narrow way.
 	_turned = angle_difference(_p.rotation.y, _yaw_of(l.global_basis))
+	if not needs_both(l):
+		_turned = 0.0 if l.size.x <= l.size.z else PI * 0.5
+	_winding = 0.0
+	_dress(l, true)
+	_p.reach_for(l.global_position)
 	Sfx.play_at(&"rustle", l.global_position, -20.0, Sfx.rpitch(1.1))
 	_teach(&"carry", "Tap where it should stand")
 	return &"carry"
@@ -145,6 +157,15 @@ func _hold(delta: float) -> void:
 	var aim := _hands(l)
 	var top := lerpf(4.5, 2.6, clampf(l.mass / LIFT_MOST, 0.0, 1.0))
 	var brisk := lerpf(16.0, 8.0, clampf(l.mass / LIFT_MOST, 0.0, 1.0))
+	if _winding > 0.0:
+		_winding -= delta
+		if _winding <= 0.0:
+			_let_fly()
+			return
+		# Back first, the way anything is thrown: a small thing with the hand that has it.
+		aim.origin = _p.palm_world() if not needs_both(l) else aim.origin + _p.global_basis.z * 0.12
+		brisk = 30.0
+		top = 6.0
 	if _placing:
 		_placing_for += delta
 		aim = _spot
@@ -174,14 +195,15 @@ func _hold(delta: float) -> void:
 ## Where the hands are, and how they hold it.
 func _hands(l: Loose) -> Transform3D:
 	var b := Basis(Vector3.UP, _p.rotation.y + _turned)
-	if not _needs_both(l):
+	if not needs_both(l):
 		return Transform3D(b, _p.cam.global_transform * Vector3(-0.19, -0.13 - l.size.y * 0.2, -0.46))
 	# Against the chest, below the eyes. Looking up lifts it, to stack it.
 	var ahead := -_p.global_basis.z
 	var deep := maxf(l.size.x, l.size.z) * 0.5
 	var eye := _p.head_position().y
 	var floor_y := _p.global_position.y
-	var y := clampf(eye - 0.38 - l.size.y * 0.3 + sin(_p.pitch()) * 0.8, floor_y + l.size.y * 0.5 + 0.06, eye + 0.35)
+	var tilt := sin(_p.pitch())
+	var y := clampf(eye - 0.38 - l.size.y * 0.3 + tilt * (0.8 if tilt > 0.0 else 0.25), floor_y + l.size.y * 0.5 + 0.06, eye + 0.35)
 	return Transform3D(b, Vector3(_p.global_position.x, y, _p.global_position.z) + ahead * (0.36 + deep))
 
 
@@ -218,6 +240,7 @@ func put_down(screen_pos: Vector2) -> bool:
 	var space := _p.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | Loose.BIG | Loose.SMALL)
 	q.exclude = [_p.get_rid(), l.get_rid()]
+	q.collision_mask |= 1 << 6       # shelves, beds, desks: bodies stop there, things stand there
 	var hit := space.intersect_ray(q)
 	_door = null
 	var d := hit.get("collider") as Draggable
@@ -258,7 +281,7 @@ func _fits(l: Loose, xf: Transform3D, space: PhysicsDirectSpaceState3D, but: Dra
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = l.shape_node.shape
 	q.transform = xf.translated(Vector3.UP * 0.02)
-	q.collision_mask = 1 | Loose.BIG | Loose.SMALL | _p.collision_layer
+	q.collision_mask = 1 | (1 << 6) | Loose.BIG | Loose.SMALL | _p.collision_layer
 	q.exclude = [l.get_rid()] if but == null else [l.get_rid(), but.get_rid()]
 	return space.intersect_shape(q, 1).is_empty()
 
@@ -302,8 +325,13 @@ func drop() -> void:
 
 ## Thrown with everything the arms have: how far that goes is a matter of weight.
 func hurl() -> void:
-	if held == null or not is_instance_valid(held):
+	if held == null or not is_instance_valid(held) or _winding > 0.0:
 		return
+	_placing = false
+	_winding = HeldTorch.LET_GO
+
+
+func _let_fly() -> void:
 	var l := held
 	_release(l)
 	var speed := clampf(sqrt(2.0 * THROW_WORK / maxf(l.mass, 0.05)), 1.2, THROW_FASTEST)
@@ -314,9 +342,43 @@ func hurl() -> void:
 	Sfx.play(&"whoosh", -10.0, Sfx.rpitch(lerpf(1.0, 0.7, clampf(l.mass / LIFT_MOST, 0.0, 1.0))))
 
 
+## For the hand model: which side of what it has hold of.
+func show(hand: HeldTorch) -> void:
+	if held == null or not is_instance_valid(held) or _winding > 0.0:
+		return
+	var at := _p.cam.to_local(held.global_position)
+	if at.length() > 1.15:
+		return          # still on its way into the hands
+	var both := needs_both(held)
+	var turn := _p.cam.global_basis.inverse() * held.global_basis
+	var half := minf(held.size.x, held.size.z) * 0.5
+	if both:
+		half = (absf(turn.x.x) * held.size.x + absf(turn.y.x) * held.size.y + absf(turn.z.x) * held.size.z) * 0.5
+	hand.hold(at, half, both)
+
+
+## In the hand it is lit by the hand's own lamp, and throws no shadow into the beam.
+func _dress(l: Loose, on: bool) -> void:
+	for g: GeometryInstance3D in l.find_children("*", "GeometryInstance3D", true, false):
+		if on and not g.has_meta(&"was"):
+			g.set_meta(&"was", [g.layers, g.cast_shadow])
+			g.layers = Building.MOVING_LAYER | HeldTorch.LAYER
+			if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				g.visible = false
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif not on and g.has_meta(&"was"):
+			var was: Array = g.get_meta(&"was")
+			g.layers = was[0]
+			g.cast_shadow = was[1]
+			g.visible = true
+			g.remove_meta(&"was")
+
+
 func _release(l: Loose) -> void:
 	held = null
 	_placing = false
+	_winding = 0.0
+	_dress(l, false)
 	_door = null
 	l.carried = false
 	l.can_sleep = true
