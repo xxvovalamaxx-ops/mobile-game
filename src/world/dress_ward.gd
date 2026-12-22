@@ -425,7 +425,7 @@ static func _ground(x: float, z: float) -> float:
 static func _roof(b: Building, r: RandomNumberGenerator) -> void:
 	var up := Building.UP
 	var top := Building.TOP
-	_put(b, "crack", Vector3(3.3, top, 1.9), 0.25)
+	_put(b, "crack", Vector3(3.3, top, 1.9), 0.25, 1, false)
 	_put(b, "crumbs", Vector3(3.5, _ground(3.5, 1.65), 1.65), 1.2)
 	b._puddle(&"ward", Vector2(3.45, 2.1), Vector2(0.6, 0.45))
 	# Moss where the rain lands, and along the line it runs from there, deepest where the boards are gone.
@@ -435,7 +435,7 @@ static func _roof(b: Building, r: RandomNumberGenerator) -> void:
 	for f: Array in [["fern_a", 3.10, 1.42, 0.62], ["fern_c", 2.92, 2.12, 0.45], ["grass_a", 3.35, 2.52, 0.8], ["ivy_b", 2.80, 1.85, 0.8], ["fern_b", 4.18, -0.62, 0.7], ["fern_a", 4.60, -0.70, 0.5], ["mushroom_a", 3.24, 1.27, 1.0],
 			["mushroom_b", 4.02, -0.68, 1.0], ["mushroom_a", 2.88, 2.40, 0.8]]:
 		Greens.on(b, f[0], Vector3(f[1], _ground(f[1], f[2]) + 0.004, f[2]), Vector3.UP, r.randf() * TAU, f[3])
-	_put(b, "roots", Vector3(4.6, top - 0.05, NORTH))
+	_put(b, "roots", Vector3(4.6, top - 0.05, NORTH), 0.0, 1, false)
 
 
 ## Leaves lie where the draught leaves them and where nobody walks: deep against the

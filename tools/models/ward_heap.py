@@ -307,7 +307,7 @@ print("grown %.0fs" % (time.time() - T0), flush=True)
 
 heap.shade(0.4, 22, 0.0, beside=hood)
 growth.shade(0.12, 14, None, beside=heap)
-for part, keep in ((heap, 0.6), (growth, 0.6)):
+for part, keep in ((heap, 0.55), (growth, 0.48)):
     part.object(keep)
 if OUT:
     import bpy

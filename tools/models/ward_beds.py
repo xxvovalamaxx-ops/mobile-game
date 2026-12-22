@@ -179,6 +179,12 @@ if wanted("curtain"):      # origin where the rail meets the east wall, 2.15 up;
     a.tube([rest[i] for i in range(nu + 1)], 0.0045, 5, "curtain", 0.15, caps=False)      # its heading tape
     a.shade(0.16, 20, None).object()
 
+if not LOOK and not OUT:      # what throws the shadow of the two that still have the shape of a bed
+    for name in ("bed_sunk_shadow", "bed_made_shadow"):
+        a = Part(name)
+        a.cushion((0.84, 0.15, 1.82), (2, 1, 3), 0.02, "ticking", lambda p, n: p + np.array((0, SPRINGS + 0.07 - 0.10 * math.exp(-(p[2] / 0.5) ** 2) * (name == "bed_sunk_shadow"), 0)))
+        a.object()
+
 if OUT:
     preview(OUT, LOOK, None, ((-0.9, 0.5), (0.8, 0.45)))
 else:
