@@ -43,8 +43,8 @@ static func _materials() -> void:
 		_skin.code = Mats.MODEL.code.replace("render_mode cull_back;", "render_mode cull_disabled;").replace("FRONT_FACING ? NORMAL : -NORMAL", "NORMAL")
 	# [name, maps, how much light half a century of grime leaves].
 	for entry: Array in [[&"kit_units", "kitchenware/units", Color(0.8, 0.79, 0.73)], [&"kit_furniture", "kitchenware/furniture", Color(0.82, 0.8, 0.74)],
-			[&"kit_ware", "kitchenware/ware", Color(0.74, 0.72, 0.65)], [&"kit_fridge_body", "fridge/fridge_body", Color(0.72, 0.71, 0.65)],
-			[&"kit_fridge_door", "fridge/fridge_door", Color(0.72, 0.71, 0.65)]]:
+			[&"kit_ware", "kitchenware/ware", Color(0.74, 0.72, 0.65)], [&"kit_fridge_body", "fridge/fridge_body", Color(0.65, 0.64, 0.58)],
+			[&"kit_fridge_door", "fridge/fridge_door", Color(0.65, 0.64, 0.58)]]:
 		var m := ShaderMaterial.new()
 		m.shader = Mats.MODEL if String(entry[0]).contains("fridge") else _skin
 		m.set_shader_parameter(&"albedo_tex", load(OWN + entry[1] + "_diff_1k.jpg"))
@@ -58,10 +58,11 @@ static func _materials() -> void:
 	Mats._cache[&"kit_inside"] = Mats._prop("weathered_brown_planks", {"tint": Color(0.42, 0.38, 0.32), "tex_size": 0.8, "fade": 0.4})
 	Mats._cache[&"kit_top"] = Mats._prop("grey_plaster_02", {"tint": Color(0.72, 0.7, 0.62), "tex_size": 1.1, "roughness_scale": 0.75, "grime": 0.75})
 	Mats._cache[&"kit_tile"] = Mats._prop("grey_plaster_02", {"tint": Color(1.08, 1.06, 0.95), "tex_size": 2.6, "roughness_scale": 0.3, "grime": 0.55, "normal_strength": 0.25, "fade": 0.5})
-	Mats._cache[&"kit_tile_damp"] = Mats._prop("grey_plaster_02", {"tint": Color(0.84, 0.82, 0.63), "tex_size": 0.9, "roughness_scale": 0.4, "grime": 0.9, "normal_strength": 0.4})
-	Mats._cache[&"kit_tile_green"] = Mats._prop("grey_plaster_02", {"tint": Color(0.56, 0.6, 0.38), "tex_size": 0.5, "roughness_scale": 0.55, "grime": 1.0, "normal_strength": 0.7})
+	Mats._cache[&"kit_tile_damp"] = Mats._prop("grey_plaster_02", {"tint": Color(0.95, 0.93, 0.77), "tex_size": 0.9, "roughness_scale": 0.4, "grime": 0.9, "normal_strength": 0.4})
+	Mats._cache[&"kit_tile_green"] = Mats._prop("grey_plaster_02", {"tint": Color(0.7, 0.71, 0.5), "tex_size": 0.5, "roughness_scale": 0.55, "grime": 1.0, "normal_strength": 0.7})
 	Mats._cache[&"kit_paper"] = Mats._prop("grey_plaster_02", {"tint": Color(0.86, 0.8, 0.64), "tex_size": 1.2, "normal_strength": 0.15, "grime": 0.85})
 	Mats._cache[&"kit_grout"] = Mats._prop("grey_plaster_02", {"tint": Color(0.5, 0.48, 0.4), "tex_size": 0.7})
+	Mats._cache[&"kit_dust"] = Mats._prop("grey_plaster_02", {"tint": Color(0.6, 0.53, 0.42), "tex_size": 0.7, "grime": 0.9, "normal_strength": 0.4, "roughness_scale": 1.3})
 	Mats._cache[&"kit_moss"] = Mats._organic("bark_brown_02", {"tint": Color(0.26, 0.26, 0.15), "tex_size": 0.22, "moss_amount": 1.0, "moss_tint": Color(0.42, 0.5, 0.25), "roughness": 1.0})
 
 
@@ -90,6 +91,16 @@ static func _solid(b: Building, from: Vector3, to: Vector3) -> void:
 	body.add_child(cs)
 	body.add_to_group(&"nav")
 	b.add_child(body)
+
+
+## A scanned model that has seen worse than the usual dust.
+static func grime(node: Node3D, tint: Color) -> Node3D:
+	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var base := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if base != null:
+				mi.set_surface_override_material(s, Mats.model(base, tint))
+	return node
 
 
 static func _show(mesh: Mesh, mat: StringName) -> MeshInstance3D:
@@ -206,7 +217,10 @@ static func _counter(b: Building) -> void:
 	_ware(b, "jar_green", _at(10.66, 0.458, 13.6))
 	_ware(b, "bowl", _at(10.5, 0.1, 13.58, 0.7))
 	# Sink, wall tap, and the washing-up that was left to dry.
-	_unit(b, "sink", Transform3D(faces, SINK))
+	var sink := _show(piece("kitchenware/units", "sink"), &"kit_units")
+	sink.transform = Transform3D(faces, SINK)
+	sink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF    # one skin thick: its own shadow stripes it
+	b._put(sink)
 	_unit(b, "tap", Transform3D(faces, Vector3(SINK.x, 1.085, BACK_WALL - 0.014)))
 	_unit(b, "rack", Transform3D(faces, Vector3(12.33, TOP + 0.004, 13.57)))
 	for i in 3:
@@ -294,8 +308,8 @@ static func _dry_side(b: Building) -> void:
 	_ware(b, "kettle", _at(9.4, 0.865, 9.6, 0.5))
 	b._trim(Vector3(9.1, 1.5, 9.0), Vector3(9.3, 1.525, 10.25), &"kit_paint")
 	for z: float in [9.12, 10.12]:
-		b._trim(Vector3(9.1, 1.34, z), Vector3(9.125, 1.5, z + 0.025), &"metal")
-		b._trim_at(Transform3D(Basis(Vector3.BACK, 0.72), Vector3(9.18, 1.42, z + 0.0125)), Vector3(0.018, 0.21, 0.018), &"metal")
+		b._trim(Vector3(9.1, 1.34, z), Vector3(9.125, 1.5, z + 0.025), &"kit_paint")
+		b._trim_at(Transform3D(Basis(Vector3.BACK, 0.72), Vector3(9.18, 1.42, z + 0.0125)), Vector3(0.018, 0.21, 0.018), &"kit_paint")
 	for s: Array in [["tin_sugar", 9.1], ["tin_salt", 9.25], ["jar_amber", 9.42], ["jar_dark", 9.53], ["jar_green", 9.7], ["cup", 9.95], ["bowl", 10.12]]:
 		_ware(b, s[0], _at(9.2, 1.525, s[1], PI * 0.5 + b._rng.randf_range(-0.3, 0.3)))
 	# East wall, past the fridge: the calendar somebody was crossing off.
@@ -345,7 +359,7 @@ static func _growth(b: Building) -> void:
 		_batch_lump(b, Vector3(rng.randf_range(13.66, 13.97), TOP, rng.randf_range(13.6, 13.87)), Vector3(s, s * 0.2, s * 0.7), &"kit_moss")
 	b._litter(Rect2(10.6, 13.45, 1.5, 0.42), 26, false, TOP)
 	b._litter(Rect2(13.4, 13.4, 0.6, 0.45), 10, false, TOP)
-	b._litter(Rect2(11.55, 10.75, 1.4, 0.8), 7, false, 0.762)
+	b._litter(Rect2(11.55, 10.75, 1.4, 0.8), 12, false, 0.762)
 	b._drift(Rect2(14.0, 12.9, 1.7, 0.95), 110, 0.12, Vector3(0, 0, 1))
 	b._drift(Rect2(9.7, 12.7, 4.2, 0.6), 60, 0.05, Vector3(0, 0, 1))
 	b._litter(Rect2(9.2, 11.6, 6.6, 1.6), 34, false)
@@ -363,6 +377,13 @@ static func dress_store(b: Building) -> void:
 	_materials()
 	var rng := b._rng
 	var levels := [0.137, 0.647, 1.147, 1.657]
+	# Dust lies on every board, thickest at the back where nobody ever wiped.
+	for y: float in [0.135, 0.645, 1.145, 1.655]:
+		for i in 5:
+			var x := 10.75 + i * 1.1
+			b._trim_at(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.015, 0.015)), Vector3(x, y + 0.002, 0.355)), Vector3(1.0, 0.003, rng.randf_range(0.27, 0.32)), &"kit_dust")
+		for i in 4:
+			b._trim_at(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.015, 0.015)), Vector3(15.645, y + 0.002, 1.3 + i * 1.1)), Vector3(rng.randf_range(0.27, 0.32), 0.003, 1.0), &"kit_dust")
 	# Along the back wall: [piece, x, level, yaw, scale].
 	for s: Array in [["carton_shut", 10.52, 2, 0.06, 1.0], ["carton_low", 10.62, 3, -0.1, 1.0], ["carton_open", 11.55, 0, 0.12, 0.92], ["carton_low", 13.05, 0, 0.05, 1.0],
 			["carton_shut", 14.72, 0, -0.08, 0.95], ["carton_open", 12.05, 3, -0.05, 0.95], ["carton_shut", 14.35, 3, 0.1, 0.95], ["carton_low", 15.05, 1, 0.14, 0.95],

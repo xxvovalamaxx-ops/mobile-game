@@ -1239,8 +1239,8 @@ func _build_kitchen() -> void:
 	_item(&"bottle", Vector3(12.6, 0.92, 13.55), 0.8)
 	_item(&"can_beans", Vector3(13.4, 0.92, 13.6), 0.0)
 	_deco(Props.build("russian_food_cans_01"), Transform3D(Basis(Vector3.UP, 0.3), Vector3(10.6, 0.92, 13.62)))
-	_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 0.8), Vector3(9.45, 0.86, 9.25)))
-	_model("electric_stove", Vector3(9.43, 0, 9.4), PI * 0.5)
+	DressKitchen.grime(_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 0.8), Vector3(9.45, 0.86, 9.25))), Color(0.5, 0.46, 0.4))
+	DressKitchen.grime(_model("electric_stove", Vector3(9.43, 0, 9.4), PI * 0.5), Color(0.53, 0.48, 0.37))
 	_item(&"can_beans", Vector3(12.2, 0.76, 11.1), 0.0)
 	# What nobody carried away.
 	_loose("can_rusted", Vector3(10.2, 0, 10.6), 0.0, &"metal", 0.15, true, true)

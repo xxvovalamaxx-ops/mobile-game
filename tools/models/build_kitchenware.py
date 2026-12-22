@@ -220,9 +220,11 @@ def formica(g):
     for rx, rz, rr in ((MUG[0] + 0.03, MUG[1] - 0.02, 0.041), (-0.05, -0.2, 0.041), (0.42, 0.05, 0.04), (0.47, 0.085, 0.041)):
         dist = g.math('SQRT', (g.x - rx) * (g.x - rx) + (g.z - rz) * (g.z - rz))
         ring = (1.0 - g.step(g.abs(dist - rr), 0.001, 0.0045)) * g.step(b, 0.1, 0.5)
-        col = g.mix(ring * 0.75, col, (0.1, 0.05, 0.02))
+        col = g.mix(ring * 0.9, col, (0.06, 0.03, 0.012))
     lifted = g.step(g.edge(0.012) * 0.6 + g.wide(g.noise(7, 6, 0.65, offset=15)) * 0.5, 0.86, 0.9)
-    col = g.mix(g.step(a + b * 0.3, 0.55, 1.1) * 0.65, col, (0.17, 0.135, 0.08))
+    col = g.mix(g.step(a + b * 0.3, 0.5, 1.0) * 0.8, col, (0.13, 0.095, 0.05))
+    spill = g.step(g.wide(g.noise(3.1, 6, 0.62, offset=27)), 0.62, 0.66)       # something ran out of a cup and dried
+    col = g.mix(spill * 0.7, col, (0.075, 0.045, 0.02))
     dust = 0.12 + g.step(b * 0.6 + a * 0.5, 0.2, 0.9) * 0.55
     col = g.mix(dust, col, (0.25, 0.225, 0.17))
     return dict(color=g.mix(lifted, col, (0.06, 0.04, 0.024)), rough=g.max(0.35 + dust * 0.75, lifted * 0.95), height=lifted * -0.0008 + b * 0.0003)
