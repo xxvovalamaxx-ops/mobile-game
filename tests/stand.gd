@@ -81,12 +81,12 @@ func views() -> Array:
 		["box_open", _one.bind("boxes", "box_open", 0.5), Vector3(0.0, 0.4, 0.58), Vector3(0.0, 0.1, 0.0), 50.0, Vector3(-0.6, 0.6, 0.5), 1.8],
 		["box_low", _one.bind("boxes", "box_low", -0.5), Vector3(0.0, 0.33, 0.52), Vector3(0.0, 0.06, 0.0), 50.0, Vector3(-0.6, 0.5, 0.5), 1.8],
 		["desk", _one.bind("desk", "", 0.0), Vector3(-0.75, 1.35, 1.15), Vector3(0.0, 0.5, 0.0), 55.0, Vector3(-1.3, 1.6, 1.0), 4.0],
-		["cabinet", _cabinet, Vector3(0.2, 1.1, 1.75), Vector3(-0.2, 0.55, 0.0), 50.0, Vector3(-1.2, 1.5, 1.2), 4.0],
+		["cabinet", _cabinet, Vector3(-0.1, 1.1, 1.75), Vector3(0.25, 0.55, 0.0), 50.0, Vector3(-1.2, 1.5, 1.2), 4.0],
 		["pier", _place.bind("walls", "pier"), Vector3(12.95, 1.5, 3.75), Vector3(12.25, 1.3, 4.25), 50.0, Vector3(13.1, 1.9, 3.2), 2.2],
-		["wallpaper", _place.bind("paper", ""), Vector3(13.0, 1.55, 0.2), Vector3(12.9, 1.4, -0.8), 55.0, Vector3(11.9, 1.9, 0.0), 2.6],
+		["wallpaper", _place.bind("paper", ""), Vector3(13.6, 1.55, 0.35), Vector3(13.5, 1.4, -0.8), 55.0, Vector3(11.9, 1.9, 0.0), 2.6],
 		["ceiling_near", _place.bind("ceiling", ""), Vector3(13.4, 1.75, 2.6), Vector3(13.7, 2.65, 1.5), 55.0, Vector3(12.6, 1.7, 2.6), 3.4],
 		["tee", _place.bind("ceiling", ""), Vector3(13.1, 2.25, 2.0), Vector3(13.45, 2.6, 1.45), 50.0, Vector3(12.6, 2.0, 2.0), 1.8],
-		["fallen", _place.bind("debris", ""), Vector3(14.3, 0.62, 2.5), Vector3(14.35, 0.0, 1.85), 50.0, Vector3(13.6, 0.6, 2.4), 1.8],
+		["fallen", _place.bind("debris", ""), Vector3(14.0, 0.75, 2.1), Vector3(14.75, 0.0, 1.45), 50.0, Vector3(13.6, 0.6, 2.4), 1.8],
 		["torch_dead", _dead, Vector3(-0.04, 0.17, 0.27), Vector3(0.0, 0.02, 0.0), 45.0, Vector3(-0.3, 0.4, 0.35), 1.2],
 	]
 
@@ -164,7 +164,7 @@ func _loaded(file: String) -> Node3D:
 	root.add_child(DressStore.piece(file))
 	if file == "shelf_c":           # and the wall it stands against
 		var wall := DressStore.piece("walls", "wall_east")
-		wall.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5 + 0.1), Vector3(15.42, 0, 1.55)).affine_inverse()
+		wall.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5 + 0.1), Vector3(15.42, 0, 1.8)).affine_inverse()
 		root.add_child(wall)
 	var at := DressStore.spots(file)
 	for key: String in at:

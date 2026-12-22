@@ -88,5 +88,5 @@ void fragment() {
 	SPECULAR = 0.35;
 	AO = shut;
 	AO_LIGHT_AFFECT = 0.5;
-	IRRADIANCE = hero_light(UV2, wpos, (INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	IRRADIANCE = hero_light(UV2, vec3(wpos.x, min(wpos.y, 2.25), wpos.z), (INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

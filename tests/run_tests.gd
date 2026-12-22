@@ -711,6 +711,20 @@ func _run() -> void:
 		if not is_instance_valid(shelved[i]) or shelved[i].global_position.distance_to(stood[i]) > 0.12:
 			dropped += 1
 	check(shelved.size() > 12 and dropped == 0, "tins and boxes keep their places on the shelves", "%d of %d moved" % [dropped, shelved.size()])
+	# The room is crammed, but there is a way in for whoever lives here, and an arm's length to everything worth having.
+	var way_in := true
+	for far_spot: Vector3 in (g.rooms[&"store"] as RoomGraph.Room).wander_points:
+		var way := b.find_path(Vector3(13.05, 0.0, 4.2), far_spot)
+		way_in = way_in and way[way.size() - 1].distance_to(far_spot) < 0.35
+	check(way_in, "it can walk from the storeroom door to the far end")
+	var too_far := ""
+	for n in b.find_children("*", "StaticBody3D", true, false):
+		if n is Pickup and g.room_at((n as Pickup).global_position) == &"store":
+			var find_at := (n as Pickup).global_position
+			var stand_at := b.snap_to_nav(Vector3(find_at.x, 0.0, find_at.z))
+			if Vector2(stand_at.x - find_at.x, stand_at.z - find_at.z).length() > 1.0:
+				too_far += " %s" % (n as Pickup).item_id
+	check(too_far == "", "every find in the storeroom is within reach of where you can stand", too_far)
 
 	# The hunter does not step round furniture, and its own clatter is not news to it.
 	var chair: Loose = null

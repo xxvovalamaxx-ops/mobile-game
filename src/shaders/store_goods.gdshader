@@ -34,5 +34,5 @@ void fragment() {
 	AO = shut;
 	AO_LIGHT_AFFECT = 0.5;
 	SPECULAR = mix(0.42, 0.22, COLOR.a);
-	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	IRRADIANCE = air_light_at(vec3(wpos.x, min(wpos.y, 2.25), wpos.z), (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

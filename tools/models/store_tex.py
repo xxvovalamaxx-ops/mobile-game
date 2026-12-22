@@ -128,9 +128,9 @@ def steel(out):
     tone = np.clip(big * 0.42 + mid * 0.33 + fine * 0.25 + scale * 0.1 - pits * 0.3, 0, 1)
     tone = even(tone)
     # Old rust is nearly black where it is thick and wet, brown over most of the sheet, and orange only where it is young.
-    col = ramp(tone, [(0.0, (0.01, 0.007, 0.006)), (0.22, (0.028, 0.0145, 0.0115)), (0.5, (0.06, 0.0275, 0.0195)), (0.74, (0.092, 0.04, 0.026)), (0.9, (0.128, 0.054, 0.032)), (1.0, (0.178, 0.084, 0.048))])
+    col = ramp(tone, [(0.0, (0.01, 0.0075, 0.0055)), (0.22, (0.026, 0.0165, 0.0105)), (0.5, (0.052, 0.0295, 0.0165)), (0.74, (0.083, 0.045, 0.0225)), (0.9, (0.118, 0.063, 0.029)), (1.0, (0.165, 0.094, 0.043))])
     young = step(0.68, 0.92, fbm(n, n, 1.5, 16, 3, 500)) * step(0.3, 0.7, mid)
-    col = mix(col, ramp(fine, [(0, (0.11, 0.038, 0.016)), (1, (0.27, 0.105, 0.043))]), young * 0.26)
+    col = mix(col, ramp(fine, [(0, (0.1, 0.044, 0.016)), (1, (0.225, 0.108, 0.04))]), young * 0.26)
     col *= (0.82 + 0.36 * fine)[..., None]
     height = mid * 1.6 + scale * 2.4 * (1 - crust) + fine * 1.1 - pits * 3.0 + big * 1.5
     save(out + "/store_steel_diff.jpg", srgb(col))
@@ -212,13 +212,21 @@ def card(size, seed, torn):
     col = ramp(np.clip(0.5 + (fibre - 0.5) * 0.75 + (pulp - 0.5) * 0.35, 0, 1), [(0, (0.13, 0.082, 0.05)), (0.5, (0.2, 0.13, 0.081)), (1, (0.27, 0.185, 0.12))])
     col *= (0.84 + 0.22 * ribs)[..., None]
     col = stained(col, n, n, seed + 5, (0.03, 0.019, 0.012), 3, 1.5, 1.75, 0.3)
-    # The outer paper has let go in places and shows the flutes.
-    off = fbm(n, n, 1.5, seed + 9, 1.5, 300) + (fbm(n, n, 0.8, seed + 10, 20, 300) - 0.5) * 0.12
-    bare = step(1.0 - torn, 1.0 - torn + 0.015, off)
-    lip = np.exp(-((off - (1.0 - torn) + 0.012) / 0.012) ** 2) * (torn > 0.02)
-    under = ramp(ribs, [(0, (0.06, 0.038, 0.022)), (1, (0.25, 0.175, 0.105))]) * (0.8 + 0.4 * fibre)[..., None]
+    # The outer paper has torn off in sheets with a coast to them; under it a darker liner, and here and there the flutes.
+    off = fbm(n, n, 1.95, seed + 9, 1.0, 45) + (fbm(n, n, 0.9, seed + 10, 14, 300) - 0.5) * 0.09
+    lost = 1.0 - (0.24 + torn)
+    deep = lost + 0.13
+    liner = step(lost, lost + 0.008, off)
+    bare = step(deep, deep + 0.01, off + (fleck - 0.5) * 0.05)
+    lip = np.exp(-((off - lost + 0.007) / 0.008) ** 2)
+    lip2 = np.exp(-((off - deep + 0.006) / 0.007) ** 2)
+    shade = step(lost + 0.05, lost + 0.006, off) * liner
+    second = ramp(np.clip(0.5 + (fibre - 0.5) * 0.9, 0, 1), [(0, (0.075, 0.048, 0.029)), (1, (0.155, 0.105, 0.066))]) * (0.9 + 0.12 * ribs)[..., None]
+    under = ramp(ribs, [(0, (0.035, 0.022, 0.013)), (1, (0.17, 0.118, 0.074))]) * (0.8 + 0.4 * fibre)[..., None]
+    col = mix(col, second, liner)
     col = mix(col, under, bare)
-    col = mix(col, np.array((0.36, 0.28, 0.19), F), np.clip(lip * 0.75, 0, 1))
+    col = mix(col, np.array((0.33, 0.255, 0.175), F), np.clip(lip * 0.8 * (0.35 + 0.9 * fleck) + lip2 * 0.45, 0, 0.9))
+    col *= (1 - 0.45 * shade)[..., None]
     # Mould: colonies of dots, black at the heart and grey-green round it.
     host = step(0.66, 0.88, fbm(n, n, 1.4, seed + 11, 2, 80))
     dots, size = cells(n, n, 120, seed + 12, 0.7)
@@ -232,7 +240,7 @@ def card(size, seed, torn):
     split = step(0.008, 0.002, edge + (fibre - 0.5) * 0.008)
     col = mix(col, np.array((0.3, 0.23, 0.155), F), split * 0.7)
     wrinkle = fbm(n, n, 1.7, seed + 13, 3, 60)
-    height = ribs * (1.3 + 2.0 * bare) + fibre * 0.5 + wrinkle * 5 - bare * 2.4 + lip * 1.4
+    height = ribs * (0.8 + 2.6 * bare) + fibre * 0.5 + wrinkle * 5 - liner * 2.6 - bare * 2.4 + lip * 1.8
     rough = np.clip(0.86 + 0.1 * fibre - 0.1 * spot, 0, 1)
     return col, height, rough
 
@@ -323,12 +331,14 @@ def board(n, seed, wet):
     pulp = fbm(n, n, 0.5, seed, 30, 500)
     lump = fbm(n, n, 1.1, seed + 1, 4, 200)
     col = ramp(np.clip(0.5 + (pulp - 0.5) * 0.4 + (lump - 0.5) * 0.5, 0, 1), [(0, (0.19, 0.185, 0.168)), (1, (0.35, 0.342, 0.315))])
-    pin, size = cells(n, n, 130, seed + 2, 0.8)
-    holes = step(0.24, 0.12, pin + size * 0.1)
-    worm = np.abs(fbm(n, n, 0.7, seed + 3, 24, 70, (1.0, 0.45)) - 0.5)
-    tracks = step(0.022, 0.008, worm) * step(0.55, 0.75, fbm(n, n, 0.6, seed + 4, 18, 60))
+    pin, size = cells(n, n, 74, seed + 2, 0.85)
+    holes = step(0.26, 0.15, pin + size * 0.12)
+    worm = np.abs(fbm(n, n, 0.9, seed + 3, 12, 46) - 0.5)
+    tracks = step(0.03, 0.01, worm) * step(0.5, 0.62, fbm(n, n, 0.5, seed + 4, 26, 60))
     deep = np.maximum(holes, tracks)
-    col *= (1 - 0.72 * deep)[..., None]
+    col *= (1 - 0.82 * deep)[..., None]
+    skin = step(0.62, 0.64, fbm(n, n, 1.5, seed + 5, 3, 200))          # the white face has flaked to bare pulp
+    col = mix(col, ramp(pulp, [(0, (0.085, 0.076, 0.06)), (1, (0.19, 0.172, 0.14))]), skin * 0.85)
     for i in range(3):
         s = fbm(n, n, 1.75, seed + 10 + i, 1.0, 120)
         t = 1.0 - wet * (0.9 - 0.22 * i)
@@ -340,38 +350,44 @@ def board(n, seed, wet):
     col = mix(col, np.array((0.03, 0.032, 0.024), F), mould * 0.75)
     edge = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y))
     col *= (0.78 + 0.22 * step(0.0, 0.035, edge + (lump - 0.5) * 0.03))[..., None]
-    return col, pulp * 2.0 + lump * 5 - deep * 7, 0.92 + 0.0 * x
+    return col, pulp * 2.0 + lump * 4 - deep * 8 - skin * 3, 0.92 + 0.0 * x
 
 
 def damask(n, seed):
-    """Wallpaper, a metre square: stripes with a leaf ornament that somebody once chose, bleached, foxed and soaked."""
+    """Wallpaper, a metre square: hairlines 7 cm apart and between them a sprig that somebody once chose, bleached
+    until only the damp shows where it was."""
     y, x = np.mgrid[0:n, 0:n].astype(F) / n
-    col = np.broadcast_to(np.array((0.2, 0.182, 0.142), F), (n, n, 3)).copy()
-    k = 6                                            # drops across
-    u = x * k
-    lane = np.floor(u).astype(int)
-    a = np.abs(u - lane - 0.5) * 2                   # 0 on the axis of the ornament, 1 between two
-    v = (y * 4 + 0.5 * (lane % 2)) % 1.0
-    m = 256
-    half = even(blur(rng(seed).standard_normal((m, m), dtype=F), 13) * 13 + 0.35 * blur(rng(seed + 1).standard_normal((m, m), dtype=F), 6) * 6)
-    pat = half[(v * (m - 1)).astype(int), (a * (m * 0.62)).astype(int)]
-    petal = step(0.5, 0.53, pat) * step(0.86, 0.8, a)
-    vein = step(0.03, 0.012, np.abs(pat - 0.68)) * petal
-    oval = np.abs(np.hypot(a * 0.8, (v - 0.5) * 1.5) - 0.62)
-    leafy = step(0.035, 0.02, oval + 0.02 * np.sin(np.arctan2(v - 0.5, a) * 22))
-    col = mix(col, np.array((0.085, 0.07, 0.046), F), np.clip(petal * 0.95 + leafy - vein * 0.8, 0, 1))
-    col = mix(col, np.array((0.14, 0.115, 0.065), F), step(0.93, 0.95, a) * 0.8 + step(0.012, 0.006, np.abs(a - 0.9)) * 0.7)
+    col = np.broadcast_to(np.array((0.128, 0.115, 0.09), F), (n, n, 3)).copy()
+    warp = (fbm(n, n, 1.8, seed, 1, 12) - 0.5) * 0.012
+    u, v = (x + warp) * 14, (y + warp) * 14
+    lane = np.floor(u)
+    a = u - lane - 0.5                               # across one lane, -0.5 to 0.5
+    row = v + 0.5 * (lane % 2)
+    b = row - np.floor(row) - 0.5
+    ink = step(0.03, 0.012, np.abs(np.abs(a) - 0.47)) + 0.6 * step(0.022, 0.008, np.abs(np.abs(a) - 0.41))
+    lean = np.where(np.floor(row) % 2 > 0, 1.0, -1.0)
+    stem = step(0.022, 0.008, np.abs(a - lean * 0.09 * np.sin(b * 6.0))) * step(0.42, 0.36, np.abs(b))
+    sprig = stem
+    for by, side, big in ((-0.22, 1, 0.2), (-0.06, -1, 0.23), (0.1, 1, 0.21), (0.25, -1, 0.17)):
+        cx = lean * 0.09 * np.sin(by * 6.0) + side * lean * 0.17
+        p, q = (a - cx) * 0.8 + (b - by) * 0.6 * side * lean, (b - by) * 0.8 - (a - cx) * 0.6 * side * lean
+        sprig = np.maximum(sprig, step(1.0, 0.75, np.hypot(p / big, q / (big * 0.42))))
+    bloom = np.hypot(a - lean * 0.09 * np.sin(-2.0), b + 0.32)
+    petals = 0.15 + 0.045 * np.cos(np.arctan2(b + 0.32, a) * 5)
+    left = step(0.34, 0.75, fbm(n, n, 1.2, seed + 1, 2, 120))                 # what the light and the damp have left of it
+    col = mix(col, np.array((0.05, 0.051, 0.036), F), np.clip((ink * 0.7 + sprig * 0.7) * (0.3 + 0.6 * left), 0, 1))
+    col = mix(col, np.array((0.098, 0.052, 0.041), F), step(1.0, 0.8, bloom / petals) * (0.25 + 0.6 * left))
     fade = fbm(n, n, 1.4, seed + 2, 1, 60)
-    col = mix(col, np.array((0.2, 0.185, 0.15), F), 0.03 + 0.26 * fade)
-    col = stained(col, n, n, seed + 5, (0.04, 0.027, 0.016), 3, 0.95, 1.8)
+    col = mix(col, np.array((0.12, 0.112, 0.092), F), 0.1 + 0.3 * fade)
+    col = stained(col, n, n, seed + 5, (0.026, 0.019, 0.012), 3, 1.25, 1.8)
     drip = fbm(n, n, 1.0, seed + 8, 3, 200, (9.0, 1.0))
-    col *= (0.82 + 0.24 * drip)[..., None]
+    col *= (0.7 + 0.42 * drip)[..., None]
     fox, sz = cells(n, n, 70, seed + 9, 0.5)
-    col = mix(col, np.array((0.035, 0.036, 0.025), F), step(0.3, 0.05, fox + sz * 0.2) * step(0.5, 0.85, fade) * 0.7)
+    col = mix(col, np.array((0.02, 0.021, 0.015), F), step(0.3, 0.05, fox + sz * 0.2) * step(0.5, 0.85, fade) * 0.7)
     pulp = fbm(n, n, 0.4, seed + 10, 60, 500)
     col *= (0.9 + 0.2 * pulp)[..., None]
     crease = fbm(n, n, 1.5, seed + 11, 3, 80, (2.5, 1.0))
-    return col, crease * 11 + pulp * 0.8 + petal * 0.7, 0.88 + 0.0 * x
+    return col, crease * 9 + pulp * 0.8, 0.9 + 0.0 * x
 
 
 def veneer(h, w, seed, bare):

@@ -163,7 +163,7 @@ func _build_graph() -> void:
 	_room(&"corridor", [_aabb(0, -0.5, 4.6, 16, 3.1, 8)], [Vector3(3, 0, 6.3), Vector3(8, 0, 6.5), Vector3(12.6, 0, 5.6), Vector3(14.6, 0, 7.2)])
 	_room(&"exam", [_aabb(0, -0.5, -0.9, 6, 3.1, 4.6)], [Vector3(3.1, 0, 2.7), Vector3(4.6, 0, 1.1), Vector3(2.0, 0, 3.8)])
 	_room(&"kitchen", [_aabb(9, -0.5, 8, 16, 3.1, 14)], [Vector3(11.5, 0, 9.2), Vector3(14.0, 0, 11.9), Vector3(10.4, 0, 12.4)])
-	_room(&"store", [_aabb(10, -0.5, -0.9, 16, 3.1, 4.6)], [Vector3(13.0, 0, 2.5), Vector3(11.6, 0, 0.9)])
+	_room(&"store", [_aabb(10, -0.5, -0.9, 16, 3.1, 4.6)], [Vector3(13.4, 0, 2.5), Vector3(13.4, 0, 0.7)])
 	_room(&"stairs", [_aabb(6, -0.5, -0.9, 10, 3.1, 4.6), _aabb(6, 3.1, 0.25, 8, TOP, 4.6)], [Vector3(9.0, 0, 2.3), Vector3(8.8, 0, 0.8)])
 	_room(&"upper_hall", [_aabb(0, 3.1, 4.6, 10.2, TOP, 8), _aabb(6, 3.1, -0.9, 10, TOP, 0.25), _aabb(8, 3.1, 0.25, 10, TOP, 4.6)],
 		[Vector3(3.0, UP, 6.3), Vector3(6.4, UP, 6.4), Vector3(9.4, UP, 6.4), Vector3(9.0, UP, 2.3), Vector3(8.6, UP, -0.3)], true)
@@ -1346,9 +1346,8 @@ func _build_store() -> void:
 	# Shelving, desk, fallen ceiling (src/world/dress_store.gd). Locked: the keys are on the reception desk.
 	DressStore.dress(self)
 	# Whoever locked this room wanted to hear anyone who came in after.
-	_alarm_bottle(Vector3(12.55, 0, 3.3))
-	_alarm_bottle(Vector3(13.1, 0, 3.36))
-	_alarm_bottle(Vector3(13.66, 0, 3.4))
+	for x: float in [12.55, 13.1, 13.66]:
+		DressStore.dim(_alarm_bottle(Vector3(x, 0, 3.3 + (x - 12.55) * 0.09)))
 
 
 func _build_upstairs() -> void:

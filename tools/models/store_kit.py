@@ -190,7 +190,7 @@ class Shape:
         self.strip(rows)
         return rows
 
-    def sheet(self, nu, nv, inside, place, thick, uv, paint=None, back=True, rim_wear=1.0, edge_kind=None, jitter=0.0, seed=0, rims=0.0):
+    def sheet(self, nu, nv, inside, place, thick, uv, paint=None, back=True, rim_wear=1.0, edge_kind=None, jitter=0.0, seed=0, rims=0.0, rim_uv=0.003):
         """A sheet with a torn outline. `inside(u, v)` > 0 is where there is any; `place(u, v)` puts a point in the room;
         `uv(u, v)` and `paint(u, v)` -> (wear, dust, kind) colour it. The far side is `thick` behind along the surface."""
         r = random.Random(seed)
@@ -254,7 +254,7 @@ class Shape:
                 q = []
                 for i, src in ((b, b), (a, a), (a, under[a]), (b, under[b])):
                     k = self.c[i][2] if edge_kind is None else edge_kind
-                    w = 0.0 if src == i else 0.003
+                    w = 0.0 if src == i else rim_uv
                     q.append(self.p(self.v[src], (self.uv[i][0] + w * 0.6, self.uv[i][1] + w), rim_wear, 0.0, k))
                 self.face(*q)
         return faces

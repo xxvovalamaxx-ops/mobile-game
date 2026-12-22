@@ -11,6 +11,8 @@ uniform float relief = 1.0;
 uniform vec3 low : source_color = vec3(0.3, 0.27, 0.23);
 uniform vec3 mid : source_color = vec3(0.55, 0.51, 0.45);
 uniform vec3 high : source_color = vec3(0.7, 0.67, 0.6);
+uniform sampler2D soil_tex : repeat_enable, filter_linear_mipmap;
+uniform float soil = 0.0;               // damp and mud, for what lies on the floor
 uniform float rough = 0.94;
 uniform vec3 dust_color : source_color = vec3(0.47, 0.43, 0.37);
 
@@ -27,11 +29,18 @@ void fragment() {
 	float up = smoothstep(0.4, 0.95, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	vec3 tone = COLOR.g < 0.5 ? mix(low, mid, COLOR.g * 2.0) : mix(mid, high, COLOR.g * 2.0 - 1.0);
 	ALBEDO = tone * mix(vec3(1.0), g / grain_mean, 0.75);
+	if (soil > 0.0) {
+		vec2 at = wpos.xz + wpos.yy * 0.7;
+		float mud = texture(soil_tex, at * 0.9).r * 0.5 + texture(soil_tex, at.yx * 4.3 + 0.3).r * 0.5;
+		float pit = texture(soil_tex, at * 14.0).r;
+		ALBEDO *= mix(vec3(1.0), vec3(0.34, 0.31, 0.26), smoothstep(0.4, 0.66, mud) * soil);
+		ALBEDO *= mix(1.0, 0.55, smoothstep(0.55, 0.72, pit) * soil);
+	}
 	ALBEDO = mix(ALBEDO, dust_color * 0.8, up * COLOR.b * 0.4) * mix(0.4, 1.0, smoothstep(0.1, 0.85, COLOR.r));
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
 	ROUGHNESS = rough;
 	AO = COLOR.r;
 	AO_LIGHT_AFFECT = 0.5;
 	SPECULAR = 0.3;
-	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	IRRADIANCE = air_light_at(vec3(wpos.x, min(wpos.y, 2.25), wpos.z), (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

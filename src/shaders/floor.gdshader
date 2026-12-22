@@ -33,6 +33,7 @@ uniform vec4 puddles[6];             // x, z, radius x, radius z (radius 0 = unu
 uniform vec4 ripples[6];             // x, z, age in seconds (negative = none), strength
 uniform vec4 spring = vec4(0.0);     // x, z, strength of water that keeps falling in one place
 uniform float draught = 0.0;         // a gust moving through, 0..1
+uniform vec3 murk = vec3(2.3, 1.7, 2.1);           // what standing water swallows of each colour
 uniform float room_top = 3.0;
 uniform vec3 wall_tone = vec3(0.34, 0.36, 0.27);   // what the walls look like in a mirror
 uniform vec4 torch_at = vec4(0.0);   // position, energy (0 = off)
@@ -167,7 +168,7 @@ void fragment() {
 	float pool = smoothstep(0.0, 0.025 + grain, depth) * step(0.001, level);
 	float damp = smoothstep(-0.42, -0.02, depth) * smoothstep(0.03, 0.2, level);
 	col *= mix(1.0, 0.5, damp);
-	col *= mix(vec3(1.0), exp(-max(depth, 0.0) * vec3(2.3, 1.7, 2.1)) * (1.0 + wave.z * 1.6), pool);
+	col *= mix(vec3(1.0), exp(-max(depth, 0.0) * murk) * (1.0 + wave.z * 1.6), pool);
 
 	vec3 m = normal_from_rg(nrg, 1.0 + damp * 0.4);
 	m.xy += vec2(-lean.x, lean.y) * (1.0 - litter);

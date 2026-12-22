@@ -290,14 +290,14 @@ func _store_views() -> void:
 	await view("x_store_door", Vector3(13.2, 0.05, 5.5), 0.02, -0.08, true, 1.0)
 	await view("x_store_in", Vector3(13.0, 0.05, 4.0), 0.0, -0.1, true, 1.0)
 	await view("x_store_dark", Vector3(13.0, 0.05, 4.0), 0.0, -0.05, false, 1.0)
-	await view("x_store_west", Vector3(12.6, 0.05, 1.9), 1.15, -0.12, true, 1.0)
-	await view("x_store_back", Vector3(13.6, 0.05, 1.7), 0.12, -0.3, true, 1.0)
-	await view("x_store_up", Vector3(13.2, 0.05, 2.7), -0.25, 0.42, true, 1.0)
-	await view("x_store_floor", Vector3(13.3, 0.05, 3.0), -0.4, -0.75, true, 1.0)
+	await view("x_store_west", Vector3(13.75, 0.05, 2.5), 0.95, -0.12, true, 1.0)
+	await view("x_store_back", Vector3(13.35, 0.05, 1.6), -0.35, -0.2, true, 1.0)
+	await view("x_store_up", Vector3(13.2, 0.05, 2.9), -0.15, 0.42, true, 1.0)
+	await view("x_store_floor", Vector3(13.45, 0.05, 3.2), -0.25, -0.6, true, 1.0)
+	await view("x_store_shelf", Vector3(14.05, 0.05, 2.15), -PI * 0.5, -0.62, true, 1.0)
 	door.value = 0.0
 	door._apply()
 	await view("x_store_pier", Vector3(12.95, 0.05, 2.9), 2.45, -0.1, true, 1.0)
-	await view("x_store_shelf", Vector3(14.5, 0.05, 1.45), -PI * 0.5, -0.62, true, 1.0)
 	door.force_closed()
 ## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
 func _door_views() -> void:

@@ -2,7 +2,7 @@ shader_type spatial;
 // Ceiling board, wallpaper, veneer: one atlas (store_sheet_*), dirt and shade from the mesh.
 #include "res://src/shaders/baked.gdshaderinc"
 
-uniform sampler2D albedo_tex : source_color, repeat_disable, filter_linear_mipmap;
+uniform sampler2D albedo_tex : source_color, repeat_disable, filter_linear_mipmap_anisotropic;     // the ceiling is always seen at a slant
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D arm_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -37,5 +37,6 @@ void fragment() {
 	SPECULAR = 0.35;
 	AO = COLOR.r;
 	AO_LIGHT_AFFECT = 0.5;
-	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// Under the ceiling, take the light of this room: a hand above it the grid already has the bedroom's.
+	IRRADIANCE = air_light_at(vec3(wpos.x, min(wpos.y, 2.25), wpos.z), (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
