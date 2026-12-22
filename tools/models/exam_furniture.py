@@ -101,8 +101,10 @@ def plate(s, at, size, thick, kinds, seed, tilt=0.05, sides=(5, 9), uv0=(0, 0)):
         ring.append((math.cos(a) * rad, math.sin(a) * rad * 0.8))
     # Break the long straight sides.
     fine = []
+    if kit.COARSE > 1 and size < 0.022:
+        return
     for a, b in zip(ring, ring[1:] + ring[:1]):
-        if size < 0.03:
+        if size < 0.03 or kit.COARSE > 1:
             fine.append(a)
             continue
         fine += [a, (lerp(a[0], b[0], 0.35) + r.gauss(0, size * 0.05), lerp(a[1], b[1], 0.35) + r.gauss(0, size * 0.05)),
@@ -1384,14 +1386,31 @@ def shades():
             pipe(s, [(x, 0.82, 0.062), (x, 0.92, 0.062)], 0.014, n=5)
         plain(s, (-0.19, 1.165, 0.002), (0.19, 1.695, 0.02))
 
-    for name, make in (("couch", couch_), ("cabinet", cabinet_), ("scale", scale_), ("desk", desk_), ("sink", sink_)):
+    def radiator_(s):
+        for i in range(14):
+            x = (i - 6.5) * 0.052
+            plain(s, (x - 0.013, 0.1, 0.05), (x + 0.013, 0.65, 0.16))
+        plain(s, (-0.36, 0.08, 0.04), (0.36, 0.13, 0.17))
+        plain(s, (-0.36, 0.62, 0.04), (0.36, 0.67, 0.17))
+        for x in (-0.286, 0.286):
+            plain(s, (x - 0.01, 0.0, 0.05), (x + 0.01, 0.1, 0.16))
+
+    def coat_(s):
+        since = len(s.v)
+        plain(s, (-0.19, 0.68, 0.01), (0.19, 1.69, 0.12))
+        for i in range(since, len(s.v)):
+            if s.v[i].y > 1.4:
+                s.v[i].x *= 0.35
+        plain(s, (-0.1, 1.69, 0.004), (0.62, 1.77, 0.02))
+
+    for name, make in (("couch", couch_), ("cabinet", cabinet_), ("scale", scale_), ("desk", desk_), ("sink", sink_), ("radiator", radiator_), ("coat", coat_)):
         body(name, make)
 
 
 MAKERS = {"shades": shades, "radiator": radiator, "coat": coat, "pendant": pendant, "switch": switch, "bin": bin_, "fallen": fallen, "couch": couch, "cabinet": cabinet, "scale": scale, "lamp": lamp, "sink": sink, "desk": desk, "desk_things": desk_things, "charts": charts}
 
 
-FAR = ("couch", "cabinet", "scale", "desk", "sink")      # these come twice: <name>_far for across the room
+FAR = ("couch", "cabinet", "scale", "desk", "sink", "radiator", "coat", "fallen")      # these come twice: <name>_far for across the room
 
 
 def main():

@@ -25,7 +25,7 @@ const PENDANT := [Vector3(3.15, Building.H, 1.95), 0.6]
 const SWITCH := [Vector3(3.24, 1.34, 4.5), PI]
 const BIN := [Vector3(5.62, 0.0, 2.66), -1.9]
 
-const PLAIN := ["couch", "cabinet", "scale", "desk", "sink"]      ## Drawn once: something simpler stands in for their shadow.
+const PLAIN := ["couch", "cabinet", "scale", "desk", "sink", "radiator", "coat"]      ## Drawn once: something simpler stands in for their shadow.
 
 static var _mats: Dictionary = {}
 static var _scenes: Dictionary = {}
@@ -220,13 +220,18 @@ static func _floor(b: Building) -> void:
 				HeroFloor._show(b, HeroFloor._leaves(mi.mesh, far), leaf, NEAR, 0.0, false)
 				mi.queue_free()
 			"crumbs":
-				HeroFloor._show(b, HeroFloor._crumbs(mi.mesh, bit), crumb, 0.0, 3.4, false)
+				HeroFloor._show(b, HeroFloor._crumbs(mi.mesh, bit), crumb, 0.0, 2.8, false)
 				mi.queue_free()
 	# What broke off the ceiling, the walls and the cabinet, where it landed.
-	var fell := piece("fallen")
-	fell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fell.lod_bias = 0.6
-	b._put(fell)
+	for file: String in ["fallen", "fallen_far"]:
+		var fell := piece(file)
+		fell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fell.custom_aabb = AABB(Vector3(0.1, 0.0, -0.8), Vector3(5.8, 0.4, 5.3))
+		if file == "fallen":
+			fell.visibility_range_end = 3.2
+		else:
+			fell.visibility_range_begin = 3.2
+		b._put(fell)
 
 
 ## The corridor's leaf on a plant of this room's own (exam_ivy.py).
