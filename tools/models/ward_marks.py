@@ -153,27 +153,99 @@ save_png(os.path.join(OUT, "marks.png"), sheet)
 
 # ---------------------------------------------------------------- the photograph
 
-P = 256
-py, px = np.mgrid[0:P, 0:P] / P
-tone = 0.52 + 0.16 * cloud(P, P, 4, 4)
-tone -= 0.12 * (py > 0.72) + 0.06 * (py > 0.82) + 0.05 * (py > 0.91)
-tone -= 0.2 * ((np.abs(px - 0.5) < 0.09) & (py < 0.72) & (py > 0.25))
-# Two grown, two small; the smallest is held by the hand.
-for i, (x, h, k) in enumerate(((0.3, 0.27, 1.0), (0.5, 0.3, 0.94), (0.645, 0.5, 0.62), (0.76, 0.58, 0.48))):
-    foot = 0.86
-    body = ((px - x) / (0.075 * k)) ** 4 + ((py - (h + foot + 0.07 * k) * 0.5) / ((foot - h - 0.07 * k) * 0.5)) ** 6 < 1
-    waist = np.abs(px - x) < 0.075 * k * (0.72 + 0.5 * np.abs((py - h) / (foot - h) - 0.42))
-    tone = np.where(body & waist, (0.2, 0.42, 0.3, 0.46)[i] + 0.06 * (cloud(P, P, 20, 2) - 0.5), tone)
-    r = np.hypot(px - x, (py - h - 0.02) * 0.82) / k
-    tone = np.where(r < 0.05, 0.36, tone)
-    worn = step(0.085, 0.03, r + 0.05 * (cloud(P, P, 26, 2) - 0.5))      # touched until the paper gave
-    tone = tone * (1 - worn) + 0.82 * worn
-for x0, y0, x1, y1 in ((0.565, 0.55, 0.6, 0.62), (0.69, 0.64, 0.73, 0.69)):
-    t = np.clip(((px - x0) * (x1 - x0) + (py - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
-    tone = np.where(np.hypot(px - x0 - t * (x1 - x0), py - y0 - t * (y1 - y0)) < 0.013, 0.34, tone)
-fade = 0.55 + 0.45 * step(0.0, 0.25, np.minimum(np.minimum(px, 1 - px), np.minimum(py, 1 - py)) + 0.1 * cloud(P, P, 5, 3))
-tone = tone * 0.6 + 0.2
-save_png(os.path.join(OUT, "photo.png"), np.dstack([tone * 0.86 * fade, tone * 0.76 * fade, tone * 0.58 * fade, np.ones((P, P))]))
+PW, PH = 400, 512
+py, px = np.mgrid[0:PH, 0:PW]
+px, py = px / PH, py / PH      # square units; the picture is 0.78 wide and 1 high
+wide = PW / PH
+soft = cloud(PH, PW, 4, 4)
+# In front of the clinic, on the day it opened: a wall, steps, a door standing open.
+tone = 0.60 + 0.12 * (soft - 0.5) - 0.05 * np.clip(py - 0.3, 0, 1)
+tone -= 0.05 * step(0.012, 0.004, np.abs((py * 13) % 1.0 - 0.5) * 0.08) * (py < 0.80)
+door = (np.abs(px - 0.41) < 0.115) & (py > 0.13) & (py < 0.80)
+tone = np.where(door, 0.27 + 0.05 * (soft - 0.5) + 0.10 * (np.abs(px - 0.41) > 0.10), tone)
+tone = np.where(py > 0.80, 0.50 - 0.45 * (py - 0.80) + 0.05 * (cloud(PH, PW, 30, 3) - 0.5), tone)
+tone = np.where((np.abs(py - 0.845) < 0.006) | (np.abs(py - 0.80) < 0.005), 0.34, tone)
+
+
+def seg(ax, ay, bx, by, ra, rb):
+    dx, dy = bx - ax, by - ay
+    t = np.clip(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1)
+    return np.hypot(px - ax - dx * t, py - ay - dy * t) - (ra + (rb - ra) * t)
+
+
+def paint(d, value, r=0.03, crease=0.0):
+    """One solid thing in soft light from the upper left, its edge a little out of focus."""
+    global tone
+    gy, gx = np.gradient(d)
+    n = np.sqrt(gx * gx + gy * gy) + 1e-9
+    turn = np.clip(1.0 + d / r, 0, 1) ** 2
+    lit = value * (1.0 - 0.30 * turn * (0.4 + 0.9 * (gx * 0.75 + gy * 0.65) / n)) + crease * (cloud(PH, PW, 26, 3) - 0.5)
+    inside = step(0.0032, -0.0032, d)
+    tone = tone * (1 - inside) + lit * inside
+
+
+def person(x, top, h, kind):
+    """`h` from crown to sole. Kinds: man, woman, girl, small."""
+    global tone
+    head = {"man": 0.066, "woman": 0.066, "girl": 0.085, "small": 0.100}[kind] * h
+    neck, hip, foot = top + head * 2.15, top + h * 0.50, top + h
+    sh = {"man": 0.118, "woman": 0.092, "girl": 0.088, "small": 0.090}[kind] * h
+    tone -= 0.16 * np.exp(-((px - x - 0.05 * h) / (0.16 * h)) ** 2 - ((py - foot) / 0.012) ** 2)      # its shadow on the step
+    if kind == "man":
+        for q in (-1, 1):
+            paint(seg(x + q * 0.040 * h, hip, x + q * 0.050 * h, foot - 0.02 * h, 0.048 * h, 0.034 * h), 0.22, 0.03, 0.05)
+            paint(seg(x + q * 0.050 * h, foot - 0.008 * h, x + q * 0.075 * h, foot, 0.016 * h, 0.014 * h), 0.13)
+        paint(np.minimum(seg(x, neck + 0.05 * h, x, hip, sh * 0.86, sh * 0.72), seg(x - sh, neck + 0.045 * h, x + sh, neck + 0.045 * h, 0.034 * h, 0.034 * h)), 0.25, 0.05, 0.06)
+        paint(np.maximum(np.abs(px - x) + (py - neck - 0.10 * h) * 0.30 - 0.008, neck - 0.01 * h - py), 0.72)      # shirt front
+        paint(seg(x, neck + 0.01 * h, x, neck + 0.10 * h, 0.005 * h, 0.009 * h), 0.20)
+        paint(seg(x - sh, neck + 0.06 * h, x - sh * 1.18, hip - 0.02 * h, 0.034 * h, 0.026 * h), 0.23, 0.03, 0.05)
+        paint(seg(x + sh, neck + 0.06 * h, x + sh * 1.30, hip - 0.05 * h, 0.034 * h, 0.026 * h), 0.24, 0.03, 0.05)
+        paint(seg(x - sh * 1.18, hip + 0.012 * h, x - sh * 1.16, hip + 0.035 * h, 0.018 * h, 0.014 * h), 0.62)
+    else:
+        for q in (-1, 1):
+            paint(seg(x + q * 0.030 * h, hip + 0.1 * h, x + q * 0.034 * h, foot - 0.03 * h, 0.026 * h, 0.017 * h), 0.58, 0.02)
+            paint(seg(x + q * 0.034 * h, foot - 0.030 * h, x + q * 0.044 * h, foot - 0.006 * h, 0.020 * h, 0.020 * h), 0.62 if kind == "girl" else 0.18)
+        dress = {"woman": 0.64, "girl": 0.50, "small": 0.44}[kind]
+        waist, hem = neck + 0.17 * h, hip + (0.24 if kind == "woman" else 0.16) * h
+        paint(seg(x, neck + 0.045 * h, x, waist, sh * 0.80, sh * 0.62), dress, 0.04, 0.05)
+        t = np.clip((py - waist) / (hem - waist), 0, 1)
+        flare = np.abs(px - x) - (sh * 0.62 + (0.075 if kind != "small" else 0.035) * h * t ** 0.8)
+        paint(np.maximum(flare, np.maximum(waist - py, py - hem - 0.006 * np.sin(px * 160))), dress * 0.94 + 0.05 * np.sin((px - x) / (0.4 + t) * 260) * t, 0.05, 0.04)
+        for q in (-1, 1):
+            paint(seg(x + q * sh * 0.86, neck + 0.05 * h, x + q * sh * 1.12, neck + 0.13 * h, 0.030 * h, 0.028 * h), dress * 1.02, 0.03)
+            paint(seg(x + q * sh * 1.12, neck + 0.14 * h, x + q * sh * 1.28, hip + 0.02 * h, 0.018 * h, 0.014 * h), 0.62, 0.02)
+    paint(seg(x, top + head * 1.5, x, neck + 0.01 * h, 0.030 * h, 0.034 * h), 0.55)
+    hair = 0.17 if kind != "small" else 0.40
+    if kind in ("woman", "girl"):
+        paint(np.hypot((px - x) / 1.08, (py - top - head * 1.12) * 0.94) - head * 1.12, hair, 0.03, 0.05)
+    paint(np.hypot((px - x) * 1.22, py - top - head * 1.14) - head, 0.70, 0.04)
+    paint(np.maximum(np.hypot((px - x) * 1.12, py - top - head * 1.02) - head * 1.06, py - top - head * (0.72 + 0.35 * np.abs(px - x) / head)), hair, 0.03, 0.05)
+    for q in (-1, 1):      # eyes in the shade of the brow
+        tone -= 0.30 * np.exp(-((px - x - q * head * 0.33) / (head * 0.17)) ** 2 - ((py - top - head * 1.16) / (head * 0.10)) ** 2)
+    tone -= 0.12 * np.exp(-((px - x - head * 0.06) / (head * 0.10)) ** 2 - ((py - top - head * 1.45) / (head * 0.14)) ** 2)
+    tone -= 0.20 * np.exp(-((px - x) / (head * 0.28)) ** 2 - ((py - top - head * 1.70) / (head * 0.07)) ** 2)
+    return x, top + head * 1.14, head
+
+
+person(0.235, 0.215, 0.635, "man")
+person(0.405, 0.265, 0.590, "woman")
+person(0.545, 0.455, 0.410, "girl")
+fx, fy, fr = person(0.665, 0.545, 0.325, "small")
+# What the smallest has by the arm, even then.
+for d in (np.hypot(px - 0.722, (py - 0.728) * 0.85) - 0.019, np.hypot(px - 0.724, py - 0.700) - 0.0135, np.hypot(px - 0.713, py - 0.688) - 0.0055, np.hypot(px - 0.735, py - 0.688) - 0.0055,
+          seg(0.712, 0.745, 0.704, 0.768, 0.0075, 0.007), seg(0.730, 0.746, 0.738, 0.768, 0.0075, 0.007), seg(0.735, 0.718, 0.748, 0.732, 0.006, 0.006)):
+    paint(d, 0.33, 0.02, 0.05)
+r = np.hypot(px - fx, py - fy) / fr
+rub = step(2.1, 0.7, r + 1.0 * (cloud(PH, PW, 18, 3) - 0.5))      # one face touched until the paper gave
+tone = tone * (1 - rub) + (0.83 + 0.06 * (cloud(PH, PW, 60, 2) - 0.5)) * rub
+grain = cloud(PH, PW, 128, 2) - 0.5
+edge = np.minimum(np.minimum(px, wide - px), np.minimum(py, 1 - py))
+fade = 0.62 + 0.38 * step(0.0, 0.22, edge + 0.12 * (cloud(PH, PW, 5, 3) - 0.3))
+damp = step(0.60, 0.66, cloud(PH, PW, 3, 4) + 0.35 * step(0.75, 1.0, py))
+tone = np.clip(tone * 0.80 + 0.10 + 0.05 * grain, 0, 1) * (1 - 0.22 * damp)
+white = edge < 0.022      # the border they were printed with
+tone = np.where(white, 0.80, tone)
+save_png(os.path.join(OUT, "photo.png"), np.dstack([tone * 0.88 * fade, tone * 0.77 * fade, tone * 0.59 * fade, np.ones((PH, PW))]))
 
 # ---------------------------------------------------------------- cloth
 

@@ -183,13 +183,13 @@ static func _mat(id: StringName) -> Material:
 		&"casing":
 			m = _kit("weathered_brown_planks", {"tint": Color(0.66, 0.6, 0.52), "grey": 0.45, "tex_size": 0.9, "moss": 0.08, "paint": Color(0.33, 0.355, 0.30, 0.8), "stain": 0.7})
 		&"framewood":
-			m = _kit("weathered_brown_planks", {"tint": Color(0.5, 0.33, 0.2), "tex_size": 0.35, "paint": Color(0.1, 0.055, 0.03, 0.92), "stain": 0.4})
+			m = _kit("weathered_brown_planks", {"tint": Color(0.5, 0.33, 0.2), "tex_size": 0.35, "normal_strength": 0.1, "paint": Color(0.1, 0.055, 0.03, 0.92), "stain": 0.4})
 		&"iron":
 			m = _kit("rusty_metal_sheet", {"tint": Color(0.46, 0.40, 0.35), "grey": 0.35, "tex_size": 0.4, "metallic": 0.3, "roughness": 0.8, "normal_strength": 1.4})
 		&"brass":
 			m = _kit("rusty_metal_sheet", {"tint": Color(0.75, 0.55, 0.32), "grey": 0.3, "tex_size": 0.5, "metallic": 0.6, "roughness": 0.5})
 		&"tinlid":
-			m = _kit("rusty_metal_sheet", {"tint": Color(0.62, 0.47, 0.36), "grey": 0.3, "tex_size": 0.2, "metallic": 0.3, "roughness": 0.75, "stain": 0.7})
+			m = _kit("rusty_metal_sheet", {"tint": Color(0.50, 0.42, 0.35), "grey": 0.55, "tex_size": 0.2, "metallic": 0.3, "roughness": 0.75, "stain": 0.7})
 		&"steel":
 			m = _kit("rusty_metal_sheet", {"tint": Color(0.95, 0.9, 0.82), "grey": 0.75, "tex_size": 0.3, "metallic": 0.65, "roughness": 0.4, "stain": 0.7})
 		&"enamel":
@@ -234,7 +234,7 @@ static func _mat(id: StringName) -> Material:
 		&"vein":
 			m = _kit("weave", {"tint": Color(0.215, 0.070, 0.055), "tex_size": 0.5, "normal_strength": 0.3, "roughness": 0.3, "stain": 0.7, "glow": 0.3}, true)
 		&"hair", &"tuft":
-			m = _kit("bark_brown_02", {"tint": Color(0.34, 0.27, 0.2) if id == &"hair" else Color(1.0, 0.78, 0.52), "tex_size": 0.2, "normal_strength": 1.8}, true)
+			m = _kit("bark_brown_02", {"tint": Color(0.34, 0.27, 0.2) if id == &"hair" else Color(0.70, 0.58, 0.42), "tex_size": 0.2, "normal_strength": 1.8}, true)
 		&"plush":
 			m = _kit("weave", {"tint": Color(0.235, 0.172, 0.112), "tex_size": 0.09, "stain": 0.95, "normal_strength": 0.9, "roughness": 0.95})
 		&"thread", &"dried", &"paper":
@@ -249,7 +249,7 @@ static func _mat(id: StringName) -> Material:
 		&"silt":
 			m = _kit("mud_forest", {"tint": Color(0.3, 0.24, 0.15), "tex_size": 0.3, "roughness": 0.3})
 		&"bulb":
-			m = _kit("", {"tint": Color(0.36, 0.36, 0.32), "roughness": 0.15}, true)
+			m = _kit("", {"tint": Color(0.17, 0.165, 0.145), "roughness": 0.22, "stain": 0.8}, true)
 		&"photo":
 			m = _kit("", {"stain": 0.25, "roughness": 0.6}, true)
 			m.set_shader_parameter(&"albedo_tex", load(PICTURES % "photo"))

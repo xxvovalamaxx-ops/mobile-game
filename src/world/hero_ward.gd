@@ -14,6 +14,7 @@ const UP := Vector3(0.0, Building.UP, 0.0)
 const NEAR := 2.6            ## Folded leaves and knotted stems up to here.
 const FOLDED := 0.22
 const FAR := 0.75
+const FEW := 300             ## Fewer leaves than this are not worth more than one draw.
 const SHADE := 0.3
 
 static var _material: ShaderMaterial
@@ -93,17 +94,18 @@ static func ivy(b: Building) -> void:
 		var at := Vector3(plant.middles[c * 3], plant.middles[c * 3 + 1], plant.middles[c * 3 + 2]) + UP
 		for side in 2:
 			var count := plant.chunks[c * 4 + side * 2 + 1]
-			if count == 0:
+			if count < 30:
 				continue
 			var floats := plant.unpack(plant.chunks[c * 4 + side * 2], count)
 			var room := AABB(Vector3(-1.4, -3.2, -3.4), Vector3(2.8, 6.4, 6.8))
-			if count < HeroIvy.FEW:
+			if count < FEW:
 				HeroIvy._show(b, far, floats, blade, at, room, 0.0, DressWard.SIGHT)
 				continue
 			HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED), blade, at, room, 0.0, NEAR)
 			HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED, 1.0), blade, at, room, 0.0, NEAR)
 			HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, DressWard.SIGHT)
-			HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			if count > 600:
+				HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	var stems := parts("ivy")
 	for id: String in stems:          # near_1
 		var mi := MeshInstance3D.new()

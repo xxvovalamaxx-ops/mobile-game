@@ -265,11 +265,11 @@ if wanted("frame"):
         L, D = (w, h) if k % 2 == 0 else (h, w)
         loose = 0.0022 if k == 1 else 0.0
         verts, wear, seed = [], [], k * 7.0
-        cuts = 9
+        cuts = 4
         for i in range(cuts + 1):
             for a, b in prof:
                 x = lerp(-L * 0.5 + a, L * 0.5 - a, i / cuts)
-                chip = max(0.0, fbm(x, seed, a * 9.0, 9.0) - 0.42) * 0.003 * (b > 0.0)
+                chip = 0.0
                 verts.append(c + d * x + inn * (-D * 0.5 + a + chip) + az * (b - chip * 0.7 + loose * i / cuts))
                 wear.append(0.3 + 0.35 * (b > 0.0075) + chip * 160.0)
         m = len(prof)
