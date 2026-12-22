@@ -1049,10 +1049,10 @@ func _build_lobby() -> void:
 	_loose("SchoolChair_01", Vector3(0.5, 0, 9.5), PI * 0.5, &"plastic", 4.0, false)
 	_loose("SchoolChair_01", Vector3(0.52, 0, 10.2), PI * 0.5 + 0.1, &"plastic", 4.0, false)
 	_loose("SchoolChair_01", Vector3(1.5, 0, 11.3), 2.2, &"plastic", 4.0, false, false, "", 0.0, true)
-	_model("wooden_crate_01", Vector3(8.35, 0, 8.6), 0.15)
-	_deco(Props.build("Television_01"), Transform3D(Basis(Vector3.UP, -0.35), Vector3(8.35, 0.35, 8.6)))
+	_loose("wooden_crate_01", Vector3(8.35, 0, 8.6), 0.15, &"wood", 9.0, false)
+	_loose("Television_01", Vector3(8.35, 0.355, 8.6), -0.35, &"plastic", 11.0, false)
 	_deco(Props.build("wall_clock"), Transform3D(Basis.IDENTITY, Vector3(7.0, 2.25, 8.105)))
-	_model("trashbag", Vector3(8.45, 0, 13.4), 0.7)
+	Matter.pad(_model("trashbag", Vector3(8.45, 0, 13.4), 0.7), 0.7)
 
 	# Rubble from the skylight and a sapling growing towards it.
 	_rubble(Vector3(6.75, 0, 12.7), Vector3(1.1, 0.35, 1.0), 0.3)
@@ -1150,8 +1150,8 @@ func _build_corridor() -> void:
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
 	chair.display_name = "Wheelchair"
-	_model("wooden_crate_01", Vector3(0.72, 0, 7.5), 0.1)
-	_model("wooden_crate_01", Vector3(0.6, 0.35, 7.52), -0.25, true, "", 0.0, false)
+	_loose("wooden_crate_01", Vector3(0.72, 0, 7.5), 0.1, &"wood", 9.0, false)
+	_loose("wooden_crate_01", Vector3(0.6, 0.355, 7.52), -0.25, &"wood", 9.0, false)
 	_item(&"bottle", Vector3(0.7, 0.7, 7.5), 0.4)
 	_model("utility_box_01", Vector3(14.75, 0.85, 4.915), 0.0)
 	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(10.5, 1.45, 4.706)))
@@ -1159,7 +1159,7 @@ func _build_corridor() -> void:
 	ext.display_name = "Extinguisher"
 	ext.loud_scale = 1.3
 	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(14.6, 0, 4.88)))
-	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
+	Matter.pad(_model("trashbag", Vector3(9.35, 0, 7.6), 2.0), 0.7)
 	_loose("can_rusted", Vector3(6.1, 0, 7.5), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(12.0, 0, 5.1), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
 	# The bones of the building: pillars against the walls carrying beams.
@@ -1259,7 +1259,7 @@ func _build_exam() -> void:
 	bucket.display_name = "Bucket"
 	_drip(Vector3(4.9, H - 0.05, 3.0), &"exam", 0.5)
 	_puddle(&"exam", Vector2(4.85, 3.05), Vector2(0.75, 0.6))
-	_model("trashbag", Vector3(5.45, 0, 4.1), 0.3)
+	Matter.pad(_model("trashbag", Vector3(5.45, 0, 4.1), 0.3), 0.7)
 	_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true)
 	_surface(0.3, -0.6, 2.2, 0.4, &"leaves")
 	_litter(Rect2(0.2, -0.7, 5.6, 5.2), 180, false)
@@ -1364,8 +1364,8 @@ func _build_kitchen() -> void:
 	_loose("bleach_bottle", Vector3(9.5, 0, 12.6), 0.5, &"plastic", 0.2, true)
 	_loose("multi_cleaner_bottle", Vector3(9.75, 0, 12.25), 1.5, &"plastic", 0.2, true, true)
 	_loose("plastic_bottle_gallon", Vector3(15.5, 0, 11.4), 0.2, &"plastic", 0.35, true)
-	_model("trashbag", Vector3(15.4, 0, 13.35), 0.0)
-	_model("trashbag", Vector3(14.75, 0, 13.5), 1.9)
+	Matter.pad(_model("trashbag", Vector3(15.4, 0, 13.35), 0.0), 0.7)
+	Matter.pad(_model("trashbag", Vector3(14.75, 0, 13.5), 1.9), 0.7)
 	# Two bottles stood behind the door: open it wide and they go over.
 	_alarm_bottle(Vector3(11.9, 0, 8.56))
 	_alarm_bottle(Vector3(11.78, 0, 8.9))
@@ -1404,9 +1404,9 @@ func _build_store() -> void:
 			["can_rusted", Vector3(15.6, 0.645, 3.8)], ["medical_tape", Vector3(12.5, 1.145, -0.5)], ["plastic_bottle_gallon", Vector3(11.4, 0.135, -0.52)],
 			["oil_tin", Vector3(15.6, 0.135, 2.2)], ["cleaner_tin_01", Vector3(13.2, 1.655, -0.5)], ["can_rusted", Vector3(14.9, 0.645, -0.48)]]:
 		_deco(Props.build(d[0]), Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), d[1]))
-	_model("wooden_crate_01", Vector3(10.6, 0, 3.85), 0.05)
-	_model("wooden_crate_01", Vector3(10.65, 0.35, 3.8), -0.2, true, "", 0.0, false)
-	_model("wooden_crate_01", Vector3(10.62, 0, 3.0), 1.45)
+	_loose("wooden_crate_01", Vector3(10.6, 0, 3.85), 0.05, &"wood", 9.0, false)
+	_loose("wooden_crate_01", Vector3(10.65, 0.355, 3.8), -0.2, &"wood", 9.0, false)
+	_loose("wooden_crate_01", Vector3(10.62, 0, 3.0), 1.45, &"wood", 9.0, false)
 	_loose("oil_tin", Vector3(11.7, 0, 2.0), 0.7, &"metal", 0.4, true)
 	_loose("can_rusted", Vector3(14.6, 0, 0.5), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
 	# Whoever locked this room wanted to hear anyone who came in after.
@@ -1423,7 +1423,7 @@ func _build_upstairs() -> void:
 	_blocker(Vector3(9.28, 0.0, -0.41), Vector3(9.88, 1.9, 0.51))
 	_item(&"bottle", Vector3(9.6, 0.925, -0.1), 0.0)
 	_deco(Props.build("oil_tin"), Transform3D(Basis(Vector3.UP, 0.4), Vector3(9.6, 0.445, 0.25)))
-	_model("trashbag", Vector3(9.5, 0, 1.3), 1.0)
+	Matter.pad(_model("trashbag", Vector3(9.5, 0, 1.3), 1.0), 0.7)
 	_litter(Rect2(8.2, -0.7, 1.7, 5.2), 70, false)
 
 	# Upper hall: rubble where the roof gave in at the east end.
@@ -1466,10 +1466,10 @@ func _build_upstairs() -> void:
 		_deco(twig, Transform3D(Basis(Vector3.UP, ang + 1.0) * Basis(Vector3.RIGHT, _rng.randf_range(-0.2, 0.2)),
 			Vector3(1.1 + cos(ang) * 0.95, UP + 0.12 + _rng.randf() * 0.2, 0.2 + sin(ang) * 0.95)))
 	# The hoard: things it carried up here and never touched again.
-	_model("wooden_crate_01", Vector3(0.46, UP, 2.52), PI * 0.5 + 0.04)
-	_model("wooden_crate_01", Vector3(0.45, UP + 0.35, 2.52), PI * 0.5 - 0.05, true, "", 0.0, false)
-	_model("wooden_crate_01", Vector3(0.46, UP, 3.38), PI * 0.5)
-	_model("wooden_crate_01", Vector3(0.47, UP + 0.35, 3.37), PI * 0.5 + 0.08, true, "", 0.0, false)
+	_loose("wooden_crate_01", Vector3(0.46, UP, 2.52), PI * 0.5 + 0.04, &"wood", 9.0, false)
+	_loose("wooden_crate_01", Vector3(0.45, UP + 0.355, 2.52), PI * 0.5 - 0.05, &"wood", 9.0, false)
+	_loose("wooden_crate_01", Vector3(0.46, UP, 3.38), PI * 0.5, &"wood", 9.0, false)
+	_loose("wooden_crate_01", Vector3(0.47, UP + 0.355, 3.37), PI * 0.5 + 0.08, &"wood", 9.0, false)
 	_item(&"polaroid", Vector3(0.45, UP + 0.705, 2.4), 0.4)
 	_item(&"jar_peaches", Vector3(0.45, UP + 0.7, 2.72), 0.0)
 	_item(&"bottle", Vector3(0.42, UP + 0.7, 3.3), 0.0)
@@ -1996,12 +1996,11 @@ func add_glass_patch(pos: Vector3, radius: float) -> void:
 
 
 func surface_at(pos: Vector3) -> StringName:
-	if pos.y > UP - 0.6:
-		return &"tile"
+	var up := pos.y > UP - 0.6
 	var p := Vector2(pos.x, pos.z)
 	var found: StringName = &""
 	for s: Dictionary in surfaces:
-		if (s.rect as Rect2).has_point(p):
+		if bool(s.get("up", false)) == up and (s.rect as Rect2).has_point(p):
 			var type: StringName = s.type
 			if type == &"glass":
 				return type

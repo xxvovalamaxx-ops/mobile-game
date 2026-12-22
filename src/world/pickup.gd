@@ -56,6 +56,17 @@ static func create_pack(items: Array[StringName]) -> Pickup:
 	return p
 
 
+## The same spot, holding something else.
+func become(id: StringName) -> void:
+	item_id = id
+	var was := get_child(0)
+	remove_child(was)
+	was.queue_free()
+	var visual := Items.build_visual(id)
+	add_child(visual)
+	move_child(visual, 0)
+
+
 func label() -> String:
 	if is_pack:
 		return "Your pack"

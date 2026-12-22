@@ -32,6 +32,7 @@ var _hint_shown := false
 func _ready() -> void:
 	get_tree().paused = false
 	Game.reset_run()
+	Game.begin_run()
 	_build_environment()
 
 	building = Building.new()
@@ -40,6 +41,8 @@ func _ready() -> void:
 	building.assemble()
 	Game.building = building
 	Game.graph = building.graph
+	if Game.run_seed != 0:
+		_change_building()
 
 	player = Player.new()
 	player.name = "Player"
@@ -274,8 +277,18 @@ func _loudest_label() -> String:
 	return "almost nothing" if _loudest < 8.0 else "a small sound"
 
 
+## Not the first visit: a few things are not where they were. The bodies have to
+## be in the world before anything can be laid on them.
+func _change_building() -> void:
+	for i in 3:
+		await get_tree().physics_frame
+	if is_instance_valid(building):
+		Changes.apply(building, Changes.plan(building, Game.run_seed))
+
+
 func _escape() -> void:
 	Game.state = Game.State.ESCAPED
+	Game.end_run()
 	player.input_locked = true
 	player.release_grab()
 	var summary := {
@@ -295,6 +308,8 @@ func _on_continue() -> void:
 
 
 func _restart() -> void:
+	if Game.time_inside > 20.0:
+		Game.end_run()
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

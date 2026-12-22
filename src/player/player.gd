@@ -8,13 +8,15 @@ extends CharacterBody3D
 
 const AIM_DOWN := -0.13
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
-const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
+const INTERACT_MASK := 1 | (1 << 3) | (1 << 4) | Loose.BIG | Loose.SMALL   # world, draggables, pickups, anything loose
 const REACH := 2.4
 const EYE_STAND := 1.62
 const EYE_CROUCH := 0.95
 const HEIGHT_STAND := 1.75
 const HEIGHT_CROUCH := 1.1
 const FLINCH_THRESHOLD := 0.55                          # rad/s of phone rotation
+const HOLD_TIME := 0.32                                 # s a finger rests on a thing before the hands close on it
+const RIG_AT := Vector3(0.166, -0.166, -0.365)
 
 var move_input := Vector2.ZERO      # x strafe, y forward, length 0..1
 var crouching := false
@@ -23,6 +25,7 @@ var input_locked := true
 var inventory: Array[StringName] = []
 var has_pack := true
 var grabbed: Draggable
+var hands := Carry.new(self)        # what is being carried or dragged
 var focus: Node3D                   # the Draggable or Pickup under the reticle
 var focus_point := Vector3.ZERO
 var cam: Camera3D
@@ -47,6 +50,7 @@ var _motion := 0.0
 var _mouse_travel := 0.0
 var _mouse_grab := false
 var _mouse_tap := false
+var _mouse_down := 0.0
 var _shake := 0.0
 var _feet: Area3D
 var _want_velocity := Vector3.ZERO
@@ -98,7 +102,7 @@ func _ready() -> void:
 	# Its origin is the middle of the lens, which is where the model's is too
 	# (tools/models/build_hand_torch.py poses the hand for exactly this spot).
 	_rig = Node3D.new()
-	_rig.position = Vector3(0.166, -0.166, -0.365)
+	_rig.position = RIG_AT
 	cam.add_child(_rig)
 	_held = HeldTorch.new()
 	_held.build(_beam_mesh(0.023, 0.15, 0.62))
@@ -176,7 +180,12 @@ func head_position() -> Vector3:
 	return cam.global_position if cam != null else global_position + Vector3.UP * EYE_STAND
 
 
+func pitch() -> float:
+	return _pitch
+
+
 func place(pos: Vector3, yaw: float) -> void:
+	hands.drop()
 	global_position = pos
 	rotation = Vector3(0, yaw, 0)
 	velocity = Vector3.ZERO
@@ -305,7 +314,7 @@ func _physics_process(delta: float) -> void:
 	var target := Vector3.ZERO
 	if mag > 0.06:
 		var n := want / want.length()
-		target = (global_basis * Vector3(n.x, 0.0, -n.y)).normalized() * speed_for(mag)
+		target = (global_basis * Vector3(n.x, 0.0, -n.y)).normalized() * hands.slow(speed_for(mag))
 	var accel := 14.0 if is_on_floor() else 3.0
 	velocity.x = move_toward(velocity.x, target.x, accel * delta)
 	velocity.z = move_toward(velocity.z, target.z, accel * delta)
@@ -318,6 +327,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_land()
 	_touch_loose()
+	hands.tick(delta)
 	var moved := global_position - before
 	moved.y = 0.0
 	_footsteps(moved.length())
@@ -339,11 +349,12 @@ func _touch_loose() -> void:
 		return
 	for i in get_slide_collision_count():
 		var l := get_slide_collision(i).get_collider() as Loose
-		if l != null:
-			l.shove(_want_velocity, true)
+		if l != null and l != hands.hauled:
+			# As far as the legs are stronger than it is heavy.
+			l.shove(_want_velocity * Matter.give(Matter.drag(l), Matter.HAND), true)
 	for body in _feet.get_overlapping_bodies():
 		var l := body as Loose
-		if l != null:
+		if l != null and not l.carried:
 			l.shove(_want_velocity * 1.15, true)
 
 
@@ -415,7 +426,17 @@ func _process(delta: float) -> void:
 	# Flashlight lag.
 	_rig_basis = _rig_basis.orthonormalized().slerp(cam.global_basis.orthonormalized(), clampf(delta * 13.0, 0.0, 1.0))
 	_rig.global_basis = _rig_basis
+	if hands.aside > 0.0:
+		# Both arms round something: the torch sticks out to the side.
+		var k := smoothstep(0.0, 1.0, hands.aside)
+		_rig.position = RIG_AT + Vector3(0.12, -0.05, 0.08) * k
+		_rig.rotate_object_local(Vector3.UP, -0.5 * k)
+	elif _rig.position != RIG_AT:
+		_rig.position = RIG_AT
 
+	if _mouse_tap and Game.ui_now() - _mouse_down > HOLD_TIME:
+		_mouse_tap = false
+		hold(_screen_center())
 	_focus_timer -= delta
 	if _focus_timer <= 0.0:
 		_focus_timer = 0.08
@@ -499,7 +520,7 @@ func _ray(screen_pos: Vector2) -> Dictionary:
 	var from := cam.project_ray_origin(screen_pos)
 	var to := from + cam.project_ray_normal(screen_pos) * REACH
 	var q := PhysicsRayQueryParameters3D.create(from, to, INTERACT_MASK)
-	q.exclude = [get_rid()]
+	q.exclude = [get_rid()] if hands.held == null else [get_rid(), hands.held.get_rid()]
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
@@ -514,7 +535,7 @@ func pick(screen_pos: Vector2, fuzz: float = 0.0) -> Dictionary:
 		if hit.is_empty():
 			continue
 		var node := hit.collider as Node3D
-		if node is Draggable or node is Pickup or (node is Loose and (node as Loose).item_id != &""):
+		if node is Draggable or node is Pickup or node is Loose:
 			return {"node": node, "point": hit.position}
 	return {}
 
@@ -584,9 +605,32 @@ func release_grab() -> void:
 	_mouse_grab = false
 
 
-## A short tap: take the thing, read the note, try the lock.
+## A finger that rests on a thing takes hold of it, whatever it is: &"carry" when
+## it is up in the hands, &"haul" when it only moves while the finger stays.
+func hold(screen_pos: Vector2) -> StringName:
+	if input_locked or grabbed != null or hands.busy():
+		return &""
+	var node: Node3D = pick(screen_pos, 30.0).get("node")
+	if node == null or node is Draggable:
+		return &""
+	return _grip(node)
+
+
+func _grip(node: Node3D) -> StringName:
+	var how := hands.take(node)
+	if how != &"":
+		focus = null
+		Game.vibrate(14, 0.35)
+	return how
+
+
+## A short tap: take the thing, read the note, try the lock. With something in
+## the hands: put it down there.
 func tap(screen_pos: Vector2) -> void:
 	if input_locked:
+		return
+	if hands.held != null:
+		hands.put_down(screen_pos)
 		return
 	var hit := pick(screen_pos, 30.0)
 	var node: Node3D = hit.get("node")
@@ -616,13 +660,8 @@ func _collect(p: Pickup) -> void:
 		p.queue_free()
 		focus = null
 		return
-	var d := Items.def(p.item_id)
 	if Items.has_tag(p.item_id, &"readable"):
-		Sfx.play(&"paper", -6.0, Sfx.rpitch())
-		var title: String = d.get("name", "")
-		if not Game.notes_read.has(title):
-			Game.notes_read.append(title)
-		Game.note_opened.emit(title, d.get("text", ""))
+		_read(p.item_id)
 		return
 	if inventory.size() >= capacity():
 		Game.say("No room" if has_pack else "No pack - hands full")
@@ -636,8 +675,16 @@ func _collect(p: Pickup) -> void:
 	focus = null
 
 
-## A loose thing that is also loot (the bottles stood in doorways).
+## A loose thing. What is worth keeping goes in the pack; the rest, or what no
+## longer fits, goes in the hands.
 func _collect_loose(l: Loose) -> void:
+	if l.item_id == &"":
+		if _grip(l) == &"haul":
+			hands.drop()        # that takes a finger that stays
+		return
+	if Items.has_tag(l.item_id, &"readable"):
+		_read(l.item_id)
+		return
 	if inventory.size() >= capacity():
 		Game.say("No room" if has_pack else "No pack - hands full")
 		return
@@ -646,26 +693,60 @@ func _collect_loose(l: Loose) -> void:
 	NoiseBus.emit_noise(l.global_position, 3.0, &"pickup", self, true)
 	Game.say(Items.display_name(l.item_id))
 	Game.vibrate(10, 0.25)
+	l.free_jam()
+	Matter.unsettle(l)
 	l.queue_free()
 	focus = null
 
 
+func _read(id: StringName) -> void:
+	var d := Items.def(id)
+	Sfx.play(&"paper", -6.0, Sfx.rpitch())
+	var title: String = d.get("name", "")
+	if not Game.notes_read.has(title):
+		Game.notes_read.append(title)
+	Game.note_opened.emit(title, d.get("text", ""))
+
+
 func can_throw() -> bool:
+	if hands.held != null:
+		return true
 	for id in inventory:
 		if Items.has_tag(id, &"throwable"):
 			return true
 	return false
 
 
-func throw_item() -> void:
-	if input_locked:
-		return
+## Which thing in the pack comes to hand first: glass, then anything that flies.
+func _next_throw() -> int:
 	var idx := inventory.find(&"bottle")
 	if idx == -1:
 		for i in inventory.size():
 			if Items.has_tag(inventory[i], &"throwable"):
-				idx = i
-				break
+				return i
+	return idx
+
+
+## Not thrown but taken out of the pack, to be stood somewhere.
+func draw_item() -> void:
+	var idx := _next_throw()
+	if input_locked or hands.busy() or idx == -1:
+		return
+	var l := Loose.from_item(inventory[idx])
+	inventory.remove_at(idx)
+	Game.building.add_child(l)
+	Game.building.loose.append(l)
+	l.global_transform = Transform3D(Basis(Vector3.UP, rotation.y), cam.global_transform * Vector3(-0.2, -0.45, -0.4))
+	_grip(l)
+
+
+func throw_item() -> void:
+	if input_locked:
+		return
+	if hands.held != null:
+		hands.hurl()
+		return
+	var idx := _next_throw()
 	if idx == -1:
 		return
 	var id: StringName = inventory[idx]
@@ -714,11 +795,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 				_mouse_grab = touch_begin(_screen_center())
 				_mouse_tap = not _mouse_grab
+				_mouse_down = Game.ui_now()
 			else:
 				if _mouse_grab:
 					touch_end()
 				elif _mouse_tap:
 					tap(_screen_center())
+				elif hands.hauled != null:
+					hands.drop()
 				_mouse_tap = false
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			throw_item()
@@ -730,5 +814,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_crouch()
 			KEY_G:
 				throw_item()
+			KEY_R:
+				draw_item()
 			KEY_E:
 				tap(_screen_center())

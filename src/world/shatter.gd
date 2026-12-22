@@ -116,8 +116,9 @@ func _ready() -> void:
 	if not floor_hit.is_empty():
 		var spot: Vector3 = floor_hit.position
 		_crumble(spot, def)
-		if spot.y < 1.5:      # the surface zones are the ground floor's
-			Game.building.surfaces.push_front({"rect": Rect2(spot.x - 0.75, spot.z - 0.75, 1.5, 1.5), "type": &"glass"})
+		# On a floor, not on a table: only what lies on a floor is trodden on.
+		if fposmod(spot.y, Building.UP) < 0.4:
+			Game.building.surfaces.push_front({"rect": Rect2(spot.x - 0.75, spot.z - 0.75, 1.5, 1.5), "type": &"glass", "up": spot.y > 1.5})
 
 
 ## What is too small to be a piece: crumbs and dust of glass, thickest where it

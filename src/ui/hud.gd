@@ -4,7 +4,8 @@ extends Control
 ## (HudInk), so there are no image assets and it stays crisp on any screen.
 ##
 ## Left side: floating thumbstick. Right side: drag to look, tap to take, or
-## touch-and-drag a door, drawer or fridge to move it by hand.
+## touch-and-drag a door, drawer or fridge to move it by hand. A finger resting on
+## a loose thing takes it in the hands; a tap then puts it down where you point.
 ##
 ## It keeps out of the picture: a few seconds after the last touch the controls
 ## sink to a trace of themselves, and the heartbeat and noise lines are only there
@@ -214,10 +215,12 @@ func _press(index: int, pos: Vector2) -> void:
 	wake()
 	var id := button_at(pos)
 	if id != &"":
-		_fingers[index] = {"role": &"button", "id": id}
+		_fingers[index] = {"role": &"button", "id": id, "time": Game.ui_now()}
 		_pressed_button = id
 		_pressed_flash = 0.14
-		_trigger(id)
+		# A throw leaves with the thumb: resting it there takes the thing in hand instead.
+		if id != &"throw":
+			_trigger(id)
 		return
 	if _on_stick_side(pos) and _stick_id == -1:
 		_stick_id = index
@@ -244,10 +247,11 @@ func _drag(index: int, pos: Vector2, rel: Vector2) -> void:
 				_stick_origin = pos - v.normalized() * radius * 1.5
 				v = pos - _stick_origin
 			_stick_vec = v / radius
-		&"look":
+		&"look", &"haul":
 			f.travel += rel.length()
 			player.look(rel * 720.0 / maxf(size.y, 1.0))
 		&"grab":
+			f.travel += rel.length()
 			player.grab_drag(rel)
 
 
@@ -261,10 +265,36 @@ func _release(index: int, pos: Vector2) -> void:
 			_stick_id = -1
 			_stick_vec = Vector2.ZERO
 		&"look":
-			if f.travel < 14.0 * _s and Game.ui_now() - f.time < TAP_TIME:
+			if not f.has("done") and _is_tap(f):
 				player.tap(pos)
 		&"grab":
 			player.touch_end()
+			if player.hands.held != null and _is_tap(f):
+				player.tap(pos)      # set against that door
+		&"haul":
+			player.hands.drop()
+		&"button":
+			if f.id == &"throw" and not f.has("done"):
+				_trigger(&"throw")
+
+
+func _is_tap(f: Dictionary) -> bool:
+	return f.travel < 14.0 * _s and Game.ui_now() - f.time < TAP_TIME
+
+
+## Fingers that have stayed where they came down.
+func _rest_fingers() -> void:
+	for index: int in _fingers:
+		var f: Dictionary = _fingers[index]
+		if f.has("done") or Game.ui_now() - float(f.get("time", INF)) < Player.HOLD_TIME:
+			continue
+		if f.role == &"look" and f.travel < 14.0 * _s:
+			f.done = true
+			if player.hold(f.start) == &"haul":
+				f.role = &"haul"
+		elif f.role == &"button" and f.id == &"throw":
+			f.done = true
+			player.draw_item()
 
 
 func _release_all() -> void:
@@ -273,6 +303,8 @@ func _release_all() -> void:
 	for index: int in _fingers.keys():
 		if _fingers[index].role == &"grab" and player != null:
 			player.touch_end()
+		elif _fingers[index].role == &"haul" and player != null:
+			player.hands.drop()
 	_fingers.clear()
 	_stick_id = -1
 	_stick_vec = Vector2.ZERO
@@ -297,6 +329,7 @@ func _trigger(id: StringName) -> void:
 
 func _process(delta: float) -> void:
 	if player != null and Game.touch_ui:
+		_rest_fingers()
 		var push := _stick_vec.length()
 		_run_wait = _run_wait + delta if push > RUN_FROM else 0.0
 		if not _running and _run_wait >= RUN_HOLD and not player.crouching:
@@ -464,7 +497,7 @@ func _ease_cue(delta: float) -> void:
 	if player != null and Game.playing():
 		if player.grabbed != null and is_instance_valid(player.grabbed):
 			on = player.grabbed
-		elif player.focus != null and is_instance_valid(player.focus):
+		elif player.focus != null and is_instance_valid(player.focus) and (player.hands.held == null or player.focus is Draggable):
 			on = player.focus
 	if on == null:
 		_cue_alpha = move_toward(_cue_alpha, 0.0, delta * 4.0)
@@ -473,8 +506,10 @@ func _ease_cue(delta: float) -> void:
 	var target := player.focus_point
 	var d := on as Draggable
 	if d == null:
-		_cue = &"point"
-		target = on.global_position + Vector3.UP * 0.07
+		# A fingertip on what goes in the pack, an open hand on what can be moved.
+		var plain := on is Loose and (on as Loose).item_id == &""
+		_cue = &"open" if plain else &"point"
+		target = on.global_position + Vector3.UP * (0.0 if plain else 0.07)
 	elif d == player.grabbed:
 		_cue = &"fist"
 		target = d.grab_point_world()

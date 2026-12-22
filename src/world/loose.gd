@@ -9,20 +9,13 @@ extends RigidBody3D
 ## player only while the player was the last to touch it.
 ##
 ## A thing at rest is asleep: no body to solve and no script running.
+##
+## What it can be made to do beyond that (carried, stacked, set against a door)
+## follows from the rules in matter.gd.
 
 const BIG := 1 << 7       # physics layer 8
 const SMALL := 1 << 8     # physics layer 9
-const HIT_CLIP := {&"metal": &"tin", &"glass": &"clink", &"wood": &"knock", &"plastic": &"knock", &"cloth": &"rustle"}
-
-## What it is made of decides how it slides, how it bounces, and how low its
-## weight sits (a share of its height below the middle).
-const MATTER := {
-	&"metal": {"friction": 0.42, "bounce": 0.24, "low": 0.04},
-	&"glass": {"friction": 0.36, "bounce": 0.14, "low": 0.12},     # the base is the heavy end
-	&"wood": {"friction": 0.6, "bounce": 0.1, "low": 0.06},
-	&"plastic": {"friction": 0.48, "bounce": 0.2, "low": 0.08},
-	&"cloth": {"friction": 0.9, "bounce": 0.0, "low": 0.0},
-}
+const HIT_CLIP := {&"metal": &"tin", &"glass": &"clink", &"wood": &"knock", &"plastic": &"knock", &"cloth": &"rustle", &"paper": &"rustle"}
 const ITEM_MASS := {&"bottle": 0.45, &"jar": 0.8, &"can": 0.42, &"vial": 0.12, &"tin": 0.35, &"canister": 1.6, &"battery": 0.14,
 	&"roll": 0.08, &"coil": 0.7, &"keys": 0.1, &"paper": 0.02}
 const ROUND: Array[StringName] = [&"bottle", &"jar", &"can", &"vial", &"battery", &"roll"]
@@ -30,6 +23,11 @@ const SMASH_JOLT := 3.8       # m/s knocked out of glass at once: about a drop f
 const ROLL_FROM := 0.14       # m/s at the rim: slower than this a tin makes no sound
 const ROLL_DAMP := 0.55       # what slows a rolling thing while it still has way on
 const CRAWL_DAMP := 5.0       # and what ends it: without this a tin creeps for ten seconds
+const LOOK_AROUND := 0.4      # s between looks at which room it is in and who could see it
+const OUT_OF_SIGHT := 14.0    # m from the player: nothing further off is worth simulating for long
+const RESTLESS := 12.0        # s awake, and hardly moving: enough
+const HUNTER := 1 << 2
+const JAM_SLIP := 0.16        # m: shifted this far, it no longer holds the door it was set against
 
 static var _hulls: Dictionary = {}    # model and size -> ConvexPolygonShape3D
 
@@ -42,6 +40,10 @@ var size := Vector3.ONE
 var loud_scale := 1.0
 var hits := 0                     # impacts heard so far (tests read this)
 var rolled := 0.0                 # metres rolled so far (tests read this)
+var shape_node: CollisionShape3D
+var carried := false              # in somebody's hands: it weighs on nothing
+var jam_door: Draggable           # the door it was set against on purpose
+var jam_hold := 0.0               # and the newtons that adds
 
 var _prev_velocity := Vector3.ZERO
 var _prev_spin := Vector3.ZERO
@@ -52,6 +54,11 @@ var _next_scrape := 0.0
 var _next_roll := 0.0
 var _roll: AudioStreamPlayer3D
 var _smashed := false
+var _jam_at := Vector3.ZERO
+var _awake := 0.0
+var _look := 0.0
+var _far := false
+var _strike_until := -1.0
 
 
 ## `visual` has its origin at the middle of its base; `round` gives it a
@@ -69,7 +76,7 @@ static func create(visual: Node3D, body_size: Vector3, mat: StringName, body_mas
 	l.max_contacts_reported = 4
 	l.continuous_cd = is_small
 	l.can_sleep = true
-	var matter: Dictionary = MATTER.get(mat, MATTER[&"wood"])
+	var matter := Matter.of(mat)
 	var pm := PhysicsMaterial.new()
 	pm.friction = matter.friction
 	pm.bounce = matter.bounce
@@ -84,6 +91,7 @@ static func create(visual: Node3D, body_size: Vector3, mat: StringName, body_mas
 	cs.shape = shape_for(body_size, round) if is_small or round else _hull_of(visual, body_size)
 	# The body's origin is its centre so it tumbles properly.
 	visual.position.y -= body_size.y * 0.5
+	l.shape_node = cs
 	l.add_child(visual)
 	l.add_child(cs)
 	return l
@@ -181,6 +189,34 @@ static func _hull_of(visual: Node3D, body_size: Vector3) -> Shape3D:
 	return hull
 
 
+## The points of its outline, seen from its middle.
+func outline() -> PackedVector3Array:
+	var hull := shape_node.shape as ConvexPolygonShape3D
+	if hull != null:
+		return hull.points
+	var out: PackedVector3Array = []
+	for x: float in [-0.5, 0.5]:
+		for y: float in [-0.5, 0.5]:
+			for z: float in [-0.5, 0.5]:
+				out.append(size * Vector3(x, y, z))
+	return out
+
+
+## The turn about its own up axis that puts its high side, the back of a chair,
+## at +Z. Nothing to turn when it is the same height all round.
+func back_turn() -> float:
+	var high := Vector3.ZERO
+	var n := 0
+	for p in outline():
+		if p.y > size.y * 0.3:
+			high += p
+			n += 1
+	high.y = 0.0
+	if n == 0 or high.length() / n < maxf(size.x, size.z) * 0.12:
+		return 0.0
+	return -atan2(high.x, high.z)
+
+
 func _ready() -> void:
 	body_entered.connect(_on_hit)
 	sleeping_state_changed.connect(_on_sleep_changed)
@@ -234,21 +270,117 @@ func shove(velocity: Vector3, by_player: bool, strength: float = 1.0) -> void:
 
 ## Waking it by hand: the engine only signals what it changed itself.
 func wake() -> void:
+	var slept := sleeping
 	sleeping = false
 	set_physics_process(true)
+	if slept and not small:
+		_stirred.call_deferred()
 
 
 ## The engine put it to sleep, or something woke it.
 func _on_sleep_changed() -> void:
 	set_physics_process(not sleeping)
+	_awake = 0.0
 	if sleeping:
 		_prev_velocity = Vector3.ZERO
 		_prev_spin = Vector3.ZERO
 		if _roll != null:
 			_roll.stop()
+		_settle.call_deferred()
+	elif not small:
+		_stirred.call_deferred()
+
+
+## It has begun to move: what stood on it feels that.
+func _stirred() -> void:
+	if is_inside_tree() and not _smashed:
+		Matter.unsettle(self)
+
+
+## Thrown: until it has hit something, it can hit the hunter as well.
+func strike() -> void:
+	collision_mask |= HUNTER
+	continuous_cd = true
+	_strike_until = Game.now() + 2.0
+
+
+## Set against a door on purpose: from now on it holds more than it weighs.
+func jam(door: Draggable, newtons: float) -> void:
+	free_jam()
+	if newtons <= 0.0:
+		return
+	jam_door = door
+	jam_hold = newtons
+	_jam_at = global_position
+	door.wedges.append(self)
+
+
+func free_jam() -> void:
+	if jam_door != null and is_instance_valid(jam_door):
+		jam_door.wedges.erase(self)
+	jam_door = null
+	jam_hold = 0.0
+
+
+func _spent() -> void:
+	_strike_until = -1.0
+	collision_mask &= ~HUNTER
+	continuous_cd = small
+
+
+## At rest it belongs to the room it lies in, and is only drawn with that room.
+func _settle() -> void:
+	var b := Game.building
+	if b == null or not is_inside_tree() or not sleeping or carried or _smashed:
+		return
+	var home: Node3D = b._zones.get(b.zone_of(b.graph.room_at(global_position)))
+	if home != null and home != get_parent():
+		_move_to(home)
+		sleeping = true
+		set_physics_process(false)
+
+
+## Between rooms it is nobody's, and always drawn.
+func leave_room() -> void:
+	if Game.building != null and get_parent() != Game.building and is_inside_tree():
+		_move_to(Game.building)
+
+
+func _move_to(parent: Node) -> void:
+	var v := linear_velocity
+	var w := angular_velocity
+	reparent(parent)
+	linear_velocity = v
+	angular_velocity = w
+
+
+## Now and then while it moves: is it still in the room that draws it, and is
+## anybody near enough to see or hear it?
+func _look_about() -> void:
+	if _strike_until > 0.0 and Game.now() > _strike_until:
+		_spent()
+	var b := Game.building
+	if b != null and get_parent() != b and get_parent() != b._zones.get(b.zone_of(b.graph.room_at(global_position))):
+		leave_room.call_deferred()
+	if jam_door != null and (not is_instance_valid(jam_door) or global_position.distance_to(_jam_at) > JAM_SLIP):
+		free_jam()
+	var p := Game.player
+	var far := p != null and is_instance_valid(p) and global_position.distance_squared_to(p.global_position) > OUT_OF_SIGHT * OUT_OF_SIGHT
+	if far != _far:
+		_far = far
+		linear_damp = 1.6 if far else 0.05
+	if _awake > RESTLESS and get_contact_count() > 0 and linear_velocity.length() < 0.12:
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+		sleeping = true
 
 
 func _physics_process(delta: float) -> void:
+	_awake += delta
+	_look -= delta
+	if _look <= 0.0 and not carried:
+		_look = LOOK_AROUND
+		_look_about()
 	var flat := Vector3(linear_velocity.x, 0.0, linear_velocity.z).length()
 	var touching := get_contact_count() > 0
 	if rolls:
@@ -270,7 +402,7 @@ func _update_roll(delta: float, touching: bool) -> void:
 	var axis := global_basis.y
 	var rim := absf(angular_velocity.dot(axis)) * maxf(size.x, size.z) * 0.5
 	var rolling := touching and absf(axis.y) < 0.5 and rim > ROLL_FROM
-	var damp := ROLL_DAMP if rim > 0.35 or not touching else CRAWL_DAMP
+	var damp := ROLL_DAMP if (rim > 0.35 and not _far) or not touching else CRAWL_DAMP
 	if angular_damp != damp:
 		angular_damp = damp
 	if rolling:
@@ -305,20 +437,31 @@ func _on_hit(body: Node) -> void:
 		_player_until = maxf(_player_until, (body as Loose)._player_until)
 	# What counts is how much the hit changed, not how fast it was going: a tin
 	# rolling on to the next slab has not hit anything.
-	var jolt := (linear_velocity - _prev_velocity).length()
+	if body is Hunter and _strike_until > 0.0:
+		(body as Hunter).struck(_prev_velocity, mass)
+	if _strike_until > 0.0:
+		_spent.call_deferred()
+	var soft := Matter.softness(body, global_position)
+	var jolt := (linear_velocity - _prev_velocity).length() * (1.0 - soft * 0.75)
 	if Items.has_tag(item_id, &"fragile") and jolt > SMASH_JOLT:
 		_smash()
 		return
 	var speed := jolt + (angular_velocity - _prev_spin).length() * maxf(size.y, 0.1) * 0.35
 	if speed < 0.55 or Game.now() < maxf(_next_hit, _quiet_until):
 		return
-	_sound(clampf(speed / 4.5, 0.1, 1.0))
+	_sound(clampf(speed / 4.5, 0.1, 1.0), soft)
+
+
+## Caught between two things that are both stronger than glass.
+func crush() -> void:
+	_smash.call_deferred()
 
 
 func _smash() -> void:
-	if _smashed:
+	if _smashed or not is_inside_tree():
 		return
 	_smashed = true
+	free_jam()
 	hits += 1
 	Sfx.play_at(&"glass_smash", global_position, 1.0, Sfx.rpitch(), 5.0)
 	_emit(85.0, &"smash")
@@ -328,13 +471,14 @@ func _smash() -> void:
 	queue_free()
 
 
-func _sound(k: float) -> void:
+## `soft` is how much of it whatever it hit has swallowed.
+func _sound(k: float, soft: float = 0.0) -> void:
 	_next_hit = Game.now() + 0.09
 	hits += 1
-	var clip: StringName = HIT_CLIP.get(material, &"clunk")
-	var pitch := 1.0 if not small else 1.15
-	Sfx.play_at(clip, global_position, lerpf(-18.0, 1.0, k), Sfx.rpitch(pitch, 0.18), 4.0)
-	var loud: float = Items.IMPACT_LOUDNESS.get(material, 30.0) * k * loud_scale
+	var clip: StringName = HIT_CLIP.get(material, &"clunk") if soft < 0.6 else &"rustle"
+	var pitch := (1.0 if not small else 1.15) / lerpf(1.0, Matter.heft(mass), 0.4)
+	Sfx.play_at(clip, global_position, lerpf(-18.0, 1.0, k) - soft * 14.0, Sfx.rpitch(pitch, 0.18), 4.0)
+	var loud: float = Items.IMPACT_LOUDNESS.get(material, 30.0) * k * loud_scale * Matter.heft(mass) * (1.0 - soft * 0.9)
 	_emit(loud, &"impact")
 
 

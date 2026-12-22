@@ -72,6 +72,35 @@ Switch in the pause menu. No microphone.
 
 **Silent twins.** Everything important is also felt or seen: heartbeat haptics, ceiling dust.
 
+### Matter: what can be done with things (`src/world/matter.gd`, `src/player/carry.gd`)
+No rule knows the name of a thing. Each reads what it is made of, what it weighs, how big it is and how it lies.
+Whoever pushes, pushes with newtons; whatever stands in the way holds newtons. The same for you, for it, for a spring.
+
+| With a thumb | What happens |
+|---|---|
+| Rest a finger on anything loose | It is in your hands. Over 1.6 kg or 36 cm it takes both arms: slower, no running, the torch out to the side |
+| Tap | It is put down there, upright and silent, on the floor, a table or another box |
+| Tap a door | It is set against that door: tilted under the handle if it is tall enough, pushed under the leaf if it is flat enough |
+| Throw button | It is thrown. All throws have the same work in them, so a tin flies and a chair does not |
+| Rest on the throw button | The next thing from the pack comes into the hand, to be stood somewhere |
+| Rest a finger on what is over 12 kg, and walk | It is dragged for as long as the finger stays |
+
+- **Doors.** Weight behind a door slows whoever pushes it. Wood, plastic and cloth wedge; metal slips; glass breaks.
+  A door that shuts by itself stays open if something stands in it. Holding the handle holds the door.
+- **It pushes too:** 160 N wandering, 260 N looking, 460 N hunting, a third more in each heave. One plastic chair keeps
+  a wandering or a curious one out; a hunting one breaks it down, slowly and loudly. A cupboard keeps it out. After
+  2.6 / 4.6 / 8 seconds with nothing to show for it, it gives up and leaves that way alone for 55 s, unless it hears you clearly.
+- **Loads fall** when what holds them up goes, loot included, and it is your noise if you did it.
+- **Soft things swallow noise.** Cloth 85 %, dead leaves half, shallow water a third. Glass survives landing on a coat.
+- **Broken glass stays** on the floor it broke on, and crunches under its feet as well as yours.
+- **Nothing passes through it.** Hit it with something and it knows where that came from; enough weight costs it its balance.
+- Its arms do not reach through a wall or a shut door.
+- For anyone placing things: `_loose(...)` with an honest material and weight is all it takes. Fixed but soft: `Matter.pad(body, 0.7)`.
+
+### The second visit (`src/world/changes.gd`)
+The first visit is always the same. Every later one has its own seed, apart from the decoration's: the keys lie in one of
+three places, four in ten things have changed places, and one inner door has rusted into its frame. Walls never move.
+
 ## Hunter #1: one of "the ones who stayed"
 Someone who never left, after fifty years in the dark. Blind now, far too tall, half overgrown, and still in some way a child.
 It should be hard to understand and impossible to laugh at. Not a zombie; the word is not used.
@@ -113,7 +142,7 @@ A run ends when you walk away carrying something worth having.
   (with branches moving behind them), the skylight, the front door as far as it is open. The
   torch is the one moving shadow. Bloom, film grain and dark corners on top; a brightness
   setting for bright rooms.
-- **Nothing is nailed down.** Chairs, tins, bottles, the wheelchair and the bucket are physical.
+- **Nothing is nailed down.** Chairs, crates, tins, bottles, the wheelchair and the bucket are physical.
   Walk into them and they move and are heard; so does the hunter, which knocks through them
   instead of stepping round. Bottles stood in doorways are alarms. Doors keep swinging after you
   let go and slam if you let them.

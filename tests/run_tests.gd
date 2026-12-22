@@ -90,8 +90,12 @@ func loudest_heard(kind: StringName) -> float:
 
 ## How many loose bodies in the building the engine is still solving.
 func awake() -> Array[String]:
+	return awake_in(b)
+
+
+func awake_in(where: Node) -> Array[String]:
 	var out: Array[String] = []
-	for n in b.find_children("*", "RigidBody3D", true, false):
+	for n in where.find_children("*", "RigidBody3D", true, false):
 		var body := n as RigidBody3D
 		if not body.sleeping and not body.freeze:
 			out.append("%s at %.1v" % [body.name if not body is Loose else (body as Loose).material, body.global_position])
@@ -239,6 +243,13 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
+	var matter: RefCounted = preload("res://tests/test_matter.gd").new()
+	if OS.get_cmdline_user_args().has("--matter"):
+		while not b.nav_ready():
+			await frames(1)
+		await matter.run(self)
+		await matter.second_visit(self)
+		return
 
 	print("\n== boot")
 	check(Game.state == Game.State.PLAYING, "run starts after the intro")
@@ -784,6 +795,8 @@ func _run() -> void:
 	await preload("res://tests/test_sound.gd").new().run(self)
 
 	await _hud()
+	await matter.run(self)
+	await matter.second_visit(self)
 
 
 func _finger(index: int, pos: Vector2, down: bool) -> void:

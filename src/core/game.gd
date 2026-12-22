@@ -38,6 +38,9 @@ var catches := 0
 var time_inside := 0.0
 var loudest := 0.0
 var notes_read: Array[String] = []
+var runs := 0               # visits already behind this player; kept with the settings
+var run_seed := 0           # 0: the first visit, always the same (see changes.gd)
+var forced_seed := -1       # tests, and `-- --run-seed=N`
 
 var _clock := 0.0
 
@@ -96,6 +99,25 @@ func reset_run() -> void:
 	director = null
 
 
+## Which building this visit gets. Test and picture runs always get the first.
+func begin_run() -> void:
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--run-seed="):
+			forced_seed = int(a.get_slice("=", 1))
+	if forced_seed >= 0:
+		run_seed = forced_seed
+	else:
+		run_seed = 0 if runs == 0 or args.has("--skip-intro") else randi_range(1, 0x7fffffff)
+
+
+## That visit is over: the next one finds things changed.
+func end_run() -> void:
+	runs += 1
+	if not OS.get_cmdline_user_args().has("--skip-intro"):
+		save_settings()
+
+
 func playing() -> bool:
 	return state == State.PLAYING
 
@@ -119,6 +141,7 @@ func load_settings() -> void:
 	camera_motion = cfg.get_value("controls", "camera_motion", camera_motion)
 	render_scale = cfg.get_value("video", "render_scale", render_scale)
 	brightness = cfg.get_value("video", "brightness", brightness)
+	runs = cfg.get_value("run", "count", runs)
 
 
 func save_settings() -> void:
@@ -129,5 +152,6 @@ func save_settings() -> void:
 	cfg.set_value("controls", "camera_motion", camera_motion)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "brightness", brightness)
+	cfg.set_value("run", "count", runs)
 	cfg.save(SETTINGS_PATH)
 	settings_changed.emit()
