@@ -169,7 +169,7 @@ static func _mat(id: StringName) -> Material:
 	var body := Color(0.50, 0.33, 0.25, 0.95)        # and what comes off something that sleeps there
 	match id:
 		&"bark":
-			m = _kit("bark_brown_02", {"tint": Color(0.8, 0.74, 0.64), "grey": 0.5, "tex_size": 0.4, "moss": 0.2, "stain": 0.6, "normal_strength": 1.3})
+			m = _kit("bark_brown_02", {"tint": Color(0.53, 0.45, 0.36), "grey": 0.35, "tex_size": 0.4, "moss": 0.2, "stain": 0.6, "normal_strength": 1.3})
 		&"heart":
 			m = _kit("weathered_brown_planks", {"tint": Color(1.35, 1.12, 0.82), "grey": 0.35, "tex_size": 0.3})
 		&"thatch":
@@ -463,9 +463,9 @@ static func _litter(b: Building, r: RandomNumberGenerator) -> void:
 			continue
 		rows.append(_leaf(r, Vector3(p.x, _ground(p.x, p.y) + r.randf_range(0.006, 0.016), p.y), 0.22))
 	# Blown against the nest from outside, and carried into it.
-	for i in 250:
-		var a := deg_to_rad(r.randf_range(-60.0, 160.0))
-		var d := 1.02 + absf(r.randfn(0.0, 0.14))
+	for i in 560:
+		var a := deg_to_rad(r.randf_range(-62.0, 162.0))
+		var d := 0.96 + absf(r.randfn(0.0, 0.17))
 		rows.append(_leaf(r, NEST + Vector3(cos(a), 0.0, sin(a)) * d + Vector3(0, 0.01 + 0.10 * r.randf() * exp(-(d - 1.0) * 9.0), 0), 0.6))
 	HeroWard.leaves(b, rows)
 

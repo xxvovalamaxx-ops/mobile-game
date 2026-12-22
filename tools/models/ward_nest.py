@@ -107,6 +107,30 @@ for i in range(170):      # twigs, wherever there was a gap
 fine.tone = 0.5
 
 
+# Thatch: roots, bramble and willow whips laid on from the ridge down, year over year, until no light came through.
+for i in range(620):
+    side = 1 if random.random() < 0.6 else -1
+    tau = random.uniform(0.02, 1.35) ** 1.0
+    tau = tau if side > 0 else math.pi - tau
+    f0 = lip(tau) + math.radians(random.uniform(-85, 7) * random.random())
+    slide, ln = side * random.uniform(0.25, 1.0), random.uniform(0.35, 1.0)
+    path, ph = [], random.random() * 9
+    for j in range(5):
+        u = j / 4 * ln
+        t2 = tau - slide * u
+        k = random.uniform(1.03, 1.12) + 0.10 * u * random.random()
+        if side * (t2 - (0 if side > 0 else math.pi)) < 0.0:      # past the foot: it runs out over the floor
+            over = -side * (t2 - (0 if side > 0 else math.pi))
+            p = AXIS * side * (WIDE * k + over * 0.42) + MOUTH * (0.30 * math.sin(f0 + ph) - 0.2) * (1 + over) + UPW * 0.012
+        else:
+            p = dome(t2, f0 - 0.25 * u * math.sin(ph), k)
+        path.append(corner(np.maximum(p + np.array([random.gauss(0, 0.012) for _ in range(3)]), [-9, 0.005, -9])))
+    r = random.uniform(0.0016, 0.0052) * (1.5 if random.random() < 0.08 else 1.0)
+    fine.tone = random.uniform(0.05, 0.75)
+    fine.tube(path, [r, r * 0.95, r * 0.8, r * 0.6, r * 0.15], 3, "bark", random.uniform(0.0, 0.5), caps=False)
+fine.tone = 0.5
+
+
 def skin(s, t, k=0.9):
     """A matted dark inside, so the wall never shows through."""
     tau = s * math.pi
@@ -124,10 +148,10 @@ for i in range(60):      # ends that stick through to the inside
 fine.tone = 0.5
 
 
-for i in range(40):
+for i in range(34):
     a0 = OPEN + random.uniform(-1.75, 1.75)
     span = random.uniform(0.6, 1.9) * (1 if a0 < OPEN else -1)
-    r0 = random.uniform(0.006, 0.019) if i > 5 else random.uniform(0.026, 0.04)
+    r0 = random.uniform(0.005, 0.014) if i > 4 else random.uniform(0.016, 0.026)
     psi, turns, k = random.uniform(-0.6, 3.6), random.uniform(0.6, 2.4) * random.choice((-1, 1)), random.uniform(0.75, 1.12)
     n = max(int(abs(span) * 7), 5)
     stick([cross(a0 + span * j / n, psi + turns * span * j / n, k) for j in range(n + 1)], r0, r0 * 0.4, "bark", 0.2 + 0.5 * random.random(), 0.04, i, ("snap", random.choice(("snap", "taper"))))
@@ -311,7 +335,7 @@ for i in range(9):
     dim.tube([dome(lerp(j0, math.pi - j0, k / 9), f, 1.04) for k in range(10)], 0.016, 3, "thatch", caps=False)
 nest.shade(0.55, 22, 0.0, beside=fine)
 fine.shade(0.4, 12, 0.0, beside=nest)
-for part, keep in ((nest, 0.52), (fine, 1.0), (dim, 1.0)):
+for part, keep in ((nest, 0.52), (fine, 0.8), (dim, 1.0)):
     part.object(keep)
 if OUT:
     import bpy

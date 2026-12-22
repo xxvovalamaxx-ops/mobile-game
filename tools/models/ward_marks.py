@@ -97,7 +97,7 @@ def runs(alpha, count, longest):
             continue
         y0 = np.nonzero(col > 0.3)[0].max() / N - 0.02
         ln = longest * rng.random() ** 1.6
-        w = rng.uniform(0.0025, 0.006)
+        w = rng.uniform(0.0022, 0.0085)
         bar = step(w, w * 0.3, np.abs(xx - x - 0.004 * np.sin(yy * 40))) * step(y0 - 0.005, y0 + 0.01, yy) * step(y0 + ln, y0 + ln * 0.8, yy)
         out = np.maximum(out, bar * (0.8 - 0.35 * np.clip((yy - y0) / max(ln, 0.01), 0, 1)))
     return out
@@ -120,9 +120,9 @@ def touched(a, share, smear, turn):
 
 cells = []
 for share, smear, turn, drops, amount in ((0.12, 0.0, 0, 5, 1.0), (0.38, 0.05, 0.3, 3, 0.85), (0.22, 0.10, -0.5, 7, 1.0), (0.45, 0.0, 0, 1, 0.6), (0.18, 0.03, 2.8, 4, 0.9), (0.33, 0.14, 0.1, 6, 0.75)):      # a child's
-    cells.append(runs(touched(hand(rng.uniform(0.92, 1.05), rng.uniform(0.95, 1.08), rng.uniform(0.7, 1.25)), share, smear, turn), drops, 0.16) * amount)
+    cells.append(runs(touched(hand(rng.uniform(0.92, 1.05), rng.uniform(0.95, 1.08), rng.uniform(0.7, 1.25)), share, smear, turn), drops + 4, 0.24) * amount)
 for share, smear, turn, drops, amount in ((0.12, 0.0, 0, 7, 1.0), (0.36, 0.06, 0.2, 5, 0.85), (0.22, 0.15, -0.3, 9, 1.0), (0.46, 0.0, 0, 2, 0.6), (0.2, 0.04, 2.9, 6, 0.95), (0.32, 0.18, 0.15, 8, 0.8)):      # what it became
-    cells.append(runs(touched(hand(rng.uniform(1.3, 1.5), rng.uniform(0.72, 0.86), rng.uniform(0.8, 1.35)), share, smear, turn), drops, 0.2) * amount)
+    cells.append(runs(touched(hand(rng.uniform(1.3, 1.5), rng.uniform(0.72, 0.86), rng.uniform(0.8, 1.35)), share, smear, turn), drops + 5, 0.26) * amount)
 for ln, far in ((0.9945, 0.9), (0.9915, 0.7)):      # dragged down until the mud ran out
     base = hand(1.42, 0.8, rng.uniform(0.8, 1.1))
     shifted = np.roll(base, -int(0.1 * N), 0)
