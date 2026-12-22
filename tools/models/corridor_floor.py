@@ -3,12 +3,12 @@
     blender -b --factory-startup -P tools/models/corridor_floor.py
 
 Writes assets/models/own/corridor/floor.glb (tiles, the bed they lie in, stone thresholds: eight 2 m lengths),
-debris.glb (soil banks, roots and twigs, and where every leaf and crumb lies, as points) and
+debris.glb (soil banks, stones, twigs, and where every leaf and crumb lies, as points), roots.glb and
 assets/textures/corridor_floor/floor_map.png (r water level, g damp, b shade under things, a spilled soil).
 
 All numbers are metres in GODOT's axes: x along the corridor, y up, z across. In the order it happened: the ground
 sank, tiles tipped and broke, soil and leaves banked up, roots came through, more leaves fell. Each step lands on
-the height map the one before it left, so leaves lie on roots, roots lie on tiles and water finds the low places.
+the height map the one before it left, so leaves lie on stones, stones lie in mud and water finds the low places.
 """
 import json
 import math
@@ -275,11 +275,12 @@ def outline(x0, x1, z0, z1, plain):
             before = (c[s - 1] - a) / np.linalg.norm(c[s - 1] - a)
             pts += [a + before * r, a + d * r]
             bevel += [rnd.uniform(0.005, 0.009)] * 2
-        marks = [] if plain else sorted(rnd.uniform(0.15, 0.85, rnd.integers(1, 3)))
+        far = x0 > 8.5            # seen from the far end only, or in passing
+        marks = [] if plain else sorted(rnd.uniform(0.15, 0.85, 1 if far else rnd.integers(1, 3)))
         for u in marks:
             pts.append(a + d * long * u + n * abs(rnd.normal(0, 0.0014)))
             bevel.append(rnd.uniform(0.0035, 0.0075))
-        if not plain and rnd.random() < 0.38:
+        if not plain and rnd.random() < (0.2 if far else 0.38):
             u, w, deep = rnd.uniform(0.15, 0.85), rnd.uniform(0.007, 0.026), rnd.uniform(0.003, 0.014)
             pts += [a + d * (long * u - w), a + d * (long * u - w * 0.2) + n * deep, a + d * (long * u + w * 0.5) + n * deep * 0.7, a + d * (long * u + w)]
             bevel += [0.004, 0.009, 0.008, 0.004]
@@ -334,6 +335,7 @@ def cut(poly, before):
     return None
 
 
+notes = []                                    # places worth a close look, for tests/stand_floor.gd
 tops = np.full((NX, NZ), -0.03)              # height of whatever lies uppermost
 floor_parts = [Mesh() for _ in range(8)]
 broken = 0
@@ -400,7 +402,7 @@ SIDE_N = [(0, .4), (1.4, .45), (1.9, .7), (2.6, .95), (3.3, .85), (3.52, .25), (
     (9.55, .05), (9.75, .5), (10.3, .75), (11.2, .45), (12.4, .35), (12.55, .02), (13.55, .02), (13.8, .5), (14.6, .8), (16, .8)]
 SIDE_S = [(0, .3), (1.3, .4), (2.0, .55), (2.8, .85), (3.35, .75), (3.52, .2), (4.45, .12), (4.75, .55), (5.4, .7), (6.4, .55), (6.6, .25), (7.6, .25), (7.9, .4), (9.0, .5), (9.8, .7), (10.5, .5),
     (10.95, .1), (12.1, .05), (12.4, .3), (13.1, .12), (14.0, .45), (15.0, .65), (16, .7)]
-KEPT_CLEAR = [(4.92, 4.92, 0.16), (0.68, 7.5, 0.35), (9.35, 7.6, 0.25), (12.0, 5.1, 0.09), (2.6, 4.88, 0.10)]     # things that stand on the tiles
+KEPT_CLEAR = [(10.5, 4.94, 0.16), (0.68, 7.5, 0.35), (9.35, 7.6, 0.25), (12.0, 5.1, 0.09), (2.6, 4.88, 0.10)]     # things that stand on the tiles
 
 
 def bank_height(x, z):
@@ -478,6 +480,8 @@ def tiles():
                 got = cut(parts[0], ways)
                 if got is not None:
                     parts = list(got) + parts[1:]
+            if len(parts) > 2 and 2.5 < cx < 8 and wild < 0.05:
+                notes.append(("cracked tile", round(cx, 2), round(cz, 2), len(parts), "wet" if in_pool else ""))
             old = np.concatenate([poly, poly[:1]])
             for part in parts:
                 # Its rim is old where it is the tile's own edge, sharp and fresh along the crack.
@@ -508,7 +512,7 @@ def tiles():
 
 def bed_height(x, z):
     wild, low = torn(x, z), hollow(x, z)
-    return ground(x, z) - 0.0066 + 0.0026 * fbm(x, z, 0.33, 2, 21) - 0.007 * wild - low + (0.007 * wild + 0.42 * low) * fbm(x, z, 0.13, 3, 27)
+    return ground(x, z) - 0.0066 + 0.0026 * fbm(x, z, 0.33, 2, 21) - 0.007 * wild - low + (0.007 * wild + 0.66 * low) * fbm(x, z, 0.13, 3, 27)
 
 
 def bed(holes):
@@ -661,7 +665,7 @@ def stones(places):
         for _ in range(count):
             x, z = cx + rnd.normal(0, spread), cz + rnd.normal(0, spread * 0.7)
             x, z = min(max(x, 0.15), 15.85), min(max(z, NORTH + 0.03), SOUTH - 0.03)
-            size = 0.016 + (largest - 0.016) * rnd.random() ** 2.2
+            size = 0.022 + (largest - 0.022) * rnd.random() ** 1.8
             slab = rnd.random() < 0.4
             tall = 0.024 / size if slab else rnd.uniform(0.55, 0.9)
             q = rnd.normal(0, 1, (13, 3))
@@ -672,7 +676,7 @@ def stones(places):
             w = max(int(size * 0.3 / CELL), 1)
             i, k = int((x - X0) / CELL), int((z - Z0) / CELL)
             s = np.s_[max(i - w, 0):i + w + 1, max(k - w, 0):k + w + 1]
-            y = float(np.median(tops[s])) - q[:, 1].min() * rnd.uniform(0.55, 1.0)
+            y = float(np.median(tops[s])) - q[:, 1].min() * rnd.uniform(0.35, 0.8)
             q = q + [x, y, z]
             bm = bmesh.new()
             vs = [bm.verts.new(v) for v in q]
@@ -780,6 +784,8 @@ def root(x, z, heading, r0, length, depth, y0=None):
 
 
 def roots():
+    """A first set of roots, in a file of its own (roots.glb): they lie on the finished floor and nothing rests on
+    them, so another set can take their place without touching anything else here."""
     global blur_tops
     blur_tops = blur(tops, 0.02)
     # As thick as an arm where they leave the pillar, fanned out over the tiles; then the lesser ones elsewhere.
@@ -790,7 +796,10 @@ def roots():
             (5.95, s, -1.95, 0.049, 1.75, 0.11),
             (1.75, n - 0.1, 0.6, 0.016, 0.7, None), (9.86, n, 1.9, 0.026, 1.0, 0.03), (10.1, n, 1.0, 0.020, 0.8, 0.02), (9.9, s, -1.9, 0.022, 0.9, 0.02), (14.3, n, 1.1, 0.024, 1.0, 0.03), (14.0, s, -2.0, 0.020, 0.8, 0.02)]:
         root(x, z, h, r, l, 3, None if up is None else float(at(tops, x, z)) + up)
-    # Dead twigs, blown in with the leaves.
+
+
+def twigs():
+    """Dead twigs, blown in with the leaves."""
     want = np.clip(bank_height(GX, GZ) * 40, 0, 1) + 0.05
     for x, z in scatter(want, 45):
         near = 1.4 < x < 7.0
@@ -812,9 +821,14 @@ def roots():
             a2, l2 = ang + rnd.choice([-1, 1]) * rnd.uniform(0.4, 0.9), size * rnd.uniform(0.15, 0.4)
             v = np.linspace(0, 1, 3)
             tube(np.column_stack([xs[i] + np.cos(a2) * v * l2, line[i] + v * rnd.uniform(0, 0.012), np.clip(zs[i] + np.sin(a2) * v * l2, NORTH, SOUTH)]), np.linspace(r * 0.6, r * 0.25, 3), 3, rnd.uniform(0.2, 0.9))
+    keep_wood("twigs")
+
+
+def keep_wood(name):
     for c in range(8):
         if wood[c].count:
-            debris.append(("wood_%d" % c, "bark", wood[c]))
+            debris.append(("%s_%d" % (name, c), "bark", wood[c]))
+        wood[c] = Mesh()
 
 
 def scatter(weight, count):
@@ -832,6 +846,7 @@ def scatter(weight, count):
 KINDS = [(0.27, 0.090), (0.20, 0.086), (0.13, 0.066), (0.08, 0.092), (0.09, 0.106), (0.14, 0.088), (0.04, 0.086), (0.05, 0.114)]
 
 
+KINDS_ARE = ["beech", "rotten beech", "birch", "linden", "oak", "elm", "willow", "maple"]
 fallen = []
 
 
@@ -843,7 +858,7 @@ def leaves(count, first=0.0, last=1.0):
     stray = blur((b > 0.004).astype(float), 0.28)
     # Single leaves on the mud of the mounds, drifts where the walls are bare.
     want = (np.clip(b / 0.012, 0, 1) * (0.75 - 0.35 * torn(GX, GZ)) * (0.35 + 0.65 * clump) + rim * 0.34 * clump + stray * 0.20 * clump ** 2 + 0.024 * clump ** 2
-        + 0.10 * np.clip(blur(wood_mask, 0.03), 0, 1)) * busy * (1 - 0.5 * torn(GX, GZ)) * (1 - 0.75 * np.clip(blur(wood_mask, 0.012), 0, 1))
+        + 0.10 * np.clip(blur(wood_mask, 0.03), 0, 1)) * busy * (1 - 0.62 * torn(GX, GZ))
     spots = scatter(want, count)
     deep = at(b, spots[:, 0], spots[:, 1])
     kinds = rnd.choice(8, count, p=np.array([k[0] for k in KINDS]) / sum(k[0] for k in KINDS))
@@ -903,6 +918,9 @@ def settle():
     # Light only gets to the ones on top.
     over = blur(tops, 0.018)
     rows[:, 11] = np.clip(np.exp(-np.clip(at(over, rows[:, 0], rows[:, 2]) - rows[:, 1] + 0.001, 0, 1) / 0.0085), 0.22, 1)
+    alone = [(float(np.sort(np.hypot(rows[:, 0] - r[0], rows[:, 2] - r[2]))[1]), r) for r in rows if 2.8 < r[0] < 8 and 5.4 < r[2] < 7.2 and r[1] > float(at(water, r[0], r[2])) + 0.002]
+    for near, r in sorted(alone, key=lambda v: -v[0])[:12]:
+        notes.append(("leaf", KINDS_ARE[int(r[8] * 8)], round(r[0], 2), round(r[2], 2), "face down" if r[13] else "", "wet %.1f" % r[12]))
     for c in range(8):
         r = rows[np.clip((rows[:, 0] // CHUNK).astype(int), 0, 7) == c]
         # uv: turn and size, both 0..1; colour: which leaf, curl, fold, shade. How wet, and which face is up, ride on the turn.
@@ -999,11 +1017,11 @@ print("tiles: %d pieces, %d tiles broken, %d gone" % (pieces, broken, len(holes)
 thresholds()
 water, damp = water_maps()
 banks()
-leaves(2300, 0.0, 0.7)
+leaves(1900, 0.0, 0.55)
 stones([(5.45, 5.02, 0.20, 17, 0.13), (6.35, 5.0, 0.18, 9, 0.11), (5.5, 7.58, 0.20, 15, 0.13), (6.45, 7.6, 0.18, 9, 0.11), (5.35, 5.5, 0.27, 14, 0.055), (6.5, 7.05, 0.24, 11, 0.055),
     (10.2, 4.95, 0.3, 7, 0.09), (9.8, 7.65, 0.3, 6, 0.08), (2.7, 4.95, 0.5, 6, 0.07), (14.4, 5.0, 0.3, 8, 0.10), (15.5, 6.6, 0.3, 14, 0.13)])
-roots()
-leaves(1200, 0.7, 1.0)
+twigs()
+leaves(1500, 0.55, 1.0)
 settle()
 crumbs(1300)
 save_map()
@@ -1013,12 +1031,26 @@ for c, m in enumerate(floor_parts):
     out.append(("floor_%d" % c, "floor", p, n, uv, col, t))
 print("floor triangles", [len(m[6]) for m in out], sum(len(m[6]) for m in out))
 write_glb(os.path.join(MODELS, "floor.glb"), out)
-out = []
-for name, mat, m in debris:
-    if mat == "points":
-        out.append((name, mat, *m, None))
-    else:
-        p, n, uv, col, t = m.arrays()
-        out.append((name, mat, p, n, uv, col, t))
-print("debris triangles", {k: sum(len(m[6]) for m in out if m[0].startswith(k)) for k in ("soil", "wood", "stones")})
-write_glb(os.path.join(MODELS, "debris.glb"), out)
+
+
+def ship(path):
+    out = []
+    for name, mat, m in debris:
+        if mat == "points":
+            out.append((name, mat, *m, None))
+        else:
+            p, n, uv, col, t = m.arrays()
+            out.append((name, mat, p, n, uv, col, t))
+    kinds = sorted({m[0].split("_")[0] for m in out if m[6] is not None})
+    print(path, "triangles", {k: sum(len(m[6]) for m in out if m[0].startswith(k)) for k in kinds})
+    write_glb(os.path.join(MODELS, path), out)
+    debris.clear()
+
+
+ship("debris.glb")
+roots()
+keep_wood("roots")
+ship("roots.glb")
+
+for n in notes:
+    print("look:", *n)

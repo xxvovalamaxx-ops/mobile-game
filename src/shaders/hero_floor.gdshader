@@ -72,7 +72,9 @@ void fragment() {
 	float stone = smoothstep(0.2, 0.45, COLOR.a);
 	vec4 map = texture(map_tex, (p - map_rect.xy) / map_rect.zw);
 	float n_large = texture(noise_tex, p * 0.09).r;
-	float n_fine = texture(noise_tex, p * 0.83 + vec2(0.3, 0.6)).r;
+	// Whatever is laid on from above runs on down the sides instead of smearing.
+	vec2 laid = p + wpos.y * vec2(0.9, 0.6);
+	float n_fine = texture(noise_tex, laid * 0.83 + vec2(0.3, 0.6)).r;
 
 	// How the scan lies on this stone: every tile has its own turn, so the
 	// frame comes from the texture coordinates themselves.
@@ -111,16 +113,16 @@ void fragment() {
 	vec3 col = texture(albedo_tex, uv).rgb * tint;
 	vec3 hra = texture(hra_tex, uv).rgb;
 	vec2 nrg = texture(normal_tex, uv).rg;
-	vec2 q = vec2(p.x * 0.88 - p.y * 0.47, p.x * 0.47 + p.y * 0.88) * 1.45;
+	vec2 q = vec2(laid.x * 0.88 - laid.y * 0.47, laid.x * 0.47 + laid.y * 0.88) * 1.45;
 	vec3 soil = texture(soil_albedo, q).rgb;
 	vec3 lumps = normal_from_rg(texture(soil_normal, q).rg, 1.7);
 
 	// Worn even: the scan is blotchier than a floor that has been walked on.
-	col = mix(col, vec3(0.150, 0.138, 0.108) * tint, 0.36);
+	col = mix(col, vec3(0.150, 0.138, 0.108) * tint, 0.52);
 	// No two stones came out of the same bed.
 	float tone = fract(COLOR.r * 7.13);
 	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 1.0, 0.9), 0.25 + 0.5 * tone) * mix(0.80, 1.16, COLOR.r);
-	col *= 0.62 + 0.76 * n_large;
+	col *= 0.70 + 0.60 * n_large;
 	// Dirt keeps to the rims and low places; a fresh break is paler than the face.
 	float face = COLOR.g;
 	float rim = 1.0 - smoothstep(0.62, 1.0, face);
@@ -139,7 +141,7 @@ void fragment() {
 	col = mix(col, mould, dirt * 0.93);
 	float grow = smoothstep(0.56, 0.72, n_large * 0.62 + map.a * 0.24 + (1.0 - face) * 0.20 + (n_fine - 0.5) * 0.5 - COLOR.b * 0.1);
 	grow *= 1.0 - smoothstep(-1.0, 1.0, depth);
-	col = mix(col, texture(moss_albedo, p * 2.1).rgb * vec3(0.42, 0.46, 0.27), grow * 0.8);
+	col = mix(col, texture(moss_albedo, laid * 2.1).rgb * vec3(0.42, 0.46, 0.27), grow * 0.8);
 
 	// Just above the water the stone has drawn it up and is dark with it.
 	float soft = fwidth(depth);
@@ -149,8 +151,8 @@ void fragment() {
 	col *= mix(1.0, 0.45, damp);
 	float below = max(depth, 0.0);
 	// Clear at the edge, brown with what is stirred up in it where it is deep.
-	vec3 through = exp(-below * vec3(0.13, 0.155, 0.21)) * vec3(0.80, 0.78, 0.70);
-	col = mix(col, (col * through + vec3(0.021, 0.0155, 0.0095) * (1.0 - exp(-below * 0.22))) * (1.0 + wave.z * 1.2), pool);
+	vec3 through = exp(-below * vec3(0.13, 0.155, 0.21)) * vec3(0.66, 0.635, 0.56);
+	col = mix(col, (col * through + vec3(0.0165, 0.0122, 0.0076) * (1.0 - exp(-below * 0.22))) * (1.0 + wave.z * 1.2), pool);
 
 	vec3 m = normal_from_rg(mix(nrg, vec2(0.5), dirt * 0.4), (1.0 + damp * 0.1) * mix(0.45, 1.0, smoothstep(0.3, 0.8, n.y)));
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);

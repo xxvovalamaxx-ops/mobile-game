@@ -30,7 +30,7 @@ static func build(b: Building) -> void:
 		"soil": Mats._shader_mat(SOIL, {"soil_albedo": Mats.tex("mud_forest", "diff"), "litter_albedo": Mats.tex("leaves_forest_ground", "diff"),
 			"litter_normal": Mats.tex("leaves_forest_ground", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl")}),
 		"bark": Mats._shader_mat(BARK, {"albedo_tex": load(TEX % "root_diff"), "normal_tex": load(TEX % "root_nor"), "moss_albedo": Mats.tex("concrete_moss", "diff")}),
-		"stones": Mats._shader_mat(Mats.ORGANIC, {"albedo_tex": load(TEX % "stone_diff"), "normal_tex": load(TEX % "stone_nor"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.82, 0.79, 0.70), "tex_size": 0.5, "moss_amount": 0.12, "moss_tint": Color(0.30, 0.33, 0.15), "roughness": 0.85, "normal_strength": 1.6}),
+		"stones": Mats._shader_mat(Mats.ORGANIC, {"albedo_tex": load(TEX % "stone_diff"), "normal_tex": load(TEX % "stone_nor"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.50, 0.475, 0.40), "tex_size": 0.5, "moss_amount": 0.12, "moss_tint": Color(0.30, 0.33, 0.15), "roughness": 0.85, "normal_strength": 1.6}),
 	}
 	var leaf := ShaderMaterial.new()
 	leaf.shader = LITTER
@@ -44,18 +44,22 @@ static func build(b: Building) -> void:
 	for mi in Hero.place(b, "corridor", "debris", mats):
 		var kind := String(mi.name).get_slice("_", 0)
 		if kind == "leaves":
-			var mm := _leaves(mi.mesh, close)
-			_show(b, mm, leaf, 0.0, NEAR, true)
-			var few := mm.duplicate() as MultiMesh
-			few.mesh = far
-			_show(b, few, leaf, NEAR, 0.0, false)
+			_show(b, _leaves(mi.mesh, close), leaf, 0.0, NEAR, true)
+			_show(b, _leaves(mi.mesh, far), leaf, NEAR, 0.0, false)
 			mi.queue_free()
 		elif kind == "crumbs":
 			_show(b, _crumbs(mi.mesh, bit), crumb, 0.0, CRUMBS_TO, false)
 			mi.queue_free()
 		elif kind == "soil":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_first_roots(b, mats["bark"])
 	_grow(b)
+
+
+## A first set of roots at the pillars' feet, in a file of its own: drop this call
+## when HeroRoots brings the real ones. Nothing else here rests on them.
+static func _first_roots(b: Building, bark: Material) -> void:
+	Hero.place(b, "corridor", "roots", {"": bark})
 
 
 ## It takes over from the flat floor's material: the water, the ripples and the
@@ -65,7 +69,7 @@ static func _floor_material(b: Building) -> ShaderMaterial:
 	var old: ShaderMaterial = b.floors[&"corridor"]
 	var mat := Mats._shader_mat(FLOOR, {
 		"albedo_tex": load(TEX % "stone_diff"), "normal_tex": load(TEX % "stone_nor"), "hra_tex": load(TEX % "stone_hra"), "map_tex": load(TEX % "floor_map"),
-		"soil_albedo": Mats.tex("mud_forest", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.88, 0.85, 0.75),
+		"soil_albedo": Mats.tex("mud_forest", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.86, 0.82, 0.71),
 	})
 	for key in ["room_rect", "puddles", "ripples", "spring", "wall_tone", "room_top"]:
 		var was: Variant = old.get_shader_parameter(key)
@@ -80,7 +84,7 @@ static func _floor_material(b: Building) -> ShaderMaterial:
 	return mat
 
 
-## What took root in the banks: ferns at the heart of the root mounds, weeds and
+## Stand-ins until Greens has its own (drop the call then). What took root in the banks: ferns at the heart of the root mounds, weeds and
 ## seedlings where the soil thins. Darker than the plants under the skylight.
 static func _grow(b: Building) -> void:
 	var beds := {}
@@ -213,7 +217,7 @@ static func _crumbs(points: Mesh, mesh: Mesh) -> MultiMesh:
 	mm.use_colors = true
 	mm.mesh = mesh
 	mm.instance_count = pos.size()
-	var tones := [Color(0.27, 0.25, 0.20), Color(0.14, 0.165, 0.12), Color(0.15, 0.14, 0.115)]     # plaster, paint, stone
+	var tones := [Color(0.175, 0.16, 0.125), Color(0.11, 0.13, 0.095), Color(0.105, 0.098, 0.08)]     # plaster, paint, stone
 	for i in pos.size():
 		var frame := _turned(nor[i].normalized(), uv[i].x * TAU)
 		var size := uv[i].y
