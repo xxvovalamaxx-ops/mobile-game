@@ -314,6 +314,17 @@ func _door_views() -> void:
 	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+	# The street face: from the gate, and up close.
+	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, false, 0.0)
+	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, false, 0.0)
+	await view("x_front_right", Vector3(6.0, 0.05, 17.6), -0.50, 0.10, false, 0.0)
+	await view("x_front_porch", Vector3(4.2, 0.05, 16.4), -0.12, 0.12, false, 0.0)
+	await view("x_front_wall", Vector3(6.75, 0.05, 15.1), 0.05, 0.12, false, 0.0)
+	await view("x_front_ivy", Vector3(8.6, 0.05, 15.7), -0.65, 0.05, false, 0.0)
+	await view("x_front_sill", Vector3(7.4, 0.05, 15.2), 0.1, -0.12, false, 0.0)
+	await view("x_front_ground", Vector3(4.4, 0.05, 18.0), 0.5, -0.75, false, 0.0)
+	await view("x_front_yard", Vector3(4.4, 0.05, 16.0), PI + 0.5, -0.08, false, 0.0)
+	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
 
 
 ## Where the triangles are: per room, the heaviest things in it.

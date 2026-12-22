@@ -1410,13 +1410,12 @@ func _build_upstairs() -> void:
 
 func _build_outside() -> void:
 	_zone = &"outside"
-	var ground := _box(Vector3(-30, -0.3, 14.1), Vector3(46, -0.02, 46), &"ground", true, SUN_LAYERS, false)
+	var ground := _box(Vector3(-30, -0.5, 14.1), Vector3(46, HeroFront.YARD, 46), &"ground", true, SUN_LAYERS, false)
 	floors[&"outside"] = _mesh_of(ground).material_override
 	# The yard is fenced in by undergrowth; invisible walls keep the player near.
 	for wall in [[Vector3(-6.5, 0, 14), Vector3(-6, 4, 27)], [Vector3(22, 0, 14), Vector3(22.5, 4, 27)], [Vector3(-6.5, 0, 26.5), Vector3(22.5, 4, 27)],
 			[Vector3(-6.5, 0, 14.0), Vector3(-0.1, 4, 14.1)], [Vector3(16.1, 0, 14.0), Vector3(22.5, 4, 14.1)]]:
 		_blocker(wall[0], wall[1], false)
-	_box(Vector3(3.5, -0.02, 14.1), Vector3(5.5, 0.0, 15.0), &"concrete", true, SUN_LAYERS, false)      # the step
 	# The front door stands in the street's light as well as the lobby's.
 	for g in entry_door.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).layers = SUN_LAYERS
@@ -1430,11 +1429,6 @@ func _build_outside() -> void:
 	_drift(Rect2(-0.1, 14.15, 3.8, 0.8), 130, 0.1, Vector3.FORWARD)
 	_drift(Rect2(5.3, 14.15, 6.5, 0.8), 150, 0.1, Vector3.FORWARD)
 	_surface(-6.0, 14.1, 22.0, 27.0, &"leaves")
-	# Loose leaves round the edges of the ivy's masses.
-	_ivy(Vector3(6.4, 0.1, 14.17), Vector3(3.0, 0, 0), Vector3(0, 5.6, 0), Vector3.BACK, 130, true)
-	_ivy(Vector3(-0.1, 0.1, 14.17), Vector3(3.7, 0, 0), Vector3(0, 5.6, 0), Vector3.BACK, 110, true)
-	for i in 5:
-		_strand(Vector3(3.5 + i * 0.45, 2.56, 15.45), _rng.randf_range(0.2, 0.55), true)
 
 
 func _build_lights() -> void:

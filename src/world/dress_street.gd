@@ -134,12 +134,7 @@ static func dress(building: Building) -> void:
 	s.b = building
 	s.rng.seed = 412
 	s._materials()
-	s._walls()
-	s._porch()
-	s._windows()
-	s._mouldings()
-	s._pipes()
-	s._ivy_masses()
+	HeroFront.build(building)
 	s._yard()
 	s._shelter()
 	s._beds()

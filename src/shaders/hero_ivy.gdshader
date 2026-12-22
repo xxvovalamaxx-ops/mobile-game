@@ -130,7 +130,7 @@ void fragment() {
 	// Chlorophyll lets yellow-green pass and little else.
 	glow = (leaf.x > 5.5 && leaf.x < 6.5 ? vec3(0.8, 0.6, 0.35) : mix(vec3(0.75, 1.10, 0.22), vec3(1.3, 1.45, 0.30), leaf.y)) * through;
 	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	float on = light_levels.w;
+	float on = max(light_levels.w, street);
 	IRRADIANCE = vec4(air_tone * ivy_air_from(dry, air_plus, air_minus) * seen, on);
 	// What comes through from behind, and the room mirrored in the wax. The sky is
 	// a small bright patch, so its mirror image is far brighter than its average.
