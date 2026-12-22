@@ -1204,13 +1204,7 @@ func _build_kitchen() -> void:
 	var fx1 := 15.85
 	var fz0 := 9.2
 	var fz1 := 10.0
-	_box(Vector3(fx1 - 0.04, 0.0, fz0), Vector3(fx1, 1.8, fz1), &"enamel")
-	_box(Vector3(fx0, 0.0, fz0), Vector3(fx1, 0.05, fz1), &"enamel")
-	_box(Vector3(fx0, 1.75, fz0), Vector3(fx1, 1.8, fz1), &"enamel")
-	_box(Vector3(fx0, 0.0, fz0), Vector3(fx1, 1.8, fz0 + 0.04), &"enamel")
-	_box(Vector3(fx0, 0.0, fz1 - 0.04), Vector3(fx1, 1.8, fz1), &"enamel")
-	_trim(Vector3(fx0 + 0.05, 0.9, fz0 + 0.04), Vector3(fx1 - 0.04, 0.92, fz1 - 0.04), &"metal")
-	_trim(Vector3(fx0 + 0.02, 1.8, fz0 + 0.06), Vector3(fx1 - 0.02, 1.86, fz1 - 0.06), &"metal")   # compressor housing
+	DressKitchen.fridge(self, Vector3(fx0, 0.0, fz0), Vector3(fx1, 1.8, fz1))
 	var fridge := Draggable.new()
 	fridge.name = "FridgeDoor"
 	fridge.mode = Draggable.Mode.HINGE
@@ -1230,57 +1224,24 @@ func _build_kitchen() -> void:
 	fridge.loop_clip = &"screech_loop"
 	fridge.coast = 0.0          # rust holds it wherever it is left
 	_prop(fridge, &"metal", [&"container", &"sealed", &"heavy", &"loud"], &"rusted")
-	_leaf_mesh(fridge, fridge.leaf_size, &"enamel")
-	# Outside of the door (local +Z): the split between freezer and fridge,
-	# two handles, the maker's badge, and something a child drew.
-	var fw := fridge.leaf_size.x
-	for part in [[Vector3(fw + 0.004, 0.014, 0.064), Vector3(fw * 0.5, 1.27, 0.0), &"black", 0.0],
-			[Vector3(0.028, 0.44, 0.028), Vector3(fw * 0.9, 0.98, 0.078), &"metal", 0.0],
-			[Vector3(0.028, 0.028, 0.05), Vector3(fw * 0.9, 0.79, 0.052), &"metal", 0.0],
-			[Vector3(0.028, 0.028, 0.05), Vector3(fw * 0.9, 1.17, 0.052), &"metal", 0.0],
-			[Vector3(0.028, 0.2, 0.028), Vector3(fw * 0.9, 1.5, 0.078), &"metal", 0.0],
-			[Vector3(0.028, 0.028, 0.05), Vector3(fw * 0.9, 1.42, 0.052), &"metal", 0.0],
-			[Vector3(0.028, 0.028, 0.05), Vector3(fw * 0.9, 1.58, 0.052), &"metal", 0.0],
-			[Vector3(0.17, 0.036, 0.006), Vector3(fw * 0.26, 1.63, 0.032), &"metal", 0.0],
-			[Vector3(fw - 0.02, 1.72, 0.014), Vector3(fw * 0.5, 0.87, -0.036), &"black", 0.0],
-			[Vector3(0.13, 0.17, 0.002), Vector3(fw * 0.4, 1.0, 0.0315), &"paper", 0.09],
-			[Vector3(0.026, 0.026, 0.008), Vector3(fw * 0.41, 1.07, 0.035), &"black", 0.0]]:
-		var pm := MeshInstance3D.new()
-		var pmesh := BoxMesh.new()
-		pmesh.size = part[0]
-		pm.mesh = pmesh
-		pm.material_override = Mats.get_mat(part[2])
-		pm.position = part[1]
-		pm.rotation.z = part[3]
-		fridge.add_child(pm)
+	DressKitchen.fridge_door(fridge)
 	add_child(fridge)
 	draggables.append(fridge)
 	_item(&"tin_antibiotics", Vector3(15.45, 0.92, 9.6), 0.3)
 	_item(&"water_bottle", Vector3(15.5, 0.92, 9.85), 0.0)
-	_item(&"jar_peaches", Vector3(15.4, 0.05, 9.45), 0.0)
-	_item(&"jar_peaches", Vector3(15.55, 0.05, 9.75), 1.0)
+	_item(&"jar_peaches", Vector3(15.4, 0.532, 9.5), 0.0)
+	_item(&"jar_peaches", Vector3(15.5, 0.532, 9.75), 1.0)
 
-	# Counter along the south wall with one drawer, a table and two chairs.
-	_box(Vector3(9.6, 0.0, 13.3), Vector3(10.95, 0.86, 13.9), &"wood_pale")
-	_box(Vector3(11.85, 0.0, 13.3), Vector3(14.0, 0.86, 13.9), &"wood_pale")
-	_box(Vector3(10.95, 0.0, 13.3), Vector3(11.85, 0.5, 13.9), &"wood_pale")
-	_box(Vector3(9.6, 0.86, 13.25), Vector3(14.0, 0.92, 13.9), &"enamel")
-	for cx in [9.66, 10.3, 11.9, 12.6, 13.3]:
-		_trim(Vector3(cx, 0.1, 13.288), Vector3(cx + 0.58, 0.8, 13.3), &"door_pale")
-	_drawer(Vector3(11.4, 0.52, 13.3), PI, 0.82, 0.5, 0.3, [&"can_beans"])
+	# Counter, table, chairs, dresser, everything that is only there to be seen.
+	DressKitchen.dress(self)
+	DressKitchen.drawer_front(_drawer(Vector3(11.4, 0.52, 13.3), PI, 0.82, 0.5, 0.3, [&"can_beans"]))
 	_item(&"bottle", Vector3(10.1, 0.92, 13.6), 0.0)
 	_item(&"bottle", Vector3(12.6, 0.92, 13.55), 0.8)
 	_item(&"can_beans", Vector3(13.4, 0.92, 13.6), 0.0)
 	_deco(Props.build("russian_food_cans_01"), Transform3D(Basis(Vector3.UP, 0.3), Vector3(10.6, 0.92, 13.62)))
-	_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 0.8), Vector3(9.45, 0.86, 9.32)))
+	_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 0.8), Vector3(9.45, 0.86, 9.25)))
 	_model("electric_stove", Vector3(9.43, 0, 9.4), PI * 0.5)
-	_box(Vector3(11.5, 0.7, 10.7), Vector3(13.0, 0.76, 11.6), &"wood")
-	for p in [Vector3(11.6, 0, 10.8), Vector3(12.9, 0, 10.8), Vector3(11.6, 0, 11.5), Vector3(12.9, 0, 11.5)]:
-		_trim(p - Vector3(0.04, 0, 0.04), p + Vector3(0.04, 0.7, 0.04), &"wood")
-	_blocker(Vector3(11.5, 0.0, 10.7), Vector3(13.0, 0.7, 11.6))
 	_item(&"can_beans", Vector3(12.2, 0.76, 11.1), 0.0)
-	_loose("plastic_monobloc_chair_01", Vector3(12.15, 0, 12.15), PI + 0.2, &"plastic", 2.5, false)
-	_loose("plastic_monobloc_chair_01", Vector3(13.7, 0, 10.5), 0.9, &"plastic", 2.5, false, false, "", 0.0, true)
 	# What nobody carried away.
 	_loose("can_rusted", Vector3(10.2, 0, 10.6), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(14.3, 0, 12.4), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
@@ -1293,13 +1254,6 @@ func _build_kitchen() -> void:
 	# Two bottles stood behind the door: open it wide and they go over.
 	_alarm_bottle(Vector3(11.9, 0, 8.56))
 	_alarm_bottle(Vector3(11.78, 0, 8.9))
-	_litter(Rect2(9.2, 8.2, 6.6, 5.6), 160, false)
-	_ivy(Vector3(9.4, 1.0, 13.89), Vector3(6.2, 0, 0), Vector3(0, 1.9, 0), Vector3.FORWARD, 80, false)
-	_strand(Vector3(14.6, H, 12.6), 1.3, false)
-	_strand(Vector3(10.2, H, 9.0), 0.9, false)
-	_scatter("weed_plant_02", WEEDS, Rect2(9.2, 8.2, 6.6, 5.0), 0.0, 9, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(9.2, 8.2, 6.6, 5.0), 0.0, 9, 1.5, 2.4)
-	_scatter("fern_02", FERNS, Rect2(14.3, 11.8, 1.4, 1.2), 0.0, 2, 0.6, 0.9)
 	_window(Vector3(14.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1, 2.0)
 	_window(Vector3(11.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1)
 
@@ -1337,7 +1291,8 @@ func _build_store() -> void:
 	_alarm_bottle(Vector3(12.55, 0, 4.2))
 	_alarm_bottle(Vector3(13.1, 0, 4.26))
 	_alarm_bottle(Vector3(13.66, 0, 4.3))
-	_litter(Rect2(10.2, 0.2, 5.6, 5.1), 40, false)
+	_litter(Rect2(12.4, 4.6, 1.3, 0.8), 9, false)      # blown in under the door
+	DressKitchen.dress_store(self)
 
 
 func _build_upstairs() -> void:

@@ -330,6 +330,23 @@ func _run() -> void:
 		elif d.mode == Draggable.Mode.SLIDE and drawer == null:
 			drawer = d
 	check(fridge_door != null and drawer != null, "fridge door and a drawer exist")
+	# The modelled door must sit exactly where the thumb and the hinge think it is.
+	var leaf := AABB()
+	for c in fridge_door.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh.get_aabb().size.y > 1.0:
+			leaf = (c as MeshInstance3D).transform * (c as MeshInstance3D).mesh.get_aabb()
+	check(absf(leaf.position.x) < 0.02 and absf(leaf.end.x - fridge_door.leaf_size.x) < 0.02 and leaf.end.y < 1.85 and leaf.end.z > 0.05,
+		"the fridge door hangs on its hinge", str(leaf))
+	var loot := 0
+	for c in b.get_children():
+		if c is Pickup and AABB(Vector3(15.1, 0.0, 9.2), Vector3(0.75, 1.8, 0.8)).has_point((c as Pickup).global_position):
+			loot += 1
+	check(loot == 4, "four things to find inside it", str(loot))
+	var seats := 0
+	for l in b.loose:
+		if is_instance_valid(l) and not l.small and AABB(Vector3(9, -1, 8), Vector3(7, 4, 6)).has_point(l.global_position):
+			seats += 1
+	check(seats == 3, "three kitchen chairs to trip over", str(seats))
 	player.place(Vector3(14.0, 0.05, 9.9), -PI * 0.5)
 	await frames(5)
 	heard.clear()

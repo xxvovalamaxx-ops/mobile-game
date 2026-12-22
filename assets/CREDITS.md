@@ -1,6 +1,6 @@
 # Asset credits
 
-Every texture and model in `assets/textures` and `assets/models` is from
+Every texture and model in `assets/textures` and `assets/models` (except `own/`) is from
 [Poly Haven](https://polyhaven.com), released under CC0 (public domain).
 They are photo scans or artist-made models. Nothing here came out of an
 image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
@@ -65,3 +65,12 @@ image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 | [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01) | model | James Ray Cock |
 | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | model | James Ray Cock |
 | [worn_metal_rack](https://polyhaven.com/a/worn_metal_rack) | model | Luca B |
+
+## Our own models
+
+Modelled, painted and baked by scripts in this repository, with nothing scanned or downloaded in them.
+
+| Files | Made by |
+| --- | --- |
+| `models/own/fridge` | `tools/models/build_fridge.py` |
+| `models/own/kitchenware` | `tools/models/build_kitchenware.py` |

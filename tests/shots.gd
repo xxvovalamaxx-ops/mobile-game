@@ -70,6 +70,20 @@ func _ready() -> void:
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
 	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
 
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_kitchen_table", Vector3(12.3, 0.05, 12.95), 0.05, -0.42, true, 1.0)
+	await view("x_kitchen_counter", Vector3(12.2, 0.05, 11.95), PI, -0.12, true, 1.0)
+	await view("x_kitchen_dresser", Vector3(12.9, 0.05, 10.4), -0.25, -0.05, true, 1.0)
+	await view("x_kitchen_stove", Vector3(11.2, 0.05, 10.2), PI * 0.5 + 0.25, -0.1, true, 1.0)
+	await view("x_store_shelves", Vector3(13.0, 0.05, 2.0), 0.3, -0.02, true, 1.0)
+	await view("x_store_corner", Vector3(12.8, 0.05, 3.4), 1.25, -0.25, true, 1.0)
+	for d in Game.building.draggables:
+		if d.name == "FridgeDoor":
+			d.value = -1.75
+			d._apply()
+			await view("x_kitchen_fridge_open", Vector3(13.7, 0.05, 9.95), -1.35, -0.18, true, 1.0)
+			d.force_closed()
+
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7
