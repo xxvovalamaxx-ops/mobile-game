@@ -32,5 +32,7 @@ Goal: the first corridor at the level of the owner's 15 pictures (`look_targets/
 - After merging parts: `python tools/bake/run.py --samples 256`, full tests, `tests/shots` 07_ 08_ 24_, compare with owner_04, fresh critic, repeat.
 - Known: one test ("no room is reached by more than eight spotlights") fails while the baked light does not match the layout, because the live lamps stand in.
 - Paused, unreviewed, on the OLD layout (rooms north of the corridor have moved 0.9 m north since): lobby afcbbd639a1e6f924, ward a3c6287961b06e9a6, speed test and quality settings a3563362493f99b94, living room a2ec7fe589e8263d9, bedroom a7d80fd622733f92d.
+- Light bake on this busy PC: run it in steps (`tools/bake/run.py --dir D --step export|day|door|air|finish`), each a queue job under 9 minutes. The all-in-one run gets cut off by the queue and loses everything.
+- Older materials are darker than real paint (the apartment's walls about five times): use the brightness list in CORRIDOR.md everywhere. The bake file is 27 MB: compress it for the phone.
 - Never yet done: run on a phone, played by a person, listened to.
 

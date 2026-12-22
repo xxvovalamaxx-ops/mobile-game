@@ -82,7 +82,7 @@ def main():
     for name, ob, img, margin in (("shell", shell, shell_img, 0), ("hero", hero, shell_img, 0), ("air", air, air_img, 0)):
         if ob is None:
             continue
-        if args.only and args.only != name:
+        if args.only and args.only != ("shell" if name == "hero" else name):
             continue
         t = time.time()
         bpy.ops.object.select_all(action="DESELECT")
