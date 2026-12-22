@@ -614,3 +614,125 @@ func _run() -> void:
 
 	await preload("res://tests/test_sound.gd").new().run(self)
 
+	await _hud()
+
+
+func _finger(index: int, pos: Vector2, down: bool) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = index
+	ev.position = pos
+	ev.pressed = down
+	Input.parse_input_event(ev)
+
+
+func _slide(index: int, pos: Vector2, rel: Vector2) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = index
+	ev.position = pos
+	ev.relative = rel
+	Input.parse_input_event(ev)
+
+
+func _hud() -> void:
+	print("\n== the interface")
+	var hud: Hud = main.hud
+	deafen(true)
+	hunter.set_physics_process(false)
+	Game.tension = 0.0
+	Game.touch_ui = true
+	player.inventory.append(&"bottle")
+	player.place(Vector3(4.5, 0.05, 11.0), 0.0)
+	hud.modal = false     # the summary shown earlier is still up
+	await frames(30)
+
+	var screen := Rect2(Vector2.ZERO, hud.size)
+	var mm := hud.size.y / 64.9     # short side of a 6.1 inch phone
+	var small := INF
+	var clear := INF
+	var inside := true
+	# The floor ahead and the torch in the hand stay in view.
+	var keep := Rect2(hud.size * Vector2(0.25, 0.5), hud.size * Vector2(0.59, 0.5))
+	var covered := ""
+	for id: StringName in hud._buttons:
+		var btn: Dictionary = hud._buttons[id]
+		small = minf(small, btn.hit * 2.0 / mm)
+		inside = inside and screen.grow(-btn.radius).has_point(btn.center) and btn.hit > btn.radius * 1.3
+		if btn.center.distance_to((btn.center as Vector2).clamp(keep.position, keep.end)) < btn.radius:
+			covered = String(id)
+		for other: StringName in hud._buttons:
+			if other != id:
+				clear = minf(clear, btn.center.distance_to(hud._buttons[other].center) - btn.hit - hud._buttons[other].hit)
+	check(small >= 9.0, "a thumb has 9 mm to hit on a 6.1 inch phone", "%.1f mm" % small)
+	check(inside, "buttons are on the screen and easier to hit than they look")
+	check(clear >= 0.0, "no two of them compete for a thumb", "%.0f apart" % clear)
+	check(covered == "" and hud._stick_home.x + 81.0 * hud._s < keep.position.x, "nothing covers the floor ahead or the torch", covered)
+	check(Hud.insets(Vector2(2400, 1080), Rect2(110, 0, 2290, 1060)) == Vector2(110, 20), "a notch pushes both sides in alike")
+
+	var torch_at: Vector2 = hud._buttons[&"light"].center + Vector2(0, -46) * hud._s
+	var was_on := player.flashlight_on
+	_finger(2, torch_at, true)
+	await frames(6)
+	check(player.flashlight_on != was_on, "a thumb just outside the ring still finds the torch")
+	check(hud._glow[&"light"].y > 0.9, "and the button shows it is down")
+	_finger(2, torch_at, false)
+	await frames(30)
+	check(hud._glow[&"light"].y < 0.1, "until the thumb lifts")
+	if player.flashlight_on != was_on:
+		player.toggle_flashlight()
+
+	_finger(3, Vector2(200, 560) * hud._s, true)
+	await frames(2)
+	_slide(3, Vector2(200, 500) * hud._s, Vector2(0, -60) * hud._s)
+	await frames(3)
+	check(player.move_input.y > 0.7, "the thumbstick walks forward", "%.2f" % player.move_input.y)
+	hud.modal = true
+	await frames(2)
+	check(hud._stick_vec == Vector2.ZERO, "a note coming up lets go of the stick")
+	hud.modal = false
+	_finger(3, Vector2(200, 500) * hud._s, false)
+
+	await sim(11.0)
+	check(is_zero_approx(hud._presence), "left alone, the controls fade back", "%.2f" % hud._presence)
+	check(hud._vitals_alpha < 0.05, "and so do the heartbeat and noise lines when nothing happens", "%.2f" % hud._vitals_alpha)
+	_finger(4, hud.size * Vector2(0.7, 0.3), true)
+	await frames(12)
+	_finger(4, hud.size * Vector2(0.7, 0.3), false)
+	check(hud._presence > 0.9, "a touch brings them back", "%.2f" % hud._presence)
+
+	NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
+	var bar := 0.0
+	for i in 12:
+		await frames(1)
+		bar = maxf(bar, hud._noise_shown)
+	var top := hud._noise_peak
+	await sim(1.0)
+	check(is_equal_approx(bar, 38.0) and hud._noise_shown < 2.0, "the noise bar rises with a sound and falls after it", "%.0f then %.0f" % [bar, hud._noise_shown])
+	check(is_equal_approx(top, 38.0) and hud._noise_peak > hud._noise_shown, "its peak lingers", "%.0f" % top)
+	check(hud.door_carry() > 20.0 and hud.door_carry() < 38.0, "the mark for a shut door lies between a walk and a run", "%.1f" % hud.door_carry())
+
+	var beats: Array[int] = []
+	var ordered := true
+	var tall := 0.0
+	for fear: float in [0.0, 1.0]:
+		Game.tension = fear
+		await sim(4.0)
+		var pts := hud.trace_points()
+		var spikes := 0
+		for i in range(1, pts.size() - 1):
+			ordered = ordered and pts[i].x >= pts[i - 1].x
+			tall = maxf(tall, absf(pts[i].y))
+			if pts[i].y > 0.4 and pts[i].y > pts[i - 1].y and pts[i].y >= pts[i + 1].y:
+				spikes += 1
+		beats.append(spikes)
+	check(beats[1] >= beats[0] + 2, "the heartbeat line crowds up with fear", "%d beats in sight, then %d" % [beats[0], beats[1]])
+	check(ordered and tall < 1.2, "and stays a clean line inside its frame", "%.2f" % tall)
+
+	var stick_x := hud._stick_home.x
+	hud.mirrored = true
+	check(hud._stick_home.x > hud.size.x * 0.5 and hud._buttons[&"crouch"].center.x < hud.size.x * 0.5, "it can be mirrored for the left hand")
+	hud.mirrored = false
+	check(is_equal_approx(hud._stick_home.x, stick_x), "and back")
+	Game.tension = 0.0
+	Game.touch_ui = false
+	hunter.set_physics_process(true)
+	deafen(false)

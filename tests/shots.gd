@@ -114,7 +114,30 @@ func _ready() -> void:
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7
+		main.hud.wake()
 		await view("23_hud", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
+	if wants("x_hud_pressed"):
+		player.inventory.append(&"bottle")
+		player.crouching = true
+		Game.tension = 1.0
+		main.hud.wake()
+		main.hud._fingers[7] = {"role": &"button", "id": &"throw"}
+		main.hud._stick_id = 8
+		main.hud._stick_origin = main.hud._stick_home + Vector2(20, -14)
+		main.hud._stick_vec = Vector2(0.45, -0.8)
+		await wait(90)
+		await view("x_hud_pressed", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+		main.hud._release_all()
+		player.crouching = false
+	if wants("x_hud_idle"):
+		Game.tension = 0.0
+		main.hud._awake_left = 0.0
+		await wait(200)
+		await view("x_hud_idle", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+	await view("x_hud_cue_door", Vector3(4.6, 0.05, 15.4), 0.0, -0.1, false, 0.0)
+	await view("x_hud_cue_store", Vector3(13.0, 0.05, 6.9), 0.0, -0.1, true, 1.0)
+	await view("x_hud_cue_note", Vector3(5.6, 0.05, 11.6), -0.5, -0.25, true, 1.0)
 	if wants("20_note"):
 		Game.note_opened.emit("Card pinned by the door", Items.def(&"note_kitchen").text)
 		await snap("20_note")
