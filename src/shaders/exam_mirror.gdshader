@@ -17,8 +17,8 @@ void fragment() {
 	float n2 = texture(noise_tex, UV * vec2(5.0, 7.0)).r;
 	float run = texture(noise_tex, vec2(UV.x * 9.0, UV.y * 0.5)).r;
 	vec2 rim = min(UV, 1.0 - UV) * vec2(1.0, 1.35);
-	float silver = smoothstep(0.0, 0.05, min(rim.x, rim.y) + (n1 - 0.62) * 0.5 + (n2 - 0.5) * 0.28 + 0.03);
-	float film = clamp(smoothstep(0.3, 0.75, n2 * 0.4 + n1 * 0.4 + run * 0.25) * 0.7 + 0.15, 0.0, 1.0);
+	float silver = smoothstep(0.0, 0.05, min(rim.x, rim.y) + (n1 - 0.60) * 0.34 + (n2 - 0.5) * 0.10 + 0.035);
+	float film = clamp(smoothstep(0.25, 0.8, n1 * 0.55 + n2 * 0.12 + run * 0.35) * 0.62 + 0.30 + 0.3 * smoothstep(0.35, 0.0, UV.y), 0.0, 0.95);
 	float cut = COLOR.g;
 	vec3 col = mix(vec3(0.014, 0.012, 0.01), vec3(0.62, 0.66, 0.63), silver);
 	METALLIC = silver * (1.0 - film * 0.75) * step(cut, 0.6);

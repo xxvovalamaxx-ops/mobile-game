@@ -93,9 +93,11 @@ void fragment() {
 		spec = 0.3;
 	} else if (kind == 4) {
 		// Glaze: fine cracks gone brown, and where water stood a crust of lime and iron.
-		col = vec3(0.55, 0.535, 0.47) * mix(vec3(1.0), vec3(0.9, 0.84, 0.68), n1);
+		col = vec3(0.42, 0.405, 0.345) * mix(vec3(1.0), vec3(0.9, 0.84, 0.68), n1);
 		col *= 1.0 - 0.55 * cz.r * near * smoothstep(0.35, 0.65, n1);
-		float stain = smoothstep(0.12, 0.85, g * (0.55 + 0.9 * n2) + run * 0.16 * (0.4 + n1));
+		// What water left behind: brown film everywhere, rust where it ran, sludge where it stood.
+		float stain = smoothstep(0.10, 0.80, COLOR.g * (0.45 + 0.75 * n2 + 0.5 * n1) + run * 0.30 * (0.3 + n1));
+		col *= mix(vec3(1.0), vec3(0.56, 0.475, 0.335), smoothstep(0.36, 0.66, n1 * 0.55 + n2 * 0.45) * 0.85);
 		col = mix(col, mix(vec3(0.24, 0.14, 0.055), vec3(0.075, 0.05, 0.03), smoothstep(0.45, 0.95, g)), stain * 0.92);
 		col *= mix(vec3(1.0), vec3(0.5, 0.46, 0.36), run * 0.5);
 		float film = smoothstep(0.35, 0.65, n2 * 0.6 + n1 * 0.4);
@@ -107,11 +109,17 @@ void fragment() {
 		rough = mix(0.07, 0.45, smoothstep(0.42, 0.68, n2 * 0.7 + n1 * 0.3));
 		spec = 0.7;
 	} else if (kind == 6) {
-		// Card and combed mortar: brown, tide-marked, soft at the edges.
+		// Card and combed mortar: brown, tide-marked, soft at the edges. Wholly gone it is a brick out of the wall.
 		col = mix(vec3(0.17, 0.12, 0.072), vec3(0.29, 0.22, 0.14), n2) * (0.8 + 0.4 * n3);
 		float tide = smoothstep(0.46, 0.5, n1) * smoothstep(0.6, 0.5, n1);
 		col = mix(col, vec3(0.075, 0.048, 0.027), tide * 0.6 + smoothstep(0.5, 1.0, g) * 0.35);
 		m = (vec2(n3, n2) - 0.5) * 0.5;
+		if (COLOR.g > 0.97) {
+			col = mix(vec3(0.105, 0.05, 0.033), vec3(0.185, 0.095, 0.062), n2 * 0.6 + n4 * 0.4);
+			col = mix(col, vec3(0.05, 0.034, 0.028), smoothstep(0.55, 0.75, n1) * 0.7);
+			col = mix(col, vec3(0.225, 0.2, 0.158) * (0.7 + 0.6 * n3), smoothstep(0.55, 0.62, cz.g * 0.45 + n1 * 0.7));      // the mortar it lay in
+			m = (vec2(n4, n3) - 0.5) * 1.5;
+		}
 		rough = 0.95;
 		spec = 0.2;
 	} else {

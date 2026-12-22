@@ -88,9 +88,9 @@ void fragment() {
 		vec3 scan = pattern(textureGrad(paint_albedo, q, dx / 2.1, dy / 2.1).rgb, PAINT_MEAN, 0.1);
 		m = normal_from_rg(textureGrad(paint_normal, q, dx / 2.1, dy / 2.1).rg, 1.2);
 		float band = lid ? 0.0 : smoothstep(DADO + 0.006, DADO - 0.006, wpos.y + (noise.z - 0.5) * 0.02);
-		vec3 upper = mix(vec3(0.23, 0.24, 0.197), vec3(0.385, 0.388, 0.33), smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5));
-		vec3 lower = mix(vec3(0.15, 0.163, 0.128), vec3(0.265, 0.268, 0.215), smoothstep(0.36, 0.66, noise.y * 0.6 + noise.x * 0.4));
-		upper = lid ? mix(vec3(0.3, 0.29, 0.245), vec3(0.43, 0.42, 0.365), smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5)) : upper;
+		vec3 upper = mix(vec3(0.168, 0.168, 0.128), vec3(0.285, 0.278, 0.22), smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5));
+		vec3 lower = mix(vec3(0.112, 0.118, 0.086), vec3(0.196, 0.194, 0.145), smoothstep(0.36, 0.66, noise.y * 0.6 + noise.x * 0.4));
+		upper = lid ? mix(vec3(0.215, 0.202, 0.158), vec3(0.325, 0.31, 0.25), smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5)) : upper;
 		col = mix(upper, lower, band) * mix(vec3(1.0), scan * scan, 0.8);
 		col *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(wpos.y - DADO + 0.045)) * band;
 		// Chips have dropped out of the top coat, most of them near a tear, and an older coat shows.

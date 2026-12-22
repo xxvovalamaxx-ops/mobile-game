@@ -60,9 +60,9 @@ void fragment() {
 		float f2 = texture(noise_tex, vec2(bent.x * 15.0 - bent.y * 12.0, bent.y * 83.0 + bent.x * 31.0)).r;
 		float f3 = texture(noise_tex, UV * 160.0).r;
 		float fibre = max(f1, f2) * 0.75 + f3 * 0.25;
-		col = mix(vec3(0.052, 0.036, 0.021), vec3(0.19, 0.136, 0.078), smoothstep(0.38, 0.8, fibre));
-		col *= mix(0.45, 1.15, smoothstep(0.3, 0.7, n2));
-		m = vec2(f1 - 0.5, f2 - 0.5) * 1.3 * near;
+		col = mix(vec3(0.074, 0.052, 0.030), vec3(0.150, 0.108, 0.064), smoothstep(0.36, 0.78, fibre));
+		col *= mix(0.5, 1.15, smoothstep(0.3, 0.7, n2)) * mix(0.55, 1.1, smoothstep(0.35, 0.6, n1));
+		m = vec2(f1 - 0.5, f2 - 0.5) * 0.9 * near;
 	} else if (kind == 2) {
 		float w = sin(UV.x * 4200.0) * sin(UV.y * 4200.0) * near;
 		col = mix(vec3(0.19, 0.155, 0.1), vec3(0.32, 0.275, 0.195), n2) * (0.9 + 0.25 * w);
@@ -71,8 +71,15 @@ void fragment() {
 		col = mix(vec3(0.05, 0.034, 0.021), vec3(0.17, 0.125, 0.08), smoothstep(0.3, 0.7, g));
 		m = vec2(0.0, g - 0.5) * 0.8;
 	} else {
-		col = mix(vec3(0.2, 0.18, 0.14), vec3(0.42, 0.4, 0.34), n2 * 0.5 + n3 * 0.5);
-		m = (vec2(n3, n2) - 0.5) * 1.2;
+		// Plaster off the ceiling: whitewash on its face, crazed and tide-marked, sand and hair where it broke.
+		vec3 cz = texture(craze_tex, UV / 0.33).rgb;
+		vec3 face_ = mix(vec3(0.235, 0.222, 0.18), vec3(0.345, 0.335, 0.285), smoothstep(0.3, 0.7, n1)) * (0.8 + 0.35 * n2);
+		face_ *= 1.0 - 0.55 * cz.r * near;
+		face_ = mix(face_, vec3(0.12, 0.098, 0.065), smoothstep(0.5, 0.58, n1 * 0.6 + n2 * 0.4) * smoothstep(0.72, 0.58, n1 * 0.6 + n2 * 0.4) * 0.6);
+		vec3 raw = mix(vec3(0.125, 0.108, 0.08), vec3(0.215, 0.19, 0.148), n3 * 0.6 + n2 * 0.4);
+		float raw_ = smoothstep(0.45, 0.75, COLOR.g + (0.45 - cz.g) * 0.5);
+		col = mix(face_, raw, raw_);
+		m = (vec2(n3, n2) - 0.5) * mix(0.15, 0.7, raw_) + (texture(craze_normal, UV / 0.33).rg * 2.0 - 1.0) * 0.6 * (1.0 - raw_);
 	}
 	float dust = smoothstep(0.4, 0.97, up_n.y) * COLOR.b * smoothstep(0.2, 0.62, n2 * 0.45 + n3 * 0.2 + n1 * 0.55 - 0.1) * (kind == 4 ? 0.3 : 1.0);
 	col = mix(col, mix(vec3(0.115, 0.1, 0.076), vec3(0.225, 0.202, 0.158), n3), dust * 0.55);

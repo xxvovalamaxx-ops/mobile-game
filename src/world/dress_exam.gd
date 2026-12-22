@@ -35,6 +35,11 @@ static func dress(b: Building) -> void:
 	_floor(b)
 	_furniture(b)
 	_ivy(b)
+	# What has taken root in the heap under the hole, where there is a little light. (GREEN's plants
+	# answer to these old names.)
+	for g: Array in [["fern_02", Building.FERNS[0], Vector3(0.46, 0.055, -0.46), 0.62], ["fern_02", Building.FERNS[2], Vector3(0.80, 0.035, -0.20), 0.45], ["fern_02", Building.FERNS[1], Vector3(0.24, 0.03, 0.12), 0.40],
+			["weed_plant_02", Building.WEEDS[1], Vector3(1.05, 0.02, -0.62), 0.9], ["shrub_sorrel_01", Building.SORRELS[0], Vector3(0.62, 0.05, 0.05), 1.5], ["shrub_sorrel_01", Building.SORRELS[2], Vector3(1.32, 0.012, -0.5), 1.4]]:
+		b._plant(g[0], g[1], g[2], g[3])
 	b._zone = &"exam"
 	b._rng.state = kept
 
@@ -178,6 +183,7 @@ static func _floor(b: Building) -> void:
 	tile.set_shader_parameter("wall_tone", Vector3(0.17, 0.165, 0.135))      # what the water mirrors: dirt, more than paint
 	b.floors[&"exam"] = tile
 	for mi in Hero.place(b, "exam", "floor", {"": tile}, &"exam", [&"floor"]):
+		mi.lod_bias = 0.6
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mats := {
 		"soil": Mats._shader_mat(HeroFloor.SOIL, {"soil_albedo": Mats.tex("mud_forest", "diff"), "litter_albedo": Mats.tex("leaves_forest_ground", "diff"),

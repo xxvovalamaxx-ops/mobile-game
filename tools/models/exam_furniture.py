@@ -97,6 +97,9 @@ def plate(s, at, size, thick, kinds, seed, tilt=0.05, sides=(5, 9), uv0=(0, 0)):
     # Break the long straight sides.
     fine = []
     for a, b in zip(ring, ring[1:] + ring[:1]):
+        if size < 0.03:
+            fine.append(a)
+            continue
         fine += [a, (lerp(a[0], b[0], 0.35) + r.gauss(0, size * 0.05), lerp(a[1], b[1], 0.35) + r.gauss(0, size * 0.05)),
                  (lerp(a[0], b[0], 0.7) + r.gauss(0, size * 0.05), lerp(a[1], b[1], 0.7) + r.gauss(0, size * 0.05))]
     m = Matrix.Translation(at) @ Matrix.Rotation(r.uniform(0, TAU), 4, 'Y') @ Matrix.Rotation(r.gauss(0, tilt), 4, 'X') @ Matrix.Rotation(r.gauss(0, tilt), 4, 'Z')
@@ -114,6 +117,57 @@ def plate(s, at, size, thick, kinds, seed, tilt=0.05, sides=(5, 9), uv0=(0, 0)):
 
 def done(s, among=(), shade=0.3, ground=0.0, angle=48.0, rays=40):
     s.finish(angle=angle, shade=shade, rays=rays, ground=ground, among=among)
+
+
+def split(poly, r):
+    """Two halves of a convex piece, along a crack that wanders."""
+    p = np.array(poly, float)
+    mid, a = p.mean(0) + np.array([r.gauss(0, 0.014), r.gauss(0, 0.014)]), r.uniform(0, math.pi)
+    d = np.array([math.cos(a), math.sin(a)])
+    n = np.array([-d[1], d[0]])
+    side = (p - mid) @ n
+    halves, cuts = ([], []), []
+    for i in range(len(p)):
+        j = (i + 1) % len(p)
+        halves[int(side[i] > 0)].append(p[i])
+        if side[i] * side[j] < 0:
+            c = p[i] + (p[j] - p[i]) * side[i] / (side[i] - side[j])
+            halves[0].append(c)
+            halves[1].append(c)
+            cuts.append(c)
+    if len(cuts) != 2:
+        return [poly]
+    out = []
+    u = cuts[1] - cuts[0]
+    wob = [(t, r.gauss(0, 0.0035)) for t in (0.2, 0.38, 0.6, 0.81)]
+    for h, sg in zip(halves, (-1, 1)):
+        ring = []
+        for i in range(len(h)):
+            q, nx = h[i], h[(i + 1) % len(h)]
+            ring.append(q)
+            ends = [k for k in (0, 1) if np.allclose(q, cuts[k])]
+            if ends and any(np.allclose(nx, c) for c in cuts):
+                for t, w in (wob if ends[0] == 0 else wob[::-1]):
+                    ring.append(cuts[0] + u * t + n * (w + sg * 0.00045))
+        out.append([tuple(q) for q in ring])
+    return out
+
+
+def chip(s, poly, z1, deep, bevel, xf, uv0, wear):
+    """A piece of glazed tile: a worn rim, a biscuit side."""
+    c = np.mean(np.array(poly), 0)
+    inn = [(lerp(x, c[0], bevel / max(math.hypot(x - c[0], y - c[1]), 0.004)), lerp(y, c[1], bevel / max(math.hypot(x - c[0], y - c[1]), 0.004))) for x, y in poly]
+    at = lambda p, z: xf @ Vector((p[0], p[1], z))
+    uv = lambda p: (p[0] + uv0[0], p[1] + uv0[1])
+    top = [s.p(at(p, z1), uv(p), wear, 0.8, CHINA) for p in inn]
+    hub = s.p(at(c, z1), uv(c), wear, 0.8, CHINA)
+    for i in range(len(poly)):
+        s.face(hub, top[i], top[(i + 1) % len(poly)])
+    rim = [s.p(at(p, z1 - bevel), uv(p), min(1.0, wear + 0.45), 0.4, CHINA) for p in poly]
+    s.strip([rim + rim[:1], top + top[:1]])
+    a = [s.p(at(p, z1 - bevel), uv(p), 0.9, 0.2, CARD) for p in poly]
+    b = [s.p(at(p, z1 - deep), uv(p), 0.9, 0.2, CARD) for p in poly]
+    s.strip([b + b[:1], a + a[:1]])
 
 
 # ---------------------------------------------------------------- the couch
@@ -193,12 +247,12 @@ class Pad:
             return (w, 0.85, LEATHER)
 
         s.torn(self.outline, lambda u, v: np.maximum(self.holes(u, v), self.slit(u, v)), lambda u, v, d: self.place(u, v, self.relief(u, v, d)), 0.0022, lambda u, v: (u + self.seed, v),
-               0.0155, paint, tol=0.0011, step=0.0025, bounds=lim, rim=(1.0, 0.2, CANVAS), seed=self.seed, near=0.0058)
+               0.021, paint, tol=0.0014, step=0.0025, bounds=lim, rim=(1.0, 0.2, CANVAS), seed=self.seed, near=0.0075)
         # What it was stuffed with, crumbling, deepest in the middle of a rip.
         if self.rips:
             deep = lambda u, v: 0.0035 + 0.026 * smooth(0.0, 0.04, float(self.holes(np.array(u), np.array(v)))) + 0.0055 * float(field(u, v, 26.0, self.seed + 30, 4)) + 0.003 * float(field(u, v, 90.0, self.seed + 31, 2))
             s.torn(lambda u, v: np.minimum(self.holes(u, v) + 0.017, self.outline(u, v) - 0.004), lambda u, v: np.full(np.shape(u), -1.0), lambda u, v, d: self.place(u, v, -deep(u, v)), 0.001,
-                   lambda u, v: (u + self.seed, v), 0.0066, lambda u, v, d: (smooth(0.0, 0.03, float(self.holes(np.array(u), np.array(v)))), 0.5, STUFFING), tol=0.004, step=0.004, bounds=lim, rim=(1, 0, STUFFING), seed=5)
+                   lambda u, v: (u + self.seed, v), 0.0088, lambda u, v, d: (smooth(0.0, 0.03, float(self.holes(np.array(u), np.array(v)))), 0.5, STUFFING), tol=0.004, step=0.004, bounds=lim, rim=(1, 0, STUFFING), seed=5)
             self.hairs(s)
         # The board it is nailed to, and a bead sewn round the top.
         part(s, lambda: s.rbox((0.004, -0.013, -self.W + 0.004), (self.L - 0.004, 0.004, -0.004), 0.002, 1, 0.3, 0.4, 0.3), BOARD, self.xf)
@@ -235,7 +289,7 @@ class Pad:
                         out = Vector(out)
                         at = self.xf @ (Vector((u, 0.011 + r.gauss(0, 0.0007), -v)) + out * 0.0022)
                         m = Matrix.Translation(at) @ Vector((0, 1, 0)).rotation_difference(self.xf.to_3x3() @ out).to_matrix().to_4x4()
-                        part(s, lambda: s.lathe([(0.0053, 0.0), (0.0042, 0.0019), (0.0, 0.0028)], n=7, wear=0.75), BRASS, m)
+                        part(s, lambda: s.lathe([(0.0053, 0.0), (0.0036, 0.0022), (0.0, 0.0028)], n=6, wear=0.75), BRASS, m)
                     break
                 q -= ln
 
@@ -472,8 +526,8 @@ def cabinet():
     for x in (-0.55, 0.55):
         for z in (0.06, 0.53):
             lathe(s, [(0.014, 0.0), (0.016, 0.006), (0.02, 0.085)], (x, 0.0, z), ENAMEL, 10, 0.7)
-    box(s, (-0.6, 0.08, 0.0), (-0.58, 0.92, 0.585), 0.009, ENAMEL, 2, 0.12, 0.07, 0.4, None, 0.003, 1.0, ("-z",), down)
-    box(s, (0.58, 0.08, 0.0), (0.6, 0.92, 0.585), 0.009, ENAMEL, 2, 0.12, 0.07, 0.4, None, 0.003, 2.0, ("-z",), down)
+    box(s, (-0.6, 0.08, 0.0), (-0.58, 0.92, 0.585), 0.009, ENAMEL, 2, 0.16, 0.07, 0.4, None, 0.003, 1.0, ("-z",), down)
+    box(s, (0.58, 0.08, 0.0), (0.6, 0.92, 0.585), 0.009, ENAMEL, 2, 0.16, 0.07, 0.4, None, 0.003, 2.0, ("-z",), down)
     box(s, (-0.585, 0.08, 0.0), (0.585, 0.1, 0.575), 0.004, ENAMEL, 1, 0.2, 0.3, 0.4, None, 0.0, 3.0, (), down)
     box(s, (-0.585, 0.585, 0.0), (0.585, 0.6, 0.575), 0.003, ENAMEL, 1, 0.25, 0.1, 0.5, None, 0.0, 4.0)
     box(s, (-0.585, 0.905, 0.0), (0.585, 0.92, 0.575), 0.003, ENAMEL, 1, 0.25, 0.1, 0.5, None, 0.0, 4.0)
@@ -487,9 +541,9 @@ def cabinet():
         w, h = 0.567, 0.468
         m = Matrix.Translation((x, 0.108, 0.584)) @ Matrix.Rotation(-side * open_, 4, 'Y') @ Matrix.Rotation(side * (0.004 + 0.03 * open_), 4, 'Z')
         a, b = (0.0, w) if side > 0 else (-w, 0.0)
-        box(s, (a, 0.0, -0.018), (b, h, 0.0), 0.0062, ENAMEL, 2, 0.075, 0.07, 0.42, m, 0.0045, seed, (), lambda p, q: q + 0.5 * smooth(0.12, 0.0, p.y + 0.05 * wobble(p, 9.0, seed)))
+        box(s, (a, 0.0, -0.018), (b, h, 0.0), 0.0062, ENAMEL, 2, 0.11, 0.07, 0.42, m, 0.0045, seed, (), lambda p, q: q + 0.5 * smooth(0.12, 0.0, p.y + 0.05 * wobble(p, 9.0, seed)))
         # A pressed panel stands out of it.
-        box(s, (a + 0.05, 0.05, -0.004), (b - 0.05, h - 0.05, 0.0045), 0.0042, ENAMEL, 2, 0.075, 0.05, 0.28, m, 0.0045, seed, ("-z",), lambda p, q: q + 0.35 * smooth(0.2, 0.0, p.y + 0.05 * wobble(p, 9.0, seed)))
+        box(s, (a + 0.05, 0.05, -0.004), (b - 0.05, h - 0.05, 0.0045), 0.0042, ENAMEL, 2, 0.11, 0.05, 0.28, m, 0.0045, seed, ("-z",), lambda p, q: q + 0.35 * smooth(0.2, 0.0, p.y + 0.05 * wobble(p, 9.0, seed)))
         hx = b - 0.026 if side > 0 else a + 0.026
         pipe(s, [m @ q for q in bend([(hx, h - 0.17, 0.0), (hx, h - 0.17, 0.028), (hx, h - 0.06, 0.028), (hx, h - 0.06, 0.0)], 0.013, 4)], 0.0048, CHROME, 8, 0.35)
         for y in (0.07, h - 0.07):
@@ -619,7 +673,7 @@ def scale():
     for k in range(43):       # notches to 10 kg above, 100 g marks below
         x = -0.2 + 0.4 * k / 42
         tall = 0.0075 if k % 5 == 0 else 0.0045
-        box(s, (x - 0.0006, 0.0, 0.0018), (x + 0.0006, tall, 0.0026), 0.0002, RUBBER, 1, wear=0.2, edge=0.0, xf=sag, skip=("-z", "-y"))
+        part(s, lambda: s.box((x - 0.0006, 0.0, 0.0018), (x + 0.0006, tall, 0.0026), 0.2), RUBBER, sag)
     box(s, (0.068, -0.024, -0.017), (0.104, 0.032, 0.016), 0.006, IRON, 2, 0.1, 0.35, 0.4, sag)
     box(s, (-0.068, -0.036, -0.013), (-0.046, -0.006, 0.012), 0.004, CHROME, 2, 0.1, 0.25, 0.4, sag)
     lathe(s, [(0.0, 0.0), (0.012, 0.001), (0.014, 0.01), (0.009, 0.02), (0.0, 0.021)], (0.232, 0.004, -0.001), CHROME, 12, 0.3, sag, Matrix.Rotation(-math.pi / 2, 4, 'Z'))
@@ -634,7 +688,7 @@ def scale():
         y = 1.12 + k * 0.01
         if 1.17 < y < 1.225:
             continue
-        box(s, (-0.0074, y - 0.0005, 0.0044), (0.0074 if k % 10 == 0 else (0.0035 if k % 5 == 0 else -0.001), y + 0.0005, 0.0049), 0.0001, RUBBER, 1, wear=0.2, edge=0.0, skip=("-z",))
+        part(s, lambda: s.box((-0.0074, y - 0.0005, 0.0044), (0.0074 if k % 10 == 0 else (0.0035 if k % 5 == 0 else -0.001), y + 0.0005, 0.0049), 0.2), RUBBER)
     lathe(s, [(0.0, 0.0), (0.011, 0.001), (0.012, 0.012), (0.0, 0.016)], (0, 1.985, 0.0), CHROME, 10, 0.3)
     box(s, (-0.017, 1.182, -0.009), (0.017, 1.222, 0.016), 0.004, CHROME, 2, 0.1, 0.2, 0.4)
     lathe(s, [(0.006, 0.0), (0.006, 0.008), (0.012, 0.01), (0.012, 0.02), (0.0, 0.022)], (0.017, 1.2, 0.004), CHROME, 10, 0.3, tilt=Matrix.Rotation(-math.pi / 2, 4, 'Z'))
@@ -739,12 +793,12 @@ def sink():
             u = [0.0]
             for a, b in zip(pts, pts[1:] + pts[:1]):
                 u.append(u[-1] + math.dist(a, b))
-            rows.append([s.p(p, (u[i], run), w) for i, p in enumerate(pts + pts[:1])])
+            rows.append([s.p(p, (p[0] + 0.35 * p[2], p[2] - p[1]), min(1.0, w * 1.55 + 0.05)) for i, p in enumerate(pts + pts[:1])])
         s.strip(rows, flip=False)
-        c = s.p((0, 0.672, 0.255), (0, run), 1.0)
+        c = s.p((0, 0.672, 0.255), (0.09, -0.417), 1.0)
         for i in range(28):
             s.face(rows[-1][i], rows[-1][i + 1], c)
-    streak = lambda p, w: w * 0.8 + 0.55 * math.exp(-((p.x + 0.075) / 0.018) ** 2) * (1 if 0.12 < p.z < 0.26 and p.y < 0.82 else 0) + 0.3 * math.exp(-((p.x - 0.075) / 0.014) ** 2) * (1 if 0.12 < p.z < 0.24 and p.y < 0.82 else 0)
+    streak = lambda p, w: w + 0.2 * smooth(0.76, 0.7, p.y) * (p.z > 0.13) + 0.55 * math.exp(-((p.x + 0.075) / 0.018) ** 2) * (1 if 0.12 < p.z < 0.26 and p.y < 0.82 else 0) + 0.3 * math.exp(-((p.x - 0.075) / 0.014) ** 2) * (1 if 0.12 < p.z < 0.24 and p.y < 0.82 else 0)
     part(s, basin, CHINA, None, streak)
     lathe(s, [(0.022, 0.0), (0.0235, 0.002), (0.018, 0.0028), (0.012, 0.0), (0.0, -0.002)], (0, 0.6835, 0.255), CHROME, 14, 0.5)
     # Two pillar taps. The left one still has its china button; it dripped for years.
@@ -800,7 +854,20 @@ def sink():
                     s.face(*[s.p(m @ Vector((u, v, z)), (u + i, v + j), 0.9, 0.2, CARD) for u, v, z in ((u1, v1, 0.0035), (u0, v0, 0.0035), (u0, v0, -0.004), (u1, v1, -0.004))])
                 continue
             q = 0.0745
-            box(s, (-q, -q, -0.004), (q, q, 0.0035), 0.0024, CHINA, 1, 0.08, 0.05 + 0.1 * r.random(), 0.12, a, 0.0, i * 1.3 + j * 0.7, ("-z",))
+            face = [(-q, -q), (q, -q), (q, q), (-q, q)]
+            if r.random() < 0.3:              # a corner knocked off
+                k = r.randrange(4)
+                c0, c1, c2 = face[k - 1], face[k], face[(k + 1) % 4]
+                f0, f1 = r.uniform(0.6, 0.88), r.uniform(0.12, 0.4)
+                p0, p1 = [lerp(c0[n], c1[n], f0) for n in (0, 1)], [lerp(c1[n], c2[n], f1) for n in (0, 1)]
+                face = face[:k] + [tuple(p0), (lerp(p0[0], p1[0], 0.45) + r.gauss(0, 0.003), lerp(p0[1], p1[1], 0.45) + r.gauss(0, 0.003)), tuple(p1)] + face[k + 1:]
+            parts = [face]
+            for _ in range(r.choice([0, 0, 1, 1, 2])):          # cracked right through, and moved a hair since
+                parts.sort(key=lambda poly: -kit.area(np.array(poly)))
+                parts = list(split(parts[0], r)) + parts[1:]
+            for n, poly in enumerate(parts):
+                off = Matrix.Translation((0, 0, r.gauss(0, 0.0006))) if len(parts) > 1 else Matrix.Identity(4)
+                chip(s, poly, 0.0035, 0.0075, 0.0012, a @ off, (i * 1.3 + n, j * 0.7), 0.10 + 0.32 * r.random() ** 2)
     # A mirror in a nickel frame, hung by two clips; it has slipped off one.
     m = Matrix.Translation((0.0, 1.43, 0.016)) @ Matrix.Rotation(-0.05, 4, 'Z') @ Matrix.Rotation(0.035, 4, 'X')
     mw, mh = 0.19, 0.265

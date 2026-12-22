@@ -17,8 +17,8 @@ void vertex() {
 void fragment() {
 	float n1 = texture(noise_tex, UV * 2.1).r;
 	float n2 = texture(noise_tex, UV * 13.0).r;
-	float run = texture(noise_tex, vec2(UV.x * 21.0, UV.y * 0.8)).r;
-	float film = smoothstep(0.25, 0.75, n1 * 0.5 + n2 * 0.3 + run * 0.35 - 0.05);
+	float run = texture(noise_tex, vec2(UV.x * 9.0, UV.y * 0.45)).r * 0.7 + texture(noise_tex, vec2(UV.x * 31.0, UV.y * 1.7)).r * 0.3;
+	float film = smoothstep(0.22, 0.78, n1 * 0.62 + n2 * 0.14 + run * 0.35 - 0.05);
 	film = clamp(film * (0.35 + 0.8 * COLOR.g) - 0.45 * smoothstep(0.55, 0.68, run), 0.05, 0.85);
 	float edge = COLOR.a;
 	float a = mix(film, 0.8, edge);
