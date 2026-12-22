@@ -1,6 +1,6 @@
 """The upper hall where the roof came down and went on through the floor, and the stairs up to it.
 
-  blender -b --factory-startup -P tools/models/upper.py -- [--part floor,lid,nook,stairs,balcony,rubble]
+  blender -b --factory-startup -P tools/models/upper.py -- [--part floor,lid,nook,tiles,stairs,balcony,radiator,rubble]
 
 Writes assets/models/own/upper/<part>.glb, placed by src/world/dress_upper.gd.
 
@@ -28,7 +28,7 @@ from upper_kit import (CONCRETE, NEAR, PLASTER, ROOT, RUST, SKIN, Face, Pile, ba
                        pebble, perlin, rebar, rot, samp, sheet, smooth, split, thin, tube, unit)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--part", default="floor,lid,nook,stairs,balcony,rubble")
+ap.add_argument("--part", default="floor,lid,nook,tiles,stairs,balcony,radiator,rubble")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets", "models", "own", "upper")
 os.makedirs(OUT, exist_ok=True)
@@ -216,7 +216,7 @@ def timber(pile, a, b, w, h, own, rng, torn=(False, False), long=0.16, kind=BOAR
 
 # ---------------------------------------------------------------- broken concrete
 
-def broken_wall(pile, loops, y0, y1, seed, own=0.45, rough=1.0, open_=(0.6, 0.95), rows=None, along=0.024, flip=False, angle=38):
+def broken_wall(pile, loops, y0, y1, seed, own=0.45, rough=1.0, open_=(0.6, 0.95), rows=None, along=0.024, flip=False, angle=38, facets=None):
     """The face a slab breaks along: facets a hand across, chips a finger across, sharp creases.
     `loops` are outlines in plan with the solid on their left."""
     for li, q in enumerate(loops):
@@ -233,7 +233,7 @@ def broken_wall(pile, loops, y0, y1, seed, own=0.45, rough=1.0, open_=(0.6, 0.95
         S, H = np.meshgrid(arc, np.linspace(0, 1, r + 1), indexing="ij")
         hh = H * (y1 - y0)
         move = np.zeros_like(S)
-        for size, deep, sd in ((0.11, 0.024, 0), (0.042, 0.010, 7)):
+        for size, deep, sd in facets or ((0.11, 0.024, 0), (0.042, 0.010, 7)):
             cx, cz = cells(S + 0.3 * size * perlin(S / size, hh / size, seed + sd), hh, size, seed + sd)
             tip = (S - cx) * perlin(cx * 23, cz * 29, seed + sd + 1) + (hh - cz) * perlin(cx * 31, cz * 19, seed + sd + 2)
             move += rough * (deep * perlin(cx * 17, cz * 13, seed + sd + 3) + 0.42 * tip)
@@ -488,9 +488,12 @@ def bed(pile):
 # ---------------------------------------------------------------- the lid of the hall, and the sky
 
 # Where plaster has come off the slab: x, z, half length, half width.
+# Facets of the big break: a forearm, a hand, a thumb across.
+FACES = ((0.30, 0.060, 0), (0.125, 0.034, 3), (0.048, 0.011, 7))
 SHED = [(5.35, 5.35, 0.60, 0.42), (2.1, 7.1, 0.75, 0.38), (3.9, 6.5, 0.36, 0.30), (0.9, 5.2, 0.40, 0.34), (8.9, 2.4, 0.46, 0.60), (7.0, -0.35, 0.50, 0.28), (6.9, 2.9, 0.42, 0.7), (4.9, 7.55, 0.5, 0.22)]
 # The break, from the ceiling up: bottom, top, how far back from the narrowest part, how ragged.
-LEDGES = [(0.000, 0.040, 0.30, 1.25), (0.040, 0.082, 0.20, 1.1), (0.082, 0.135, 0.10, 1.0), (0.135, 0.205, 0.00, 0.85)]
+# The cover under the steel spalled off first and furthest; the rest let go in one break a hand and a half high.
+LEDGES = [(0.000, 0.034, 0.17, 1.25), (0.034, 0.200, 0.00, 1.0)]
 
 
 def tear(X, Z, seed, amount):
@@ -572,6 +575,147 @@ def build_nook():
     export(os.path.join(OUT, "nook.glb"), [make("nook", [("stone", pile), ("iron", iron)])])
 
 
+def felt(pile, edge, behind, wide, drop, rng):
+    """A tongue of roofing felt over the broken edge: stiff, cockled, torn to a point here and there."""
+    edge, behind = (np.array((q[0], TOP + 0.212, q[1])) for q in (edge, behind))
+    inward = unit(edge - behind)
+    side = np.cross(inward, (0, 1, 0))
+    n, m = 9, 10
+    s_ = np.linspace(-0.5, 0.5, n)
+    long = drop * np.clip(0.75 + 0.45 * perlin(s_ * 5.3 + drop * 9, s_ * 0 + wide * 7, 51), 0.25, 1.2)
+    long[0] *= 0.45
+    long[-1] *= 0.55
+    v, c = np.zeros((n, m, 3)), np.zeros((n, m, 4))
+    for i in range(n):
+        for j in range(m):
+            f = j / (m - 1) * (0.17 + long[i])
+            if f < 0.17:
+                q = behind + inward * (f + 0.01) + (0, 0.004 * math.sin(f * 40 + i), 0)
+            else:
+                g_ = f - 0.17
+                bend = min(1.0, g_ / 0.07)
+                q = behind + inward * (0.18 + 0.045 * bend - 0.05 * max(0, g_ - 0.1) + 0.035 * math.sin(g_ * 11 + s_[i] * 7)) + (0, -g_ * (0.25 + 0.75 * bend), 0)
+            v[i, j] = q + side * (s_[i] * wide * (1 - 0.35 * max(0, f - 0.17) / max(drop, 0.1))) + inward * 0.02 * perlin(s_[i] * 9, f * 13, 52)
+            c[i, j] = np.array((0.030, 0.029, 0.026, 0)) * (0.7 + 0.6 * float(perlin(s_[i] * 21, f * 25, 53) + 0.5))
+    idx = np.arange(n * m).reshape(n, m)
+    a, b, d, e = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()
+    t = np.vstack([np.stack([a, b, d], 1), np.stack([a, d, e], 1)])
+    V, C = v.reshape(-1, 3), np.clip(c.reshape(-1, 4), 0, 1)
+    hard(pile, V, t, C, np.tile((0.92, 0.0), (len(V), 1)), 60)
+    hard(pile, V + (0, -0.003, 0) - inward * 0.003, t[:, [0, 2, 1]], C, np.tile((0.92, 0.0), (len(V), 1)), 60)
+
+
+def build_radiator():
+    """Under the west wall: nine sections of cast iron, and the pipe that fed them from the floor to the roof."""
+    iron = Pile()
+    rng = np.random.default_rng(9)
+    paint = lambda: (0.115, 0.118, 0.100, float(np.clip(rng.normal(0.46, 0.10), 0.3, 0.8)))
+    x, z0 = 0.225, 5.42
+    for i in range(9):
+        z = z0 + i * 0.062
+        for dx in (-0.045, 0.045):          # two columns to a section, waisted in the middle
+            f = np.linspace(0, 1, 9)
+            tube(iron, np.stack([x + dx + 0 * f, UP + 0.13 + 0.50 * f, z + 0 * f], 1), 0.0185 + 0.006 * np.abs(f * 2 - 1) ** 3, 9, paint(), (0.62, 0.35))
+        for y in (0.125, 0.640):
+            f = np.linspace(-1, 1, 7)
+            tube(iron, np.stack([x + 0.066 * f, UP + y + 0.012 * np.sign(y - 0.4) * (1 - f ** 2), z + 0 * f], 1), 0.0215 * np.sqrt(np.clip(1 - (0.9 * f) ** 6, 0.1, 1)), 9, paint(), (0.62, 0.35), cap=True)
+            tube(iron, [(x, UP + y, z - 0.031), (x, UP + y, z + 0.031)], 0.0245, 10, paint(), (0.62, 0.35))
+        if i in (0, 8):
+            for dx in (-0.045, 0.045):
+                tube(iron, [(x + dx, UP + 0.11, z), (x + dx * 1.1, UP + 0.0, z)], [0.016, 0.021], 8, paint(), (0.62, 0.35))
+    rust = (0.10, 0.105, 0.09, 0.72)
+    zp = z0 + 9 * 0.062 + 0.12
+    for y, dx in ((0.125, 0.0), (0.640, 0.05)):
+        tube(iron, [(x, UP + y, z0 + 8 * 0.062 + 0.03), (x, UP + y, zp - 0.03 + dx), (x - 0.02, UP + y + 0.01, zp + dx), (0.150, UP + y + 0.02, zp + dx)], 0.0135, 9, rust, (0.62, 0.3))
+    tube(iron, [(x, UP + 0.640, zp - 0.07), (x, UP + 0.640, zp - 0.02)], 0.024, 6, rust, (0.6, 0.3), cap=True)           # the valve, its wheel long gone
+    tube(iron, [(x, UP + 0.640, zp - 0.045), (x, UP + 0.700, zp - 0.045)], [0.011, 0.008], 8, rust, (0.6, 0.3), cap=True)
+    for dx in (0.0, 0.05):
+        f = np.linspace(0, 1, 14)
+        tube(iron, np.stack([0.150 + 0.004 * np.sin(f * 5), UP - 0.02 + 3.0 * f, np.full(14, zp + dx)], 1), 0.0165, 10, rust, (0.62, 0.3))
+        for y in (0.35, 1.45, 2.55):
+            tube(iron, [(0.150, UP + y - 0.012, zp + dx), (0.150, UP + y + 0.012, zp + dx)], 0.021, 10, rust, (0.62, 0.3), cap=True)
+    export(os.path.join(OUT, "radiator.glb"), [make("radiator", [("iron", iron)])])
+
+
+def build_tiles():
+    """The floor of the nook: 35 cm stone tiles laid in 1962, lifted by the frost and swum apart."""
+    stone = Pile()
+    rng = np.random.default_rng(62)
+    size = 0.355
+
+    def piece(q, own, y, lean, turn_):
+        q = np.asarray(q, float)
+        mid = q.mean(0)
+        out = lambda k: mid + (q - mid) * (1 - k / np.maximum(np.linalg.norm(q - mid, axis=1, keepdims=True), 0.02))
+        n = len(q)
+        rows = []
+        for k, h in ((0.0015, -0.016), (0.0015, -0.0045), (0.0035, -0.0012), (0.0080, 0.0)):
+            r = out(k)
+            d = r - mid
+            c, s_ = math.cos(turn_), math.sin(turn_)
+            r = mid + np.stack([d[:, 0] * c - d[:, 1] * s_, d[:, 0] * s_ + d[:, 1] * c], 1)
+            rows.append(np.stack([r[:, 0], y + h + (r - mid) @ lean, r[:, 1]], 1))
+        v = np.vstack(rows + [[[mid[0], y + 0.0004, mid[1]]]])
+        j = np.arange(n)
+        k = (j + 1) % n
+        t = np.vstack([np.vstack([np.stack([i * n + j, i * n + n + j, i * n + n + k], 1), np.stack([i * n + j, i * n + n + k, i * n + k], 1)]) for i in range(3)] + [np.stack([3 * n + j, np.full(n, 4 * n), 3 * n + k], 1)])
+        w = v[t]
+        if np.cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0])[-n:, 1].sum() < 0:
+            t = t[:, [0, 2, 1]]
+        c = np.zeros((len(v), 4))
+        c[:, 0], c[:, 3] = own, CONCRETE
+        c[:n, 2], c[n:2 * n, 2], c[2 * n:3 * n, 2], c[3 * n:, 2] = 0.1, 0.35, 0.75, 1.0
+        split(stone, v, t, c, 30)
+
+    for ix in range(12):
+        for iz in range(16):
+            x0, z0 = 6.03 + ix * size, -0.86 + iz * size
+            if z0 > 0.2 and x0 < 7.95 or x0 > 9.95:
+                continue
+            q = np.array([(x0, z0), (x0 + size, z0), (x0 + size, z0 + size), (x0, z0 + size)]) + rng.normal(0, 0.0012, (4, 2))
+            own, y = float(rng.random()), rng.normal(-0.001, 0.0022)
+            lean, turn_ = rng.normal(0, 0.006, 2), rng.normal(0, 0.006)
+            luck = rng.random()
+            if luck < 0.06:
+                continue                # gone: the screed shows
+            if luck < 0.34:             # broken across, once or twice
+                parts = [q]
+                for _ in range(1 if luck < 0.22 else 2):
+                    k = int(rng.integers(len(parts)))
+                    parts[k:k + 1] = halve(parts[k], rng)
+                for p in parts:
+                    piece(p, own, y + rng.normal(0, 0.0025), lean + rng.normal(0, 0.010, 2), turn_ + rng.normal(0, 0.012))
+            else:
+                piece(q, own, y, lean, turn_)
+    stone.add([(5.95, -0.013, -0.95), (10.05, -0.013, -0.95), (10.05, -0.013, 4.62), (5.95, -0.013, 4.62)], (0, 1, 0), [(0, 2, 1), (0, 3, 2)], (0.3, 1.0, 0.45, PLASTER))
+    for i in range(260):
+        side = rng.random()
+        x = 8.12 + abs(rng.normal(0, 0.18)) if side < 0.5 else 9.88 - abs(rng.normal(0, 0.18))
+        z = rng.uniform(-0.75, 4.45)
+        if side > 0.9:
+            x, z = rng.uniform(6.2, 9.8), -0.78 + abs(rng.normal(0, 0.15))
+        r = float(np.clip(0.008 * math.exp(rng.normal(0, 0.7)), 0.004, 0.045))
+        rock(stone, (x, 0.0, z), r, rng, 1) if r > 0.017 else crumb(stone, (x, 0.0, z), r, rng)
+    export(os.path.join(OUT, "tiles.glb"), [make("tiles", [("stone", stone)])])
+
+
+def halve(q, rng):
+    """Two pieces of a convex tile, along a crack through near its middle."""
+    c = q.mean(0) + rng.normal(0, 0.04, 2)
+    a = rng.uniform(0, math.pi)
+    d = np.array((math.cos(a), math.sin(a)))
+    side = (q - c) @ np.array((-d[1], d[0]))
+    out = ([], [])
+    for i in range(len(q)):
+        j = (i + 1) % len(q)
+        out[0 if side[i] >= 0 else 1].append(q[i])
+        if side[i] * side[j] < 0:
+            p = q[i] + (q[j] - q[i]) * side[i] / (side[i] - side[j])
+            out[0].append(p)
+            out[1].append(p)
+    return [np.array(o) for o in out if len(o) > 2]
+
+
 def build_lid():
     plaster, iron, roots = Pile(), Pile(), Pile()
     g = 0.008
@@ -586,7 +730,7 @@ def build_lid():
     gaps = [tear(X, Z, 700, l[3]) - l[2] - 0.05 * fbm(X, Z, 2.4, 2, 720 + i) for i, l in enumerate(LEDGES)]
     # A strip along the walls always held, so the break closes on itself.
     gaps = [np.maximum(q, 0.075 + 0.030 * i + 0.03 * fbm(X, Z, 3.0, 2, 725 + i) - room) for i, q in enumerate(gaps)]
-    for i in range(1, 4):
+    for i in range(1, len(LEDGES)):
         gaps[i] = np.maximum(gaps[i], gaps[i - 1] + 0.012)       # each sheet reaches further than the one below it
     L = dict(NEAR, tol=0.006, ring=0.02, grid=0.13, small=0.002)
     # The ledges: what you see of the underside of each, then the face it broke along.
@@ -599,14 +743,14 @@ def build_lid():
             flat(plaster, Face((0, TOP + 0.001, 0), (1, 0, 0), (0, 0, 1)), F, o, lambda p: 0.0016 * fbm(p[:, 0], p[:, 1], 6, 2, 731), dict(L, grid=0.30), (0.45, 0.0, 0.9, CONCRETE), g)
         loops = [thin(q, 0.005) for q in contours(np.minimum(gaps[i], 9), o, g) if abs(K.area(q)) > 0.004]
         loops = [q for q in loops if np.ptp(q[:, 0]) < 5]
-        broken_wall(plaster, loops, TOP + y0, TOP + y1, 740 + i * 20, own=0.3 + 0.15 * i, along=0.030, rows=2 if i < 2 else 3, open_=(0.45, 0.85))
+        broken_wall(plaster, loops, TOP + y0, TOP + y1, 740 + i * 20, own=0.3 + 0.15 * i, along=0.034 if i else 0.040, rows=8 if i else 2, open_=(0.50, 0.92) if i else (0.4, 0.6), facets=FACES if i else None)
     # Something dark behind them, or the cracks between the ledges would show the sky.
-    flat(plaster, Face((0, TOP + 0.200, 0), (1, 0, 0), (0, 0, 1)), gaps[3] - 0.012, o, lambda p: 0.0 * p[:, 0], dict(L, grid=0.9, tol=0.012, ring=0), (0.4, 1.0, 0.10, CONCRETE), g)
-    for i in (1, 2, 3):
+    flat(plaster, Face((0, TOP + 0.200, 0), (1, 0, 0), (0, 0, 1)), gaps[-1] - 0.012, o, lambda p: 0.0 * p[:, 0], dict(L, grid=0.9, tol=0.012, ring=0), (0.4, 1.0, 0.10, CONCRETE), g)
+    for i in range(1, len(LEDGES)):
         flat(plaster, Face((0, TOP + LEDGES[i][0] + 0.012, 0), (1, 0, 0), (0, 0, 1)), np.minimum(gaps[i] - 0.030, 0.20 - gaps[i]), o, lambda p: 0.0 * p[:, 0], dict(L, grid=0.9, tol=0.012, ring=0), (0.4, 1.0, 0.16, CONCRETE), g)
     # The tar and gravel on top, and the soil: a dark ragged lip.
-    G5 = np.maximum(tear(X, Z, 790, 0.9) + 0.05 + 0.04 * fbm(X, Z, 5, 3, 791), gaps[3] + 0.006)
-    flat(plaster, Face((0, TOP + 0.206, 0), (1, 0, 0), (0, 0, 1)), np.minimum(G5, 0.07 - gaps[3]), o, lambda p: 0.006 * fbm(p[:, 0], p[:, 1], 18, 2, 792) + 0.012 * smooth(0.02, -0.05, samp(gaps[3], o, p, g)), L, (0.9, 1.0, 0.7, PLASTER), g, rows=1, thick=0.022)
+    G5 = np.maximum(tear(X, Z, 790, 0.9) + 0.05 + 0.04 * fbm(X, Z, 5, 3, 791), gaps[-1] + 0.006)
+    flat(plaster, Face((0, TOP + 0.206, 0), (1, 0, 0), (0, 0, 1)), np.minimum(G5, 0.07 - gaps[-1]), o, lambda p: 0.006 * fbm(p[:, 0], p[:, 1], 18, 2, 792) + 0.012 * smooth(0.02, -0.05, samp(gaps[-1], o, p, g)), L, (0.9, 1.0, 0.7, PLASTER), g, rows=1, thick=0.022)
 
     seeds = [(x + rng.uniform(-0.25, 0.25), z_ + rng.uniform(-0.2, 0.2)) for x in np.arange(0.4, 10.4, 1.0) for z_ in np.arange(4.95, 8.1, 0.78)]
     seeds += [(x + rng.uniform(-0.25, 0.25), z_ + rng.uniform(-0.2, 0.2)) for x in np.arange(6.4, 10.2, 0.95) for z_ in np.arange(-0.5, 4.6, 0.85)]
@@ -650,6 +794,19 @@ def build_lid():
         x, z_ = rim(a, 0.02)
         hair_roots(roots, (x, TOP + 0.12, z_), n // 6, long, rng, 0.05)
         hair_roots(roots, (x, TOP + 0.12, z_), n * 2, long * 0.9, rng, 0.10, near=False)
+    # Roofing felt, tar on jute: it did not break, it tore, and hangs over the edge in tongues.
+    for a, wide, drop in ((0.15, 0.42, 0.34), (0.75, 0.22, 0.18), (1.45, 0.50, 0.26), (2.05, 0.30, 0.42), (2.95, 0.55, 0.30), (3.75, 0.26, 0.16), (4.25, 0.44, 0.38), (4.95, 0.30, 0.22), (5.65, 0.60, 0.30)):
+        felt(roots, rim(a, 0.0), rim(a, 0.16), wide, drop, rng)
+    # Battens the ceiling was nailed to, and laths across them, snapped where the plaster went.
+    timbers = Pile()
+    for i in range(34):
+        a = rng.uniform(0, 2 * math.pi)
+        big = i % 7 == 0
+        x, z_ = rim(a, rng.uniform(0.24, 0.34))
+        d = unit(np.array((SKY[0] - x, 0, SKY[1] - z_)) + (rng.normal(0, 0.8), rng.normal(-0.10, 0.10) * (1 if big else 1.6), rng.normal(0, 0.8)))
+        n_ = rng.uniform(0.25, 0.75) if big else rng.uniform(0.14, 0.42)
+        p0 = np.array((x, TOP - 0.004, z_))
+        timber(timbers, p0 - d * 0.12, p0 + d * n_, 0.046 if big else 0.028, 0.030 if big else 0.0065, float(rng.random()), rng, torn=(False, True), long=0.09)
     # Woody roots that crossed the opening's lip looking for water.
     for a, long in ((1.2, 1.0), (3.2, 0.9), (5.0, 1.1), (4.1, 0.7)):
         x, z_ = rim(a, 0.25)
@@ -662,7 +819,7 @@ def build_lid():
             d = unit(d * 0.72 + 0.5 * turn + np.array((0, down * 0.45, 0)))
             p.append(p[-1] + d * long / 22)
         tube(roots, p, 0.013 * np.linspace(1, 0.12, 27) * (1 + 0.15 * np.sin(np.arange(27) * 1.7)), 7, (ROOT[0] * 0.55, ROOT[1] * 0.55, ROOT[2] * 0.55, 0), (0.95, 0), wob=0.45)
-    obs = cut("lid", "stone", plaster) + [make("bars", [("iron", iron)]), make("roots", [("iron", roots)])]
+    obs = cut("lid", "stone", plaster) + [make("bars", [("iron", iron)]), make("roots", [("iron", roots)]), make("laths", [("wood", timbers)])]
     export(os.path.join(OUT, "lid.glb"), obs)
 
 
@@ -1210,4 +1367,4 @@ def build_rubble():
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for part in A.part.split(","):
-    {"floor": build_floor, "lid": build_lid, "nook": build_nook, "stairs": build_stairs, "balcony": build_balcony, "rubble": build_rubble}[part]()
+    {"floor": build_floor, "lid": build_lid, "nook": build_nook, "stairs": build_stairs, "balcony": build_balcony, "radiator": build_radiator, "tiles": build_tiles, "rubble": build_rubble}[part]()

@@ -2,7 +2,7 @@ extends Node
 ## Renders a set of reference views to tests/shots/ so the look can be checked
 ## without a phone in hand.
 ##
-##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count]
+##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count] [--without=room,room]
 ##
 ## Each shot prints its triangle and draw-call counts. `--count` adds where
 ## the triangles are (per room, heaviest first) and which rooms each view draws.
@@ -61,6 +61,12 @@ func _ready() -> void:
 		(main.get_node("Lens") as CanvasLayer).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+	# --without=corridor,lobby takes rooms out of the picture, to see what each one costs a view.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--without="):
+			for z in a.trim_prefix("--without=").split(","):
+				if Game.building._zones.has(StringName(z)):
+					(Game.building._zones[StringName(z)] as Node3D).position.y = -300.0
 	if Game.building.baked == null:
 		# No bake for this layout: the flat boxes are still drawn and would hide the sculpted walls.
 		for part: Dictionary in Game.building.shell:

@@ -62,7 +62,7 @@ void fragment() {
 	float fibre = texture(noise_tex, UV * vec2(1.7, 95.0) + own * 5.1).r;
 
 	// Softwood that lost its varnish: silver over brown, every board its own age.
-	vec3 col = mix(scan, vec3(g_scan) * vec3(1.02, 1.0, 0.94), 0.66) * mix(0.55, 1.05, fract(own * 7.77));
+	vec3 col = mix(scan, vec3(g_scan) * vec3(1.02, 1.0, 0.94), 0.66) * mix(0.36, 0.78, fract(own * 7.77)) * (0.62 + 0.62 * n_mid);
 	col *= 0.72 + 0.55 * smoothstep(0.30, 0.68, grain);
 	float rough = 0.86;
 	// Old varnish survives in the hollow along the walls, brown and crazed.
@@ -110,7 +110,7 @@ void fragment() {
 		float wet = rain * smoothstep(0.34, 0.62, n_mid + 0.25 * rain) * max(up, 0.35);
 		col *= mix(1.0, 0.42, wet);
 		float shut = smoothstep(0.9, 0.4, open);
-		float silt = up * smoothstep(0.48, 0.74, n_mid * 0.55 + n_fine * 0.35 + 0.30 * shut);
+		float silt = up * smoothstep(0.40, 0.66, n_mid * 0.55 + n_fine * 0.35 + 0.30 * shut);
 		col = mix(col, mix(vec3(0.125, 0.112, 0.090), vec3(0.052, 0.043, 0.032), wet), silt * 0.72);
 		vec3 moss = texture(moss_albedo, wpos.xz * 1.7).rgb;
 		float grows = up * smoothstep(0.66, 0.78, 0.42 * n_mid + 0.30 * n_fine + 0.24 * rain + 0.22 * shut);

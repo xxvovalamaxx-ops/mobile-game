@@ -200,7 +200,7 @@ static func _dress(path: PackedVector3Array, phase: float, lush: float, light: f
 		var turned := Basis(tip.cross(face), tip, face)
 		var stalk := size * _r(0.55, 1.3)
 		var foot := node + (out * 0.55 + face * 0.62 + Vector3.UP * 0.18) * stalk
-		var young := maxf(1.0 - smoothstep(0.02, 0.30, left), _r(0.0, 0.45)) * _r(0.6, 1.0)
+		var young := maxf(1.0 - smoothstep(0.02, 0.30, left), _r(0.0, 0.25)) * _r(0.4, 0.8)
 		var pick := _rng.randf()
 		var kind := 0
 		if size < 0.027 or (young > 0.75 and size < 0.045):
@@ -220,7 +220,7 @@ static func _dress(path: PackedVector3Array, phase: float, lush: float, light: f
 		var hold := turned.transposed() * (node - foot) / size
 		var row := PackedFloat32Array([turned.x.x * size, turned.y.x * size, turned.z.x * size, o.x, turned.x.y * size, turned.y.y * size, turned.z.y * size, o.y,
 			turned.x.z * size, turned.y.z * size, turned.z.z * size, o.z, hold.x, hold.y, hold.z, light * _r(0.65, 1.0),
-			kind + minf(young, 0.95), 0.0 if flat else maxf(top - node.y, 0.0), phase, _r(0.78, 1.22)])
+			kind + minf(young, 0.95), 0.0 if flat else maxf(top - node.y, 0.0), phase, _r(0.62, 1.02)])
 		if not _clumps.has(cell):
 			_clumps[cell] = []
 		(_clumps[cell] as Array).append(row)

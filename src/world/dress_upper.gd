@@ -27,8 +27,10 @@ static func dress(b: Building) -> void:
 	_quiet(Hero.place(b, "upper", "floor", mats, &"upper", [&"floor"]))
 	_quiet(Hero.place(b, "upper", "lid", mats, &"upper", [&"ceiling"]), ["bars"])
 	Hero.place(b, "upper", "rubble", mats.merged({"stone": mats["rubble"]}, true), &"upper")
+	Hero.place(b, "upper", "radiator", mats, &"upper")
 	_casings(b)
 	_under(b)
+	_green(b)
 	_sky(b)
 	_rain(b)
 	UpperIvy.build(b)
@@ -44,6 +46,7 @@ static func stairs(b: Building) -> void:
 	_quiet(Hero.place(b, "upper", "balcony", materials(), &"lobby"), ["railing"])
 	_quiet(Hero.place(b, "upper", "stairs", materials(true), &"stairs"), ["grit", "guard"])
 	_quiet(Hero.place(b, "upper", "nook", materials(), &"stairs", [&"ceiling"]))
+	_quiet(Hero.place(b, "upper", "tiles", {"stone": Mats._shader_mat(STONE, _stone({"tint": Color(0.50, 0.49, 0.44), "tex_size": 0.9, "grime": 0.6}))}, &"stairs", [&"floor"]))
 	b._zone = &"stairs"
 
 
@@ -92,19 +95,31 @@ static func corridor_from(b: Building, room: StringName, p: Vector3) -> bool:
 		_spared = part
 		if part:
 			_away.clear()
+			_coarse.clear()
 			for n in (b._zones[&"corridor"] as Node3D).find_children("*", "GeometryInstance3D", true, false):
 				var g := n as GeometryInstance3D
 				var box := g.global_transform * g.get_aabb()
-				if g.visible and (box.end.x < 5.7 or box.position.x > 10.1):
-					_away.append(g)
+				if not g.visible:
+					continue
+				if box.end.x < 5.7 or box.position.x > 10.1 or g.visibility_range_end > 0.0:
+					_away.append(g)          # out of sight, or a copy for noses held against it
+				elif g.visibility_range_begin > 0.0:
+					_coarse[g] = g.visibility_range_begin
 		for g in _away:
 			if is_instance_valid(g):
 				(g as GeometryInstance3D).visible = not part
+		for g: Variant in _coarse:
+			if is_instance_valid(g):
+				(g as GeometryInstance3D).visibility_range_begin = 0.0 if part else float(_coarse[g])
+	if is_instance_valid(_gloom):
+		_gloom.visible = not (b._zones[&"flat_hall"] as Node3D).visible
 	return on
 
 
 static var _away: Array = []         # what of the corridor is hidden while you are upstairs
+static var _coarse: Dictionary = {}   # copies meant for a distance, and where they begin when you are down there
 static var _spared := false
+static var _gloom: MeshInstance3D     # behind the apartment's door while the apartment is not drawn
 static var _dark: MeshInstance3D
 
 
@@ -121,6 +136,14 @@ static func _under(b: Building) -> void:
 	_dark.visible = false
 	b._zone = &"upper"
 	b._put(_dark)
+	_gloom = MeshInstance3D.new()
+	var tall := QuadMesh.new()
+	tall.size = Vector2(1.5, 2.3)
+	_gloom.mesh = tall
+	_gloom.material_override = _dark.material_override
+	_gloom.transform = Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(10.42, Building.UP + 1.1, 6.75))
+	_gloom.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b._put(_gloom)
 
 
 ## The corridor's wall shader over our own two maps (tools/models/upper_walls.py).
@@ -192,6 +215,24 @@ static func _rain(b: Building) -> void:
 	b._put(mi)
 
 
+## What took root where the rain comes in: along both broken edges, on the heaps, in the nook.
+static func _green(b: Building) -> void:
+	b._zone = &"upper"
+	for f: Array in [[7.02, 0.0, 6.72, 0.62], [7.08, 0.0, 5.62, 0.48], [8.72, 0.0, 5.60, 0.55], [8.60, 0.0, 6.98, 0.70], [5.05, 0.16, 7.55, 0.62], [9.72, 0.12, 7.78, 0.50],
+			[6.55, 3.22, 6.9, 0.8], [7.3, 3.22, 7.72, 0.7], [9.6, 3.22, 7.5, 0.8], [9.95, 3.22, 6.0, 0.7], [8.9, 3.22, 4.95, 0.8], [6.7, 3.22, 5.2, 0.7]]:
+		b._plant("fern_02", Building.FERNS[int(f[0] * 7.0) % 4], Vector3(f[0], Building.UP + f[1], f[2]), f[3], false, f[0] * 5.0)
+	# Over the lips themselves, leaning out into the light.
+	for a: float in [0.4, 1.35, 2.5, 3.6, 4.4, 5.5]:
+		var c := Vector3(cos(a), 0.0, sin(a))
+		Greens.ledge(b, Vector3(7.85 + c.x * 0.70, Building.UP + 0.01, 6.30 + c.z * 0.56), -c, "fern_d" if int(a * 10.0) % 2 == 0 else "moss_d", 0.9)
+		Greens.ledge(b, Vector3(OPENING.x + c.x * 1.66, Building.TOP + 0.21, OPENING.y + c.z * 1.32), -c, "moss_d" if int(a * 10.0) % 2 == 0 else "fern_d", 1.1)
+	for m: Array in [[7.0, 6.2], [7.15, 5.75], [8.62, 6.2], [8.3, 5.66], [7.6, 6.95], [8.2, 6.96], [9.0, 5.3], [6.4, 5.0], [9.4, 7.2]]:
+		Greens.moss(b, Vector3(m[0], Building.UP + 0.004, m[1]))
+	b._zone = &"stairs"
+	for m: Array in [[6.5, -0.4], [7.3, -0.55], [8.3, 0.1], [8.25, 2.4], [9.7, 3.9], [9.75, 1.9], [8.4, 4.2]]:
+		Greens.moss(b, Vector3(m[0], 0.003, m[1]))
+
+
 ## What a body bumps into and the hunter walks round. The lanes stay open: 1.1 m north of the
 ## hole, 1.1 m south of it, and past both heaps. Loose pieces can be picked up and thrown.
 static func _heaps(b: Building, stone: Material) -> void:
@@ -232,10 +273,7 @@ static func _solid(b: Building, from: Vector3, to: Vector3) -> void:
 
 ## By the names they have in Blender.
 static func materials(steps := false) -> Dictionary:
-	var stone := {
-		"base_albedo": Mats.tex("grey_plaster_02", "diff"), "base_normal": Mats.tex("grey_plaster_02", "nor_gl"),
-		"skin_albedo": Mats.tex("worn_mossy_plasterwall", "diff"), "skin_normal": Mats.tex("worn_mossy_plasterwall", "nor_gl"),
-		"broken_albedo": _broken("diff"), "broken_normal": _broken("nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff")}
+	var stone := _stone()
 	if steps:
 		stone["tread"] = 1.0
 	return {
@@ -247,6 +285,13 @@ static func materials(steps := false) -> Dictionary:
 		"iron": Mats._shader_mat(IRON, {
 			"rust_albedo": Mats.tex("rusty_metal_sheet", "diff"), "rust_normal": Mats.tex("rusty_metal_sheet", "nor_gl")}),
 	}
+
+
+static func _stone(more: Dictionary = {}) -> Dictionary:
+	return {
+		"base_albedo": Mats.tex("grey_plaster_02", "diff"), "base_normal": Mats.tex("grey_plaster_02", "nor_gl"),
+		"skin_albedo": Mats.tex("worn_mossy_plasterwall", "diff"), "skin_normal": Mats.tex("worn_mossy_plasterwall", "nor_gl"),
+		"broken_albedo": _broken("diff"), "broken_normal": _broken("nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff")}.merged(more, true)
 
 
 static func _broken(map: String) -> Texture2D:

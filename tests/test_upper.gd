@@ -49,7 +49,7 @@ func _ivy() -> void:
 	var in_the_way := 0
 	for n in t.get_tree().get_nodes_in_group(UpperIvy.GROUP):
 		var mmi := n as MultiMeshInstance3D
-		if mmi.visibility_range_end != UpperIvy.NEAR:
+		if not is_equal_approx(mmi.visibility_range_end, UpperIvy.NEAR):
 			continue
 		leaves += mmi.multimesh.instance_count
 		for i in mmi.multimesh.instance_count:
@@ -62,6 +62,8 @@ func _ivy() -> void:
 ## Walk off the boards and you are in the corridor.
 func _through() -> void:
 	var player: Player = t.player
+	var by_touch := Game.touch_ui
+	Game.touch_ui = true
 	player.place(Vector3(6.75, Building.UP + 0.05, 6.3), -PI * 0.5)
 	await t.frames(20)
 	var stood := absf(player.global_position.y - Building.UP) < 0.15
@@ -72,6 +74,7 @@ func _through() -> void:
 			break
 	t.main.hud._stick_vec = Vector2.ZERO
 	await t.frames(40)
+	Game.touch_ui = by_touch
 	var p := player.global_position
 	t.check(stood and p.y < 0.2 and p.y > -0.1 and t.g.room_at(p + Vector3.UP * 0.5) == &"corridor", "walking into the hole drops you into the corridor", "%s, stood %s" % [p, stood])
 
