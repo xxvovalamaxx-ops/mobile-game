@@ -80,7 +80,7 @@ void fragment() {
 	float tuft = dot(texture(moss_tex, p / 0.31).rgb, vec3(0.33));
 	col = mix(col, mix(vec3(0.03, 0.034, 0.014), vec3(0.1, 0.105, 0.042), smoothstep(0.05, 0.42, tuft)), green * 0.8);
 	float shut = COLOR.r;
-	ALBEDO = col * 0.78 * mix(0.35, 1.0, smoothstep(0.1, 0.85, shut));
+	ALBEDO = col * vec3(0.54, 0.5, 0.435) * mix(0.35, 1.0, smoothstep(0.1, 0.85, shut));
 	m *= min(1.0, 0.8 / max(length(m), 0.001));
 	vec3 flat_n = NORMAL;
 	NORMAL = normalize(TANGENT * m.x + BINORMAL * m.y + NORMAL);

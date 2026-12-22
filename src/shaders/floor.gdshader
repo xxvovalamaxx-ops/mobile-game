@@ -35,6 +35,7 @@ uniform vec4 spring = vec4(0.0);     // x, z, strength of water that keeps falli
 uniform float draught = 0.0;         // a gust moving through, 0..1
 uniform vec3 murk = vec3(2.3, 1.7, 2.1);           // what standing water swallows of each colour
 uniform float room_top = 3.0;
+uniform vec3 band_tone = vec3(0.55, 0.72, 0.55);   // and the painted band along the lower half of them
 uniform vec3 wall_tone = vec3(0.34, 0.36, 0.27);   // what the walls look like in a mirror
 uniform vec4 torch_at = vec4(0.0);   // position, energy (0 = off)
 uniform vec4 torch_to = vec4(0.0, 0.0, -1.0, 0.77);
@@ -63,7 +64,7 @@ vec3 mirror(vec3 from, vec3 dir) {
 	float blotch = textureLod(noise_tex, spot * 0.21 + vec2(0.37, 0.11), 0.0).r;
 	vec3 seen = wall_tone * mix(0.35, 1.5, smoothstep(0.34, 0.64, blotch));
 	// The painted band along the lower wall.
-	seen *= abs(facing.y) < 0.5 && hit.y < 1.25 ? vec3(0.55, 0.72, 0.55) : vec3(1.0);
+	seen *= abs(facing.y) < 0.5 && hit.y < 1.25 ? band_tone : vec3(1.0);
 	vec3 light = seen * torch_falls(hit, facing, torch_at, torch_to);
 	if (walker.w > 0.0) {
 		// Whoever stands between the water and the wall.

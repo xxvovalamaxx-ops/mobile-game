@@ -246,16 +246,23 @@ class Shape:
         used = {}
         for f in faces:
             for a, b in zip(f, f[1:] + f[:1]):
-                used[(a, b)] = used.get((a, b), 0) + 1
+                used[(a, b)] = f
             if not only_rim:
                 self.face(*[under[i] for i in reversed(f)])
         for a, b in used:
             if (b, a) not in used:
+                # The picture folds over the edge square to it and back over the sheet: no slant, and never off its page.
+                f, ua, ub = used[(a, b)], self.uv[a], self.uv[b]
+                px, py = ua[1] - ub[1], ub[0] - ua[0]
+                ln = math.hypot(px, py) or 1.0
+                mid = (sum(self.uv[i][0] for i in f) / len(f), sum(self.uv[i][1] for i in f) / len(f))
+                sign = 1.0 if px * (mid[0] - ua[0]) + py * (mid[1] - ua[1]) >= 0 else -1.0
+                fold = (px / ln * sign, py / ln * sign)
                 q = []
                 for i, src in ((b, b), (a, a), (a, under[a]), (b, under[b])):
                     k = self.c[i][2] if edge_kind is None else edge_kind
                     w = 0.0 if src == i else rim_uv
-                    q.append(self.p(self.v[src], (self.uv[i][0] + w * 0.6, self.uv[i][1] + w), rim_wear, 0.0, k))
+                    q.append(self.p(self.v[src], (self.uv[i][0] + w * fold[0], self.uv[i][1] + w * fold[1]), rim_wear, 0.0, k))
                 self.face(*q)
         return faces
 

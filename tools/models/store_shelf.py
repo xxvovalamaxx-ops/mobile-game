@@ -192,7 +192,7 @@ def build(name, far, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, d
             # A pane broke here: two or three big pieces near where it stood, splinters further off.
             x, z = [(-0.33, 0.135), (-0.235, 0.165), (0.02, 0.01)][q] if q < 3 else (r.uniform(-hw + 0.04, hw - 0.04), r.uniform(-hd + 0.03, hd - 0.025))
             size = [0.072, 0.05, 0.062][q] if q < 3 else r.uniform(0.01, 0.026)
-            plate_of(shards, on(x, z, -0.0004), size, r, 0.0032, 0.0, (4, 7) if q < 3 else (3, 5), 0.0, 0.0, [0.1, 0.42, 0.55][q] if q < 3 else 0.06, 0.0, 1.0, True)
+            plate_of(shards, on(x, z, -0.0004), size, r, 0.0032, 0.0, (4, 7) if q < 3 else (3, 5), 0.0, 0.0, [0.34, 0.62, 0.8][q] if q < 3 else r.choice((0.05, 0.1, 0.24)), 0.0, 1.0, True)
     if brace:
         for a, b in (((-W, 0.1), (W, 1.9)), ((W, 0.1), (-W, 1.9))):
             q = Shape("q").use("steel")

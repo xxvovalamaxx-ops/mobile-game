@@ -9,6 +9,7 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 core : source_color = vec3(0.5, 0.45, 0.36);      // what it is made of inside, seen along a break
 uniform float core_from = 0.7;
 uniform float relief = 1.0;
+uniform bool lengths = false;           // wallpaper: UV is in metres, and its square metre of the atlas is folded out over the wall
 uniform sampler2D soil_tex : repeat_enable, filter_linear_mipmap;
 uniform float soil = 0.0;               // mud and water that got to it on the floor
 uniform vec3 dust_color : source_color = vec3(0.47, 0.43, 0.37);
@@ -20,8 +21,21 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = texture(albedo_tex, UV).rgb * tint;
-	vec2 rg = (texture(normal_tex, UV).rg * 2.0 - 1.0) * relief;
+	vec2 at = UV;
+	vec2 gx = dFdx(UV);
+	vec2 gy = dFdy(UV);
+	if (lengths) {
+		at = vec2(0.0005, 0.5005) + fract(UV) * 0.499;
+		gx *= 0.499;
+		gy *= 0.499;
+	}
+	vec3 col = textureGrad(albedo_tex, at, gx, gy).rgb * tint;
+	vec2 rg = (textureGrad(normal_tex, at, gx, gy).rg * 2.0 - 1.0) * relief;
+	if (lengths) {
+		// Damp and soot that know nothing of the pattern's metre; darker up under the ceiling.
+		float damp = texture(soil_tex, UV * 0.33 + 0.2).r * 0.8 + texture(soil_tex, UV * vec2(1.9, 1.1)).r * 0.2;
+		col *= mix(1.0, 0.5, smoothstep(0.42, 0.62, damp)) * mix(1.0, 0.6, smoothstep(1.3, 2.5, UV.y));
+	}
 	float lum = dot(col, vec3(0.33));
 	float broken = smoothstep(core_from - 0.12, core_from + 0.12, COLOR.g + (lum - 0.2) * 0.8);
 	col = mix(col, core * (0.5 + lum * 1.6), broken);
@@ -33,7 +47,7 @@ void fragment() {
 	}
 	ALBEDO = col * mix(0.32, 1.0, smoothstep(0.08, 0.85, COLOR.r));
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL);
-	ROUGHNESS = mix(texture(arm_tex, UV).g, 0.95, max(up * 0.7, broken));
+	ROUGHNESS = mix(textureGrad(arm_tex, at, gx, gy).g, 0.95, max(up * 0.7, broken));
 	SPECULAR = 0.35;
 	AO = COLOR.r;
 	AO_LIGHT_AFFECT = 0.5;

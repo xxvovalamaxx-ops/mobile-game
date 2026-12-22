@@ -30,7 +30,7 @@ void fragment() {
 	vec3 tone = COLOR.g < 0.5 ? mix(low, mid, COLOR.g * 2.0) : mix(mid, high, COLOR.g * 2.0 - 1.0);
 	ALBEDO = tone * mix(vec3(1.0), g / grain_mean, 0.75);
 	if (soil > 0.0) {
-		vec2 at = wpos.xz + wpos.yy * 0.7;
+		vec2 at = UV;           // the picture folds over the broken sides, so the mud does too
 		float mud = texture(soil_tex, at * 0.9).r * 0.5 + texture(soil_tex, at.yx * 4.3 + 0.3).r * 0.5;
 		float pit = texture(soil_tex, at * 14.0).r;
 		ALBEDO *= mix(vec3(1.0), vec3(0.34, 0.31, 0.26), smoothstep(0.4, 0.66, mud) * soil);

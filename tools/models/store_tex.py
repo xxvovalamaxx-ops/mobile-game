@@ -337,17 +337,18 @@ def board(n, seed, wet):
     tracks = step(0.03, 0.01, worm) * step(0.5, 0.62, fbm(n, n, 0.5, seed + 4, 26, 60))
     deep = np.maximum(holes, tracks)
     col *= (1 - 0.82 * deep)[..., None]
-    skin = step(0.62, 0.64, fbm(n, n, 1.5, seed + 5, 3, 200))          # the white face has flaked to bare pulp
+    skin = step(0.735, 0.75, fbm(n, n, 1.5, seed + 5, 3, 200))          # the white face has flaked to bare pulp
     col = mix(col, ramp(pulp, [(0, (0.085, 0.076, 0.06)), (1, (0.19, 0.172, 0.14))]), skin * 0.85)
     for i in range(3):
-        s = fbm(n, n, 1.75, seed + 10 + i, 1.0, 120)
-        t = 1.0 - wet * (0.9 - 0.22 * i)
-        wash = step(t - 0.01, t + 0.1, s)
-        rim = np.exp(-((s - t) / 0.012) ** 2) + 0.5 * np.exp(-((s - t - 0.05) / 0.02) ** 2)
-        col *= 1 - wash[..., None] * np.array([0.3, 0.36, 0.43], F)
-        col = mix(col, np.array((0.085, 0.055, 0.032), F), np.clip(rim * 0.5, 0, 0.8))
+        s = fbm(n, n, 2.7, seed + 10 + i, 1.0, 160)              # water spreads round, and dries from the rim inwards
+        t = 1.0 - wet * (0.78 - 0.2 * i)
+        wash = step(t - 0.004, t + 0.03, s) * (1 - 0.7 * step(t + 0.02, t + 0.3, s))
+        rim = np.exp(-((s - t) / 0.006) ** 2) + 0.45 * np.exp(-((s - t - 0.035) / 0.01) ** 2) + 0.25 * np.exp(-((s - t - 0.08) / 0.012) ** 2)
+        col *= 1 - wash[..., None] * np.array([0.2, 0.27, 0.36], F)
+        col = mix(col, np.array((0.085, 0.055, 0.032), F), np.clip(rim * 0.5 * (0.35 + 0.9 * lump), 0, 0.8))
     mould = step(0.72, 0.95, fbm(n, n, 1.2, seed + 20, 2, 160)) * step(0.3, 0.8, pulp)
     col = mix(col, np.array((0.03, 0.032, 0.024), F), mould * 0.75)
+    col *= (0.42 + 0.62 * fbm(n, n, 1.3, seed + 21, 1, 90))[..., None] * np.array((1.0, 0.97, 0.88), F)    # and the grey of fifty years over all of it
     edge = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y))
     col *= (0.78 + 0.22 * step(0.0, 0.035, edge + (lump - 0.5) * 0.03))[..., None]
     return col, pulp * 2.0 + lump * 4 - deep * 8 - skin * 3, 0.92 + 0.0 * x
@@ -375,13 +376,16 @@ def damask(n, seed):
     bloom = np.hypot(a - lean * 0.09 * np.sin(-2.0), b + 0.32)
     petals = 0.15 + 0.045 * np.cos(np.arctan2(b + 0.32, a) * 5)
     left = step(0.34, 0.75, fbm(n, n, 1.2, seed + 1, 2, 120))                 # what the light and the damp have left of it
-    col = mix(col, np.array((0.05, 0.051, 0.036), F), np.clip((ink * 0.7 + sprig * 0.7) * (0.3 + 0.6 * left), 0, 1))
-    col = mix(col, np.array((0.098, 0.052, 0.041), F), step(1.0, 0.8, bloom / petals) * (0.25 + 0.6 * left))
+    col = mix(col, np.array((0.05, 0.051, 0.036), F), np.clip((ink * 0.85 + sprig * 0.85) * (0.42 + 0.6 * left), 0, 1))
+    col = mix(col, np.array((0.098, 0.052, 0.041), F), step(1.0, 0.8, bloom / petals) * (0.4 + 0.6 * left))
     fade = fbm(n, n, 1.4, seed + 2, 1, 60)
     col = mix(col, np.array((0.12, 0.112, 0.092), F), 0.1 + 0.3 * fade)
-    col = stained(col, n, n, seed + 5, (0.026, 0.019, 0.012), 3, 1.25, 1.8)
-    drip = fbm(n, n, 1.0, seed + 8, 3, 200, (9.0, 1.0))
-    col *= (0.7 + 0.42 * drip)[..., None]
+    for i in range(3):                                   # damp from behind: round soft-hearted blots with a thin tide line
+        w = fbm(n, n, 2.6, seed + 5 + i, 1.0, 200)
+        t = 0.44 + 0.13 * i
+        wash = step(t - 0.004, t + 0.04, w) * (1 - 0.5 * step(t + 0.04, t + 0.35, w))
+        col = col * (1 - (wash * 0.3)[..., None] * np.array([0.86, 1.02, 1.12], F))
+        col = mix(col, np.array((0.03, 0.021, 0.013), F), np.clip(np.exp(-((w - t) / 0.006) ** 2) * 0.5 * (0.2 + left), 0, 0.8))
     fox, sz = cells(n, n, 70, seed + 9, 0.5)
     col = mix(col, np.array((0.02, 0.021, 0.015), F), step(0.3, 0.05, fox + sz * 0.2) * step(0.5, 0.85, fade) * 0.7)
     pulp = fbm(n, n, 0.4, seed + 10, 60, 500)

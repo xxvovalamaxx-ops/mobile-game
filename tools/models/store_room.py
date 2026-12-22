@@ -265,13 +265,14 @@ def paper():
         return tex.fbm(side, side, beta, sd, lo, hi)[:h, :w]
     big, fine = grain_of(1.9, 91, 1.2, 30), grain_of(1.1, 92, 6, 220)
     left = big * 0.75 + fine * 0.2 - 0.36 - 0.25 * np.clip(1 - y / 0.3, 0, 1)
-    # Whole sheets tore away along straight creases: a line, and all to one side of it is gone.
-    tears = [(1.05, 1.75, 0.62, 0.95), (2.15, 1.25, -0.75, 0.8), (3.3, 1.9, 0.5, 0.7), (0.35, 0.95, -0.55, 0.6), (2.75, 0.65, 0.35, 0.55)]
-    for cx, cy, lean, half in tears:
-        across = (y - cy) - lean * (x - cx) + (fine - 0.5) * 0.03
-        along = np.abs(x - cx) / half
-        hole = np.maximum(-across, np.maximum(across - 0.75 * (1.15 - along), along - 1.0) * 0.6)
-        left = np.minimum(left, hole * 2)
+    # It lets go a length at a time, from the top or a seam, and folds over a crease: [middle, height, half width, lean, how much is bare above, how far it hangs].
+    tears = [(1.22, 1.74, 0.25, 0.24, 0.8, 0.66), (1.76, 1.2, 0.2, -0.34, 0.42, 0.46), (2.28, 1.9, 0.26, -0.2, 0.7, 0.86), (2.8, 1.02, 0.23, 0.4, 0.75, 0.4),
+             (3.34, 1.98, 0.25, 0.14, 0.6, 0.6), (0.7, 2.02, 0.24, -0.22, 0.5, 0.5), (3.88, 1.36, 0.2, 0.3, 0.55, 0.42)]
+    for cx, cy, half, lean, bare_up, _ in tears:
+        across = (y - cy) - lean * (x - cx) + (fine - 0.5) * 0.02
+        ragged = (fine - 0.5) * 0.16 + (big - 0.5) * 0.3
+        along = np.abs(x - cx) - half * (1.0 - 0.45 * np.clip(across / bare_up, 0, 1)) + ragged * np.clip(across * 5, 0, 1)
+        left = np.minimum(left, np.maximum(np.maximum(-across, along), across - bare_up + ragged) * 2)
     for cu, cy, ru, ry in WALLS["north"][4]:
         left = np.minimum(left, (np.hypot((x - cu) / ru, (y - cy) / ry) - 1.35 + (fine - 0.5) * 0.4) * 0.4)
     # The lengths part a finger's width where the paste failed.
@@ -284,35 +285,40 @@ def paper():
         loose = smooth(0.0, 0.6, wobble((u * 2.3, v * 1.7, 3), 1.0, 61, 2))
         return Vector((X0 + u, v, Z0 + FRONT + 0.0045 + 0.002 * wobble((u * 6, v * 3, 0), 1.0, 5) + (0.002 + 0.028 * loose) * min(1.0, 2 * max(0.0, 1 - near(u, v))) ** 1.7))
 
-    def page(u, v):
-        a, b = (u * 0.98 + 0.13) % 2.0, (v * 0.98 + 0.21) % 2.0
-        a, b = (a if a <= 1 else 2 - a), (b if b <= 1 else 2 - b)
-        return atlas(6, 1030, 1018, 2042, a, b)
+    def page(u, v):             # metres; the shader finds the place in the atlas, pixel by pixel
+        return (u, v)
     s.torn(keep, 0.0045, 0.004, skin, 0.0012, page, lambda u, v: (0.1, 0.0, 0.0), 0.2, ((0.03, 3),), 0.0, 3)
-    # The sheets themselves, still held along the crease, fallen forward over it.
-    for k, (cx, cy, lean, half) in enumerate(tears):
-        ln = 0.75 + 0.1 * (k % 2)
+    # The lengths themselves, still held along the crease, fallen forward over it: what you see is their back.
+    s.finish(angle=60, shade=0.2, rays=26)
+    s = Shape("peels").use("paper")       # apart from the rest: these throw the torch's shadow on the wall
+    for k, (cx, cy, half, lean, _, ln) in enumerate(tears):
         ax = Vector((1, lean, 0)).normalized()
         up = Vector((-ax.y, ax.x, 0))
         sd = 11.0 + k * 3.7
         run = half * 2 * math.sqrt(1 + lean * lean)
 
         def shape(u, v):
-            wide = 1 - abs(2 * u - 1)
-            return min(0.4, (wide * 1.35 + 0.12 - v) + 0.16 * wobble((u * 3, v * 2, sd), 1.0, sd, 4) + 0.05 * wobble((u * 13, v * 9, sd), 1.0, sd, 2))
+            side = min(u, 1 - u)
+            tip = 1.0 - 0.5 * abs(u - 0.3 - 0.4 * (k % 2)) - v
+            return min(side - 0.02 - 0.32 * v * max(0.0, wobble((v * 2.2, u > 0.5, sd), 1.0, sd, 3) + 0.35), tip * 0.8) + 0.05 * wobble((u * 9, v * 12, sd), 1.0, sd, 3) * min(1.0, v * 5)
 
         def fall(u, v):
-            """Out from the wall along the crease, over, and straight down under its own weight."""
-            q = Vector((X0 + cx, cy, Z0 + FRONT + 0.006)) + ax * ((u - 0.5) * run)
-            rad = 0.05 + 0.03 * wobble((u * 1.5, 0, sd), 1.0, sd)
+            """Out from the wall along the crease, over, and straight down under its own weight, rolled in at the sides."""
+            q = Vector((X0 + cx, cy - 0.012 + 0.022 * wobble((u * 2.3, 1, sd), 1.0, sd, 3), Z0 + FRONT + 0.006)) + ax * ((u - 0.5) * run)
+            rad = 0.034 + 0.03 * wobble((u * 1.5, 0, sd), 1.0, sd)
             t = v * ln
-            turn = min(t / rad, math.pi * (0.9 + 0.05 * math.sin(sd)))
+            turn = min(t / rad, math.pi * (0.92 + 0.04 * math.sin(sd)))
             rest = max(0.0, t - rad * turn) if turn >= math.pi * 0.85 else 0.0
             q += up * (rad * math.sin(turn)) + Vector((0, 0, 1)) * (rad * (1 - math.cos(turn)))
-            down = (-up * 0.75 + Vector((0, -0.65, 0))).normalized()
-            q += down * rest + Vector((0, 0, 1)) * (0.02 * wobble((u * 2.5, v * 3, sd), 1.0, sd + 1, 2) * min(1.0, rest * 6) + 0.05 * rest)
+            down = (-up * 0.35 + Vector((0, -1.0, 0))).normalized()
+            q += down * rest
+            far = rest / ln
+            roll = (0.085 + 0.05 * math.sin(sd * 2 + (3 if u > 0.5 else 0))) * abs(2 * u - 1) ** 2.4 * min(1.0, rest * 4)
+            wave = 0.042 * wobble((u * 1.6, v * 2.4, sd), 1.0, sd + 1, 2) + 0.011 * wobble((u * 6, v * 7, sd), 1.0, sd + 2, 2)
+            q += Vector((0, 0, 1)) * (roll + wave * min(1.0, rest * 6) + 0.2 * far ** 2.5 + 0.04 * rest)
+            q += ax * ((0.5 - u) * roll * 1.4)
             return q
-        s.sheet(12, 18, shape, fall, 0.0012, lambda u, v: page(cx + (u - 0.5) * run, cy + v * ln), lambda u, v: (0.1, 0.25, 0.0), rim_wear=0.0, jitter=0.2, seed=k)
+        s.sheet(11, 17, shape, fall, 0.0012, lambda u, v: page(cx + (u - 0.5) * run, cy + v * ln), lambda u, v: (1.0, 0.25, 0.0), rim_wear=1.0, jitter=0.15, seed=k)
     s.finish(angle=60, shade=0.2, rays=26)
     kit.export("paper")
 
@@ -488,24 +494,20 @@ def ceiling():
         q.box((0, 0, 0), (b - a, 0.007, 0.03), 0.5, 0.0, 0.0, 0.2)
         rest.add(q, move(a, 2.93, z, r.uniform(-0.05, 0.05)))
     rest.use("wool")
-    for k in range(11):                 # rock wool: lumps that hang on by their own fibres, not cloth
-        a = r.uniform(0, 6.28)
-        cx, cz, cy = hx + math.cos(a) * r.uniform(0.42, 0.9), hz + math.sin(a) * r.uniform(0.36, 0.8), 2.9
-        for m in range(r.randint(5, 9)):
-            size, sd = r.uniform(0.018, 0.05), r.random() * 70
-            rows = []
-            for i in range(7):
-                p = math.pi * i / 6
-                row = []
-                for q in range(9):
-                    t = math.tau * (q % 8) / 8
-                    n = Vector((math.sin(p) * math.cos(t), -math.cos(p), math.sin(p) * math.sin(t)))
-                    out = size * (1 + 0.6 * wobble(n * 1.7, 1.0, sd, 2) + 0.6 * wobble(n * 5.0, 1.0, sd + 3, 3))
-                    v = Vector((n.x * out, n.y * out * 1.35, n.z * out * 0.8))
-                    row.append(rest.p(Vector((cx, cy, cz)) + v, (q / 8 * size * 6, i / 6 * size * 3), 0.45 + 0.5 * wobble(n * 5, 1.0, sd)))
-                rows.append(row)
-            rest.strip(rows, flip=True)
-            cx, cz, cy = cx + r.uniform(-0.06, 0.06), cz + r.uniform(-0.05, 0.05), cy - size * r.uniform(0.3, 1.5)
+    for k in range(7):                  # rock wool: a batt that slid through the gap and hangs by its own fibres, thick and frayed
+        a, sd = 6.283 * (k + r.uniform(-0.3, 0.3)) / 7, r.random() * 70
+        cx, cz = hx + math.cos(a) * r.uniform(0.42, 0.75), hz + math.sin(a) * r.uniform(0.36, 0.66)
+        w, h, turn = r.uniform(0.12, 0.3), r.uniform(0.14, 0.38), r.uniform(0, 3.14)
+        dx, dz = math.cos(turn), math.sin(turn)
+
+        def fray(u, v):
+            return min(min(u, 1 - u) * (1.2 - 0.6 * v), (1 - v) * 0.7) - 0.02 + 0.22 * wobble((u * 3.2, v * 2.6, sd), 1.0, sd, 3) * min(1.0, v * 4) + 0.07 * wobble((u * 14, v * 14, sd), 1.0, sd, 2)
+
+        def droop(u, v):
+            n = 0.035 * wobble((u * 2.2, v * 2.2, sd), 1.0, sd + 1, 2) + 0.016 * wobble((u * 8, v * 8, sd), 1.0, sd + 2, 3)
+            off = (u - 0.5) * w * (1 - 0.35 * v)
+            return Vector((cx + dx * off - dz * n, 2.955 - v * h - 0.03 * abs(math.sin(sd + u * 5)), cz + dz * off + dx * n))
+        rest.sheet(9, 11, fray, droop, 0.022, lambda u, v: (u * w + sd, v * h), lambda u, v: (0.35 + 0.6 * wobble((u * 7, v * 7, sd), 1.0, sd, 2), 0.0, 0.0), True, 0.2, None, 0.3, k, 0.0, 0.02)
     rest.use("cable")
     for x, z, ln in ((12.45, 2.35, 0.42), (14.75, 0.5, 0.6), (13.05, 0.15, 0.3)):
         pts = [Vector((x + 0.02 * math.sin(k), 2.95 - k * (ln + 0.33) / 9, z + 0.012 * math.cos(k * 1.4))) for k in range(10)]
@@ -521,10 +523,14 @@ def ceiling():
 
 def slab_piece(s, sd, w, d, thick=0.02, mat="fallen", pic=0, fine=9, chew=1.0):
     """A piece of what came down: ceiling board 2 cm thick, or a slab of ceiling plaster up to 5. No side of it is straight."""
+    # It broke along four or five straight cracks; only the edge itself is crumbled.
+    pick = random.Random(int(sd * 100))
+    n = 4 if pick.random() < 0.6 else 5
+    cracks = [(math.tau * (k + pick.uniform(-0.4, 0.4)) / n + sd, pick.uniform(0.2, 0.55)) for k in range(n)]
+
     def edge(u, v):
-        e = min(u, 1 - u, v, 1 - v)
-        broke = 1.05 - (u * 0.62 + v * 0.55) + 0.32 * wobble((u * 2.2, v * 2.2, sd), 1.0, sd, 3)
-        return min(e * 1.4 + 0.02 + 0.075 * chew * wobble((u * 6, v * 6, sd), 1.0, sd + 1, 3), broke + 0.05 * wobble((u * 11, v * 11, sd), 1.0, sd, 2))
+        e = min(off - (u - 0.5) * math.cos(a) - (v - 0.5) * math.sin(a) for a, off in cracks)
+        return min(e, min(u, 1 - u, v, 1 - v) + 0.01) + 0.03 * chew * wobble((u * 5, v * 5, sd), 1.0, sd + 1, 3) + 0.014 * wobble((u * 14, v * 14, sd), 1.0, sd, 2)
 
     def at(u, v):
         return Vector(((u - 0.5) * w, thick + 0.01 * (u - 0.4) ** 2 + 0.004 * wobble((u * 3, v * 3, sd), 1.0, sd), (0.5 - v) * d))
@@ -600,14 +606,14 @@ def debris():
             continue
         plaster = r.random() < 0.68
         w, d, turn = size, size * r.uniform(0.6, 0.95), r.uniform(0, 6.28)
-        thick = r.uniform(0.036, 0.07) if plaster else 0.022
+        thick = r.uniform(0.022, 0.056) if plaster else 0.022
         q = Shape("q")
-        slab_piece(q, 2.0 + made * 1.7, w, d, thick, "slab" if plaster else "fallen", made % 2, 8 if size > 0.3 else 5, 1.0)
+        slab_piece(q, 2.0 + made * 1.7, w, d, thick, "slab" if plaster else "fallen", made % 2, 6 if size > 0.3 else 4, 1.0)
         s.add(q, g.lay(x, z, w * 0.85, d * 0.85, turn, thick))
         made += 1
-    for _ in range(330):                 # broken bits of both
+    for _ in range(680):                 # broken bits of both
         x, z = heap_spot(r) if r.random() < 0.72 else (r.uniform(X0 + 0.1, X1 - 0.1), r.uniform(Z0 + 0.1, 4.0))
-        size = min(0.014 + r.expovariate(1 / 0.024), 0.1) * (0.6 if lane(x, z, 0) else 1.0)
+        size = min(0.012 + r.expovariate(1 / 0.022), 0.1) * (0.6 if lane(x, z, 0) else 1.0)
         if not ok(x, z, size):
             continue
         plaster = r.random() < 0.6

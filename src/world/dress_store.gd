@@ -38,14 +38,14 @@ static func mat(id: String) -> Material:
 	var m: Material
 	match id:
 		"steel":
-			m = _steel("store_steel", {"coat": Color(0.31, 0.315, 0.308)})
+			m = _steel("store_steel", {"dust_color": Color(0.36, 0.335, 0.285), "coat": Color(0.225, 0.222, 0.21)})
 		"steel_far":
 			m = (mat("steel") as ShaderMaterial).duplicate()
 			(m as ShaderMaterial).shader = _both_sides((m as ShaderMaterial).shader)
 		"card":
-			m = _goods({})
+			m = _goods({"paper_tint": Color(0.73, 0.755, 0.785)})
 		"tin":
-			m = _goods({"coat": Color(0.36, 0.34, 0.3), "coat_metal": 0.45, "coat_rough": 0.42, "tile": 0.32, "settle": 0.5, "rust_relief": 0.5})
+			m = _goods({"paper_tint": Color(0.88, 0.86, 0.82), "coat": Color(0.31, 0.29, 0.25), "coat_metal": 0.45, "coat_rough": 0.42, "tile": 0.32, "settle": 0.5, "rust_relief": 0.5})
 		"crumb":
 			m = _steel("store_solid", {"grain_tex": Mats.tex("grey_plaster_02", "diff"), "grain_normal": Mats.tex("grey_plaster_02", "nor_gl"), "tile": 0.12, "grain_mean": 0.2,
 				"low": Color(0.23, 0.215, 0.195), "mid": Color(0.34, 0.327, 0.305), "high": Color(0.44, 0.425, 0.395)})
@@ -54,7 +54,7 @@ static func mat(id: String) -> Material:
 		"cabinet":
 			m = _steel("store_steel", {"coat": Color(0.16, 0.168, 0.145), "tile": 1.3, "settle": 0.8, "rusted": -0.26})
 		"tee":
-			m = _steel("store_steel", {"coat": Color(0.45, 0.45, 0.42), "tile": 0.4})
+			m = _steel("store_steel", {"coat": Color(0.29, 0.285, 0.26), "tile": 0.4})
 		"bar":
 			m = _steel("store_steel", {"rusted": 1.0, "tile": 0.25})
 		"plaster":
@@ -69,11 +69,11 @@ static func mat(id: String) -> Material:
 			m.set_shader_parameter(&"craze_normal", load(HeroWalls.DIR + "walls_craze_nrm.png"))
 			m.set_shader_parameter(&"moss_tex", Mats.tex("concrete_moss", "diff"))
 		"board":
-			m = _sheet({"core": Color(0.5, 0.45, 0.36), "core_from": 0.62})
+			m = _sheet({"core": Color(0.42, 0.38, 0.3), "core_from": 0.62, "tint": Color(0.86, 0.84, 0.79)})
 		"fallen":
-			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.68, 0.66, 0.62), "soil": 0.8, "soil_tex": Mats.noise()})
+			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.52, 0.5, 0.45), "soil": 0.8, "soil_tex": Mats.noise()})
 		"page":
-			m = _solid({"low": Color(0.2, 0.175, 0.14), "mid": Color(0.36, 0.335, 0.285), "high": Color(0.44, 0.415, 0.36), "tile": 0.9, "relief": 0.5})
+			m = _solid({"low": Color(0.15, 0.13, 0.1), "mid": Color(0.25, 0.23, 0.19), "high": Color(0.33, 0.31, 0.262), "tile": 0.9, "relief": 0.5})
 			(m as ShaderMaterial).shader = _both_sides((m as ShaderMaterial).shader)
 		"torch":
 			m = ShaderMaterial.new()
@@ -92,24 +92,24 @@ static func mat(id: String) -> Material:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.roughness = 0.12
 		"paper":
-			m = _sheet({"core": Color(0.55, 0.5, 0.4), "core_from": 1.2, "tint": Color(0.7, 0.68, 0.64)})
+			m = _sheet({"core": Color(0.325, 0.285, 0.21), "core_from": 0.75, "tint": Color(0.66, 0.635, 0.58), "lengths": true, "soil_tex": Mats.noise()})
 			m.shader = _both_sides(m.shader)
 		"veneer":
 			m = _sheet({"core": Color(0.33, 0.27, 0.2), "core_from": 0.95, "relief": 1.2, "tint": Color(0.7, 0.68, 0.66)})
 		"lath":
 			m = _solid({"low": Color(0.16, 0.12, 0.09), "mid": Color(0.27, 0.22, 0.17), "high": Color(0.36, 0.31, 0.25)})
 		"brick":
-			m = _solid({"low": Color(0.2, 0.135, 0.115), "mid": Color(0.31, 0.2, 0.165), "high": Color(0.4, 0.32, 0.275), "tile": 0.5, "relief": 1.5})
+			m = _solid({"low": Color(0.115, 0.083, 0.072), "mid": Color(0.185, 0.128, 0.108), "high": Color(0.25, 0.21, 0.185), "tile": 0.5, "relief": 1.5})
 		"mortar":
-			m = _solid({"low": Color(0.24, 0.225, 0.2), "mid": Color(0.33, 0.315, 0.285), "tile": 0.6, "relief": 1.5})
+			m = _solid({"low": Color(0.15, 0.142, 0.125), "mid": Color(0.215, 0.205, 0.182), "tile": 0.6, "relief": 1.5})
 		"wool":
-			m = _solid({"low": Color(0.15, 0.14, 0.11), "mid": Color(0.3, 0.28, 0.22), "high": Color(0.42, 0.4, 0.33), "tile": 0.07, "relief": 2.0})
+			m = _solid({"low": Color(0.085, 0.072, 0.045), "mid": Color(0.2, 0.172, 0.112), "high": Color(0.29, 0.255, 0.175), "tile": 0.07, "relief": 2.0})
 		"void":
 			m = _solid({"low": Color(0.1, 0.09, 0.08), "mid": Color(0.19, 0.16, 0.13), "high": Color(0.25, 0.2, 0.16), "tile": 0.9})
 		"cable":
 			m = Mats.flat(Color(0.09, 0.085, 0.08), 0.6)
 		"slab":
-			m = _solid({"low": Color(0.27, 0.26, 0.235), "mid": Color(0.43, 0.42, 0.39), "high": Color(0.56, 0.55, 0.52), "tile": 0.22, "relief": 2.2, "soil": 0.9, "soil_tex": Mats.noise()})
+			m = _solid({"low": Color(0.15, 0.144, 0.126), "mid": Color(0.24, 0.232, 0.207), "high": Color(0.335, 0.325, 0.294), "tile": 0.22, "relief": 2.2, "soil": 0.9, "soil_tex": Mats.noise()})
 		"sky":
 			m = ShaderMaterial.new()
 			m.shader = load("res://src/shaders/store_hole.gdshader")
@@ -177,7 +177,7 @@ static func piece(file: String, only: String = "") -> Node3D:
 		if key == "spots" or (only != "" and key != only):
 			continue
 		var mi := MeshInstance3D.new()
-		mi.lod_bias = 0.35 if file == "debris" else (0.5 if file.begins_with("shelf_") or file == "partition" else 0.7)
+		mi.lod_bias = 0.25 if file == "debris" else (0.35 if file.begins_with("shelf_") or file == "boxes" else (0.25 if file in ["partition", "tins", "ceiling"] else 0.6))
 		mi.name = key
 		mi.mesh = got[key][0]
 		mi.transform = got[key][1]
@@ -218,13 +218,13 @@ static func dress(b: Building) -> void:
 	for mi: MeshInstance3D in Hero.place(b, "store", "walls", mats, &"store", [&"wall"]):
 		if not mi.name.begins_with("pier"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # there is nothing behind a wall
-			mi.lod_bias = 0.55
+			mi.lod_bias = 0.28
 	for file: String in ["partition", "paper", "ceiling", "debris"]:
 		var n := Node3D.new()
 		for key: String in _open(file):
 			if key != "spots" and not key.begins_with("slab_"):
 				var part := piece(file, key)
-				(part.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # their shade is in the mesh
+				(part.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key == "peels" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # their shade is in the mesh
 				n.add_child(part)
 		b._put(n)
 	_partition(b)
@@ -234,7 +234,7 @@ static func dress(b: Building) -> void:
 	_shelf(b, "shelf_d", Vector3(12.42, 0, -0.5), 0.04)
 	_shelf(b, "shelf_c", Vector3(14.95, 0, 2.02), -PI * 0.5 + 0.18)
 	_desk(b, Vector3(15.18, 0, -0.43))
-	_cabinet(b, Vector3(13.96, 0, -0.34))
+	_cabinet(b, Vector3(15.45, 0, 0.66))
 	# In the way: boxes somebody was carrying, a drawer, tins, boards you can lift.
 	_stand(b, "box_open", Transform3D(Basis(Vector3.UP, 0.45), Vector3(12.95, 0.006, 0.35)))
 	_stand(b, "box_low", Transform3D(Basis(Vector3.UP, 2.2), Vector3(12.72, 0.02, 2.35)))
@@ -247,8 +247,9 @@ static func dress(b: Building) -> void:
 		_lay(b, piece("debris", at[0]), _size("debris", at[0]), Transform3D(Basis(Vector3.UP, at[2]), at[1]), &"wood", 0.9, false)
 	# Rain has been finding the hole for years, and runs to the door.
 	var wet := b.floors[&"store"] as ShaderMaterial
-	wet.set_shader_parameter(&"wall_tone", Vector3(0.13, 0.13, 0.115))      # what the water mirrors: these walls, not the clinic's green
+	wet.set_shader_parameter(&"wall_tone", Vector3(0.085, 0.084, 0.072))    # what the water mirrors: these walls, not the clinic's green
 	wet.set_shader_parameter(&"wet_amount", 0.5)
+	wet.set_shader_parameter(&"band_tone", Vector3(0.7, 0.68, 0.6))
 	wet.set_shader_parameter(&"tint", Color(0.59, 0.57, 0.53))
 	wet.set_shader_parameter(&"murk", Vector3(2.0, 2.05, 2.7))              # rust and paper in it: brown, not sea green
 	wet.set_shader_parameter(&"litter_amount", 0.12)
@@ -412,7 +413,7 @@ static func _desk(b: Building, pos: Vector3) -> void:
 		drawer._apply()
 
 
-## Four drawers of steel, over on its corner with its shoulder on the desk.
+## Four drawers of steel with their backs to the wall, rifled, one foot rusted short.
 static func _cabinet(b: Building, pos: Vector3) -> void:
 	var root := fallen_cabinet(pos)
 	b._put(root)
@@ -432,9 +433,9 @@ static func _cabinet(b: Building, pos: Vector3) -> void:
 
 static func fallen_cabinet(pos: Vector3) -> Node3D:
 	var root := Node3D.new()
-	root.transform = Transform3D(Basis(Vector3.BACK, -0.62), pos) * Transform3D(Basis.IDENTITY, Vector3(-0.23, 0, 0))
+	root.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5 + 0.13) * Basis(Vector3.BACK, 0.055), pos)
 	root.add_child(piece("cabinet", "cabinet"))
-	for d: Array in [[0, 0.3, 0], [1, 0.0, 0], [2, 0.16, 1], [3, 0.36, 0]]:       # [which, how far out, which model]
+	for d: Array in [[0, 0.34, 0], [1, 0.05, 0], [2, 0.42, 1], [3, 0.14, 0]]:       # [which, how far out, which model]
 		var front := piece("cabinet", "file_%d" % d[2])
 		front.position = Vector3(0, 0.05 + 0.311 * int(d[0]), 0.312 + float(d[1]))
 		root.add_child(front)
