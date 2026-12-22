@@ -5,7 +5,7 @@ extends RefCounted
 
 const DIR := "user://test_saves"
 const FILE := DIR + "/run.save"
-const CYCLES := 20
+const CYCLES := 20     # with --only=save; each is a whole new building, so the full run does five
 
 var t: Node
 var m: Node            # the game under test
@@ -335,6 +335,8 @@ func _everything() -> void:
 
 	await _start()
 	t.check(m.overlays._continue.visible and Game.state == Game.State.INTRO and m.overlays._intro.visible, "opened again, the start screen offers to continue")
+	var word: Rect2 = m.overlays._continue.get_global_rect()
+	t.check(Rect2(Vector2.ZERO, m.overlays.size).encloses(word) and word.size.y >= 62.0 and m.overlays._continue.flat, "one word, big enough for a thumb", str(word))
 	await t.sim(4.0)
 	t.check(Game.state == Game.State.INTRO and not get_tree_paused(), "and waits for it")
 	_continue()
@@ -406,14 +408,15 @@ func _piles_match(x: Array[AABB], y: Array[AABB]) -> bool:
 # ------------------------------------------------------------ over and over
 
 func _cycles() -> void:
-	print("\n== save: %d times over" % CYCLES)
+	var rounds := CYCLES if OS.get_cmdline_user_args().has("--only=save") else 5
+	print("\n== save: %d times over" % rounds)
 	t.hunter.global_position = Vector3(12.0, 0.05, 6.3)
 	await t.frames(2)
 	saver.save(true)
 	var first := SaveFile.read(FILE)
 	var worst: PackedStringArray = []
 	var took := Time.get_ticks_msec()
-	for i in CYCLES:
+	for i in rounds:
 		await _start()
 		_continue()
 		worst = _differ(first, saver.capture())
@@ -423,8 +426,8 @@ func _cycles() -> void:
 		# The world stands still, so nothing would be written: ask for it.
 		saver._kept_at = []
 		saver.save(true)
-	t.check(worst.is_empty(), "closed and opened %d times, not a hair out of place" % CYCLES, " | ".join(worst.slice(0, 5)))
-	print("     %.1f s a round" % ((Time.get_ticks_msec() - took) / 1000.0 / CYCLES))
+	t.check(worst.is_empty(), "closed and opened %d times, not a hair out of place" % rounds, " | ".join(worst.slice(0, 5)))
+	print("     %.1f s a round" % ((Time.get_ticks_msec() - took) / 1000.0 / rounds))
 
 
 ## Through the hole in the upper floor, and the phone rings half way down.
