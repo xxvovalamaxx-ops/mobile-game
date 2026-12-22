@@ -36,7 +36,7 @@ void fragment() {
 	ROUGHNESS = 0.58;
 	SPECULAR = 0.28;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	IRRADIANCE = daylight;
+	IRRADIANCE = daylight * 0.72;      // they shade each other, and nothing else here knows it
 }
 
 void light() {

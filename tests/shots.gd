@@ -188,6 +188,8 @@ func _ready() -> void:
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_lobby_wide", Vector3(4.15, 0.05, 13.5), -0.02, 0.2, false, 1.0)
 	await view("x_lobby_west", Vector3(4.6, 0.05, 12.0), 1.0, 0.03, true, 1.0)
+	await view("x_lobby_mound", Vector3(4.0, 0.05, 13.4), -0.32, -0.32, false, 1.0)
+	await view("x_lobby_heart", Vector3(4.15, 0.05, 12.6), -0.62, -0.62, true, 1.0)
 	await view("x_lobby_up", Vector3(3.6, 0.05, 13.0), -0.45, 0.85, false, 1.0)
 	await view("x_lobby_behind", Vector3(6.1, 0.05, 8.75), -PI * 0.5 - 0.1, -0.3, true, 1.0)
 	await view("x_lobby_south", Vector3(4.2, 0.05, 9.2), PI + 0.35, -0.12, true, 1.0)

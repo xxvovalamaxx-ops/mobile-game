@@ -17,6 +17,8 @@ const SHADE := 0.12         # and the share that throws the shadow
 const STEMS := 2.6          # knots and forks in the stems up to here, from the middle of a piece
 const PATCH := 3.0          # litter goes in squares of this, so that only the one you stand in is drawn in full
 
+static var _mound: Image = null
+
 
 static func build(b: Building) -> void:
 	_shell(b)
@@ -76,14 +78,17 @@ static func _floor(b: Building) -> void:
 	slab.set_shader_parameter(&"arm_tex", load(DIR + "floor_arm.jpg"))
 	slab.set_shader_parameter(&"detail_albedo", Mats.tex("grey_plaster_02", "diff"))
 	slab.set_shader_parameter(&"detail_normal", Mats.tex("grey_plaster_02", "nor_gl"))
-	slab.set_shader_parameter(&"tint", Color(0.8, 0.8, 0.8).linear_to_srgb())
+	slab.set_shader_parameter(&"tint", Color(0.36, 0.35, 0.325).linear_to_srgb())      # washed, never cleaned: dull even in the light
 	slab.set_shader_parameter(&"detail_size", 0.33)
 	slab.set_shader_parameter(&"detail_mean", 0.25)
 	slab.set_shader_parameter(&"detail_colour", 0.3)
 	slab.set_shader_parameter(&"detail_bump", 0.45)
-	var soil := Mats._organic("mud_forest", {"tint": Color(0.40, 0.36, 0.30), "tex_size": 0.7, "moss_amount": 0.42, "moss_tint": Color(0.30, 0.33, 0.19), "roughness": 0.95, "normal_strength": 1.5})
+	var soil := Mats._organic("mud_forest", {"tint": Color(0.36, 0.32, 0.27), "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
+	var silt := Mats._organic("mud_forest", {"tint": Color(0.27, 0.235, 0.19), "tex_size": 1.1, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
 	for id: String in parts:
-		_stand(b, parts[id], soil if id == "soil" else slab).lod_bias = 0.4
+		_stand(b, parts[id], soil if id == "soil" else silt if id == "silt" else slab).lod_bias = 0.4
+	# Rain water over silt is brown and thin, not a hole in the floor.
+	(b.floors[&"lobby"] as ShaderMaterial).set_shader_parameter(&"murk", Vector3(0.75, 0.80, 1.05))
 
 
 # ---------------------------------------------------------------- what grows
@@ -117,48 +122,73 @@ static func _birch(b: Building) -> void:
 	_undergrowth(b)
 
 
-## Round its foot, where the light and the wet are. The building's own greens
-## (moss, ferns, seedlings) as soon as they are in; until then the scans, dulled.
+## The mound round its foot: where the light and the wet are, and so everything
+## that grows on this floor. Moss first, on soil and broken slab alike, thinning
+## outwards along the joints; ferns where the soil is deep, on the lee of the
+## trunk; seedlings and grass in what is left. Every plant stands on what
+## tools/models/lobby_floor.py says is under it.
 static func _undergrowth(b: Building) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 61
-	if ResourceLoader.exists("res://src/world/greens.gd"):
-		var greens: GDScript = load("res://src/world/greens.gd")
-		for i in 34:
-			var a := i * 2.4 + rng.randf_range(-0.4, 0.4)
-			var r := 0.16 + 0.95 * sqrt((i + 0.5) / 34.0)
-			greens.call("moss", b, BIRCH + Vector3(cos(a) * r * 1.1, 0.012 + 0.10 * maxf(1.0 - r / 0.9, 0.0), sin(a) * r), Vector3.UP)
-	# TODO: GREEN's ferns when their models are in.
 	var beds := {}
-	for f: Array in [[-0.44, 0.20, 1.15], [-0.30, -0.36, 0.95], [0.32, 0.30, 1.05], [0.34, -0.30, 1.0], [0.04, 0.50, 0.8], [-0.62, -0.10, 0.6], [0.52, 0.05, 0.62], [-0.06, -0.52, 0.72]]:
-		var key: String = "fern_02|" + Building.FERNS[rng.randi() % 4]
-		if not beds.has(key):
-			beds[key] = []
-		var lean := Basis(Vector3(f[1], 0, -f[0]).normalized(), rng.randf_range(0.05, 0.22))
-		(beds[key] as Array).append(Transform3D((lean * Basis(Vector3.UP, rng.randf() * TAU)).scaled(Vector3.ONE * float(f[2])), BIRCH + Vector3(f[0], 0.055, f[1])))
-	for i in 15:
-		var key: String = "shrub_sorrel_01|" + Building.SORRELS[rng.randi() % 4]
-		if not beds.has(key):
-			beds[key] = []
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(0.2, 0.95)
-		(beds[key] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.0, 1.9)), BIRCH + Vector3(cos(a) * r * 1.1, 0.055 * maxf(1.2 - r, 0.2), sin(a) * r)))
-	for key: String in beds:
-		var bits := key.split("|")
-		var piece := Props.plant_piece(bits[0], bits[1], 0.5)
-		if piece.is_empty():
+	var plant := func(kind: String, x: float, z: float, size: float, lean: float, sink: float) -> void:
+		var at := Vector3(x, 0.0, z)
+		var up := _slope(at).lerp(Vector3.UP, 1.0 - lean).normalized()
+		at.y = _high(at) - sink * size
+		if not beds.has(kind):
+			beds[kind] = []
+		(beds[kind] as Array).append(Transform3D((Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, rng.randf() * TAU)).scaled(Vector3.ONE * size), at))
+	# Ferns: [x, z] from the trunk, size. Big ones either side, as light and drip allow; small ones between.
+	for f: Array in [["a", -0.52, 0.26, 1.55], ["a", 0.40, 0.42, 1.35], ["c", -0.34, -0.42, 1.6], ["a", -0.86, -0.12, 1.2], ["c", 0.06, 0.66, 1.4], ["c", 0.46, -0.36, 1.35], ["b", -0.70, 0.62, 1.5], ["b", 0.74, 0.16, 1.4], ["b", -0.14, 0.34, 1.3], ["b", -1.10, 0.30, 1.2], ["b", 0.30, 0.95, 1.3], ["c", -0.20, -0.78, 1.1]]:
+		plant.call("fern_" + String(f[0]), BIRCH.x + float(f[1]), BIRCH.z + float(f[2]), f[3], 0.7, 0.01)
+	for row: Array in [["moss_c", 9, 0.25, 1.15, 1.35], ["moss_a", 22, 0.15, 1.35, 1.25], ["moss_b", 10, 0.85, 1.55, 1.1], ["moss_e", 16, 0.7, 1.75, 1.3], ["grass_c", 4, 0.3, 0.9, 0.72], ["grass_a", 9, 0.35, 1.35, 1.1], ["grass_b", 5, 0.3, 1.2, 0.95], ["ivy_a", 9, 0.4, 1.4, 1.05], ["ivy_c", 12, 0.5, 1.6, 1.2], ["mushroom_a", 3, 0.2, 0.55, 1.0]]:
+		for i in int(row[1]):
+			var a := i * 2.4 + rng.randf_range(-0.5, 0.5) + String(row[0]).length()
+			var r := lerpf(row[2], row[3], sqrt((i + rng.randf()) / float(row[1])))
+			var x := BIRCH.x + cos(a) * r * 1.1
+			var z := BIRCH.z + sin(a) * r
+			if x > 5.68 and z < 10.24:      # the counter
+				continue
+			plant.call(row[0], x, z, float(row[4]) * rng.randf_range(0.75, 1.25), 1.0, 0.006)
+	for kind: String in beds:
+		var shape := Greens.mesh(kind)
+		if shape == null:
 			continue
+		var spots: Array = beds[kind]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = piece.mesh
-		mm.instance_count = (beds[key] as Array).size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, (beds[key][i] as Transform3D) * (piece.xform as Transform3D))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = Mats.plant(bits[0], Color(0.44, 0.47, 0.36))
-		mmi.layers = Building.PLANT_LAYER
-		b._put(mmi)
+		mm.use_custom_data = true
+		mm.mesh = shape
+		mm.instance_count = spots.size()
+		for i in spots.size():
+			mm.set_instance_transform(i, spots[i])
+			mm.set_instance_custom_data(i, Color(rng.randf_range(0.40, 0.62), 0.10 * rng.randf() ** 2.0, rng.randf() * TAU, rng.randf()))
+		var bed := MultiMeshInstance3D.new()
+		bed.multimesh = mm
+		bed.material_override = Greens.material()
+		bed.layers = Building.PLANT_LAYER
+		bed.lod_bias = 0.5
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind.begins_with("fern") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b._put(bed)
+
+
+## How high the mound stands at `at` (mound.png: 3.6 m from x 3.5, z 9.2; white is 48 cm).
+static func _high(at: Vector3) -> float:
+	if _mound == null:
+		_mound = (load(DIR + "mound.png") as Texture2D).get_image()
+		if _mound.is_compressed():
+			_mound.decompress()
+	var n := _mound.get_width()
+	var i := int((at.x - 3.5) / 3.6 * n)
+	var j := int((at.z - 9.2) / 3.6 * n)
+	if i < 0 or j < 0 or i >= n or j >= n:
+		return 0.012
+	return _mound.get_pixel(i, j).r * 0.48
+
+
+static func _slope(at: Vector3) -> Vector3:
+	var e := 0.06
+	return Vector3(_high(at - Vector3(e, 0, 0)) - _high(at + Vector3(e, 0, 0)), 2.0 * e, _high(at - Vector3(0, 0, e)) - _high(at + Vector3(0, 0, e))).normalized()
 
 
 ## The corridor's ivy (HeroIvy), grown for this room by tools/models/lobby_ivy.py.
@@ -244,15 +274,19 @@ static func _fall(b: Building) -> void:
 			var p := Vector3(lerpf(bank[0], bank[2], along) + float(bank[4]) * (off + 0.03), 0.018 + high * deep, lerpf(bank[1], bank[3], along) + float(bank[5]) * (off + 0.03))
 			var tilt := Vector3(float(bank[4]) * high * 3.0 + rng.randfn(0.0, 0.28), 1.0, float(bank[5]) * high * 3.0 + rng.randfn(0.0, 0.28)).normalized()
 			spots.append([p, tilt, 0.12, lerpf(0.35, 1.0, deep)])
-	for i in 300:
+	for i in 380:
 		var a := rng.randf() * TAU
-		var r := 0.25 + absf(rng.randfn(0.0, 0.62))
-		var p := BIRCH + Vector3(cos(a) * r * 1.15, 0.02 + 0.055 * smoothstep(1.0, 0.3, r) + rng.randf() * 0.012, sin(a) * r)
-		spots.append([p, Vector3(rng.randfn(0.0, 0.16), 1.0, rng.randfn(0.0, 0.16)).normalized(), 0.7, 1.0])
+		var r := 0.12 + absf(rng.randfn(0.0, 0.72))
+		spots.append([BIRCH + Vector3(cos(a) * r * 1.15, 0.0, sin(a) * r), Vector3.UP, 0.7, 1.0])
 	for i in 210:         # under the hole, and drifting to the front door: the leaves you hear
 		spots.append([Vector3(2.7 + rng.randf() * 3.7, 0.018 + rng.randf() * 0.006, 11.9 + rng.randf() * 1.9), Vector3(rng.randfn(0.0, 0.1), 1.0, rng.randfn(0.0, 0.1)).normalized(), 0.45, 1.0])
 	for i in 70:
 		spots.append([Vector3(0.4 + rng.randf() * 8.2, 0.018, 8.4 + rng.randf() * 5.2), Vector3(rng.randfn(0.0, 0.08), 1.0, rng.randfn(0.0, 0.08)).normalized(), 0.2, 1.0])
+	for s: Array in spots:        # the mound lifts whatever landed on it
+		var under := _high(s[0])
+		if under > 0.03:
+			s[0] = Vector3((s[0] as Vector3).x, under + 0.004 + rng.randf() * 0.010, (s[0] as Vector3).z)
+			s[1] = (_slope(s[0]) + Vector3(rng.randfn(0.0, 0.2), 0.0, rng.randfn(0.0, 0.2))).normalized()
 	var row := func(s: Array) -> Array:
 		var which: int = [0, 0, 1, 2, 2, 2, 3, 4, 5, 7][rng.randi() % 10]
 		var size: float = [0.090, 0.086, 0.066, 0.092, 0.106, 0.088, 0.086, 0.114][which] * rng.randf_range(0.7, 1.12)
@@ -271,6 +305,8 @@ static func _fall(b: Building) -> void:
 			[0.4, 10.4, 0.2, 1.4, 70, 1], [1.95, 13.65, 0.6, 0.12, 50, 1], [7.75, 13.65, 0.6, 0.12, 50, 1], [5.3, 11.0, 0.7, 0.6, 130, 2], [4.4, 10.0, 3.4, 2.0, 150, 2]]:
 		for i in int(fall[4]):
 			crumbs.append([Vector3(clampf(float(fall[0]) + rng.randfn(0.0, fall[2]), 0.14, 8.86), 0.018, clampf(float(fall[1]) + rng.randfn(0.0, fall[3]), 8.14, 13.86)), fall[5]])
+	for c: Array in crumbs:
+		c[0] = Vector3((c[0] as Vector3).x, maxf(_high(c[0]) + 0.002, 0.018), (c[0] as Vector3).z)
 	var grit := Mats._shader_mat(HeroFloor.CRUMB, {})
 	for patch: Array in _patches(crumbs):
 		var rows := patch.map(func(c: Array) -> Array:

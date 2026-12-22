@@ -226,12 +226,12 @@ static func _materials() -> void:
 	if Mats._cache.has(&"lobby_kit"):
 		return
 	var own := {
-		&"lobby_plaster": Mats._prop("damaged_plaster", {"tint": Color(0.72, 0.73, 0.67), "tex_size": 1.7, "grime": 0.45}),
+		&"lobby_plaster": Mats._prop("damaged_plaster", {"tint": Color(0.46, 0.45, 0.40), "tex_size": 1.7, "grime": 0.45}),
 		&"lobby_rust": Mats._prop("rusty_metal_sheet", {"tint": Color(0.5, 0.42, 0.36), "tex_size": 0.7, "metallic": 0.3, "grime": 0.4}),
 		&"lobby_steel": Mats._prop("rusty_metal_sheet", {"tint": Color(0.78, 0.8, 0.74), "tex_size": 0.9, "metallic": 0.35, "roughness_scale": 0.7, "grime": 0.35, "fade": 0.55}),
 		&"lobby_ply": Mats._prop("plywood", {"tint": Color(0.52, 0.44, 0.34), "tex_size": 0.5, "roughness_scale": 0.8, "grime": 0.7}),
 		&"lobby_cork": Mats._prop("grey_plaster_02", {"tint": Color(0.4, 0.33, 0.25), "tex_size": 0.3, "grime": 0.6}),
-		&"lobby_glass": Mats.flat(Color(0.17, 0.22, 0.2), 0.06),
+		&"lobby_glass": Mats.flat(Color(0.05, 0.063, 0.057), 0.16),
 		&"lobby_dark": Mats.flat(Color(0.02, 0.021, 0.02), 0.32),
 		&"lobby_wax": Mats.flat(Color(0.6, 0.54, 0.4), 0.5),
 		&"lobby_scratch": Mats.flat(Color(0.42, 0.41, 0.34), 1.0),

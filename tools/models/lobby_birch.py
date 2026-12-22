@@ -140,15 +140,15 @@ LV, LT, LUV, LC, lcount = [], [], [], [], 0
 
 
 def leaf(at, way, face, size, phase):
-    """A blade in six triangles, folded along the rib and drooping at the tip."""
+    """A blade in four triangles, folded along the rib and drooping at the tip."""
     global lcount
     y = way / np.linalg.norm(way)
     x = np.cross(y, face)
     x /= max(np.linalg.norm(x), 1e-6)
     z = np.cross(x, y)
     fold, droop = rng.uniform(0.10, 0.34), rng.uniform(0.05, 0.32)
-    pts = [(0, 0, 0), (-0.45, 0.10, fold * 0.40), (-0.45, 0.47, fold * 0.36 - droop * 0.2), (0.45, 0.10, fold * 0.40), (0.45, 0.47, fold * 0.36 - droop * 0.2), (0, 0.44, -droop * 0.12), (0, 1.0, -droop)]
-    tris = np.array([(0, 5, 1), (1, 5, 2), (2, 5, 6), (0, 3, 5), (3, 4, 5), (4, 6, 5)])
+    pts = [(0, 0, 0), (-0.45, 0.10, fold * 0.40), (-0.45, 0.47, fold * 0.36 - droop * 0.2), (0.45, 0.10, fold * 0.40), (0.45, 0.47, fold * 0.36 - droop * 0.2), (0, 1.0, -droop)]
+    tris = np.array([(0, 2, 1), (0, 5, 2), (0, 3, 4), (0, 4, 5)])
     v = np.array([at + (p[0] * x + p[1] * y + p[2] * z) * size for p in pts])
     kind = rng.choice(4, p=(0.46, 0.34, 0.14, 0.06))
     uv = np.array([(0.5 + p[0], p[1]) for p in pts])
@@ -156,8 +156,8 @@ def leaf(at, way, face, size, phase):
     LV.append(v)
     LT.append(tris + lcount)
     LUV.append(uv[tris])
-    LC.append(np.tile((rng.uniform(0.35, 1.0), phase % 1.0, rng.random(), 1.0), (7, 1)) * np.array([[s, 1, 1, 1] for s in (0.2, 0.4, 0.7, 0.4, 0.7, 0.6, 1.0)]))
-    lcount += 7
+    LC.append(np.tile((rng.uniform(0.35, 1.0), phase % 1.0, rng.random(), 1.0), (6, 1)) * np.array([[s, 1, 1, 1] for s in (0.2, 0.4, 0.7, 0.4, 0.7, 1.0)]))
+    lcount += 6
 
 
 def inside(p):
@@ -174,10 +174,10 @@ def twig(at, way, long, r, phase):
         if not inside(p):
             break
         pts.append(p.copy())
-        for k in range(rng.integers(1, 3)):
+        for k in range(rng.integers(4, 6)):
             s = np.cross(d, (0, 1.0, 0)) * (1 if (i + k) % 2 else -1)
             out = d * 0.55 + s * 0.8 + np.array((0, rng.uniform(-0.95, 0.05), 0)) + rng.normal(0, 0.2, 3)
-            leaf(p, out, np.array((0, 1.0, 0)) + rng.normal(0, 0.45, 3) + 0.4 * unit(LIGHT - p), rng.uniform(0.034, 0.062), phase + rng.random() * 0.12)
+            leaf(p - d * rng.random() * long / n + unit(out) * rng.uniform(0.002, 0.014), out, np.array((0, 1.0, 0)) + rng.normal(0, 0.5, 3) + 0.4 * unit(LIGHT - p), rng.uniform(0.019, 0.035), phase + rng.random() * 0.12)
     if len(pts) > 1:
         q = np.array(pts)
         tube(q, np.linspace(r, 0.0007, len(q)), 3, (1.0, 0.0, 0.0, 1.0))
@@ -226,7 +226,18 @@ for pts, r in (([(-0.07, -0.02, -0.05), (-0.17, 0.65, -0.09), (-0.21, 1.5, -0.14
         turn += 2.4
         bough(q[i], np.array((math.cos(turn), 0.7, math.sin(turn))), rng.uniform(0.18, 0.42), 0.0034)
 
-# Roots over the floor: down off the trunk, then along, in and out of the soil, forking.
+# Roots over the mound: down off the trunk, then along, in and out of the soil, over the slabs they broke, forking.
+im = bpy.data.images.load(os.path.join(OUT, "mound.png"))          # lobby_floor.py: 3.6 m from (3.5, 9.2), white is 48 cm
+im.colorspace_settings.name = "Non-Color"
+px = im.size[0]
+MOUND = np.array(im.pixels[:], np.float32).reshape(px, px, -1)[::-1, :, 0] * 0.48
+for _ in range(3):                                # a root does not follow every clod
+    MOUND = (np.roll(MOUND, 1, 0) + np.roll(MOUND, -1, 0) + np.roll(MOUND, 1, 1) + np.roll(MOUND, -1, 1) + 2 * MOUND) / 6
+
+
+def floor_at(x, z):
+    i, j = (np.clip(int((v - o) / 3.6 * px), 0, px - 1) for v, o in ((x, 3.5), (z, 9.2)))
+    return float(MOUND[j, i])
 
 
 def root(at, heading, long, r, level=0):
@@ -240,17 +251,16 @@ def root(at, heading, long, r, level=0):
         heading += rng.normal(0, 0.16)
         p = p + np.array((math.cos(heading), 0, math.sin(heading))) * long / n
         far = math.hypot(p[0] - FOOT[0], p[2] - FOOT[2])
-        ground = 0.012 + 0.075 * (1 - smooth(0.25, 1.1, far))
-        p[1] = ground + 0.10 * math.exp(-max(far - 0.05, 0) / 0.055) * (level == 0) + 0.010 * math.sin(s * 11 + heading) + rad[-1] * 0.15
+        p[1] = floor_at(p[0], p[2]) + 0.13 * math.exp(-max(far - 0.05, 0) / 0.09) * (level == 0) + 0.016 * math.sin(s * 9 + heading) + rad[-1] * 0.10 - 0.012 * s
         if level < 2 and 2 < i < n - 3 and rng.random() < 0.13:
             root(p, heading + rng.choice((-1, 1)) * rng.uniform(0.5, 1.0), (1 - s) * long * rng.uniform(0.45, 0.9), rad[-1] * 0.7, level + 1)
     lump = lambda a, s: rad[0] * 0.16 * perlin(np.cos(a) * 1.7 + s * 9, np.sin(a) * 1.7 + s * 3, 21)
     tube(np.array(pts), np.array(rad), 9 if level == 0 else 6, (1.0, 0.45, 0.0, 1.0), lump)
 
 
-for k in range(8):
-    a = k * math.tau / 8 + rng.normal(0, 0.18)
-    root(FOOT + (math.cos(a) * 0.045, 0.06, math.sin(a) * 0.045), a, rng.uniform(0.55, 1.35), rng.uniform(0.012, 0.024))
+for k in range(10):
+    a = k * math.tau / 10 + rng.normal(0, 0.18)
+    root(FOOT + (math.cos(a) * 0.045, floor_at(FOOT[0], FOOT[2]) + 0.12, math.sin(a) * 0.045), a, rng.uniform(0.7, 1.7), rng.uniform(0.016, 0.034))
 
 
 # ---------------------------------------------------------------- the leaf, drawn
@@ -260,7 +270,7 @@ def leaves_png():
     img = np.zeros((n, n * 4, 4))
     y, x = np.mgrid[0:n, 0:n]
     u, v = (x + 0.5) / n - 0.5, 1 - (y + 0.5) / n       # v runs from the stalk up to the tip
-    tones = [((0.046, 0.058, 0.024), 0.0), ((0.058, 0.064, 0.027), 0.25), ((0.100, 0.082, 0.030), 0.6), ((0.074, 0.050, 0.025), 0.9)]
+    tones = [((0.034, 0.044, 0.019), 0.0), ((0.042, 0.048, 0.021), 0.25), ((0.070, 0.058, 0.022), 0.6), ((0.052, 0.036, 0.019), 0.9)]
     for k, (tone, sick) in enumerate(tones):
         s = np.clip((v - 0.13) / 0.85, 0, 1)             # the blade starts above its stalk
         half = 0.415 * np.sin(np.pi * np.clip(s, 0, 1) ** 0.58) ** 0.86 * (1 - 0.30 * s) * (1 + 0.05 * fbm(v * 1.0, u * 0 + k, 2.0, 2, k))

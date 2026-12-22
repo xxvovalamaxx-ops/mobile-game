@@ -7,7 +7,8 @@ position (metres, the game's axes). The building's flat floor stays under them, 
 down: it is what shows in the joints, and it is the water. Where the ground sank, the slabs went
 under it, so a puddle's shore is wherever a slab comes up. Under the skylight the roots have
 broken the slabs and tipped them outwards, and leaves and moss have rotted into soil on top.
-`slabs_0..3` (four parts of the room), `soil` (the island round the tree). A corner's colour
+`slabs_0..3` (four parts of the room), `soil` (the mound round the tree), and mound.png: how high
+slabs and soil stand in the square round the tree, for the roots, the plants and the leaves. A corner's colour
 says how dirty it is, its alpha how dry.
 """
 import math
@@ -17,6 +18,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy                                                         # noqa: E402
 import numpy as np                                                 # noqa: E402
+from mathutils import Vector                                       # noqa: E402
+from mathutils.bvhtree import BVHTree                              # noqa: E402
 import kitchen_kit as kit                                          # noqa: E402
 from kitchen_form import Body, Grid, arrays, cells, fbm, flat, jag, smooth, write   # noqa: E402
 from kitchen_kit import material                                   # noqa: E402
@@ -29,6 +32,8 @@ X0, X1, Z0, Z1 = 0.1, 8.9, 8.1, 13.9
 BIRCH = (5.3, 11.0)
 POOLS = [(3.95, 10.95, 0.95, 0.80), (4.35, 10.15, 0.85, 0.58), (4.35, 12.2, 0.8, 0.45)]     # DressLobby.POOL and its neighbours
 WHOLE, CRACKED, BROKEN = 5, 4, 3
+DESK = (5.72, 8.9, 9.34, 10.18)                                    # the counter still stands level
+MAP = (3.5, 9.2, 3.6, 144, 0.48)                                   # mound.png: from x, from z, metres, pixels, height of white
 GAP = 0.68                                                         # how far apart the masters are laid to be painted
 
 kit.reset()
@@ -38,15 +43,22 @@ rng = np.random.default_rng(1964)
 def sunk(x, z):
     out = np.zeros(np.shape(x))
     for px, pz, rx, rz in POOLS:
-        q = np.hypot((x - px) / rx, (z - pz) / rz) + 0.3 * fbm(x, z, 1.3, 3, 3)
+        q = np.hypot((x - px) / rx, (z - pz) / rz) + 0.55 * fbm(x, z, 1.7, 4, 3)
         out = np.maximum(out, 1 - smooth(0.55, 1.25, q))
     return out
 
 
+def swollen(x, z):
+    """0..1: how far the roots have pushed the floor up here. Twice as steep toward the desk, which held it down."""
+    far = np.hypot((x - BIRCH[0]) / 1.08, z - BIRCH[1]) + 0.26 * fbm(x, z, 1.1, 3, 9)
+    desk = np.hypot(np.maximum(np.maximum(DESK[0] - x, x - DESK[1]), 0), np.maximum(np.maximum(DESK[2] - z, z - DESK[3]), 0))
+    return (1 - smooth(0.05, 1.42, far)) * smooth(-0.05, 0.42, desk)
+
+
 def ground(x, z):
     """Tops of the slabs over the flat floor: heaved a little, sunk in the pools, lifted by the tree."""
-    far = np.hypot(x - BIRCH[0], z - BIRCH[1]) + 0.12 * fbm(x, z, 1.4, 3, 9)
-    return 0.0115 + 0.0045 * fbm(x, z, 0.45, 3, 5) - 0.0240 * sunk(x, z) + 0.055 * (1 - smooth(0.35, 1.25, far))
+    up = swollen(x, z)
+    return 0.0115 + 0.0045 * fbm(x, z, 0.45, 3, 5) - 0.0240 * sunk(x, z) * (1 - up) + 0.185 * up
 
 
 def master(k):
@@ -136,10 +148,10 @@ for j in range(nz):
             continue
         far = math.hypot(cx - BIRCH[0], cz - BIRCH[1])
         low = float(sunk(np.array([cx]), np.array([cz]))[0])
-        if far < 0.30 or rng.random() < 0.015 + 0.03 * low:
+        if far < 0.42 or rng.random() < 0.006 + 0.012 * low:
             left = None                               # the tree has it, or somebody took it up
             continue
-        ruin = 1 - smooth(0.7, 1.6, far)
+        ruin = float((1 - smooth(0.8, 1.75, far)) * smooth(0.0, 0.5, max(DESK[0] - cx, cz - DESK[3])))
         r = rng.random()
         pool = range(WHOLE + CRACKED, WHOLE + CRACKED + BROKEN) if r < 0.03 + 0.85 * ruin + 0.10 * low else (range(WHOLE, WHOLE + CRACKED) if r < 0.24 + 0.9 * ruin + 0.25 * low else range(WHOLE))
         m = min(pool, key=lambda q: (uses.get(q, 0) + (4 if q == left else 0), rng.random()))
@@ -152,14 +164,17 @@ for j in range(nz):
         mid = float(ground(np.array([cx]), np.array([cz]))[0])
         gx = float(ground(np.array([cx + 0.25]), np.array([cz]))[0] - ground(np.array([cx - 0.25]), np.array([cz]))[0]) / 0.5
         gz = float(ground(np.array([cx]), np.array([cz + 0.25]))[0] - ground(np.array([cx]), np.array([cz - 0.25]))[0]) / 0.5
-        tilt = rng.normal(0, 0.0022 + 0.045 * ruin, 2) + np.array((gx, gz)) * (1 + 0.5 * ruin)
+        tilt = rng.normal(0, 0.0022 + 0.060 * ruin, 2) + np.array((gx, gz)) * (1 + 0.3 * ruin)
         q[:, 1] += mid - THICK + rng.normal(0, 0.0012) + q[:, 0] * tilt[0] + q[:, 2] * tilt[1]
+        if ruin > 0.25 and rng.random() < 0.62:       # a root has it by the inner edge, and it stands on the outer one
+            to = np.array((BIRCH[0] - cx, BIRCH[1] - cz)) / far
+            q[:, 1] += np.maximum(q[:, 0] * to[0] + q[:, 2] * to[1] + 0.30, 0) * rng.uniform(0.10, 0.34)
         q[:, 0] += cx + rng.normal(0, 0.0012 + 0.02 * ruin) + 0.05 * ruin * (cx - BIRCH[0])
         q[:, 2] += cz + rng.normal(0, 0.0012 + 0.02 * ruin) + 0.05 * ruin * (cz - BIRCH[1])
         q[:, 0] = np.clip(q[:, 0], X0 - 0.02, X1 + 0.02)
         q[:, 2] = np.clip(q[:, 2], Z0 - 0.02, Z1 + 0.02)
         wall = np.minimum(np.minimum(q[:, 0] - X0, X1 - q[:, 0]), np.minimum(q[:, 2] - Z0, Z1 - q[:, 2]))
-        soil = 1 - smooth(0.45, 1.25, np.hypot(q[:, 0] - BIRCH[0], q[:, 2] - BIRCH[1]) + 0.3 * fbm(q[:, 0], q[:, 2], 2.2, 3, 12))
+        soil = 1 - smooth(0.6, 1.65, np.hypot(q[:, 0] - BIRCH[0], q[:, 2] - BIRCH[1]) + 0.3 * fbm(q[:, 0], q[:, 2], 2.2, 3, 12))
         dirty = np.clip(0.55 * (1 - smooth(0.0, 0.55, wall)) + 0.38 * smooth(-0.1, 0.6, fbm(q[:, 0], q[:, 2], 0.7, 4, 11)) + 0.7 * soil, 0, 0.85)
         # Damp drawn up round the water and under the hole, dry by the walls.
         wet = np.maximum(1 - smooth(-0.002, 0.0100, q[:, 1] + 0.003 * fbm(q[:, 0], q[:, 2], 3.0, 3, 13)), 0.55 * smooth(0.25, 0.7, sunk(q[:, 0], q[:, 2])))
@@ -175,17 +190,45 @@ slabs = [write("slabs_%d" % k, *(np.vstack(part) for part in out[:5])) for k, ou
 
 # Soil the leaves turned into: a low island, torn at its edge, with fingers out along the joints.
 b = Body("soil")
-g = Grid(BIRCH[0] - 1.35, BIRCH[1] - 1.3, BIRCH[0] + 1.2, BIRCH[1] + 1.35, 0.006)
+g = Grid(BIRCH[0] - 1.75, BIRCH[1] - 1.6, BIRCH[0] + 1.6, BIRCH[1] + 1.65, 0.006)
 wx, wy = jag(g.x, g.y, 77, 1.2, 1.0)
-r = np.hypot((wx - BIRCH[0]) / 0.92, (wy - BIRCH[1]) / 0.80)
-F = (0.80 - r + 0.42 * fbm(wx, wy, 1.5, 4, 78)) * 0.8
+r = np.hypot((wx - BIRCH[0]) / 1.30, (wy - BIRCH[1]) / 1.16)
+F = (0.74 - r + 0.62 * fbm(wx, wy, 1.4, 5, 78)) * 1.0
 joint = np.minimum(np.abs((g.x - X0 + 0.3) % PITCH - 0.3), np.abs((g.y - Z0 + 0.3) % PITCH - 0.3))
-F = np.maximum(F, np.minimum((1.25 - r + 0.5 * fbm(wx, wy, 3.2, 3, 79)) * 0.8, 0.020 + 0.014 * fbm(wx, wy, 9, 3, 80) - joint)).astype(np.float32)
-top = lambda p: ground(p[:, 0], p[:, 1]) - 0.004 + 0.052 * smooth(0.0, 0.55, g.read(F, p)) + 0.016 * fbm(p[:, 0], p[:, 1], 6.5, 4, 81) * smooth(0.0, 0.1, g.read(F, p))
-b.sheet(F, g, lambda p, d: np.stack([p[:, 0], np.reshape(np.broadcast_to(d, (len(p),)), -1), p[:, 1]], 1), 0.006, "soil", depth=top, step=0.045, tol=0.006, small=0.002, ring=0.02, wob=0.004)
+F = np.maximum(F, np.minimum((1.15 - r + 0.5 * fbm(wx, wy, 3.2, 3, 79)) * 0.8, 0.022 + 0.018 * fbm(wx, wy, 9, 3, 80) - joint)).astype(np.float32)
+top = lambda p: ground(p[:, 0], p[:, 1]) - 0.006 + 0.070 * smooth(0.0, 0.40, g.read(F, p)) + (0.040 * fbm(p[:, 0], p[:, 1], 3.6, 5, 81) + 0.016 * np.abs(fbm(p[:, 0], p[:, 1], 11, 3, 82))) * smooth(0.0, 0.12, g.read(F, p))
+b.sheet(F, g, lambda p, d: np.stack([p[:, 0], np.reshape(np.broadcast_to(d, (len(p),)), -1), p[:, 1]], 1), 0.006, "soil", depth=top, step=0.040, tol=0.006, small=0.002, ring=0.02, wob=0.004)
+# What the pools leave behind them: silt, drawn out in tongues along the slope, over slab and joint alike.
+g = Grid(2.3, 9.3, 5.8, 13.3, 0.008)
+wx, wy = jag(g.x, g.y, 91, 1.4, 1.0)
+wet = sunk(wx, wy) * (1 - swollen(wx, wy))
+F = 0.30 - np.abs(wet - 0.42 + 0.20 * fbm(wx, wy, 2.6, 4, 92)) - 0.10 + 0.30 * fbm(wx, wy, 1.9, 5, 93)
+F = np.where(wet > 0.06, F * 0.35, -0.1).astype(np.float32)
+silt = lambda p: 0.0145 - 0.0215 * sunk(p[:, 0], p[:, 1]) * (1 - swollen(p[:, 0], p[:, 1])) + 0.172 * swollen(p[:, 0], p[:, 1]) + 0.0045 * fbm(p[:, 0], p[:, 1], 3.0, 4, 94)
+mud = Body("silt")
+mud.sheet(F, g, lambda p, d: np.stack([p[:, 0], np.reshape(np.broadcast_to(d, (len(p),)), -1), p[:, 1]], 1), 0.002, "soil", depth=silt, step=0.075, tol=0.010, small=0.006, ring=0.03, wob=0.002)
 soil = b.bare(dict(soil=0), 60)
 # Laid out with z as its second axis, it came out facing down.
 soil.data.flip_normals()
-kit.pick(slabs + [soil])
+mud = mud.bare(dict(soil=0), 60)
+mud.data.flip_normals()
+# What anything that lies on it has to know: how high it stands here.
+deps = bpy.context.evaluated_depsgraph_get()
+trees = [BVHTree.FromObject(o, deps) for o in slabs + [soil, mud]]
+x0, z0, wide, px, white = MAP
+high = np.zeros((px, px), np.float32)
+for j in range(px):
+    for i in range(px):
+        p = Vector((x0 + (i + 0.5) * wide / px, -(z0 + (j + 0.5) * wide / px), 1.0))
+        high[j, i] = max([0.012] + [h[0].z for h in (t.ray_cast(p, Vector((0, 0, -1))) for t in trees) if h[0]])
+im = bpy.data.images.new("mound", px, px, alpha=False)
+im.colorspace_settings.name = "Non-Color"
+v = np.clip(high / white, 0, 1)[::-1]
+im.pixels.foreach_set(np.stack([v, v, v, np.ones_like(v)], 2).ravel())
+im.filepath_raw = os.path.join(OUT, "mound.png")
+im.file_format = "PNG"
+im.save()
+print("KIT mound top", float(high.max()))
+kit.pick(slabs + [soil, mud])
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "floor.glb"), export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_yup=True, export_apply=True)
-print("KIT floor", sum(len(o.data.polygons) for o in slabs + [soil]), "tris", os.path.getsize(os.path.join(OUT, "floor.glb")) // 1024, "KB")
+print("KIT floor", sum(len(o.data.polygons) for o in slabs + [soil, mud]), "tris", os.path.getsize(os.path.join(OUT, "floor.glb")) // 1024, "KB")
