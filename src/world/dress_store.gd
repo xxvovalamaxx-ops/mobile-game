@@ -52,7 +52,7 @@ static func mat(id: String) -> Material:
 		"glass":
 			m = _steel("store_glass", {"film_tex": _tex("store_steel_data.png")})
 		"cabinet":
-			m = _steel("store_steel", {"coat": Color(0.16, 0.168, 0.145), "tile": 1.3, "settle": 0.8, "rusted": -0.26})
+			m = _steel("store_steel", {"coat": Color(0.205, 0.212, 0.186), "tile": 1.3, "settle": 0.8, "rusted": -0.44})
 		"tee":
 			m = _steel("store_steel", {"coat": Color(0.29, 0.285, 0.26), "tile": 0.4})
 		"bar":
@@ -177,7 +177,7 @@ static func piece(file: String, only: String = "") -> Node3D:
 		if key == "spots" or (only != "" and key != only):
 			continue
 		var mi := MeshInstance3D.new()
-		mi.lod_bias = 0.25 if file == "debris" else (0.35 if file.begins_with("shelf_") or file == "boxes" else (0.25 if file in ["partition", "tins", "ceiling"] else 0.6))
+		mi.lod_bias = 0.25 if file == "debris" else (0.35 if file.begins_with("shelf_") or file == "boxes" else (0.25 if file in ["partition", "tins", "ceiling", "paper"] else (0.6 if file == "torch" else 0.3)))
 		mi.name = key
 		mi.mesh = got[key][0]
 		mi.transform = got[key][1]
