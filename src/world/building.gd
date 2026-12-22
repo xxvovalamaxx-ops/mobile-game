@@ -78,7 +78,7 @@ var _nav_region: NavigationRegion3D
 var _zone: StringName = &"lobby"      # which draw zone the builders are filling
 var _zones: Dictionary = {}           # zone -> Node3D holding what is only drawn when it can be seen
 var _leaves: Dictionary = {}          # zone -> Array of [Transform3D, Color tint, Color custom]
-var _plants: Dictionary = {}          # zone -> { [kind, cell] -> Array of Transform3D }, kept by greens.gd
+var _plants: Dictionary = {}          # zone -> { plot -> { kind -> Array of Transform3D } }, kept by greens.gd
 var _trims: Dictionary = {}           # [zone, material, layers] -> Array of [Transform3D, size]
 var _batches: Dictionary = {}         # [zone, material, layers] -> SurfaceTool
 var _lumps: Array[ArrayMesh] = []
@@ -669,7 +669,7 @@ func _plant(model: String, _only: String, pos: Vector3, scale: float, _outside: 
 func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int, scale_min: float, scale_max: float, outside: bool = false) -> void:
 	for i in count:
 		var p := Vector3(rect.position.x + _rng.randf() * rect.size.x, y, rect.position.y + _rng.randf() * rect.size.y)
-		_plant(model, variants[_rng.randi() % variants.size()], p, _rng.randf_range(scale_min, scale_max), outside)
+		_plant(model, variants[_rng.randi() % variants.size()], p if outside or model == "fern_02" else Greens.settle(self, p), _rng.randf_range(scale_min, scale_max), outside)
 
 
 func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door") -> Draggable:
@@ -895,8 +895,7 @@ func _build_shell() -> void:
 	# Upper storey walls.
 	_wall_x(4.6, 0.1, 6.0, UP, TOP, &"wall_ward", [Vector3(2.4, 3.6, 2.1)])
 	_zone = &"upper"
-	_frame_x(4.6, 2.4, 3.6, 2.1, UP)
-	_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")              # guard over the stair hole
+	_mesh_of(_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")).free()      # guard over the stair hole: its looks are in upper/stairs.glb
 	# The apartment: papered walls inside, clinic plaster on the hall side.
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_bedroom", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, -0.05)
@@ -905,13 +904,11 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
-	_frame_x(10.2, 6.2, 7.3, 2.1, UP, &"casing", 1, true)
 	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
 	_frame_x(4.6, 11.5, 12.6, 2.1, UP)
-	# Balcony rail over the lobby: see-through, so whatever walks up there shows
-	# (DressLobby draws it).
+	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
-
+	_zone = &"lobby"
 	# Floor slabs between storeys.
 	_slab(&"upper_hall", 0.0, 4.5, 16.0, 8.1, COLLAPSE)     # corridor ceiling / upper hall floor
 	_slab(&"ward", 0.0, -0.9, 6.0, 4.5)            # exam ceiling / ward floor
@@ -933,7 +930,7 @@ func _build_shell() -> void:
 
 func _build_stairs() -> void:
 	_zone = &"stairs"
-	# One smooth ramp to walk on, visual steps on top.
+	# One smooth ramp to walk on; the steps you see are only a picture of it.
 	var rise := UP
 	var z_bottom := 4.5
 	var z_top := 0.25
@@ -953,18 +950,8 @@ func _build_stairs() -> void:
 	body.position = Vector3(7.0, rise * 0.5, (z_bottom + z_top) * 0.5) - normal * 0.1
 	body.add_to_group(&"nav")
 	add_child(body)
-	var steps := 16
-	for i in steps:
-		var z0 := z_bottom - run * float(i) / steps
-		var z1 := z_bottom - run * float(i + 1) / steps
-		_trim(Vector3(6.1, 0.0, z1), Vector3(7.9, rise * float(i + 1) / steps - 0.03, z0), &"concrete")
-	# A handrail on the open side.
-	_trim_at(Transform3D(Basis(Vector3.RIGHT, angle), Vector3(6.17, rise * 0.5 + 0.95, (z_bottom + z_top) * 0.5)), Vector3(0.05, 0.05, length), &"metal")
-	for i in 5:
-		var f := (float(i) + 0.5) / 5.0
-		_trim(Vector3(6.155, rise * f, z_bottom - run * f - 0.015), Vector3(6.185, rise * f + 0.95, z_bottom - run * f + 0.015), &"metal")
+	DressUpper.stairs(self)     # the worn flight, its rail, the walls it climbs between
 	_scatter("weed_plant_02", WEEDS, Rect2(8.2, 0.9, 1.6, 3.4), 0.0, 5, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(8.2, -0.6, 1.6, 5.0), 0.0, 6, 1.5, 2.4)
 
 
 func _build_doors() -> void:
@@ -1099,7 +1086,7 @@ func _build_corridor() -> void:
 	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
 	# Two floors of the building have fallen in here: open sky, and what comes in with it.
 	var middle := COLLAPSE_ROOF.get_center()
-	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 11.0, "color": Color(0.86, 0.94, 1.0)})
+	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": Vector2(2.8, 2.4), "level": 6.5, "color": Color(0.86, 0.94, 1.0)})
 	# The daylight hangs in the wet air under it: a few thin sheets, wider towards the floor.
 	for k in 3:
 		var shaft := MeshInstance3D.new()
@@ -1111,43 +1098,25 @@ func _build_corridor() -> void:
 		shaft.rotation = Vector3(0.0, PI * 0.5, 0.0)
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_put(shaft)
-	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
+	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(PI * 0.5, PI, 0.06)     # pinned right way up, not quite straight
 
 
 func _build_exam() -> void:
 	_zone = &"exam"
-	_model("old_bed_frame", Vector3(1.95, 0, 0.97), PI * 0.5, false)                  # the couch
-	_blocker(Vector3(0.95, 0.0, 0.52), Vector3(2.95, 0.55, 1.42))
-	_box(Vector3(3.4, 0.0, -0.8), Vector3(4.6, 0.58, -0.2), &"wood_pale")               # cabinet
-	_box(Vector3(3.4, 0.92, -0.8), Vector3(4.6, 0.97, -0.2), &"wood_pale")
-	_box(Vector3(3.4, 0.58, -0.8), Vector3(3.45, 0.92, -0.2), &"wood_pale")
-	_box(Vector3(4.55, 0.58, -0.8), Vector3(4.6, 0.92, -0.2), &"wood_pale")
-	_drawer(Vector3(4.0, 0.6, -0.2), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"])
-	_item(&"bottle", Vector3(4.2, 0.97, -0.5), 2.0)
-	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.7, 0.97, -0.45)))
-	# The doctor's desk under where the window was.
-	_model("metal_office_desk", Vector3(0.6, 0, 3.2), PI * 0.5)
-	_item(&"bottle", Vector3(0.45, 0.79, 2.6), 1.0)
-	_deco(Props.build("clipboard"), Transform3D(Basis(Vector3.UP, 1.2), Vector3(0.6, 0.785, 3.5)))
-	_loose("SchoolChair_01", Vector3(1.5, 0, 2.85), -PI * 0.5 + 0.5, &"plastic", 4.0, false)
-	_loose("metal_stool_02", Vector3(3.3, 0, 1.8), 0.4, &"metal", 3.0, false, true)
+	DressExam.dress(self)
+	DressExam.drawer(_drawer(Vector3(4.0, 0.6, -0.2), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"]))
+	_item(&"bottle", Vector3(3.88, 0.97, -0.31), 2.0)
+	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.62, 0.97, -0.29)))
+	_item(&"bottle", Vector3(0.33, 0.784, 2.63), 1.0)
+	DressKitchen.chair(self, Vector3(1.30, 0, 3.06), -PI * 0.5 + 0.75)
+	DressKitchen.grime(_loose("metal_stool_02", Vector3(3.05, 0, 1.75), 0.4, &"metal", 3.0, false, true), Color(0.42, 0.38, 0.33))
 	# A bucket somebody put under the drip. It filled a long time ago.
 	var bucket := _loose("wooden_bucket_01", Vector3(4.9, 0, 3.0), 0.6, &"wood", 2.5, false, true)
 	bucket.display_name = "Bucket"
 	_drip(Vector3(4.9, H - 0.05, 3.0), &"exam", 0.5)
 	_puddle(&"exam", Vector2(4.85, 3.05), Vector2(0.75, 0.6))
-	_model("trashbag", Vector3(5.45, 0, 4.1), 0.3)
-	_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true)
+	DressKitchen.grime(_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true), Color(0.4, 0.33, 0.27))
 	_surface(0.3, -0.6, 2.2, 0.4, &"leaves")
-	_litter(Rect2(0.2, -0.7, 5.6, 5.2), 180, false)
-	_ivy(Vector3(0.11, 0.2, -0.6), Vector3(0, 0, 2.6), Vector3(0, 2.6, 0), Vector3.RIGHT, 90, false)
-	_ivy(Vector3(0.4, 0.2, -0.79), Vector3(2.6, 0, 0), Vector3(0, 2.4, 0), Vector3.BACK, 70, false)
-	_strand(Vector3(5.2, H, 3.7), 1.1, false)
-	_strand(Vector3(1.1, H, -0.3), 1.5, false)
-	_scatter("fern_02", FERNS, Rect2(0.3, -0.6, 1.9, 1.0), 0.0, 3, 0.6, 1.0)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, -0.6, 5.4, 5.0), 0.0, 9, 0.9, 1.6)
-	_scatter("nettle_plant", NETTLES, Rect2(0.3, -0.6, 1.6, 1.0), 0.0, 4, 2.2, 3.2)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, -0.6, 5.4, 5.0), 0.0, 10, 1.5, 2.4)
 
 
 func _build_kitchen() -> void:
@@ -1242,11 +1211,7 @@ func _build_upstairs() -> void:
 		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
 	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
 	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
-	for side: Rect2 in [Rect2(0.3, 4.8, 6.5, 3.0), Rect2(8.8, 4.8, 3.5, 3.0)]:
-		_scatter("weed_plant_02", WEEDS, side, UP, 7, 0.9, 1.5)
-		_scatter("shrub_sorrel_01", SORRELS, side, UP, 6, 1.5, 2.4)
-	for x in [1.5, 4.4, 6.5, 10.6, 13.9]:
-		_strand(Vector3(x, TOP, 5.8 + _rng.randf() * 1.9), _rng.randf_range(0.8, 2.0), false)
+	DressUpper.dress(self)      # the hall where the roof came down and went on through the floor
 	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
 	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
 
@@ -1429,6 +1394,8 @@ func _update_zones() -> void:
 			on = zone == &"entry" or (front_open and SEEN_FROM_YARD.has(zone))
 		elif SEEN_FROM.has(zone) and graph.rooms.has(room):
 			on = (SEEN_FROM[zone] as Array).has(room)
+			if zone == &"corridor":
+				on = on and DressUpper.corridor_from(self, room, Game.player.global_position)
 		_show(zone, on)
 
 

@@ -268,8 +268,10 @@ func _update_bounce(delta: float) -> void:
 			# How much light should land there, against how much would.
 			most = clampf(lerpf(2.4, 9.0, smoothstep(0.6, 5.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, 1.0)
 			if side == Vector2.ZERO:
-				at = (hit.position as Vector3) + (hit.normal as Vector3) * minf(0.7, far * 0.4)
-				energy = 3.2 / (1.0 + far * far * 0.07)
+				var off := minf(0.7, far * 0.4)
+				at = (hit.position as Vector3) + (hit.normal as Vector3) * off
+				# The closer this lamp has to sit to the wall, the fainter, or it burns a white patch of its own.
+				energy = 3.2 / (1.0 + far * far * 0.07) * pow(off / 0.7, 1.4)
 		least = minf(least, most)
 		mean += most * 0.2
 	var glare := lerpf(least, mean, 0.35)

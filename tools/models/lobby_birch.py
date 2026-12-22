@@ -246,7 +246,7 @@ def floor_at(x, z):
 
 
 def root(at, heading, long, r, level=0):
-    n = max(4, int(long / 0.045))
+    n = max(4, int(long / 0.058))
     p = at.copy()
     pts, rad = [], []
     for i in range(n + 1):
@@ -260,7 +260,7 @@ def root(at, heading, long, r, level=0):
         if level < 2 and 2 < i < n - 3 and rng.random() < 0.13:
             root(p, heading + rng.choice((-1, 1)) * rng.uniform(0.5, 1.0), (1 - s) * long * rng.uniform(0.45, 0.9), rad[-1] * 0.7, level + 1)
     lump = lambda a, s: rad[0] * 0.16 * perlin(np.cos(a) * 1.7 + s * 9, np.sin(a) * 1.7 + s * 3, 21)
-    tube(np.array(pts), np.array(rad), 9 if level == 0 else 6, (1.0, 0.45, 0.0, 1.0), lump)
+    tube(np.array(pts), np.array(rad), 7 if level == 0 else 4, (1.0, 0.45, 0.0, 1.0), lump)
 
 
 part = "roots"

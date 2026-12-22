@@ -126,7 +126,9 @@ static func _birch(b: Building) -> void:
 	leaf.shader = load("res://src/shaders/lobby_leaf.gdshader")
 	leaf.set_shader_parameter(&"leaf_tex", load(DIR + "leaf_birch.png"))
 	Mats._plants.append([leaf, 0.02])
-	_stand(b, parts["leaves"], leaf).layers = Building.PLANT_LAYER
+	var blades := _stand(b, parts["leaves"], leaf)
+	blades.layers = Building.PLANT_LAYER
+	blades.lod_bias = 0.6
 	_undergrowth(b)
 
 
@@ -236,12 +238,13 @@ static func _ivy(b: Building) -> void:
 			var floats := plant.unpack(plant.chunks[c * 4 + side * 2], count)
 			var room := _reach(floats)
 			if count < HeroIvy.FEW:
-				HeroIvy._show(b, far, floats, blade, at, room, 0.0, 0.0)
+				HeroIvy._show(b, far, floats, blade, at, room, 0.0, 0.0).remove_from_group(HeroIvy.GROUP)
 				continue
-			HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED), blade, at, room, 0.0, NEAR)
-			HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED, 1.0), blade, at, room, 0.0, NEAR)
-			HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, 0.0)
-			HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			var shade := HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0)
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			for mmi: MultiMeshInstance3D in [shade, HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED), blade, at, room, 0.0, NEAR),
+					HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED, 1.0), blade, at, room, 0.0, NEAR), HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, 0.0)]:
+				mmi.remove_from_group(HeroIvy.GROUP)      # the corridor counts its own
 	var stems := _parts("ivy")
 	for id: String in stems:          # stems_near_2
 		var mi := _stand(b, stems[id], stem)

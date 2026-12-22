@@ -210,7 +210,6 @@ static func dress(b: Building) -> void:
 	var st := Stock.new(rng)
 	_skylight(b, st, rng)
 	HeroLobby.build(b)
-	_balcony(b, st)
 	_desk(b, st, rng)
 	_behind_the_desk(b, st, rng)
 	_waiting(b, st, rng)
@@ -435,16 +434,6 @@ static func _skylight(b: Building, st: Stock, rng: RandomNumberGenerator) -> voi
 		b._trim_at(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, PI)) * Basis(Vector3.BACK, rng.randf_range(-0.25, 0.25)), Vector3(6.0 + rng.randfn(0.0, 0.2), 0.13 + rng.randf() * 0.12, 12.3 + rng.randfn(0.0, 0.18))),
 			Vector3(rng.randf_range(0.3, 0.75), 0.008, 0.03), &"wood")
 	_solid(b, Vector3(5.75, 0.0, 12.05), Vector3(6.35, 0.4, 12.6))
-
-
-# ---------------------------------------------------------------- the balcony
-
-## Painted steel, the sort every public building was given.
-static func _balcony(b: Building, _st: Stock) -> void:
-	var up := Building.UP
-	b._trim(Vector3(0.1, up - 0.21, 8.1), Vector3(8.9, up + 0.012, 8.165), &"concrete")
-	b._trim(Vector3(0.1, up - 0.03, 8.1), Vector3(8.9, up + 0.026, 8.19), &"concrete")
-	_fixed(b, "railing", Transform3D(Basis.IDENTITY, Vector3(0.1, up, 8.0)), 3.0, 0.7, 0.4)
 
 
 # ---------------------------------------------------------------- the desk

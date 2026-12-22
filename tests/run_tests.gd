@@ -308,6 +308,7 @@ func _run() -> void:
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
 	_check_held_torch()
 	_check_ivy()
+	TestItems.run(self)
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 
 	print("\n== rooms")
@@ -949,7 +950,9 @@ func _run() -> void:
 
 	await preload("res://tests/test_feel.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
+	preload("res://tests/test_greens.gd").new().run(self)
 	preload("res://tests/test_roots.gd").new().run(self)
+	await preload("res://tests/test_upper.gd").new().run(self)
 
 	await _hud()
 

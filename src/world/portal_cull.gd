@@ -14,11 +14,16 @@ const DEEP := 2.2               # metres back from the doorway: what lies behind
 ## shreds could show, so they count from this high up.
 const OVERHEAD := {"corridor_ceiling": 2.95}
 const FAR := 4.2                # metres back from it, and of what lies loose behind it two in five are enough
-const LEEWAY := 0.35            # metres added all round: a moving eye, a torch held low, a leaf that sways
+## And these lie on the slab above: from below its edge hides them.
+const UNDERFOOT := ["upper_floor"]
+## The rail stands in the opening itself: always in sight, never close from below.
+const RAIL := "upper_balcony"
+const LEEWAY := 0.22            # metres added all round: a moving eye, a torch held low, a leaf that sways
 ## Openings in the wall at `z`: from x, to x, from y, to y.
 const DOOR := {"z": 7.9, "x0": 3.5, "x1": 4.6, "y0": -0.1, "y1": 2.1}
+const EXAM := {"z": 4.6, "x0": 3.5, "x1": 4.6, "y0": -0.1, "y1": 2.1}      # behind the first one
 const WARD := {"z": 4.6, "x0": 2.35, "x1": 3.65, "y0": 3.2, "y1": 5.4}
-const BALCONY := {"z": 8.0, "x0": 0.1, "x1": 8.9, "y0": 3.2, "y1": 6.2}
+const BALCONY := {"z": 8.12, "x0": 0.1, "x1": 8.9, "y0": 3.21, "y1": 6.2}
 ## What each zone has to be seen through.
 const THROUGH := {&"corridor": DOOR, &"exam": DOOR, &"stairs": DOOR, &"kitchen": DOOR, &"store": DOOR, &"upper": BALCONY, &"ward": BALCONY,
 	&"flat_hall": BALCONY, &"flat_living": BALCONY, &"flat_bed": BALCONY}
@@ -26,7 +31,7 @@ const THROUGH := {&"corridor": DOOR, &"exam": DOOR, &"stairs": DOOR, &"kitchen":
 var b: Building
 var hidden := 0                 # how many it is holding back (the tests read this)
 
-var _things: Array = []         # [GeometryInstance3D, zone, world box or null if it moves, hidden?, heavy: 0 no, 1 yes, 2 only a shadow, 3 a wall, detail it had, plain now?, thinned now?]
+var _things: Array = []         # [GeometryInstance3D, zone, world box or null if it moves, hidden?, heavy: 0 no, 1 yes, 2 only a shadow, 3 a wall, detail it had, plain now?, thinned now?, the whole it is part of]
 var _heavy := {}                # instance id -> that number
 var _next_list := 0.0
 var _turn := 0
@@ -55,19 +60,21 @@ func _process(delta: float) -> void:
 		var g: GeometryInstance3D = entry[0]
 		var box: AABB = entry[2] if entry[2] != null else _box(g)
 		var gap: Dictionary = THROUGH.get(entry[1], DOOR)
-		if entry[1] == &"hunter" and box.get_center().y > Building.H:
+		if entry[1] == &"lobby" or (entry[1] == &"hunter" and box.get_center().y > Building.H):
 			gap = BALCONY
-		var hide: bool = active and (not _reaches(eye, box, gap) or (entry[1] == &"ward" and not _reaches(eye, box, WARD)))
+		var hide: bool = active and (not _reaches(eye, box, gap) or (entry[1] == &"ward" and not _reaches(eye, box, WARD)) or (entry[1] == &"exam" and not _reaches(eye, box, EXAM))
+				or (eye.y < Building.UP and UNDERFOOT.has(entry[8])))
 		# Seen down a dark passage, or up past the edge of the balcony: coarser, and by the opening's own shadow only.
 		var back: bool = eye.z - float(gap.z) > DEEP - (0.4 if entry[6] else 0.0)
 		var plain: bool = active and entry[4] > 0 and (back if gap == DOOR else eye.y < 2.6)
-		if back and active and OVERHEAD.has(String(g.name)):
-			var lift: float = OVERHEAD[String(g.name)] - box.position.y
+		if back and active and OVERHEAD.has(entry[8]):
+			var lift: float = OVERHEAD[entry[8]] - box.position.y
 			hide = hide or not _reaches(eye, AABB(box.position + Vector3(0, lift, 0), box.size - Vector3(0, lift, 0)), gap)
 		hide = hide or (plain and entry[4] == 2)
 		if plain != entry[6]:
 			entry[6] = plain
-			g.lod_bias = float(entry[5]) * (0.2 if plain else 1.0)
+			# The room behind the room, and the floor above, are further still than their boxes say.
+			g.lod_bias = float(entry[5]) * ((0.2 if entry[1] == &"corridor" or entry[1] == &"lobby" else 0.07) if plain else 1.0)
 			if entry[4] == 1:
 				RenderingServer.instance_geometry_set_cast_shadows_setting(g.get_instance(), (RenderingServer.SHADOW_CASTING_SETTING_OFF if plain else int(g.cast_shadow)) as RenderingServer.ShadowCastingSetting)
 		if entry[4] == 1 and g is MultiMeshInstance3D and gap == DOOR:
@@ -98,6 +105,7 @@ func _list() -> void:
 	_things.clear()
 	hidden = 0
 	var zones: Array = THROUGH.keys()
+	zones.append(&"lobby")
 	zones.append(&"hunter")          # it walks out there too, unseen, and is as heavy as a room
 	for zone: StringName in zones:
 		var holder: Node3D = Game.hunter if zone == &"hunter" else b._zones.get(zone)
@@ -106,17 +114,21 @@ func _list() -> void:
 		for n in holder.find_children("*", "GeometryInstance3D", true, false):
 			var g := n as GeometryInstance3D
 			var moves := g is CPUParticles3D or zone == &"hunter"
-			var up := g.get_parent()
-			while up != holder and up != null and not moves:
-				moves = up is RigidBody3D or up is Draggable
+			var up: Node = g
+			var piece := ""             # the name of the whole it is a part of
+			while up != holder and up != null:
+				moves = moves or up is RigidBody3D or up is Draggable
+				piece = up.name
 				up = up.get_parent()
+			if zone == &"lobby" and piece != RAIL:
+				continue
 			var old: Array = was.get(g, [])
 			var held: bool = not old.is_empty() and old[3]
-			_things.append([g, zone, null if moves else _box(g), held, 0 if zone == &"hunter" else _weight(g), g.lod_bias if old.is_empty() else old[5], false if old.is_empty() else old[6], false if old.is_empty() else old[7]])
+			_things.append([g, zone, null if moves else _box(g), held, 0 if zone == &"hunter" else _weight(g, piece), g.lod_bias if old.is_empty() else old[5], false if old.is_empty() else old[6], false if old.is_empty() else old[7], piece])
 			hidden += 1 if held else 0
 
 
-func _weight(g: GeometryInstance3D) -> int:
+func _weight(g: GeometryInstance3D, piece: String) -> int:
 	var id := g.get_instance_id()
 	if not _heavy.has(id):
 		var mesh: Mesh = null
@@ -133,7 +145,7 @@ func _weight(g: GeometryInstance3D) -> int:
 		var weight := 1 if corners * many > 2400 else 0
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 			weight = 2 if weight == 1 else 0
-		elif weight == 1 and String(g.name).contains("walls"):
+		elif weight == 1 and piece.contains("walls"):
 			weight = 3
 		_heavy[id] = weight
 	return _heavy[id]

@@ -84,6 +84,7 @@ Modelled, painted and baked by scripts in this repository, with nothing scanned 
 | --- | --- |
 | `models/own/fridge` | `tools/models/build_fridge.py` |
 | `models/own/kitchenware` | `tools/models/build_kitchenware.py` |
+| `models/own/items` (everything the player can pick up) | `tools/models/items.py`, `items_kit.py`: painted noise only, handwriting included |
 | `models/own/kitchen` (sink, tap, worktop, tiles, units, cooker, floor, walls, ceiling) | `tools/models/kitchen_*.py`; two of the Poly Haven scans above, `cracked_concrete_wall` and `grey_plaster_02`, are baked into the worktop and the floor |
 
 ## Made for this game
