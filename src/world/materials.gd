@@ -118,7 +118,7 @@ static func get_mat(id: StringName) -> Material:
 		&"wall_bedroom":
 			m = _wall("grey_plaster_02", {"tint": Color(0.82, 0.88, 0.88), "dado": 0.0, "peel": 0.35, "damp": 0.4, "fade": 0.2, "paper": 0.7, "paper_tint": Color(0.3, 0.42, 0.48)})
 		&"wall_kitchen":
-			m = _wall("blue_plaster_weathered", {"tint": Color(0.86, 0.82, 0.64), "paint_tint": Color(0.66, 0.62, 0.42), "peel": 0.45, "damp": 0.6, "dado": 1.5})
+			m = _wall("blue_plaster_weathered", {"tint": Color(0.80, 0.74, 0.65), "paint_tint": Color(0.55, 0.51, 0.43), "peel": 0.62, "damp": 0.75, "dado": 1.5})
 		&"ceiling":
 			m = _wall("damaged_plaster", {"tint": Color(0.62, 0.63, 0.58), "dado": 0.0, "damp": 0.9, "tex_size": 3.0})
 		&"facade":
@@ -171,6 +171,8 @@ static func get_mat(id: StringName) -> Material:
 			m = _shader_mat(LEAF, {"atlas": load("res://assets/textures/leaf_atlas/leaf_atlas.png"), "roughness": 0.55})
 		&"shaft":
 			m = _shader_mat(SHAFT, {})
+		&"hole_shaft":
+			m = _shader_mat(SHAFT, {"strength": 0.05, "color": Color(0.9, 0.89, 0.8)})
 		&"beam":
 			m = _shader_mat(BEAM, {})
 		&"blades":
@@ -239,6 +241,12 @@ static func plant(model: String, tint: Color = Color(1.35, 1.4, 1.15), sway: flo
 	return m
 
 
+## Let the draught move a material that has a `sway`.
+static func sways(m: ShaderMaterial, sway: float) -> void:
+	m.set_shader_parameter(&"sway", sway)
+	_plants.append([m, sway])
+
+
 ## A draught moving through: 0 is still air, 1 is the height of a gust.
 static func set_wind(amount: float) -> void:
 	(get_mat(&"leaf") as ShaderMaterial).set_shader_parameter("wind", 0.05 + amount * 0.11)
@@ -280,6 +288,8 @@ static func model(from: BaseMaterial3D, tint: Color) -> Material:
 			_two_sided.code = MODEL.code.replace("render_mode cull_back;", "render_mode cull_disabled;")
 		m.shader = _two_sided
 	m.set_shader_parameter(&"albedo_tex", from.albedo_texture)
+	m.set_shader_parameter(&"age", 0.9)
+	m.set_shader_parameter(&"noise_tex", noise())
 	m.set_shader_parameter(&"tint", from.albedo_color * tint)
 	if from.normal_enabled and from.normal_texture != null:
 		m.set_shader_parameter(&"normal_tex", from.normal_texture)

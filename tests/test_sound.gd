@@ -188,13 +188,17 @@ func _dread() -> void:
 		if e.player == t.hunter._hum:
 			d.follow(t.hunter._hum, e.hear)
 	# The building never settles the same way twice.
+	# One in five has nothing following it; every one that does must be its own.
 	var ways := {}
-	for i in 12:
+	var spoken := 0
+	for i in 40:
 		Sfx._later.clear()
 		Sfx._settle_on(Vector3(12, 2.8, 2.5), -8.0, 7.0)
 		var shape := ""
 		for x in Sfx._later:
 			shape += "%s %.2f %.2f;" % [x.clip, x.at - Sfx._clock, x.pitch]
-		ways[shape] = true
+		if shape != "":
+			spoken += 1
+			ways[shape] = true
 	Sfx._later.clear()
-	t.check(ways.size() >= 8, "no two settles are alike", "%d of 12" % ways.size())
+	t.check(spoken > 10 and ways.size() == spoken, "no two settles are alike", "%d of %d" % [ways.size(), spoken])

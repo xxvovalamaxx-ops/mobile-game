@@ -473,12 +473,13 @@ static func _kitchenette(b: Building, marks: Home.Marks) -> void:
 
 ## They all stood in front of it every day; so that is where the drawing went.
 static func _fridge(b: Building, marks: Home.Marks) -> void:
-	var lo := Vector3(15.22, F, 12.96)
-	var hi := Vector3(EAST, F + 1.8, 13.68)
+	var lo := Vector3(15.15, F, 12.90)
+	var hi := Vector3(EAST, F + 1.8, 13.70)
 	marks.add(Vector3(15.52, F, 13.32), Vector3.UP, Vector2(1.0, 1.0), Color(0, 0, 0, 0.7), 0.5, false)
 	for wall: Array in [[Vector3(hi.x - 0.04, lo.y, lo.z), hi], [lo, Vector3(hi.x, lo.y + 0.05, hi.z)], [Vector3(lo.x, hi.y - 0.05, lo.z), hi], [lo, Vector3(hi.x, hi.y, lo.z + 0.04)], [Vector3(lo.x, lo.y, hi.z - 0.04), hi],
 			[Vector3(lo.x + 0.05, lo.y + 0.72, lo.z), Vector3(hi.x, lo.y + 0.735, hi.z)], [Vector3(lo.x + 0.05, lo.y + 1.18, lo.z), Vector3(hi.x, lo.y + 1.195, hi.z)]]:
-		b._box(wall[0], wall[1], &"home_paint")
+		b._mesh_of(b._box(wall[0], wall[1], &"metal")).visible = false
+	b._deco(Home.part("fridge/fridge", "body", Home.skin("fridge/fridge_body")), Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(lo.x - 0.03, lo.y + 0.03, lo.z)))
 	var d := Draggable.new()
 	d.name = "FlatFridgeDoor"
 	d.mode = Draggable.Mode.HINGE
@@ -498,16 +499,8 @@ static func _fridge(b: Building, marks: Home.Marks) -> void:
 	d.loop_clip = &"screech_loop"
 	d.coast = 0.0
 	b._prop(d, &"metal", [&"container", &"sealed", &"heavy", &"loud"], &"rusted")
-	# TODO: the 1960s fridge from the kitchen branch (own/fridge) replaces this plain leaf when it is merged.
-	b._leaf_mesh(d, d.leaf_size, &"home_paint")
-	for bit: Array in [[Vector3(d.leaf_size.x * 0.5, 1.30, 0.031), Vector3(d.leaf_size.x - 0.02, 0.012, 0.004), &"black"], [Vector3(d.leaf_size.x - 0.09, 0.98, 0.055), Vector3(0.028, 0.24, 0.022), &"metal"], [Vector3(d.leaf_size.x - 0.09, 1.46, 0.055), Vector3(0.028, 0.14, 0.022), &"metal"]]:
-		var mi := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = bit[1]
-		mi.mesh = box
-		mi.material_override = Mats.get_mat(bit[2])
-		mi.position = bit[0]
-		d.add_child(mi)
+	d.add_child(_box_shape(Vector3(0.0, 0.0, -0.03), Vector3(d.leaf_size.x, d.leaf_size.y, 0.03)))
+	d.add_child(Home.part("fridge/fridge", "door", Home.skin("fridge/fridge_door")))
 	var art := Home.print_of(&"drawing", Vector2(0.27, 0.216), 0.012)
 	art.name = "Drawing"
 	art.position = Vector3(0.27, 1.10, 0.0335)

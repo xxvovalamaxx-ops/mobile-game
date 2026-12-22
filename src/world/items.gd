@@ -11,11 +11,11 @@ const DB := {
 	},
 	&"bottle": {
 		"name": "Glass bottle", "material": &"glass", "tags": [&"throwable", &"fragile"],
-		"shape": &"bottle", "color": Color(0.18, 0.32, 0.2), "value": 0,
+		"shape": &"bottle", "color": Color(0.17, 0.23, 0.11), "value": 0,
 	},
 	&"jar_peaches": {
 		"name": "Jar of peaches", "material": &"glass", "tags": [&"food", &"throwable", &"fragile", &"heavy"],
-		"shape": &"jar", "color": Color(0.6, 0.38, 0.12), "value": 4,
+		"shape": &"jar", "color": Color(0.33, 0.42, 0.31), "value": 4,
 	},
 	&"can_beans": {
 		"name": "Tin of beans", "material": &"metal", "tags": [&"food", &"throwable"],
@@ -35,7 +35,7 @@ const DB := {
 	},
 	&"antiseptic": {
 		"name": "Antiseptic", "material": &"glass", "tags": [&"medical", &"fragile", &"flammable"],
-		"shape": &"vial", "color": Color(0.45, 0.3, 0.12), "value": 5,
+		"shape": &"vial", "color": Color(0.3, 0.13, 0.03), "value": 5,
 	},
 	&"battery": {
 		"name": "Battery", "material": &"metal", "tags": [&"conductive", &"powered"],
@@ -143,7 +143,7 @@ const DB := {
 	&"polaroid": {
 		"name": "Photograph", "material": &"paper", "tags": [&"readable", &"flammable", &"rare"],
 		"shape": &"paper", "color": Color(0.74, 0.72, 0.66), "value": 2,
-		"text": "A photograph, nearly white with age.\n\nEleven people stand in a row on the front steps of this building.\n\nEvery face has been touched so many times that the paper has worn through.",
+		"text": "A photograph, nearly white with age.\n\nAn open door, and a made bed under a window. Up the side of the frame somebody has marked how tall, and when. The marks stop a little above the door handle.\n\nThat corner has been touched so many times that the paper has worn through.",
 	},
 }
 
@@ -166,56 +166,125 @@ static func has_tag(id: StringName, tag: StringName) -> bool:
 	return (def(id).get("tags", []) as Array).has(tag)
 
 
-## A small mesh that reads as the item at arm's length. Returns the node and
-## sets `height` in the definition-independent result dictionary.
+const MODELS := "res://assets/models/own/items/items.glb"
+const PAGE := "res://assets/models/own/items/items_%s_%s.jpg"
+const SOLID := preload("res://src/shaders/item.gdshader")
+const GLASS := preload("res://src/shaders/item_glass.gdshader")
+const GLASS_FAR := preload("res://src/shaders/item_glass_far.gdshader")
+
+## What a centimetre of each glass (or plastic) lets through (as light, not as a
+## screen colour), what a centimetre of its contents does, and how much of the
+## light they catch they give back.
+const GLASSES := {
+	&"bottle": {"through": Color(0.36, 0.48, 0.19), "body": 0.17},
+	&"jar_peaches": {"through": Color(0.82, 0.93, 0.87), "drink": Color(0.86, 0.66, 0.30), "depth": 0.16, "murk": Color(0.11, 0.045, 0.009), "body": 0.10},
+	&"antiseptic": {"through": Color(0.50, 0.17, 0.02), "drink": Color(0.6, 0.35, 0.15), "murk": Color(0.03, 0.012, 0.004), "body": 0.16},
+	&"water_bottle": {"through": Color(0.80, 0.90, 0.92), "drink": Color(0.945, 0.955, 0.91), "murk": Color(0.055, 0.062, 0.034), "body": 0.12},
+}
+
+static var _pieces: Dictionary = {}     # item -> { kind -> Mesh }
+static var _mats: Dictionary = {}
+
+
+## The item as a real object standing on its own base, at true size: the same
+## one on a shelf, in the hand and in the air (tools/models/items.py).
 static func build_visual(id: StringName) -> Node3D:
-	var d := def(id)
-	if d.has("model"):
-		return Home.item(d.model)
+	if def(id).has("model"):       # the household set: tools/models/living_*.py
+		return Home.item(def(id).model)
+	if id == &"can_beans":
+		return _tin()
 	var root := Node3D.new()
-	var color: Color = d.get("color", Color(0.5, 0.5, 0.5))
-	var rough := 0.25 if d.get("material", &"") == &"glass" else 0.6
-	var metal := 0.6 if d.get("material", &"") == &"metal" else 0.0
-	var mat := Mats.flat(color, rough, metal)
-	match d.get("shape", &"box"):
-		&"bottle":
-			_cyl(root, 0.035, 0.035, 0.2, 0.1, mat)
-			_cyl(root, 0.014, 0.03, 0.09, 0.245, mat)
-		&"jar":
-			_cyl(root, 0.05, 0.05, 0.13, 0.065, mat)
-			_cyl(root, 0.045, 0.045, 0.02, 0.14, Mats.flat(Color(0.5, 0.42, 0.2), 0.5, 0.7))
-		&"can":
-			_cyl(root, 0.04, 0.04, 0.11, 0.055, mat)
-		&"vial":
-			_cyl(root, 0.022, 0.022, 0.09, 0.045, mat)
-			_cyl(root, 0.012, 0.012, 0.02, 0.1, Mats.flat(Color(0.1, 0.1, 0.1)))
-		&"battery":
-			_cyl(root, 0.018, 0.018, 0.06, 0.03, mat)
-			_cyl(root, 0.018, 0.018, 0.012, 0.064, Mats.flat(Color(0.6, 0.45, 0.2), 0.4, 0.8))
-		&"roll":
-			_cyl(root, 0.04, 0.04, 0.06, 0.03, mat)
-		&"coil":
-			var torus := TorusMesh.new()
-			torus.inner_radius = 0.07
-			torus.outer_radius = 0.12
-			_mesh(root, torus, Vector3(0, 0.03, 0), mat)
-		&"canister":
-			_box(root, Vector3(0.14, 0.2, 0.08), Vector3(0, 0.1, 0), mat)
-			_cyl(root, 0.015, 0.015, 0.03, 0.215, Mats.flat(Color(0.1, 0.1, 0.1)))
-		&"tin":
-			_box(root, Vector3(0.16, 0.05, 0.11), Vector3(0, 0.025, 0), mat)
-		&"keys":
-			var ring := TorusMesh.new()
-			ring.inner_radius = 0.018
-			ring.outer_radius = 0.024
-			_mesh(root, ring, Vector3(0, 0.006, 0), mat)
-			_box(root, Vector3(0.012, 0.004, 0.05), Vector3(0.03, 0.004, 0.02), mat).rotation.y = 0.5
-			_box(root, Vector3(0.012, 0.004, 0.045), Vector3(0.035, 0.006, -0.01), mat).rotation.y = -0.7
-		&"paper":
-			_box(root, Vector3(0.15, 0.004, 0.1), Vector3(0, 0.002, 0), mat)
-		_:
-			_box(root, Vector3(0.1, 0.1, 0.1), Vector3(0, 0.05, 0), mat)
+	root.name = String(id)
+	if _pieces.is_empty():
+		_load_pieces()
+	var of: Dictionary = _pieces.get(id, {})
+	if of.has(&"solid"):
+		_part(root, "Solid", of[&"solid"][0], material_of(of[&"solid"][1]))
+	if of.has(&"glass"):
+		# Far wall, then near wall: two passes over the same few triangles.
+		for near: bool in [false, true]:
+			var mi := _part(root, "Near" if near else "Far", of[&"glass"][0], _glass(of[&"glass"][1], id, near))
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if of.is_empty():
+		_mesh(root, BoxMesh.new(), Vector3(0, 0.05, 0), Mats.flat(Color(1, 0, 1))).scale = Vector3.ONE * 0.1
 	return root
+
+
+## The same thing for the player's own hand: lit by the light that is there for
+## the hand, and never a hole in the beam. Its base is the origin still.
+static func build_held(id: StringName) -> Node3D:
+	var held := build_visual(id)
+	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
+		mi.layers = Building.MOVING_LAYER | HeldTorch.LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return held
+
+
+## The tins belong to the storeroom's set. Until that is here a scanned one stands in.
+static func _tin() -> Node3D:
+	const STORE := "res://src/world/dress_store.gd"
+	if ResourceLoader.exists(STORE):
+		return (load(STORE) as GDScript).call(&"piece", "tins", "tin_text")
+	var tin := Props.build("can_rusted", "", 0.11)
+	for mi: MeshInstance3D in tin.get_children():
+		mi.material_override = Mats.model(mi.mesh.surface_get_material(0) as BaseMaterial3D, Color(0.42, 0.35, 0.28))
+	return tin
+
+
+static func _load_pieces() -> void:
+	var scene := (load(MODELS) as PackedScene).instantiate()
+	for n in scene.find_children("*", "MeshInstance3D", true, false):
+		var bits := String(n.name).rsplit("-", true, 1)
+		var mesh := (n as MeshInstance3D).mesh
+		var id := StringName(bits[0])
+		if not _pieces.has(id):
+			_pieces[id] = {}
+		_pieces[id][StringName(bits[1])] = [mesh, mesh.surface_get_material(0).resource_name.get_slice("_", 0)]
+	scene.free()
+
+
+## One piece of an item: &"solid", &"glass", or what is left of it when the
+## glass breaks: &"lid", &"label", &"peach". Null if it has none.
+static func piece_mesh(id: StringName, kind: StringName) -> Mesh:
+	if _pieces.is_empty():
+		_load_pieces()
+	return (_pieces.get(id, {}) as Dictionary).get(kind, [null])[0]
+
+
+static func _part(root: Node3D, called: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var mi := _mesh(root, mesh, Vector3.ZERO, mat)
+	mi.name = called
+	return mi
+
+
+## One material per page of texture: everything on it shares it.
+static func material_of(page: String) -> ShaderMaterial:
+	if not _mats.has(page):
+		_mats[page] = _paged(SOLID, page)
+	return _mats[page]
+
+
+static func _paged(shader: Shader, page: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	for map: Array in [[&"albedo_tex", "diff"], [&"normal_tex", "nor"], [&"arm_tex", "arm"]]:
+		m.set_shader_parameter(map[0], load(PAGE % [page, map[1]]))
+	return m
+
+
+static func _glass(page: String, id: StringName, near: bool) -> ShaderMaterial:
+	var key := "%s %s" % [id, near]
+	if not _mats.has(key):
+		var m := _paged(GLASS if near else GLASS_FAR, page)
+		var kind: Dictionary = GLASSES.get(id, GLASSES[&"bottle"])
+		m.set_shader_parameter(&"through", kind.through)
+		m.set_shader_parameter(&"drink", kind.get("drink", Color.WHITE))
+		m.set_shader_parameter(&"depth", kind.get("depth", 1.0))
+		m.set_shader_parameter(&"murk", kind.get("murk", Color.BLACK))
+		m.set_shader_parameter(&"body", kind.body)
+		m.render_priority = 1 if near else 0
+		_mats[key] = m
+	return _mats[key]
 
 
 static func _mesh(root: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInstance3D:
@@ -225,19 +294,3 @@ static func _mesh(root: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> Mesh
 	mi.position = pos
 	root.add_child(mi)
 	return mi
-
-
-static func _cyl(root: Node3D, r_top: float, r_bottom: float, h: float, y: float, mat: Material) -> MeshInstance3D:
-	var c := CylinderMesh.new()
-	c.top_radius = r_top
-	c.bottom_radius = r_bottom
-	c.height = h
-	c.radial_segments = 10
-	c.rings = 1
-	return _mesh(root, c, Vector3(0, y, 0), mat)
-
-
-static func _box(root: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var b := BoxMesh.new()
-	b.size = size
-	return _mesh(root, b, pos, mat)

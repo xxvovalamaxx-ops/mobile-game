@@ -10,7 +10,7 @@ extends RefCounted
 const OWN := "res://assets/models/own/"
 const SKIN := preload("res://src/shaders/home.gdshader")
 const LACE := preload("res://src/shaders/lace.gdshader")
-const MARK := preload("res://src/shaders/mark.gdshader")
+const MARK := preload("res://src/shaders/soft_mark.gdshader")
 
 ## What the fine grain over each atlas is, how often it repeats, how deep it goes.
 const FINE := {
