@@ -1282,14 +1282,14 @@ func _build_kitchen() -> void:
 	_item(&"can_beans", Vector3(13.12, 0.925, 10.86), 0.0)
 	_item(&"can_beans", Vector3(10.05, 0.76, 11.0), 0.0)
 	_deco(Props.build("russian_food_cans_01"), Transform3D(Basis(Vector3.UP, 0.3), Vector3(13.8, 1.225, 8.3)))
-	DressKitchen.grime(_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 2.3), Vector3(12.93, 0.9, 11.44))), Color(0.3, 0.27, 0.24))
+	DressKitchen.coarse(DressKitchen.grime(_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 2.3), Vector3(12.93, 0.9, 11.44))), Color(0.3, 0.27, 0.24)))
 	# What nobody carried away.
-	_loose("can_rusted", Vector3(10.2, 0, 10.6), 0.0, &"metal", 0.15, true, true)
-	_loose("can_rusted", Vector3(14.3, 0, 12.4), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
-	_loose("can_rusted", Vector3(10.9, 0, 12.7), 0.0, &"metal", 0.15, true, true)
-	_loose("bleach_bottle", Vector3(9.5, 0, 12.6), 0.5, &"plastic", 0.2, true)
-	_loose("multi_cleaner_bottle", Vector3(9.75, 0, 12.25), 1.5, &"plastic", 0.2, true, true)
-	_loose("plastic_bottle_gallon", Vector3(15.5, 0, 11.4), 0.2, &"plastic", 0.35, true)
+	DressKitchen.coarse(_loose("can_rusted", Vector3(10.2, 0, 10.6), 0.0, &"metal", 0.15, true, true))
+	DressKitchen.coarse(_loose("can_rusted", Vector3(14.3, 0, 12.4), 0.0, &"metal", 0.15, true, true, "", 0.0, true))
+	DressKitchen.coarse(_loose("can_rusted", Vector3(10.9, 0, 12.7), 0.0, &"metal", 0.15, true, true))
+	DressKitchen.coarse(_loose("bleach_bottle", Vector3(9.5, 0, 12.6), 0.5, &"plastic", 0.2, true))
+	DressKitchen.coarse(_loose("multi_cleaner_bottle", Vector3(9.75, 0, 12.25), 1.5, &"plastic", 0.2, true, true))
+	DressKitchen.coarse(_loose("plastic_bottle_gallon", Vector3(15.5, 0, 11.4), 0.2, &"plastic", 0.35, true))
 	_model("trashbag", Vector3(15.4, 0, 13.35), 0.0)
 	_model("trashbag", Vector3(14.75, 0, 13.5), 1.9)
 	# Two bottles stood behind the door: open it wide and they go over.
@@ -1297,6 +1297,7 @@ func _build_kitchen() -> void:
 	_alarm_bottle(Vector3(11.32, 0, 8.9))
 	_window(Vector3(14.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1, 2.0)
 	_window(Vector3(11.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1)
+	DressKitchen.strip_frames(self)
 
 
 func _build_store() -> void:

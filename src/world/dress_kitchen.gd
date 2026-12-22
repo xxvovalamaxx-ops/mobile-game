@@ -53,8 +53,8 @@ static func _materials() -> void:
 		_skin = Shader.new()
 		_skin.code = Mats.MODEL.code.replace("render_mode cull_back;", "render_mode cull_disabled;").replace("FRONT_FACING ? NORMAL : -NORMAL", "NORMAL")
 	# [name, maps, how much light half a century of grime leaves].
-	for entry: Array in [[&"kit_units", "kitchenware/units", Color(0.8, 0.79, 0.73)], [&"kit_furniture", "kitchenware/furniture", Color(0.82, 0.8, 0.74)],
-			[&"kit_ware", "kitchenware/ware", Color(0.74, 0.72, 0.65)], [&"kit_fridge_body", "fridge/fridge_body", Color(0.65, 0.64, 0.58)],
+	for entry: Array in [[&"kit_units", "kitchenware/units", Color(0.8, 0.79, 0.73)], [&"kit_furniture", "kitchenware/furniture", Color(0.46, 0.44, 0.39)],
+			[&"kit_ware", "kitchenware/ware", Color(0.52, 0.50, 0.44)], [&"kit_fridge_body", "fridge/fridge_body", Color(0.65, 0.64, 0.58)],
 			[&"kit_fridge_door", "fridge/fridge_door", Color(0.65, 0.64, 0.58)]]:
 		var m := ShaderMaterial.new()
 		m.shader = Mats.MODEL if String(entry[0]).contains("fridge") else _skin
@@ -85,8 +85,38 @@ static func _at(x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1
 	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale), Vector3(x, y, z))
 
 
-static func _ware(b: Building, id: String, xf: Transform3D) -> void:
-	b._batch(piece("kitchenware/ware", id), xf, &"kit_ware")
+static func _ware(b: Building, id: String, xf: Transform3D, shadow: bool = false) -> void:
+	if shadow:
+		b._batch(piece("kitchenware/ware", id), xf, &"kit_ware")
+	else:
+		_lay(piece("kitchenware/ware", id), xf, &"kit_ware")
+
+
+static var _still: Dictionary = {}       # material -> SurfaceTool
+
+
+## For what lies in a cupboard or flat on the floor: joined like a batch, but not drawn again for a shadow.
+static func _lay(mesh: Mesh, xf: Transform3D, mat: StringName) -> void:
+	if not _still.has(mat):
+		_still[mat] = SurfaceTool.new()
+		(_still[mat] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+	(_still[mat] as SurfaceTool).append_from(mesh, 0, xf)
+
+
+static func _lay_down(b: Building) -> void:
+	for mat: StringName in _still:
+		var mi := _show((_still[mat] as SurfaceTool).commit(), mat)
+		mi.name = "Still_" + mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b._put(mi)
+	_still.clear()
+
+
+## Bought models carry far more triangles than a bottle on a floor needs: take the coarser ones sooner.
+static func coarse(node: Node, bias: float = 0.3) -> Node:
+	for g: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
+		g.lod_bias = bias
+	return node
 
 
 static func _unit(b: Building, id: String, xf: Transform3D) -> void:
@@ -195,6 +225,7 @@ static func dress(b: Building) -> void:
 	_pantry(b)
 	_fallen(b)
 	_growth(b)
+	_lay_down(b)
 	b._rng.state = kept
 
 
@@ -203,7 +234,8 @@ static func _stand(b: Building, set_name: String, id: String, xf: Transform3D = 
 	mi.transform = xf * mi.transform
 	mi.lod_bias = {"sink": 1.0, "walls": 0.45, "ceiling": 0.45, "tiles": 0.6}.get(set_name, 0.55)
 	# What lies flat on a wall or a floor: the box behind it already throws that shadow.
-	if id.begins_with("bed") or set_name == "walls" or set_name == "floor" or id in ["far", "wall", "litter", "water"]:
+	# The worktop, the sink and the cooker have plain boxes for theirs (_shade).
+	if id.begins_with("bed") or set_name in ["walls", "floor", "ceiling", "worktop", "cooker"] or id in ["far", "wall", "litter", "water", "sink"]:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b._put(mi)
 	return mi
@@ -262,6 +294,8 @@ static func _units(b: Building) -> void:
 				mi.transform = UNITS * Transform3D(Basis.IDENTITY, Vector3(1.992, 0.703, 0.56))
 			"drawer_5":      # swollen into its hole, crooked
 				mi.transform = UNITS * Transform3D(Basis(Vector3.BACK, 0.02) * Basis(Vector3.UP, 0.05), Vector3(2.472, 0.70, 0.575))
+	_shade(b, [[0.0, 2.97, 0.885, 0.912, 0.02, 0.185], [0.0, 2.97, 0.885, 0.912, 0.535, 0.59], [0.0, 1.16, 0.885, 0.912, 0.185, 0.535], [1.84, 2.97, 0.885, 0.912, 0.185, 0.535],
+			[1.17, 1.83, 0.755, 0.765, 0.185, 0.535], [3.11, 3.63, 0.02, 0.86, 0.03, 0.54]])
 	# The end wall's tiles start at the corner.
 	var corner := Transform3D(Basis(Vector3.UP, PI), Vector3(13.35, 0, BACK_WALL))
 	_stand(b, "tiles", "far", corner)
@@ -276,6 +310,23 @@ static func _units(b: Building) -> void:
 	_solid(b, UNITS * Vector3(0.0, 0.0, 0.0), UNITS * Vector3(2.97, 0.915, 0.59))
 	_solid(b, UNITS * Vector3(3.08, 0.0, 0.0), UNITS * Vector3(3.66, 0.9, 0.6))
 	_solid(b, UNITS * Vector3(0.0, 1.5, 0.0), UNITS * Vector3(2.1, 2.2, 0.29))
+
+
+## Boxes that only throw shadows, for things too finely made to be drawn twice.
+## Each is x0, x1, y0, y1, z0, z1 in the units' frame.
+static func _shade(b: Building, boxes: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s: Array in boxes:
+		var box := BoxMesh.new()
+		box.size = Vector3(s[1] - s[0], s[3] - s[2], s[5] - s[4])
+		st.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(s[0] + s[1], s[2] + s[3], s[4] + s[5]) * 0.5))
+	var mi := MeshInstance3D.new()
+	mi.name = "KitchenShade"
+	mi.mesh = st.commit()
+	mi.transform = UNITS
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	b._put(mi)
 
 
 ## Every cupboard door swings, by thumb or by itself, and creaks doing it.
@@ -320,10 +371,9 @@ static func _cupboards(b: Building) -> void:
 			["plates", 0.25, 1.516, 0.15, 0.2], ["shard", 0.44, 1.516, 0.18, 2.0], ["jar_amber", 1.62, 1.864, 0.14, 0.0], ["jar_dark", 1.75, 1.864, 0.15, 0.7], ["tin_sugar", 1.9, 1.864, 0.14, 3.0],
 			["bowl", 0.7, 0.385, 0.25, 0.3], ["plates", 0.84, 0.102, 0.27, 0.0], ["jar_green", 1.2, 0.36, 0.3, 0.0], ["tin_salt", 1.36, 0.102, 0.25, 2.8], ["jar_dark", 2.62, 0.385, 0.22, 0.5], ["carton_low", 2.7, 0.103, 0.26, 0.1]]:
 		_ware(b, s[0], UNITS * _at(s[1], s[2], s[3], s[4]))
-	# And by the sink: a jar that held brushes, a cup, a plate in the water.
-	_ware(b, "jar_green", UNITS * _at(2.02, TOP + 0.002, 0.10, 0.4, 0.95))
-	_ware(b, "cup", UNITS * _at(2.16, TOP + 0.002, 0.13, 2.2))
-	_ware(b, "plate", UNITS * Transform3D(Basis(Vector3.BACK, 0.9) * Basis(Vector3.UP, 0.4), Vector3(1.70, WATER_Y - 0.035, 0.42)))
+	# And by the sink: a jar that held brushes, a cup.
+	_ware(b, "jar_green", UNITS * _at(2.02, TOP + 0.002, 0.10, 0.4, 0.95), true)
+	_ware(b, "cup", UNITS * _at(2.16, TOP + 0.002, 0.13, 2.2), true)
 
 
 ## The table as it was left, out of the way against the west wall. One chair was pushed
@@ -334,8 +384,8 @@ static func _meal(b: Building) -> void:
 	b._blocker(Vector3(9.53, 0.0, 10.3), Vector3(10.43, 0.7, 11.8))
 	b._batch(piece("kitchenware/furniture", "table"), table, &"kit_furniture")
 	for s: Array in [["plate", -0.12, 0.25, 0.3], ["fork", 0.02, 0.23, 0.12], ["knife", -0.005, 0.32, 1.9], ["cup", 0.13, 0.13, 0.6], ["bowl", 0.47, -0.17, 0.0], ["fork", 0.31, -0.2, 2.7], ["tin_salt", -0.39, -0.07, 0.5], ["candles", -0.1, -0.1, 0.0]]:
-		_ware(b, s[0], table * _at(s[1], 0.76, s[2], s[3]))
-	_ware(b, "cup", table * Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.61, 0.8, 0.05)))     # knocked over
+		_ware(b, s[0], table * _at(s[1], 0.76, s[2], s[3]), true)
+	_ware(b, "cup", table * Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.61, 0.8, 0.05)), true)     # knocked over
 	_batch_lump(b, table * Vector3(-0.14, 0.772, 0.24), Vector3(0.034, 0.008, 0.026), &"mound")
 	_batch_lump(b, table * Vector3(0.47, 0.79, -0.17), Vector3(0.055, 0.014, 0.055), &"mound")
 	_leaves(b, Rect2(9.58, 10.35, 0.8, 1.4), 12, 0.0, Vector3.ZERO, 0.762)
@@ -365,12 +415,12 @@ static func _pantry(b: Building) -> void:
 	_ware(b, "kettle", _at(14.02, 0.905, 8.42, 0.5))
 	# East wall, past the fridge: the calendar somebody was crossing off.
 	var out := Basis(Vector3.UP, -PI * 0.5)
-	_ware(b, "calendar", Transform3D(out, Vector3(15.896, 1.68, 10.75)))
-	_unit(b, "hooks", Transform3D(out, Vector3(15.9, 1.6, 11.65)))
-	_ware(b, "towel", Transform3D(out, Vector3(15.875, 1.6, 11.57)))
-	_ware(b, "carton_shut", _at(13.72, 0.0, 9.3, 1.5))
-	_ware(b, "carton_open", _at(13.74, 0.0, 9.85, 1.4))
-	_ware(b, "carton_low", _at(13.7, 0.31, 9.3, 1.62))
+	_ware(b, "calendar", Transform3D(out, Vector3(15.876, 1.68, 10.75)))
+	_unit(b, "hooks", Transform3D(out, Vector3(15.882, 1.6, 11.65)))
+	_ware(b, "towel", Transform3D(out, Vector3(15.857, 1.6, 11.57)))
+	_ware(b, "carton_shut", _at(13.72, 0.0, 9.3, 1.5), true)
+	_ware(b, "carton_open", _at(13.74, 0.0, 9.85, 1.4), true)
+	_ware(b, "carton_low", _at(13.7, 0.31, 9.3, 1.62), true)
 	_solid(b, Vector3(13.5, 0.0, 9.05), Vector3(13.95, 0.4, 10.05))
 
 
@@ -389,16 +439,16 @@ static func _fallen(b: Building) -> void:
 		var flat := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.16, 0.16)) * Basis(Vector3.BACK, rng.randf_range(-0.16, 0.16))
 		if rng.randf() < 0.35:
 			flat = flat * Basis(Vector3.RIGHT, PI)       # face down
-		b._batch(KitchenSet.parts("tiles")["piece_%d" % (rng.randi() % 12)][0], Transform3D(flat, p + Vector3(0, 0.006 + rng.randf() * 0.006, 0)), &"ks_tiles")
+		_lay(KitchenSet.parts("tiles")["piece_%d" % (rng.randi() % 12)][0], Transform3D(flat, p + Vector3(0, 0.006 + rng.randf() * 0.006, 0)), &"ks_tiles")
 	for i in 7:
-		b._batch(KitchenSet.parts("tiles")["piece_%d" % (rng.randi() % 12)][0], UNITS * Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.1)),
+		_lay(KitchenSet.parts("tiles")["piece_%d" % (rng.randi() % 12)][0], UNITS * Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.1)),
 			Vector3([0.2, 0.45, 0.75, 0.95, 2.3, 2.55, 2.8][i], TOP + 0.006, rng.randf_range(0.08, 0.3))), &"ks_tiles")
 	for i in 46:
 		var id := "slab_%d" % (rng.randi() % 10)
 		var p := Vector3(rng.randf_range(9.6, 13.0), 0.006 + i * 0.0002, rng.randf_range(8.7, 13.7))
 		if rng.randf() < 0.55:
 			p = UNITS * Vector3(rng.randf_range(0.3, 5.4), p.y, rng.randf_range(0.7, 1.7))
-		b._batch(KitchenSet.parts("ceiling")[id][0], Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.09, 0.09)), p), &"ks_ceiling")
+		_lay(KitchenSet.parts("ceiling")[id][0], Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.09, 0.09)), p), &"ks_ceiling")
 	for s: Array in [[Vector3(12.05, 0.02, 9.0), 1.25, 1.2, 0.045], [Vector3(12.25, 0.045, 9.15), 0.5, 0.8, 0.035], [Vector3(11.7, 0.018, 9.35), 2.2, 0.55, 0.05], [Vector3(12.3, 0.02, 12.4), 0.3, 0.7, 0.06], [Vector3(11.6, 0.018, 12.9), 1.9, 0.9, 0.05]]:
 		b._trim_at(Transform3D(Basis(Vector3.UP, s[1]) * Basis(Vector3.BACK, rng.randf_range(-0.03, 0.03)), s[0]), Vector3(s[2], 0.018, s[3]), &"kit_inside")
 	# A door from somewhere else, leaned here out of the way, and a plank beside it.
@@ -436,16 +486,7 @@ static func _growth(b: Building) -> void:
 			var s := rng.randf_range(0.05, 0.12)
 			_batch_lump(b, Vector3(w + rng.randf_range(-0.76, 0.76), 1.176, rng.randf_range(13.8, 13.87)), Vector3(s, s * 0.22, 0.045), &"kit_moss")
 		_leaves(b, Rect2(w - 0.82, 13.78, 1.64, 0.1), 16, 0.0, Vector3.ZERO, 1.18)
-	# TODO: the corridor's new ivy (HeroIvy) takes the place of these cards once it is merged.
-	b._ivy(Vector3(10.6, 1.18, 13.84), Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), Vector3.FORWARD, 40, false)
-	b._drape(Vector3(10.5, 2.44, 13.84), Vector3(12.2, 2.44, 13.84), 12, 1.1)
-	b._ivy(Vector3(12.0, 1.7, 13.87), Vector3(1.3, 0, 0), Vector3(0, 1.28, 0), Vector3.FORWARD, 60, false)
-	b._drape(Vector3(11.6, 2.96, 13.8), Vector3(13.3, 2.96, 13.8), 26, 1.5)
-	b._ivy(Vector3(13.33, 1.9, 10.6), Vector3(0, 0, 3.2), Vector3(0, 1.05, 0), Vector3.LEFT, 90, false)
-	b._drape(Vector3(13.22, 2.94, 10.3), Vector3(13.22, 2.94, 13.8), 34, 1.35)
-	b._drape(Vector3(13.27, 1.5, 10.35), Vector3(13.27, 1.5, 11.2), 9, 0.7)
-	b._drape(Vector3(12.74, 0.93, 10.75), Vector3(12.74, 0.93, 11.15), 7, 0.75)
-	b._ivy(Vector3(13.31, 1.04, 10.4), Vector3(0, 0, 0.9), Vector3(0, 0.45, 0), Vector3.LEFT, 22, false)
+	KitchenIvy.build(b)
 	_leaves(b, Rect2(12.0, 10.9, 0.75, 1.3), 90, 0.09, Vector3(1, 0, 0))
 	_leaves(b, Rect2(9.4, 13.1, 3.9, 0.75), 150, 0.1, Vector3(0, 0, 1))
 	_leaves(b, Rect2(12.05, 8.3, 0.7, 2.6), 60, 0.05, Vector3(1, 0, 0))
@@ -453,3 +494,14 @@ static func _growth(b: Building) -> void:
 	_leaves(b, Rect2(13.9, 12.6, 1.8, 1.1), 20)
 	b._scatter("fern_02", Building.FERNS, Rect2(12.4, 11.95, 0.5, 0.3), 0.0, 2, 0.4, 0.6)
 	b._scatter("shrub_sorrel_01", Building.SORRELS, Rect2(10.8, 13.2, 2.2, 0.5), 0.0, 5, 1.0, 1.6)
+
+
+## The windows' frames are the corridor's green; in here they were cream, and are mostly bare.
+static func strip_frames(b: Building) -> void:
+	var green := [&"kitchen", &"door", 1]
+	var bare := [&"kitchen", &"kit_door", 1]
+	if b._trims.has(green):
+		if not b._trims.has(bare):
+			b._trims[bare] = []
+		(b._trims[bare] as Array).append_array(b._trims[green])
+		b._trims.erase(green)

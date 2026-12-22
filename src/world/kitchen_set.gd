@@ -10,7 +10,7 @@ const SHELL := preload("res://src/shaders/kitchen_shell.gdshader")
 ## The maps hold what the things really reflect (old enamel 0.35, tile 0.4). The torch and the
 ## exposure are set for darker rooms than that, and burn it white: this brings each set down
 ## to where it holds its colour in the beam. Turn these up together if the torch comes down.
-const GAIN := {"sink": 0.52, "worktop": 0.5, "tiles": 0.46, "base": 0.95, "uppers": 0.95, "cooker": 0.5, "floor": 0.8, "walls": 0.55}
+const GAIN := {"sink": 0.42, "worktop": 0.42, "tiles": 0.40, "base": 0.95, "uppers": 0.95, "cooker": 0.44, "floor": 0.72, "walls": 0.64}
 ## The scan that carries each set's finest grain: [scan, metres to a repeat, its mean, colour, bump].
 const GRAIN := {
 	"sink": ["rusty_metal_sheet", 0.22, 0.17, 0.18, 0.55],
@@ -53,10 +53,12 @@ static func material(set_name: String) -> ShaderMaterial:
 		m.shader = SHELL
 		m.set_shader_parameter(&"gain", GAIN["walls"])
 		m.set_shader_parameter(&"noise_tex", Mats.noise())
-		m.set_shader_parameter(&"paint_albedo", Mats.tex("blue_plaster_weathered", "diff"))
-		m.set_shader_parameter(&"paint_normal", Mats.tex("blue_plaster_weathered", "nor_gl"))
-		m.set_shader_parameter(&"plaster_albedo", Mats.tex("grey_plaster_02", "diff"))
-		m.set_shader_parameter(&"plaster_normal", Mats.tex("grey_plaster_02", "nor_gl"))
+		for part: Array in [["paint", "blue_plaster_weathered_2k"], ["stone", "plastered_stone_wall_2k"]]:
+			m.set_shader_parameter(part[0] + "_albedo", Mats.tex(part[1], "diff"))
+			m.set_shader_parameter(part[0] + "_normal", Mats.tex(part[1], "nor_gl"))
+		m.set_shader_parameter(&"moss_albedo", Mats.tex("concrete_moss", "diff"))
+		m.set_shader_parameter(&"craze_tex", load(HeroWalls.DIR + "walls_craze.png"))
+		m.set_shader_parameter(&"craze_normal", load(HeroWalls.DIR + "walls_craze_nrm.png"))
 	else:
 		m.shader = SHADER
 		m.set_shader_parameter(&"albedo_tex", load(DIR + set_name + "_diff.jpg"))
@@ -85,7 +87,7 @@ static func mud() -> Material:
 ## What the tiles were stuck to.
 static func mortar() -> Material:
 	if not _mats.has("mortar"):
-		_mats["mortar"] = Mats._prop("cracked_concrete_wall", {"tint": Color(0.42, 0.38, 0.32), "tex_size": 0.55, "normal_strength": 1.6, "grime": 0.8})
+		_mats["mortar"] = Mats._prop("cracked_concrete_wall", {"tint": Color(0.29, 0.285, 0.265), "tex_size": 0.55, "normal_strength": 1.6, "grime": 0.8})
 	return _mats["mortar"]
 
 

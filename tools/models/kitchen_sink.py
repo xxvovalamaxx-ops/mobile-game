@@ -408,11 +408,11 @@ def leaf_skin(g):
     u, v = g.flow()
     near, _, own, _ = g.mask()
     n1, n2 = g.wide(g.noise(60, 5, 0.65, offset=4)), g.wide(g.noise(330, 4, 0.6, offset=6))
-    col = g.mix(own, (0.070, 0.040, 0.018), (0.115, 0.078, 0.036))
+    col = g.mix(own, (0.040, 0.022, 0.011), (0.074, 0.046, 0.021))
     col = g.mix(n1 * 0.7, col, (0.030, 0.020, 0.011))
     rib = 1.0 - g.step(g.abs(u), 0.0002, 0.0009)
     side = 1.0 - g.step(g.abs(g.abs(u) - g.abs(v) * 0.9 - 0.001), 0.0002, 0.0008)
-    col = g.mix(g.max(rib, side * 0.6) * 0.55, col, (0.170, 0.125, 0.068))
+    col = g.mix(g.max(rib, side * 0.6) * 0.45, col, (0.105, 0.074, 0.040))
     return dict(color=g.shade(col, 0.7 + n2 * 0.6), rough=0.42 + n1 * 0.4, height=n2 * 0.0002 - g.max(rib, side) * 0.0002)
 
 

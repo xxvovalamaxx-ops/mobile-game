@@ -34,8 +34,8 @@ void fragment() {
 	float skin = smoothstep(0.42, 0.85, texture(noise_tex, at * 2.3 + 0.4).r * 0.7 + texture(noise_tex, at * 11.0).r * 0.3) * 0.5;
 	vec3 n = normalize(vec3(-tilt.x, 1.0, -tilt.y));
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = mix(mix(vec3(0.028, 0.017, 0.008), vec3(0.007, 0.0045, 0.0025), deep), vec3(0.034, 0.026, 0.016), skin * 0.5);
-	ALPHA = mix(0.55, 0.88, deep);
+	ALBEDO = mix(mix(vec3(0.014, 0.0085, 0.004), vec3(0.0030, 0.0020, 0.0011), deep), vec3(0.016, 0.012, 0.0075), skin * 0.5);
+	ALPHA = mix(0.66, 0.94, deep);
 	ROUGHNESS = mix(0.03, 0.22, skin);
 	SPECULAR = 0.55;
 	IRRADIANCE = air_light_at(wpos, vec3(0.0, 1.0, 0.0));

@@ -182,6 +182,7 @@ func _ready() -> void:
 	kitchen_door._apply()
 	await view("x_kitchen_door", Vector3(11.0, 0.05, 6.6), PI + 0.34, -0.07, true, 1.0)      # the owner's picture 3
 	kitchen_door.force_closed()
+	await view("x_kitchen_shut", Vector3(11.0, 0.05, 6.6), PI + 0.34, -0.07, true, 1.0)      # what the corridor alone costs from there
 	await view("x_kitchen_units", Vector3(11.55, 0.05, 8.75), PI + 0.62, -0.14, true, 1.0)
 	await view("x_kitchen_tap", Vector3(12.55, 0.05, 9.42), -1.92, -0.72, true, 1.0)
 	await view("x_kitchen_far", Vector3(11.7, 0.05, 11.3), PI + 0.2, -0.05, true, 1.0)

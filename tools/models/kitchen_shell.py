@@ -105,7 +105,12 @@ def walls():
                     blown=[(3.3, 2.05, 0.2, 0.17)], torn=[(3.2, 2.0, 0.5, 0.4), (1.3, 2.62, 0.4, 0.16)], kept=[(2.7, 2.55, 0.3, 0.25), (0.6, 2.6, 0.35, 0.22)], step=0.13))
     # Door wall (z 8.1) seen from inside, and the west wall.
     out.append(wall("door_wall", (9.1, 0, 8.1), (1, 0, 0), 4.25, [(1.73, -1, 3.17, 2.28)], 37, blown=[(0.95, 1.1, 0.25, 0.3)], torn=[(0.85, 1.2, 0.55, 0.55), (3.6, 1.5, 0.3, 0.6)], dry=0.6, step=0.24, tol=0.0100))
-    out.append(wall("west_wall", (9.1, 0, 13.9), (0, 0, -1), 5.8, [], 41, dry=0.5, step=0.24, tol=0.0100))
+    out.append(wall("west_wall", (9.1, 0, 13.9), (0, 0, -1), 5.8, [], 41, blown=[(4.55, 1.35, 0.24, 0.3)], torn=[(1.0, 0.8, 0.7, 0.5), (2.6, 2.3, 0.8, 0.35), (4.5, 1.4, 0.55, 0.65)], dry=0.4, step=0.24, tol=0.0100))
+    # The pantry: drier, so more of it still holds.
+    out.append(wall("pantry_east", (15.9, 0, 8.1), (0, 0, 1), 5.8, [], 53, blown=[(3.05, 0.75, 0.22, 0.26)], torn=[(2.9, 0.9, 0.55, 0.6), (4.9, 2.2, 0.5, 0.4)], dry=0.55, step=0.26, tol=0.0110))
+    out.append(wall("pantry_door", (13.5, 0, 8.1), (1, 0, 0), 2.4, [], 59, torn=[(1.9, 2.5, 0.5, 0.35)], dry=0.6, step=0.26, tol=0.0110))
+    out.append(wall("pantry_side", (13.45, 0, 13.9), (0, 0, -1), 5.8, [(0.5, -1, 1.6, 2.1)], 61, torn=[(3.0, 1.0, 0.7, 0.5)], dry=0.55, step=0.26, tol=0.0110))
+    out.append(wall("pantry_far", (15.9, 0, 13.9), (-1, 0, 0), 2.4, [(0.72, 1.17, 2.38, 2.42)], 67, blown=[(1.45, 0.62, 0.3, 0.2)], torn=[(1.4, 0.7, 0.75, 0.42), (0.35, 2.4, 0.3, 0.4)], step=0.2, tol=0.0085))
     return out
 
 
@@ -142,8 +147,8 @@ def ceiling():
         q = Grid(k * 1.0 - size * 1.4, -size * 1.2, k * 1.0 + size * 1.4, size * 1.2, 0.003)
         ax, ay = jag(q.x, q.y, 710 + k, 0.8, 0.5)
         F = (1 - np.maximum(np.abs(ax - k) / size, np.abs(ay) / (size * 0.75)) + 0.22 * fbm(ax, ay, 3.0 / size * 0.2, 3, 720 + k)) * size
-        s.sheet(F, q, lambda p, d, k=k: np.stack([p[:, 0] - k, np.reshape(np.broadcast_to(d, (len(p),)), -1), -p[:, 1]], 1), 0.0075, "ceiling" if k % 3 else "coat", edge="coat", under="coat",
-                depth=lambda p: 0.0012 * perlin(p[:, 0] * 22, p[:, 1] * 22, 3), step=size * 0.8, tol=0.0025, small=2e-4, ring=0.012, own=(k * 0.37) % 1.0, wob=0.0025)
+        s.sheet(F, q, lambda p, d, k=k: np.stack([p[:, 0] - k, np.reshape(np.broadcast_to(d, (len(p),)), -1), -p[:, 1]], 1), 0.0075, "ceiling" if k % 3 else "coat", edge="coat",
+                depth=lambda p: 0.0012 * perlin(p[:, 0] * 22, p[:, 1] * 22, 3), step=size * 0.9, tol=0.0045, small=2e-4, ring=0.0, own=(k * 0.37) % 1.0, wob=0.0015, plain=True)
         out.append(s)
     return out
 
