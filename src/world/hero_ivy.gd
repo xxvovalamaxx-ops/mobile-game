@@ -70,7 +70,7 @@ static func build(b: Building) -> void:
 			var count := plant.chunks[c * 4 + side * 2 + 1]
 			if count == 0:
 				continue
-			var floats := plant.unpack(first, count)
+			var floats := _creeping(plant.unpack(first, count), at)
 			most.append_array(_part(floats, 0.0, FAR_SHARE))
 			var some := _part(floats, 0.0, SHADOW_SHARE)
 			for i in some.size() / FLOATS:
@@ -130,6 +130,17 @@ static func _blade(corners: PackedVector4Array) -> ShaderMaterial:
 	var rows := Image.create_from_data(corners.size() / 8, 8, false, Image.FORMAT_RGBAF, corners.to_byte_array())
 	m.set_shader_parameter(&"shapes", ImageTexture.create_from_image(rows))
 	return m
+
+
+## What runs out over the tiles is starved and trodden: its leaves are 5 cm, not hand-sized.
+static func _creeping(floats: PackedFloat32Array, at: Vector3) -> PackedFloat32Array:
+	for i in range(0, floats.size(), FLOATS):
+		var z := floats[i + 11] + at.z
+		if floats[i + 7] + at.y < 0.16 and z > 4.98 and z < 7.62:
+			for k in 12:
+				if k % 4 != 3:
+					floats[i + k] *= 0.45
+	return floats
 
 
 ## The records from one share of the way down the list to another.

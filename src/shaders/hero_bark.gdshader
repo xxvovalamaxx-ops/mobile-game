@@ -34,7 +34,7 @@ void fragment() {
 	float patchy = texture(noise_tex, wpos.xz * 1.9 + wpos.y).r;
 	float fine = texture(noise_tex, wpos.xz * 6.0 + wpos.y * 3.0).r;
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
-	col = mix(col, vec3(lum) * vec3(1.05, 1.0, 0.86), 0.35 * smoothstep(0.4, 0.7, patchy)) * mix(vec3(0.27, 0.235, 0.19), vec3(0.74, 0.685, 0.57), COLOR.r * 0.4 + patchy * 0.7);
+	col = mix(col, vec3(lum) * vec3(1.05, 1.0, 0.86), 0.35 * smoothstep(0.4, 0.7, patchy)) * mix(vec3(0.22, 0.19, 0.15), vec3(0.58, 0.53, 0.43), COLOR.r * 0.4 + patchy * 0.7);
 	// Moss on its back, thickest by the wall; mud where it lies on the ground.
 	float moss = smoothstep(0.52, 0.72, COLOR.g * 0.66 + smoothstep(-0.1, 0.9, n.y) * 0.36 + (patchy - 0.5) * 1.0 + (fine - 0.5) * 0.6 - lum * 0.5);
 	vec3 green = texture(moss_albedo, wpos.xz * 3.7).rgb;
