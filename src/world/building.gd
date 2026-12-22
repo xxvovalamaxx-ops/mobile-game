@@ -121,6 +121,10 @@ func assemble() -> void:
 	if not for_baking:
 		baked = BakedLight.load_for(shell_layout())
 	if baked != null:
+		# The windows were built before anyone knew there was a bake: their stand-in lamps go.
+		for entry: Array in _day_lights:
+			(entry[0] as Light3D).free()
+		_day_lights.clear()
 		baked.publish()
 		_dress_shell()
 		Hero.light(self)
@@ -847,7 +851,7 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 		shaft.transform = Transform3D(Basis(side, up, face), center + normal * 0.06 + dir * length * 0.5)
 		_put(shaft)
 	window_spots.append({"center": center, "normal": normal, "size": Vector2(width, height), "dir": dir, "power": light_energy, "color": Color(0.86, 0.94, 0.86), "boards": boards})
-	if light_energy > 0.0 and baked == null and not for_baking:
+	if light_energy > 0.0 and not for_baking:      # a stand-in, thrown out again if there is a bake
 		var lamp := SpotLight3D.new()
 		lamp.position = center + normal * 0.1
 		lamp.basis = Basis.looking_at(dir, Vector3.UP)
@@ -1141,6 +1145,7 @@ func _build_flat() -> void:
 func _build_corridor() -> void:
 	_zone = &"corridor"
 	HeroFloor.build(self)
+	HeroRoots.build(self)       # out of the cracks at the pillars' feet, over the tiles
 	HeroDoors.build(self)     # casings, frames and the doors nobody shuts any more
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
@@ -1149,8 +1154,8 @@ func _build_corridor() -> void:
 	_model("wooden_crate_01", Vector3(0.6, 0.35, 7.52), -0.25, true, "", 0.0, false)
 	_item(&"bottle", Vector3(0.7, 0.7, 7.5), 0.4)
 	_model("utility_box_01", Vector3(14.75, 0.85, 4.915), 0.0)
-	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(10.5, 1.45, 4.706)))
-	var ext := _loose("korean_fire_extinguisher_01", Vector3(10.5, 0, 4.94), 0.2, &"metal", 5.0, true)
+	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(15.4, 1.45, 4.706)))
+	var ext := _loose("korean_fire_extinguisher_01", Vector3(9.72, 0, 3.9), 0.2, &"metal", 5.0, true)
 	ext.display_name = "Extinguisher"
 	ext.loud_scale = 1.3
 	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(14.6, 0, 4.88)))
@@ -1177,7 +1182,18 @@ func _build_corridor() -> void:
 	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
 	# Two floors of the building have fallen in here: open sky, and what comes in with it.
 	var middle := COLLAPSE_ROOF.get_center()
-	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 3.0, "color": Color(0.8, 0.92, 1.0)})
+	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 11.0, "color": Color(0.86, 0.94, 1.0)})
+	# The daylight hangs in the wet air under it: a few thin sheets, wider towards the floor.
+	for k in 3:
+		var shaft := MeshInstance3D.new()
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2(1.25 + 0.3 * k, UP + 0.6)
+		shaft.mesh = sheet
+		shaft.material_override = Mats.get_mat(&"hole_shaft")
+		shaft.position = Vector3(COLLAPSE.position.x + 0.2 + 0.45 * k, sheet.size.y * 0.5, COLLAPSE.get_center().y)
+		shaft.rotation = Vector3(0.0, PI * 0.5, 0.0)
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_put(shaft)
 	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
 	_window(Vector3(0.105, 1.7, 6.3), Vector3.RIGHT, 1.2, 1.3, 1.5)
 

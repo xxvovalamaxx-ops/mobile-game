@@ -316,6 +316,50 @@ func _stats() -> void:
 		print(line)
 
 
+## What this view asks for, before detail levels: triangles by kind of thing, for the
+## picture and for the torch's shadow, heaviest first.
+func _weigh() -> void:
+	var eye := player.cam.global_position
+	var seen := {}
+	var shadow := {}
+	var planes := player.cam.get_frustum()
+	for z: StringName in Game.building._zones:
+		var holder: Node3D = Game.building._zones[z]
+		if not holder.visible:
+			continue
+		for n: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+			if not n.is_visible_in_tree():
+				continue
+			var mesh: Mesh = (n as MultiMeshInstance3D).multimesh.mesh if n is MultiMeshInstance3D else ((n as MeshInstance3D).mesh if n is MeshInstance3D else null)
+			if mesh == null:
+				continue
+			var box := n.global_transform * n.get_aabb()
+			var far := eye.distance_to(box.get_center())
+			if (n.visibility_range_begin > 0.0 and far < n.visibility_range_begin) or (n.visibility_range_end > 0.0 and far > n.visibility_range_end):
+				continue
+			var out := false
+			for plane: Plane in planes:
+				out = out or plane.is_point_over(box.get_support(-plane.normal))
+			var tris := _faces(mesh) * ((n as MultiMeshInstance3D).multimesh.instance_count if n is MultiMeshInstance3D else 1)
+			var kind := "%s/%s" % [z, String(n.get_meta(&"hero")).get_file().get_basename() if n.has_meta(&"hero") else (mesh.resource_name if mesh.resource_name != "" else String(n.name))]
+			kind = kind.rstrip("0123456789_")
+			if not out and n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				seen[kind] = int(seen.get(kind, 0)) + tris
+			if n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and far < 20.0:
+				shadow[kind] = int(shadow.get(kind, 0)) + tris
+	for part: Array in [["picture", seen], ["shadow", shadow]]:
+		var rows: Array = []
+		var total := 0
+		for k: String in part[1]:
+			rows.append([part[1][k], k])
+			total += int(part[1][k])
+		rows.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+		var line := "  %s %d:" % [part[0], total]
+		for i in mini(16, rows.size()):
+			line += "  %s %d" % [rows[i][1], rows[i][0]]
+		print(line)
+
+
 func _faces(mesh: Mesh) -> int:
 	var n := 0
 	for i in mesh.get_surface_count():
@@ -424,6 +468,8 @@ func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -
 
 
 func snap(shot: String) -> void:
+	for i in 8:
+		await get_tree().physics_frame      # which rooms are drawn is decided here, not by the picture's own clock
 	await wait(14)     # long enough for the still shadow maps to settle: the counts are steady-state
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
@@ -434,6 +480,7 @@ func snap(shot: String) -> void:
 			var holder: Node3D = Game.building._zones[z]
 			line += " %s=%s/%d" % [z, "on" if holder.visible else "off", holder.find_children("*", "GeometryInstance3D", true, false).size()]
 		print(line)
+		_weigh()
 	print("saved ", shot, "  tris ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"  draws ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"  objects ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)))
