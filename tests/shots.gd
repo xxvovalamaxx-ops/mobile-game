@@ -70,6 +70,13 @@ func _ready() -> void:
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
 	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
 
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_lobby_wide", Vector3(4.15, 0.05, 13.5), -0.02, 0.2, false, 1.0)
+	await view("x_lobby_west", Vector3(4.6, 0.05, 12.0), 1.0, 0.03, true, 1.0)
+	await view("x_lobby_up", Vector3(3.6, 0.05, 13.0), -0.45, 0.85, false, 1.0)
+	await view("x_lobby_behind", Vector3(6.1, 0.05, 8.75), -PI * 0.5 - 0.1, -0.3, true, 1.0)
+	await view("x_lobby_south", Vector3(4.2, 0.05, 9.2), PI + 0.35, -0.12, true, 1.0)
+
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7

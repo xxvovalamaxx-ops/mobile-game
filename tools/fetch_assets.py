@@ -45,6 +45,7 @@ TEXTURES = {
     "wood_peeling_paint_weathered": (1024, ["diff", "nor_gl", "arm"]),
     "weathered_brown_planks": (1024, ["diff", "nor_gl", "arm"]),
     "bark_brown_02": (1024, ["diff", "nor_gl"]),
+    "plywood": (512, ["diff", "nor_gl", "arm"]),
 }
 
 # Plants keep their cut-out in a separate alpha map; the plant shader reads it.

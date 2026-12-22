@@ -1,9 +1,12 @@
 # Asset credits
 
-Every texture and model in `assets/textures` and `assets/models` is from
+Almost every texture and model in `assets/textures` and `assets/models` is from
 [Poly Haven](https://polyhaven.com), released under CC0 (public domain).
 They are photo scans or artist-made models. Nothing here came out of an
 image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
+
+Two sets are our own, drawn with plain maths by scripts in this repository:
+`birch_bark` (`tools/models/birch_bark.py`) and `papers` (`tools/models/papers.py`).
 
 | Asset | Kind | Authors |
 | --- | --- | --- |
@@ -18,6 +21,7 @@ image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 | [leaves_forest_ground](https://polyhaven.com/a/leaves_forest_ground) | texture | Dario Barresi, Dimitrios Savva |
 | [mud_forest](https://polyhaven.com/a/mud_forest) | texture | eye-candy.xyz |
 | [old_wood_floor](https://polyhaven.com/a/old_wood_floor) | texture | Guillaume Monsergent |
+| [plywood](https://polyhaven.com/a/plywood) | texture | Rob Tuytel |
 | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) | texture | Amal Kumar |
 | [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | texture | Dimitrios Savva, Rico Cilliers |
 | [wood_peeling_paint_weathered](https://polyhaven.com/a/wood_peeling_paint_weathered) | texture | Dimitrios Savva, Rob Tuytel |
