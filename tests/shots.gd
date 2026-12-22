@@ -43,6 +43,12 @@ func _ready() -> void:
 
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+	if Game.building.baked == null:
+		# No bake for this layout: the flat boxes are still drawn and would hide the sculpted walls.
+		for part: Dictionary in Game.building.shell:
+			if part.a.y < 2.9 and part.b.y > 0.1 and part.b.z > 4.4 and part.a.z < 8.2 and (part.mesh as MeshInstance3D).material_override.shader == Mats.WALL and Hero.kind_of(Vector3.BACK) == &"wall" and not Game.building.hero_meshes.is_empty():
+				if minf(absf(part.b.z - 4.7), absf(part.a.z - 7.9)) < 0.2 or part.a.x > 15.7 or part.b.x < 0.2:
+					(part.mesh as MeshInstance3D).visible = false
 	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, false, 0.0)
 	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, false, 0.0)
 	Game.building.entry_door.auto_close = 0.0

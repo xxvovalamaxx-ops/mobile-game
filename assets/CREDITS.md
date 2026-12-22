@@ -23,6 +23,8 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 | [leaves_forest_ground](https://polyhaven.com/a/leaves_forest_ground) | texture | Dario Barresi, Dimitrios Savva |
 | [mud_forest](https://polyhaven.com/a/mud_forest) | texture | eye-candy.xyz |
 | [old_wood_floor](https://polyhaven.com/a/old_wood_floor) | texture | Guillaume Monsergent |
+| [plastered_stone_wall](https://polyhaven.com/a/plastered_stone_wall) | texture | Rob Tuytel |
+| [plastered_wall](https://polyhaven.com/a/plastered_wall) | texture | Amal Kumar |
 | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) | texture | Amal Kumar |
 | [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | texture | Dimitrios Savva, Rico Cilliers |
 | [wood_peeling_paint_weathered](https://polyhaven.com/a/wood_peeling_paint_weathered) | texture | Dimitrios Savva, Rob Tuytel |
@@ -78,3 +80,4 @@ Modelled, posed and baked in Blender by the scripts in `tools/models`.
 | Asset | Script | Starts from |
 | --- | --- | --- |
 | hand_torch | `build_hand_torch.py` | The arm of `GEO-body_male_realistic` in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle v1.4.1 (Dan Ulrich, Blender Studio; marked CC0 in the file itself). The torch, the pose, the skin and all maps are our own. |
+| corridor walls | `corridor_walls.py` | Nothing: masks, sheets, cracks, stones, moss and the four small maps are worked out in the script. The surfaces use the Poly Haven scans above. |

@@ -8,8 +8,7 @@ const NEAR := 3.3      # metres from the middle of a piece at which its fine mes
 
 
 static func build(b: Building) -> void:
-	var mats := {"walls": material(), "skirting": board()}
-	for mi in Hero.place(b, "corridor", "walls", mats, &"corridor", [&"wall"]):
+	for mi in Hero.place(b, "corridor", "walls", {"walls": material()}, &"corridor", [&"wall"]):
 		# Each stretch of wall is there twice, fine and coarse.
 		if String(mi.name).ends_with("_far"):
 			mi.visibility_range_begin = NEAR
@@ -27,11 +26,6 @@ static func material() -> ShaderMaterial:
 	m.set_shader_parameter("moss_albedo", Mats.tex("concrete_moss", "diff"))
 	m.set_shader_parameter("mask_tex", load(DIR + "walls_mask.png"))
 	m.set_shader_parameter("relief_tex", load(DIR + "walls_relief.png"))
-	return m
-
-
-## The skirting boards: the casings' paint, with the grain lying down.
-static func board() -> Material:
-	var m := (Mats.get_mat(&"casing") as ShaderMaterial).duplicate() as ShaderMaterial
-	m.set_shader_parameter("upright_grain", false)
+	m.set_shader_parameter("craze_tex", load(DIR + "walls_craze.png"))
+	m.set_shader_parameter("craze_normal", load(DIR + "walls_craze_nrm.png"))
 	return m

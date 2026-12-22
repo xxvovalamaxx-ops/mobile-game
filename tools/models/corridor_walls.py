@@ -37,7 +37,7 @@ PPM = 170.0          # pixels per metre in the maps
 ATLAS = 2048
 PAINT_T, SKIM_T, BROWN_T = 0.0025, 0.004, 0.013
 
-PAINT, SKIM, BROWN, CONCRETE, BRICK, RUST, WOOD, STONE, MOSS = range(9)
+PAINT, SKIM, BROWN, CONCRETE, BRICK, RUST, WOOD, STONE, MOSS, BOARD = range(10)
 
 NORTH, SOUTH, EAST, WEST = 4.7, 7.9, 15.9, 0.1       # the faces of the four walls
 PILLARS, P_HALF, P_OUT = [1.6, 6.0, 10.0, 14.15], 0.16, 0.16
@@ -126,7 +126,7 @@ def wall_points(z, step, turn):
 
 
 # Where the eye goes first: outlines there are cut finer.
-HERO = {"n": [(1.76, 6.6)], "s": [(1.76, 6.6)]}
+HERO = {"n": [(1.76, 3.5), (5.1, 6.4)], "s": [(1.76, 3.5), (5.1, 6.4)]}
 
 STRIPS = [
     Strip("n", wall_points(NORTH, P_OUT, False), DOORS_N, [1.6, 4.05, 6.0, 7.15, 9.05, 10.0, 13.05, 14.15], 11,
@@ -271,7 +271,7 @@ RUNS = [
 # each hole is a sloping sill with rubble on it, its top hangs over.
 GOUGES = [
     ("n", 3.2, 0.0, 1.5, 0.13, 0.5, 0.075), ("s", 3.29, 0.0, 1.52, 0.075, 0.33, 0.06),
-    ("n", 5.84, 0.16, 1.18, 0.2, 0.17, 0.1), ("s", 5.84, 0.0, 2.05, 0.15, 0.24, 0.085), ("s", 5.84, 0.0, 0.42, 0.09, 0.2, 0.05), ("n", 1.44, 0.16, 1.75, 0.13, 0.22, 0.08),
+    ("n", 5.84, 0.2, 1.18, 0.3, 0.2, 0.1), ("s", 5.84, 0.0, 2.05, 0.15, 0.24, 0.085), ("s", 5.84, 0.0, 0.42, 0.09, 0.2, 0.05), ("n", 1.44, 0.16, 1.75, 0.13, 0.22, 0.08),
     ("n", 9.84, 0.16, 0.85, 0.13, 0.3, 0.08), ("s", 9.84, 0.0, 1.45, 0.17, 0.2, 0.09), ("s", 13.99, 0.0, 1.1, 0.14, 0.26, 0.08), ("n", 6.16, 0.0, 2.3, 0.1, 0.2, 0.06),
 ]
 # The far wall was lath and plaster: (z, y, half width, half height).
@@ -283,6 +283,18 @@ CRACKS = [("n", 3.38, 2.24, 118, 0.8), ("n", 4.72, 2.24, 62, 0.75), ("n", 6.48, 
 
 
 CUTS = {
+    ("n", "brown"): 1.445,
+    ("n", "skim"): 1.059,
+    ("n", "paint"): 0.434,
+    ("s", "brown"): 1.700,
+    ("s", "skim"): 1.351,
+    ("s", "paint"): 0.808,
+    ("e", "brown"): 1.681,
+    ("e", "skim"): 1.177,
+    ("e", "paint"): 0.299,
+    ("w", "brown"): 1.510,
+    ("w", "skim"): 1.338,
+    ("w", "paint"): 0.661,
 }
 
 
@@ -344,7 +356,7 @@ class Wall:
                 return CUTS[st.name, name]
             ok = self.dom[::7, ::7] > 0
             top = float(np.quantile(level[::7, ::7][ok], 1.0 - share))
-            print('    ("%s", "%s"): %.3f,' % (st.name, name, top))
+            print('    ("%s", "%s"): %.3f,' % (st.name, name, top), flush=True)
             return top
 
         # Warps shared by all sheets, so their tears follow each other.
@@ -354,8 +366,13 @@ class Wall:
         va, ea = f.cells(0.42, wx, wy, 20, 1.7)          # taller than wide: paint tears downwards
         vb, eb = f.cells(0.15, wx, wy, 21, 1.6)
         vc, ec = f.cells(0.05, wx * 0.7, wy * 0.7, 22, 1.4)
+        vd, _ = f.cells(0.019, wx * 0.5, wy * 0.5, 23, 1.3)
         grain = f.noise(0.009, None, 30)
         chip = f.noise(0.024, None, 31)
+
+        def sturdy(m, r):
+            """Without the parts too thin to have stayed up."""
+            return distance(distance(~m, r + G) >= r, r + G) <= r
 
         def ragged(m, a1, a2):
             """A clean outline from a mask, then its teeth: a1 metres at 1 cm, a2 at 2.4 cm."""
@@ -383,35 +400,41 @@ class Wall:
 
         # --- brown coat: lost where it was hit, at the pillars' corners, and where it stayed wet
         lb = big * 0.45 + 0.7 * f.noise(0.42, 0.6, 12) + 0.35 * f.noise(0.16, None, 13) + 0.6 * damp + art(7)
-        lb += 1.5 * (va - 0.5) * 0.6 + 1.1 * (vb - 0.5) + 0.55 * (vc - 0.5)
+        lb += 1.5 * (va - 0.5) * 0.6 + 1.1 * (vb - 0.5) + 0.6 * (vc - 0.5) + 0.35 * (vd - 0.5)
         lb += np.exp(-(convex / 0.05) ** 2) * (0.9 + 1.1 * f.noise(0.3, 0.22, 14))
         lb -= 3.0 * calm
-        brown = (lb < cut("brown", lb, 0.09)) & (hole > 0.012 + 0.012 * np.clip(chip, -1, 1))
-        fb = ragged(brown, 0.0013, 0.0028)
-        self.B = self.close(fb)
+        brown = (lb < cut("brown", lb, 0.09)) & (hole > 0.022 + 0.02 * np.clip(f.noise(0.09, None, 34), -1, 2))
+        brown = sturdy(sturdy(brown, 0.009), 0.009)
+        fb = ragged(brown, 0.0018, 0.0022)
+        self.B = without_islands(self.close(fb), 6e-3, f.i0)
         self.dB = distance(self.B <= 0, 0.16)            # depth inside the brown coat
         self.oB = distance(self.B > 0, 0.16)             # distance outside it
 
         # --- skim coat
-        lk = big * 0.8 + 0.5 * f.noise(0.3, 0.4, 15) + 0.5 * damp + art(6) + 1.1 * (va - 0.5) + 1.3 * (vb - 0.5) + 0.6 * (vc - 0.5) + 0.25 * lb - 3.0 * calm
-        skim = (lk < cut("skim", lk, 0.25)) & (self.dB > 0.006 + 0.012 * np.clip(chip + 0.3, 0, 2))
+        lk = big * 0.8 + 0.5 * f.noise(0.3, 0.4, 15) + 0.5 * damp + art(6) + 1.1 * (va - 0.5) + 1.3 * (vb - 0.5) + 0.65 * (vc - 0.5) + 0.4 * (vd - 0.5) + 0.25 * lb - 3.0 * calm
+        skim = (lk < cut("skim", lk, 0.25)) & (self.dB > 0.003 + 0.03 * np.clip(f.noise(0.13, None, 35) - 0.2, 0, 1.2))
         # --- paint
-        lp = big * 1.0 + 0.35 * f.noise(0.24, 0.3, 16) + 0.6 * damp + art(5) + 0.9 * (va - 0.5) + 1.1 * (vb - 0.5) + 0.55 * (vc - 0.5) - 4.0 * calm
+        lp = big * 1.0 + 0.35 * f.noise(0.24, 0.3, 16) + 0.6 * damp + art(5) + 0.9 * (va - 0.5) + 1.1 * (vb - 0.5) + 0.7 * (vc - 0.5) + 0.45 * (vd - 0.5) - 4.0 * calm
         top = cut("paint", lp, 0.42)
         paint = lp < top
         weak = smooth(lp, top - 1.5, top - 0.1)          # still up, but only just
         keep = distance(paint, 0.05)
-        skim |= (keep < 0.004 + 0.005 * np.clip(chip + 0.4, 0, 2)) & (self.dB > 0.004)
-        fk = ragged(skim, 0.0014, 0.0022)
-        self.K = np.minimum(self.close(fk), (self.dB - 0.003) / G * 0.4)
+        skim |= (keep < 0.0032) & (self.dB > 0.003)
+        skim = sturdy(skim, 0.006)
+        fk = ragged(skim, 0.0012, 0.0024)
+        self.K = np.minimum(self.close(fk), (self.dB - 0.0025) / G * 0.4)
         self.dK = distance(self.K <= 0, 0.12)
         self.oK = distance(self.K > 0, 0.12)
-        paint &= self.dK > 0.0045
-        fp = ragged(paint, 0.0016, 0.0019)
+        paint &= self.dK > 0.003
+        paint = sturdy(paint, 0.003)
+        fp = ragged(paint, 0.0014, 0.0008)
         whole = fp.copy()
         # Cracks through the paint between plates that have not come off yet.
         gap = np.maximum(0.0036 * smooth(weak, 0.2, 1.0) - 0.0008 + 0.0008 * f.noise(0.05, None, 32), -0.001) * (1 - calm)
-        gap2 = np.maximum(0.004 * smooth(weak, 0.6, 1.0) - 0.0012 + 0.0008 * f.noise(0.05, None, 33), -0.001) * (1 - calm)
+        hero = np.zeros(f.ns, np.float32)
+        for h0, h1 in st.hero:
+            hero = np.maximum(hero, smooth(np.minimum(f.s - h0, h1 - f.s), -0.05, 0.05))
+        gap2 = -0.001 + hero[None, :] * np.maximum(0.004 * smooth(weak, 0.6, 1.0) - 0.0012 + 0.0008 * f.noise(0.05, None, 33) + 0.001, 0.0) * (1 - calm)
         fp = np.minimum(fp, (ea - gap) / G * 0.4)
         fp = np.minimum(fp, (eb - gap2) / G * 0.4)
         self.crack = np.full(dom.shape, 0.08, np.float32)
@@ -435,16 +458,22 @@ class Wall:
         self.lK = 0.0016 * ck * np.clip(1 - self.dK / 0.03, 0, 1) ** 2 * calmer
         # Paint curls most along the big tears, a little along the cracks.
         tear = 1.0 - smooth(distance(whole <= 0, 0.06), 0.004, 0.035)
-        self.curl = (0.0007 + 0.0005 * ck + 0.016 * tear * np.clip(0.62 * f.noise(0.085, None, 56) + 0.5 * f.noise(0.3, None, 57) + 0.05, 0, 1.2) ** 1.4) * calmer
-        self.curl = np.minimum(self.curl, 0.02)
-        reach = 0.012 + 2.6 * self.curl
+        hangs = smooth(distance(np.roll(whole, 7, axis=0) <= 0, 0.03) * -1, -0.02, -0.002)       # paint with a tear right below it
+        self.curl = (0.0006 + 0.0004 * ck + tear * (0.0022 + 0.017 * np.clip(0.6 * f.noise(0.085, None, 56) + 0.5 * f.noise(0.3, None, 57) + 0.1 + 0.55 * hangs, 0, 1.2) ** 1.4)) * calmer
+        self.curl = np.minimum(self.curl, 0.021)
+        reach = 0.012 + 2.9 * self.curl
         self.lP = self.curl * np.clip(1 - self.dP / reach, 0, 1) ** 2
 
         self.concrete = np.maximum(1 - smooth(self.door, 0.32, 0.4), (convex < 0.21).astype(np.float32))
         self.concrete = np.maximum(self.concrete, smooth(f.fbm(0.8, 2, 58), 0.25, 0.4))
         if st.name == "e":
             self.concrete[:] = 0.0
+        else:
+            self.concrete = np.maximum(self.concrete, (hole < 0.115).astype(np.float32))      # steel means concrete
         self.rock = 0.55 * f.noise(0.07, None, 60) + 0.45 * f.noise(0.03, None, 61) + 0.25 * f.noise(0.014, None, 62)
+        v1, e1 = f.cells(0.06, wx * 0.4, wy * 0.4, 44)
+        v2, e2 = f.cells(0.024, wx * 0.3, wy * 0.3, 45)
+        self.chunk = (0.02 * (v1 - 0.5) - 0.007 * np.exp(-e1 / 0.004) + 0.009 * (v2 - 0.5) - 0.003 * np.exp(-e2 / 0.002)).astype(np.float32)
         self.calm, self.cased, self.damp, self.runs, self.low, self.inner, self.convex = calm, cased, damp, runs, low, inner, convex
         self.moss_and_maps()
         print("%s fields %.0f s  paint %.0f%% skim %.0f%% brown %.0f%%" % (st.name, time.time() - t0, *[100 * (a[self.dom > 0] > 0).mean() for a in (self.P, self.K, self.B)]), flush=True)
@@ -484,7 +513,8 @@ class Wall:
         brick = -0.002 + 0.005 * (r - 0.6) + 0.0012 * rock - 0.012 * (1 - smooth(inset, -0.001, 0.005))
         h = np.where(stone, 0.0035 * rock - 0.001, brick)
         deep = f.sample(self.gouge, s, y)
-        h = h - deep + smooth(deep, 0.0, 0.02) * 0.008 * np.clip(rock, -1.5, 1.5)
+        torn = smooth(deep, 0.0, 0.02)
+        h = h - deep + torn * 0.004 * np.clip(rock, -1.5, 1.5) + f.sample(self.chunk, s, y) * np.where(stone, 0.35 + 0.75 * torn, torn)
         kind = np.where(stone | (deep > 0.004), CONCRETE, np.where(inset > 0.0015, BRICK, CONCRETE))
         return base + h, kind, r
 
@@ -503,7 +533,7 @@ class Wall:
         soft = 0.5 * f.noise(0.16, None, 80) + 0.4 * f.noise(0.055, None, 81) + 0.3 * f.noise(0.02, None, 82)
         # It loves the sills of the broken places, where rain and dust collect.
         sill = smooth(self.gouge, 0.004, 0.03) * smooth(np.gradient(self.gouge, G, axis=0), 0.25, 0.9)
-        level = 1.5 * self.low + 1.25 * self.runs + 0.6 * self.inner + 0.35 * rough + 1.6 * sill + 0.55 * f.noise(0.6, 0.8, 83) + 0.55 * soft - 1.65 - 0.35 * smooth(y, 1.0, 2.6)
+        level = 1.5 * self.low + 1.25 * self.runs + 0.6 * self.inner + 0.9 * self.inner * self.low + 0.35 * rough + 1.7 * sill + 0.55 * f.noise(0.6, 0.8, 83) + 0.55 * soft - 1.65 - 0.35 * smooth(y, 1.0, 2.6)
         self.moss = np.clip(level * 1.1, 0, 1) * (1 - self.cased)
         lumps = np.sqrt(np.clip(self.moss, 0, 1)) * (0.62 + 0.3 * f.noise(0.022, None, 84) + 0.22 * f.noise(0.011, None, 85))
         # What is seen of the wall, all sheets together, for shade in the hollows.
@@ -625,6 +655,25 @@ def simplify(p, tol):
     return q[:-1][keep[:-1]]
 
 
+def without_islands(a, least, i0):
+    """Drop scraps too small to have held on, so that every mesh made from the mask agrees."""
+    ny, ns = a.shape
+    for p in contours(a, i0):
+        if 0 < area(p) < least:
+            c0, c1 = int(p[:, 0].min() / G) - i0 - 1, int(p[:, 0].max() / G) - i0 + 2
+            r0, r1 = int(p[:, 1].min() / G) - 1, int(p[:, 1].max() / G) + 2
+            c0, r0, c1, r1 = max(c0, 0), max(r0, 0), min(c1, ns), min(r1, ny)
+            x, y = np.meshgrid((np.arange(c0, c1) + i0) * G, np.arange(r0, r1) * G)
+            q = np.roll(p, -1, 0)
+            inside = np.zeros(x.shape, bool)
+            for (ax, ay), (bx, by) in zip(p, q):
+                if ay != by:
+                    inside ^= ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / (by - ay) + ax)
+            part = a[r0:r1, c0:c1]
+            part[inside] = np.minimum(part[inside], -0.2)
+    return a
+
+
 # ---------------------------------------------------------------- meshes
 
 class Mesh:
@@ -656,12 +705,12 @@ def sheet_mesh(w, sheet, mesh, lod, seams):
     a = {PAINT: w.P, SKIM: w.K, BROWN: w.B}[sheet]
     inside = {PAINT: w.dP, SKIM: w.dK, BROWN: w.dB}[sheet]
     under = {PAINT: None, SKIM: w.dP, BROWN: w.dK}[sheet]      # how deep it lies under the sheet above
-    margin = {PAINT: 0, SKIM: 0.055, BROWN: 0.035}[sheet]
+    margin = ({PAINT: 0, SKIM: 0.06, BROWN: 0.048} if lod == 0 else {PAINT: 0, SKIM: 0.08, BROWN: 0.08})[sheet]
     thick = {PAINT: PAINT_T, SKIM: SKIM_T, BROWN: BROWN_T}[sheet]
-    tol = ({PAINT: 0.0015, SKIM: 0.0028, BROWN: 0.0028} if lod == 0 else {PAINT: 0.008, SKIM: 0.011, BROWN: 0.01})[sheet]
-    least = {PAINT: 6e-4, SKIM: 9e-4, BROWN: 9e-4}[sheet] if lod == 0 else 6e-3
+    tol = ({PAINT: 0.0015, SKIM: 0.0019, BROWN: 0.0023} if lod == 0 else {PAINT: 0.0065, SKIM: 0.011, BROWN: 0.009})[sheet]
+    least = {PAINT: 6e-4, SKIM: 9e-4, BROWN: 9e-4}[sheet] if lod == 0 else 5e-3
     if lod == 1:
-        a = blur(a, 2.0) + 0.08        # far off the thin cracks close
+        a = w.close(blur(a, 2.0) + 0.08)        # far off the thin cracks close
 
     pts, edges, n = [], [], 0
     rings = {PAINT: [(0.009, 3), (0.028, 6)], SKIM: [(0.02, 9)], BROWN: [(0.04, 9)]}[sheet] if lod == 0 else []
@@ -671,8 +720,8 @@ def sheet_mesh(w, sheet, mesh, lod, seams):
         fine = np.zeros(len(loop), bool)
         for h0, h1 in st.hero:
             fine |= (loop[:, 0] > h0) & (loop[:, 0] < h1)
-        p = simplify(loop, tol * np.where(fine | (lod > 0), 1.0, 1.9))
-        if len(p) < 3:
+        p = simplify(loop, tol * np.where(fine | (lod > 0), 1.0, 2.6 if sheet == PAINT else 1.9))
+        if len(p) < 3 or (abs(area(loop)) < 3.5 * least and lod == 0 and not fine.any()):
             continue
         # Stretches that lie buried under the sheet above need no detail.
         m = len(p)
@@ -711,7 +760,7 @@ def sheet_mesh(w, sheet, mesh, lod, seams):
         edges += [(int(at[i]), int(at[i + 1])) for i in range(len(yy) - 1) if ok[i] and ok[i + 1]]
         n += len(q)
     # A loose net over the rest, closer where the sheet can be seen to roll.
-    gap = {PAINT: 0.1, SKIM: 0.085, BROWN: 0.06}[sheet] * (1 if lod == 0 else 3.0)
+    gap = {PAINT: 0.1, SKIM: 0.085, BROWN: 0.06}[sheet] * (1 if lod == 0 else 2.4)
     rng = np.random.default_rng([st.seed, sheet, lod])
     gs, gy = np.meshgrid(np.arange(f.s[0], f.s[-1], gap), np.arange(gap * 0.5, H, gap * 0.87))
     gs[1::2] += gap * 0.5
@@ -730,8 +779,8 @@ def sheet_mesh(w, sheet, mesh, lod, seams):
     e1, e2 = c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]
     size = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0])
     ok &= size > 1e-9
-    if under is not None:
-        ok &= f.sample(under, mid[:, 0], mid[:, 1]) < margin
+    if under is not None:         # by its shallowest corner, or big triangles would leave gaps
+        ok &= np.minimum(f.sample(under, v[:, 0], v[:, 1])[tri].min(1), f.sample(under, mid[:, 0], mid[:, 1])) < margin
     tri = tri[ok]
     used, inv = np.unique(tri, return_inverse=True)
     v, tri = v[used], inv.reshape(-1, 3)
@@ -767,7 +816,7 @@ def sheet_mesh(w, sheet, mesh, lod, seams):
     if sheet == PAINT or lod == 1:
         rows = [(np.zeros(len(ids)), 0.0), (0.0004 + 0.0009 * r1, thick + (0.0 if sheet == PAINT else 0.002))]
     elif sheet == SKIM:
-        rows = [(np.zeros(len(ids)), 0.0), (0.0015 + 0.004 * r2, thick + 0.002)]
+        rows = [(np.zeros(len(ids)), 0.0), (0.0004 + 0.0055 * r2 * r1, thick + 0.002)]
     else:
         rows = [(np.zeros(len(ids)), 0.0), (0.0015 + 0.005 * r1, 0.005 + 0.003 * r2), (0.006 + 0.009 * r1 * r2, thick + 0.004)]
     k = len(ids)
@@ -795,14 +844,14 @@ def sheet_mesh(w, sheet, mesh, lod, seams):
 def back_mesh(w, mesh, lod, seams):
     """Concrete and brick, only where the plaster is off (and a little way under its edge)."""
     f, st = w.f, w.st
-    margin = 0.022
+    margin = 0.02 if lod == 0 else 0.07
     rng = np.random.default_rng([st.seed, 77, lod])
 
     def near(q, m=margin):
         return (f.sample(w.dB, q[:, 0], q[:, 1]) < m) & (f.sample(w.dom, q[:, 0], q[:, 1]) > -0.004)
 
     pts, edges, n = [], [], 0
-    for gap, deep in (((0.032, False), (0.015, True)) if lod == 0 else ((0.09, False), (0.05, True))):
+    for gap, deep in (((0.03, False), (0.0115, True)) if lod == 0 else ((0.09, False), (0.05, True))):
         gs, gy = np.meshgrid(np.arange(f.s[0], f.s[-1], gap), np.arange(0.004, H, gap * 0.87))
         gs[1::2] += gap * 0.5
         q = np.stack([gs.ravel(), gy.ravel()], 1) + rng.uniform(-0.25, 0.25, (gs.size, 2)) * gap
@@ -810,9 +859,19 @@ def back_mesh(w, mesh, lod, seams):
         q = q[near(q)]
         hole = f.sample(w.gouge, q[:, 0], q[:, 1]) > 0.002
         stone = f.sample(w.concrete, q[:, 0], q[:, 1]) > 0.5
-        q = q[hole] if deep else q[stone & ~hole]
+        q = q[hole] if deep else q[(stone | (lod == 1)) & ~hole]
         pts.append(q)
         n += len(q)
+    # Out to the very edge of the wall.
+    e, step = 0.0012, 0.045 if lod == 0 else 0.1
+    rim = [(x, y) for x in np.arange(max(f.s[0], e), f.s[-1], step) for y in (e, H - e)]
+    rim += [(x, y) for y in np.arange(e, H, step) for x in (e, st.length - e)]
+    for a, b, h in st.doors:
+        rim += [(x, y) for y in np.arange(e, h, step) for x in (a - e, b + e)] + [(x, h + e) for x in np.arange(a - e, b + e, step)]
+    rim = np.array([q for q in rim if f.s[0] <= q[0] <= f.s[-1]])
+    rim = rim[near(rim, margin + 0.02)]
+    pts.append(rim)
+    n += len(rim)
     # Bricks: a worn face and the joint round it.
     if lod == 0:
         rows = np.arange(int(H / 0.075))
@@ -851,7 +910,7 @@ def back_mesh(w, mesh, lod, seams):
     c = v[tri]
     mid = c.mean(1)
     longest = np.max([np.hypot(*(c[:, i] - c[:, (i + 1) % 3]).T) for i in range(3)], 0)
-    ok = (f.sample(w.dB, mid[:, 0], mid[:, 1]) < margin) & (f.sample(w.dom, mid[:, 0], mid[:, 1]) > 0) & (longest < (0.16 if lod == 0 else 0.4))
+    ok = (np.minimum(f.sample(w.dB, v[:, 0], v[:, 1])[tri].min(1), f.sample(w.dB, mid[:, 0], mid[:, 1])) < margin) & (f.sample(w.dom, mid[:, 0], mid[:, 1]) > 0) & (longest < (0.16 if lod == 0 else 0.4))
     tri = tri[ok]
     used, inv = np.unique(tri, return_inverse=True)
     v, tri = v[used], inv.reshape(-1, 3)
@@ -870,6 +929,28 @@ def back_mesh(w, mesh, lod, seams):
         if len(t):
             u, i = np.unique(t, return_inverse=True)
             mesh.add(s[u], y[u], d[u], -hs[u] / ln[u], -hy[u] / ln[u], 1 / ln[u], k, 0.0, r[u], 0.0, i.reshape(-1, 3))
+
+
+def holes(w, mesh):
+    """Square centimetres of wall that no sheet covers. Should be none."""
+    f = w.f
+    grid = np.zeros((int(H / 0.01), int((f.s[-1] - f.s[0]) / 0.01) + 1), bool)
+    rng = np.random.default_rng(1)
+    for s, y, _d, _a, _b, nn, _k, _e, _c, _l, tri in mesh.parts:
+        t = tri[nn[tri].max(1) > 0.05]
+        p = np.stack([s, y], 1)[t]
+        e1, e2 = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
+        n = np.ceil(np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) * 0.5 / 1.2e-5).astype(int) + 1
+        i = np.repeat(np.arange(len(t)), n)
+        u, v = rng.random(len(i)), rng.random(len(i))
+        flip = u + v > 1
+        u, v = np.where(flip, 1 - u, u), np.where(flip, 1 - v, v)
+        q = p[i, 0] + u[:, None] * e1[i] + v[:, None] * e2[i]
+        grid[np.clip((q[:, 1] / 0.01).astype(int), 0, grid.shape[0] - 1), np.clip(((q[:, 0] - f.s[0]) / 0.01).astype(int), 0, grid.shape[1] - 1)] = True
+    yy, ss = np.nonzero(~grid)
+    sm, ym = f.s[0] + (ss + 0.5) * 0.01, (yy + 0.5) * 0.01
+    open_ = f.sample(w.dom, sm, ym) > 0.012
+    return int(open_.sum()), ["%.2f %.2f" % (sm[i], ym[i]) for i in np.nonzero(open_)[0][::max(1, int(open_.sum()) // 5)][:5]]
 
 
 def tongues(w, mesh, v, d, b, count, big):
@@ -903,7 +984,7 @@ def tongues(w, mesh, v, d, b, count, big):
         o /= np.hypot(*o)
         t = np.array([-o[1], o[0]])
         if big:
-            wide, long_, nu, nv = rng.uniform(0.035, 0.1), rng.uniform(0.05, 0.17), 4, 8
+            wide, long_, nu, nv = rng.uniform(0.03, 0.085), rng.uniform(0.07, 0.2), 4, 9
         else:
             size = 0.016 * math.exp(rng.normal(0.3, 0.4))
             wide, long_, nu, nv = size * rng.uniform(0.7, 1.6), min(size * rng.uniform(0.9, 2.2), 0.07), 3, 4
@@ -911,14 +992,15 @@ def tongues(w, mesh, v, d, b, count, big):
         # A torn outline: both sides wander, the tip runs to a slanted, ragged point.
         tip = rng.uniform(0.12, 0.6)
         waist = np.interp(vv, [0, rng.uniform(0.3, 0.6), 1], [0.5, 0.5 * rng.uniform(0.85, 1.2), 0.5 * tip])
-        lft, rgt = waist * rng.uniform(0.8, 1.15, nv + 1), waist * rng.uniform(0.8, 1.15, nv + 1)
+        lft, rgt = waist * rng.uniform(0.66, 1.2, nv + 1), waist * rng.uniform(0.66, 1.2, nv + 1)
         lean = np.cumsum(rng.normal(0, 0.05, nv + 1)) + rng.uniform(-0.25, 0.25) * vv
         uu = np.linspace(0, 1, nu + 1)
         U = -lft[:, None] * (1 - uu) + rgt[:, None] * uu + lean[:, None]
         V = np.repeat(vv[:, None], nu + 1, 1)
-        V[-1] -= 0.16 * rng.random(nu + 1)
+        V[-1] -= 0.2 * rng.random(nu + 1)
+        V[1:-1] += rng.uniform(-0.25, 0.25, (nv - 1, nu + 1)) / nv
         # It leaves the wall gently and rolls up more and more towards the tip.
-        bend = rng.uniform(0.9, 2.7) if big else rng.uniform(0.5, 2.0)
+        bend = rng.uniform(0.7, 2.2) if big else rng.uniform(0.5, 2.0)
         L = long_ + 0.012
         ang = 0.12 + bend * V ** 1.7
         dv = np.diff(V, axis=0, prepend=0)
@@ -1034,11 +1116,11 @@ def ball(sub):
 BALLS = [ball(0), ball(1)]
 
 
-def stone(w, mesh, s, y, d, size, rng):
+def stone(w, mesh, s, y, d, size, rng, kind=STONE):
     """A crushed stone: a ball with flats broken off it."""
-    v, t = BALLS[1 if size > 0.011 else 0]
+    v, t = BALLS[1 if size > 0.016 else 0]
     p = v * (1 + 0.1 * rng.standard_normal((len(v), 1)))
-    for _ in range(7 if size > 0.011 else 4):
+    for _ in range(7 if size > 0.013 else 4):
         n = rng.standard_normal(3)
         n /= np.linalg.norm(n)
         p = p - n * np.maximum(0, p @ n - rng.uniform(0.5, 0.8))[:, None]
@@ -1052,7 +1134,7 @@ def stone(w, mesh, s, y, d, size, rng):
     fn /= np.maximum(np.linalg.norm(fn, axis=1), 1e-12)[:, None]
     N = 0.75 * np.repeat(fn, 3, 0) + 0.25 * (P - P0) / size
     N /= np.linalg.norm(N, axis=1, keepdims=True)
-    mesh.put(float(s), P, N, uv_of(w, s, y), STONE, 0.0, rng.random(), 0.0, np.arange(len(P)).reshape(-1, 3))
+    mesh.put(float(s), P, N, uv_of(w, s, y), kind, 0.0, rng.random(), 0.0, np.arange(len(P)).reshape(-1, 3))
 
 
 def rubble(w, mesh, lod):
@@ -1063,7 +1145,24 @@ def rubble(w, mesh, lod):
             continue
         rng = np.random.default_rng([st.seed, 300 + k])
         c = st.at(x) + on
-        n = int(4 * hw * hh / 0.0011 * (1.0 if lod == 0 else 0.12))
+        fine = any(a < c < b for a, b in st.hero)
+        k2, tries = 0, 0
+        while lod == 0 and k2 < (46 if fine else 22) and tries < 2500:      # the steep sides are broken too
+            tries += 1
+            s, y = c + rng.uniform(-1.1, 1.1) * hw, gy + rng.uniform(-1.1, 1.1) * hh
+            g = f.sample(w.gouge, np.array([s]), np.array([y]))[0]
+            if 0.12 * deep < g < 0.88 * deep and f.sample(w.dom, np.array([s]), np.array([y]))[0] > 0.02:
+                size = rng.uniform(0.009, 0.024)
+                stone(w, mesh, s, y, w.back(np.array([s]), np.array([y]))[0][0] + size * rng.uniform(-0.25, 0.3), size, rng, CONCRETE)
+                k2 += 1
+        for i in range(int(4 * hw * hh / 0.0042) if lod == 0 else 5):      # lumps that broke with their own faces
+            s, y = c + rng.uniform(-1, 1) * hw, gy + rng.uniform(-1, 1) * hh
+            g = f.sample(w.gouge, np.array([s]), np.array([y]))[0]
+            if g < 0.02:
+                continue
+            size = rng.uniform(0.016, 0.036)
+            stone(w, mesh, s, y, w.back(np.array([s]), np.array([y]))[0][0] + size * rng.uniform(-0.45, 0.1), size, rng, CONCRETE)
+        n = min(int(4 * hw * hh / 0.0008), 190 if fine else 60) if lod == 0 else 25
         for i in range(n):
             s, y = c + rng.uniform(-1, 1) * hw, gy + rng.uniform(-1, 1) * hh
             loose = i % 5 == 0
@@ -1072,9 +1171,62 @@ def rubble(w, mesh, lod):
             g = f.sample(w.gouge, np.array([s]), np.array([y]))[0]
             if g < 0.012 or f.sample(w.dom, np.array([s]), np.array([y]))[0] < 0.01:
                 continue
-            size = float(np.clip(0.0075 * math.exp(rng.normal(0, 0.55)), 0.0035, 0.03)) * (1.0 if lod == 0 else 1.8)
-            d = w.back(np.array([s]), np.array([y]))[0][0] + size * (0.55 if loose else rng.uniform(-0.35, 0.35))
+            size = float(np.clip(0.0105 * math.exp(rng.normal(0, 0.55)), 0.005, 0.034)) * (1.0 if lod == 0 else 1.8)
+            d = w.back(np.array([s]), np.array([y]))[0][0] + size * (0.55 if loose else rng.uniform(-0.15, 0.45))
             stone(w, mesh, s, y, d, size, rng)
+
+
+def cushions(w, mesh):
+    """Moss that has grown into cushions: little domes that lean on each other."""
+    f, st = w.f, w.st
+    near = np.zeros(f.ns, np.float32)
+    for a, b in st.hero:
+        near = np.maximum(near, (f.s > a) & (f.s < b))
+    spots = np.zeros(w.moss.shape, np.float32) + near[None, :] * smooth(0.8 - f.y[:, None], 0.0, 0.2)
+    for name, x, on, gy, hw, hh, _d in GOUGES:
+        if name == st.name:
+            spots = np.maximum(spots, smooth(hw + 0.12 - np.abs(f.s - st.at(x) - on), 0, 0.05)[None, :] * smooth(0.12 - np.abs(f.y - gy + hh - 0.02), 0, 0.05)[:, None])
+    thick = w.moss * 1.25 + 0.2 * f.noise(0.11, None, 86) + 0.04 * f.noise(0.03, None, 87) - 0.76 + 0.35 * smooth(w.gouge, 0.0, 0.02)
+    m = np.minimum(thick * 0.8, spots - 0.4)
+    m = np.minimum(m, w.dom / 0.02)
+    m = np.minimum(m, np.maximum((w.convex - 0.13) * 8.0, (0.012 - w.gouge) * 8.0) + 0.02 * (w.gouge < 0.03))
+    grown = distance(m <= 0, 0.03)
+    warp = 0.004 * f.noise(0.03, None, 88)
+    v1, e1 = f.cells(0.038, warp, -warp, 89)
+    v2, e2 = f.cells(0.014, warp, warp, 90)
+    dome = (0.55 + 0.45 * v1) * np.sqrt(np.clip(e1 / 0.012, 0, 1)) * 0.013 + 0.002 * (v2 - 0.3) * np.sqrt(np.clip(e2 / 0.006, 0, 1))
+    top = np.minimum(w.seen + dome * smooth(grown, 0.0, 0.012) - 0.002, 0.027).astype(np.float32)
+    lit = np.clip(0.1 + 0.75 * dome / 0.013 + 0.12 * f.noise(0.008, None, 91), 0, 1).astype(np.float32)
+    rng = np.random.default_rng([st.seed, 641])
+    pts, edges, n = [], [], 0
+    for loop in contours(blur(m.astype(np.float32), 1.0), f.i0):
+        if area(loop) < 4e-4 and area(loop) > -4e-4:
+            continue
+        p = simplify(loop, np.full(len(loop), 0.002))
+        k = len(p)
+        if k > 2:
+            pts.append(p)
+            edges += [(n + i, n + (i + 1) % k) for i in range(k)]
+            n += k
+    if not pts:
+        return
+    gs, gy = np.meshgrid(np.arange(f.s[0], f.s[-1], 0.0078), np.arange(0.004, 2.95, 0.0068))
+    gs[1::2] += 0.004
+    q = np.stack([gs.ravel(), gy.ravel()], 1) + rng.uniform(-0.0018, 0.0018, (gs.size, 2))
+    pts.append(q[f.sample(grown, q[:, 0], q[:, 1]) > 0.005])
+    v, tri = triangulate(np.concatenate(pts), edges)
+    c = v[tri].mean(1)
+    tri = tri[f.sample(m, c[:, 0], c[:, 1]) > 0]
+    used, inv = np.unique(tri, return_inverse=True)
+    v, tri = v[used], inv.reshape(-1, 3)
+    P0 = st.place(v[:, 0], 0 * v[:, 0])[0]
+    print("  moss %d triangles; most at %s" % (len(tri), ["%.2f %.2f %.2f" % (P0[i, 0], v[i, 1], P0[i, 1]) for i in rng.integers(0, len(v), 5)]))
+    s, y, e = v[:, 0], v[:, 1], 0.003
+    hs = np.clip((f.sample(top, s + e, y) - f.sample(top, s - e, y)) / (2 * e), -2, 2)
+    hy = np.clip((f.sample(top, s, y + e) - f.sample(top, s, y - e)) / (2 * e), -2, 2)
+    ln = np.sqrt(1 + hs * hs + hy * hy)
+    mesh.add(s, y, f.sample(top, s, y), -hs / ln, -hy / ln, 1 / ln, MOSS, f.sample(lit, s, y), 0.5, 0.0, tri)
+    w.cushion, w.cushion_top = m, top
 
 
 def moss_tufts(w, mesh, count):
@@ -1087,17 +1239,20 @@ def moss_tufts(w, mesh, count):
     for name, x, on, _y, hw, _h, _d in GOUGES:
         if name == st.name:
             hero |= np.abs(f.s - st.at(x) - on) < hw + 0.1
-    odds = smooth(w.moss, 0.6, 0.95) * hero[None, :] * (w.dom > 0.01) * (0.05 + smooth(w.gouge, 0.0, 0.01) + smooth(0.4 - f.y[:, None], 0, 0.3))
+    if hasattr(w, "cushion"):
+        hero |= True
+    grown = smooth(w.cushion, 0.0, 0.05) if hasattr(w, "cushion") else smooth(w.moss, 0.6, 0.95)
+    odds = grown * hero[None, :] * (w.dom > 0.01) * (0.05 + smooth(w.gouge, 0.0, 0.01) + smooth(0.4 - f.y[:, None], 0, 0.3))
     flat = np.cumsum(odds.ravel())
     if flat[-1] <= 0:
         return
     at = np.searchsorted(flat, rng.random(count) * flat[-1])
     y, s = f.y[at // f.ns] + rng.uniform(-0.5, 0.5, count) * G, f.s[at % f.ns] + rng.uniform(-0.5, 0.5, count) * G
-    base = f.sample(w.seen, s, y)
+    base = f.sample(w.cushion_top if hasattr(w, "cushion") else w.seen, s, y)
     P0, T, N = anchor(w, s, y, base)
     P, NN, UV, tri = [], [], [], []
     for i in range(count):
-        size = rng.uniform(0.006, 0.013)
+        size = rng.uniform(0.005, 0.0105)
         uv = uv_of(w, s[i], y[i])
         for _ in range(9):
             a, tilt = rng.uniform(0, 2 * math.pi), rng.uniform(0.1, 1.1)
@@ -1118,7 +1273,7 @@ def moss_tufts(w, mesh, count):
         m = (root >= a) & (root < b)
         if m.any():
             k = int(m.sum())
-            edge = np.tile([0.0, 0.0, 1.0], k // 3)       # the tips catch the light
+            edge = np.tile([0.25, 0.25, 1.0], k // 3)       # the tips catch the light
             mesh.put(0.5 * (a + b), P[m], NN[m], UV[m], MOSS, edge, 0.5, 0.0, np.arange(k).reshape(-1, 3))
 
 
@@ -1178,8 +1333,8 @@ def skirting(out):
     """Painted boards along the foot of the walls, standing a little off. Damp has pulled some of them away."""
     rng = np.random.default_rng(5)
     prof = [(0.0, 0.004), (0.0, 0.026), (0.098, 0.026), (0.106, 0.0225), (0.114, 0.0225), (0.13, 0.015), (0.139, 0.009), (0.14, 0.004)]     # (y, out)
-    runs = [("n", 0.1, 1.44, 0.0), ("n", 1.76, 3.34, 0.0), ("n", 4.76, 5.84, 0.06), ("n", 6.16, 6.44, 0.0), ("n", 7.86, 8.34, 0.0), ("n", 10.16, 12.34, 0.05), ("n", 13.76, 13.99, 0.0), ("n", 14.31, 15.9, 0.0),
-            ("s", 0.1, 1.44, 0.03), ("s", 1.76, 3.34, 0.035), ("s", 4.76, 5.84, 0.0), ("s", 6.16, 6.44, 0.0), ("s", 7.86, 9.84, 0.07), ("s", 10.16, 10.84, 0.0), ("s", 12.26, 13.99, 0.0), ("s", 14.31, 15.9, 0.0),
+    runs = [("n", 0.1, 1.44, 0.0), ("n", 1.76, 2.62, 0.02), ("n", 2.66, 3.34, 0.0), ("n", 4.76, 5.84, 0.06), ("n", 6.16, 6.44, 0.0), ("n", 7.86, 8.34, 0.0), ("n", 10.16, 12.34, 0.05), ("n", 13.76, 13.99, 0.0), ("n", 14.31, 15.9, 0.0),
+            ("s", 0.1, 1.44, 0.03), ("s", 1.76, 3.34, 0.045), ("s", 4.76, 5.3, 0.03), ("s", 5.36, 5.84, 0.0), ("s", 6.16, 6.44, 0.0), ("s", 7.86, 9.84, 0.07), ("s", 10.16, 10.84, 0.0), ("s", 12.26, 13.99, 0.0), ("s", 14.31, 15.9, 0.0),
             ("e", 4.75, 5.5, 0.0), ("e", 7.1, 7.85, 0.03), ("w", 4.75, 7.85, 0.0)]
     pos, nrm = [], []
     for wall, a, b, off in runs:
@@ -1225,7 +1380,10 @@ def skirting(out):
     n = np.arange(0, len(P), 4)[:, None]
     T = np.concatenate([n + [0, 1, 2], n + [0, 2, 3]])
     good = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) > 1e-9
-    out.append(("skirting", "skirting", P, N, None, None, T[good]))
+    col = np.zeros((len(P), 4))
+    col[:, 0] = (BOARD + 16 * (np.repeat(np.abs(N[::4, 0]) > 0.8, 4))) * 8
+    col[:, 2] = np.repeat(rng.random(len(P) // 4 // 40 + 1), 160)[:len(P)] * 255
+    out.append(("skirting", "walls", P, N, np.zeros((len(P), 2)), col, T[good]))
 
 
 def fillers(out):
@@ -1314,6 +1472,56 @@ def write_glb(path, parts):
         fh.write(struct.pack("<III", 0x46546C67, 2, 28 + len(head) + len(blob)) + struct.pack("<II", len(head), 0x4E4F534A) + head + struct.pack("<II", len(blob), 0x004E4942) + bytes(blob))
 
 
+# ---------------------------------------------------------------- old paint, seen from a hand away
+
+def crazing():
+    """A tile of old paint, 0.8 m wide: r = fine cracks, g = which chips fall first, b = one value per chip;
+    and the normal map of the cracks and of the chips' cupped edges."""
+    n, metres = 1024, 0.8
+    rng = np.random.default_rng(77)
+    fx = np.fft.fftfreq(n, 1 / n)
+    k = np.hypot(fx[None, :], fx[:, None])
+
+    def wave(cm, seed_scale=1.0, sx=1.0):
+        kk = np.hypot(fx[None, :] * sx, fx[:, None])
+        k0 = metres * 100 / cm
+        a = np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * np.exp(-((kk / k0) ** 2))).real
+        return (a / a.std()).astype(np.float32)
+
+    def cells(mx, my, warp):
+        jx, jy, val = rng.random((my, mx)), rng.random((my, mx)), rng.random((my, mx))
+        g = np.arange(n) / n
+        x, y = g[None, :] * mx + warp * wave(3.0) + 0.4 * warp * wave(0.8), g[:, None] * my + warp * wave(3.0) + 0.4 * warp * wave(0.8)
+        ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+        d1, d2, best = np.full((n, n), 9.0), np.full((n, n), 9.0), np.zeros((n, n))
+        for oy in (-1, 0, 1):
+            for ox in (-1, 0, 1):
+                a, b = (iy + oy) % my, (ix + ox) % mx
+                d = np.hypot(ix + ox + 0.1 + 0.8 * jx[a, b] - x, (iy + oy + 0.1 + 0.8 * jy[a, b] - y) * mx / my * my / mx)
+                lt = d < d1
+                d2 = np.where(lt, d1, np.minimum(d2, d))
+                best = np.where(lt, val[a, b], best)
+                d1 = np.where(lt, d, d1)
+        return best, (d2 - d1) * 0.5 * metres / mx
+
+    va, ea = cells(17, 11, 0.16)       # chips of about 5 x 7 cm
+    vb, eb = cells(48, 32, 0.16)       # and of 1.7 x 2.5
+    vc, ec = cells(130, 95, 0.12)
+    where = wave(9.0)
+    crack = np.maximum(np.exp(-(ea / 0.0009) ** 2) * smooth(where, -0.9, 0.3), np.exp(-(eb / 0.0007) ** 2) * smooth(where + 0.5 * wave(4.0), 0.2, 1.1))
+    order = 0.3 * va + 0.34 * vb + 0.2 * vc + 0.16 * smooth(wave(6.0), -2, 2) + 0.012 * wave(0.5)
+    order = np.argsort(np.argsort(order.ravel())).reshape(n, n) / (n * n)      # evened out: g < 0.2 is a fifth of the wall
+    cup = np.exp(-ea / 0.004) * smooth(where, -0.9, 0.5) * 0.0006 + np.exp(-eb / 0.002) * smooth(where, 0.0, 1.2) * 0.0003
+    high = cup - 0.0007 * crack + 0.00002 * wave(0.4) + 0.00006 * wave(0.9, sx=0.1)
+    step = metres / n
+    hx = (np.roll(high, -1, 1) - np.roll(high, 1, 1)) / (2 * step)
+    hy = -(np.roll(high, -1, 0) - np.roll(high, 1, 0)) / (2 * step)
+    ln = np.sqrt(1 + hx * hx + hy * hy)
+    b8 = lambda a: np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8)
+    write_png(os.path.join(OUT, "walls_craze.png"), np.stack([b8(crack), b8(order), b8(vb)], -1))
+    write_png(os.path.join(OUT, "walls_craze_nrm.png"), np.stack([b8(-hx / ln * 0.5 + 0.5), b8(-hy / ln * 0.5 + 0.5), b8(1 / ln * 0.5 + 0.5)], -1))
+
+
 # ---------------------------------------------------------------- the whole job
 
 def tiles():
@@ -1375,15 +1583,17 @@ def main():
             c3 = mesh.count
             back_mesh(w, mesh, lod, seams)
             c4 = mesh.count
+            print("  open: %d cm2 %s" % holes(w, mesh))
             rubble(w, mesh, lod)
             c5 = mesh.count
             if lod == 0:
-                tongues(w, mesh, v, d, b, int(3.2 * (s1 - s0)), True)
-                tongues(w, mesh, v, d, b, int(9 * (s1 - s0)), False)
+                tongues(w, mesh, v, d, b, int(3.0 * (s1 - s0)), True)
+                tongues(w, mesh, v, d, b, int(3 * (s1 - s0)), False)
             c6 = mesh.count
             steel(w, mesh, lod)
             if lod == 0:
-                moss_tufts(w, mesh, int(900 * min(1.0, (s1 - s0) / 8.0)))
+                cushions(w, mesh)
+                moss_tufts(w, mesh, int(1100 * min(1.0, (s1 - s0) / 8.0)))
             print("%s lod %d: paint %d skim %d brown %d back %d stones %d tongues %d steel and moss %d  %.0f s" % (st.name, lod, c1, c2 - c1, c3 - c2, c4 - c3, c5 - c4, c6 - c5, mesh.count - c6, time.time() - t0), flush=True)
             # Shared out among the pieces by where each triangle lies.
             for n in mine:
@@ -1422,6 +1632,8 @@ def main():
                 if P:
                     parts.append((n + ("" if lod == 0 else "_far"), "walls", np.concatenate(P), np.concatenate(N), np.concatenate(UV), np.concatenate(C), np.concatenate(T)))
         del w
+    if not os.path.exists(os.path.join(OUT, "walls_craze.png")) or "--craze" in ARGS:
+        crazing()
     if ONLY is None or "skirting" in ONLY:
         skirting(parts)
         fillers(parts)
