@@ -22,6 +22,11 @@ static func place(b: Building, set_name: String, file: String, mats: Dictionary,
 		push_warning("Missing hero model: %s/%s" % [set_name, file])
 		return out
 	var root := scene.instantiate() as Node3D
+	# One holder per model: two makers may both call a piece "n6_far", and a clash renames it.
+	var holder := Node3D.new()
+	holder.name = "%s_%s" % [set_name, file]
+	b._zone = room
+	b._put(holder)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var from := n as MeshInstance3D
 		var xf := from.transform
@@ -44,8 +49,7 @@ static func place(b: Building, set_name: String, file: String, mats: Dictionary,
 			mi.set_meta(&"hero", "%s_%s_%s" % [set_name, file, mi.name])
 			mi.set_meta(&"hero_room", room)
 			b.hero_meshes.append(mi)
-		b._zone = room
-		b._put(mi)
+		holder.add_child(mi)
 		out.append(mi)
 	root.free()
 	for kind in replaces:
@@ -74,7 +78,7 @@ static func with_light_uv(b: Building, mi: MeshInstance3D, faces: Array[Dictiona
 	for i in faces.size():
 		if zones[i] == zone and int(charts[i][1]) > 0:
 			near.append([faces[i], charts[i]])
-	var out := ArrayMesh.new()
+	var out := ImporterMesh.new()      # it can work out simpler versions for a distance; ArrayMesh drops them
 	var xf := mi.global_transform
 	for s in mi.mesh.get_surface_count():
 		var arrays := mi.mesh.surface_get_arrays(s)
@@ -110,6 +114,6 @@ static func with_light_uv(b: Building, mi: MeshInstance3D, faces: Array[Dictiona
 					var c := clampf(((p[k] as Vector3) - f.corner).dot(f.v) / (f.v as Vector3).length_squared(), 0.0, 1.0)
 					uv2[ids[k]] = (Vector2(float(ch[3]) + 0.5 + a * (float(ch[1]) - 1.0), float(ch[4]) + 0.5 + c * (float(ch[2]) - 1.0))) / atlas
 		arrays[Mesh.ARRAY_TEX_UV2] = uv2
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		out.surface_set_name(s, mi.mesh.surface_get_name(s) if mi.mesh is ArrayMesh else "")
-	return out
+		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, mi.mesh.surface_get_name(s) if mi.mesh is ArrayMesh else "")
+	out.generate_lods(25.0, 60.0, [])
+	return out.get_mesh()

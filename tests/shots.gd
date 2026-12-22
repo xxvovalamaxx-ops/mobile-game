@@ -46,8 +46,19 @@ func _ready() -> void:
 		# shadows. This leaves only what a baked build would draw, so the counts mean something.
 		for lamp: Array in Game.building._day_lights:
 			(lamp[0] as Light3D).visible = false
+	# --hide=group leaves something out, to see what it costs.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hide="):
+			for n in get_tree().get_nodes_in_group(a.trim_prefix("--hide=")):
+				(n as Node3D).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+	if Game.building.baked == null:
+		# No bake for this layout: the flat boxes are still drawn and would hide the sculpted walls.
+		for part: Dictionary in Game.building.shell:
+			if part.a.y < 2.9 and part.b.y > 0.1 and part.b.z > 4.4 and part.a.z < 8.2 and (part.mesh as MeshInstance3D).material_override.shader == Mats.WALL and Hero.kind_of(Vector3.BACK) == &"wall" and not Game.building.hero_meshes.is_empty():
+				if minf(absf(part.b.z - 4.7), absf(part.a.z - 7.9)) < 0.2 or part.a.x > 15.7 or part.b.x < 0.2:
+					(part.mesh as MeshInstance3D).visible = false
 	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, false, 0.0)
 	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, false, 0.0)
 	Game.building.entry_door.auto_close = 0.0
@@ -106,6 +117,17 @@ func _ready() -> void:
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
 	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
 
+	# The corridor's ceiling, from a ladder and from the floor.
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
+	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
+	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)
+	await ladder_view("x_ceiling_lamp", Vector3(6.75, 2.05, 6.75), -PI * 0.5 + 0.45, 0.35)
+	await ladder_view("x_ceiling_pipe", Vector3(4.55, 2.30, 7.05), -PI * 0.5 - 0.75, 0.25)
+	await ladder_view("x_ceiling_door", Vector3(12.9, 1.65, 6.3), -PI * 0.5, -0.05)
+	await ladder_view("x_ceiling_roof", Vector3(6.4, 4.9, 6.3), -PI * 0.5, 0.45)
+
 	for id: StringName in [&"flat_front", &"flat_living", &"flat_bed"]:
 		Game.building.doors[id].value = 1.5
 		Game.building.doors[id]._apply()
@@ -116,7 +138,37 @@ func _ready() -> void:
 	await view("x_torch_down", Vector3(4.0, 0.05, 6.3), -PI * 0.5, -0.9, true, 1.0)
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
+	# The corridor's floor (src/world/hero_floor.gd), close to and by torchlight.
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await low_view("x_floor_square", Vector3(2.7, 0.05, 6.85), -PI * 0.5, -0.42)
+	await low_view("x_floor_bank", Vector3(4.3, 0.05, 6.75), -PI * 0.5 + 0.85, -0.55)
+	await low_view("x_floor_south", Vector3(4.6, 0.05, 6.7), -PI * 0.5 - 0.75, -0.5)
+	await view("x_floor_down", Vector3(3.2, 0.05, 6.8), -PI * 0.5, -0.8, true, 1.0)
+	await view("x_floor_sill", Vector3(3.9, 0.05, 6.6), PI - 0.25, -0.75, true, 1.0)
+	await view("x_floor_back", Vector3(9.5, 0.05, 6.8), PI * 0.5, -0.25, true, 1.0)
+
 	await _physics_views()
+	await _door_views()
+
+	# Close by the corridor's walls, the torch raking along them, without the plants in front.
+	if wants("x_walls"):
+		for n in (Game.building._zones[&"corridor"] as Node3D).find_children("*", "MultiMeshInstance3D", true, false):
+			(n as Node3D).visible = false
+	await view("x_walls_near", Vector3(0.7, 0.05, 6.3), -PI * 0.5 + 0.5, -0.03, true, 1.0)
+	await view("x_walls_close", Vector3(2.75, 0.05, 5.35), -0.6, -0.1, true, 1.0)
+	await view("x_walls_pillar", Vector3(5.32, 0.05, 5.46), -PI * 0.25, -0.5, true, 1.0)
+	await view("x_walls_foot", Vector3(4.2, 0.05, 6.1), -0.8, -0.4, true, 1.0)
+	await view("x_walls_south", Vector3(0.7, 0.05, 6.3), -PI * 0.5 - 0.5, -0.03, true, 1.0)
+	await view("x_walls_solid", Vector3(7.6, 0.05, 6.1), -PI + 0.65, -0.05, true, 1.0)
+	await view("x_walls_far", Vector3(12.4, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+
+	# The ivy by torchlight, an arm away: the thick corner, a garland, and the two
+	# masses that frame the corridor.
+	await view("x_ivy_corner", Vector3(5.00, 0.05, 5.52), -0.55, 0.28, true, 1.0)
+	await view("x_ivy_garland", Vector3(5.12, 0.05, 5.50), -PI * 0.5, 0.30, true, 1.0)
+	await view("x_ivy_by_camera", Vector3(1.75, 0.05, 6.95), -2.48, 0.22, true, 1.0)
+	await view("x_ivy_under", Vector3(6.55, 0.05, 6.3), -PI * 0.5, 0.80, false, 1.0)
+	await view("x_ivy_far_end", Vector3(12.6, 0.05, 6.3), -PI * 0.5 + 0.30, 0.12, true, 1.0)
 
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
 	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)
@@ -217,6 +269,20 @@ func _physics_views() -> void:
 	await view("x_physics_drawer", Vector3(11.4, 0.05, 11.9), PI, -0.72, true, 1.0)
 
 
+## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
+func _door_views() -> void:
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_doors_casing", Vector3(3.02, 0.05, 5.2), -0.75, -0.1, true, 1.0)
+	await view("x_doors_foot", Vector3(2.9, 0.05, 5.4), -0.72, -0.95, true, 1.0)
+	await view("x_doors_hinge", Vector3(4.0, 0.05, 5.0), -0.84, 0.06, true, 1.0)
+	await view("x_doors_leaf", Vector3(3.55, 0.05, 5.2), -0.78, -0.16, true, 1.0)
+	await view("x_doors_near", Vector3(1.9, 0.05, 6.3), -PI * 0.5 + 0.68, -0.08, true, 1.0)
+	await view("x_doors_blind", Vector3(6.3, 0.05, 6.0), -PI * 0.5 - 0.95, -0.1, true, 1.0)
+	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
+	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
+	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+
+
 ## Where the triangles are: per room, the heaviest things in it.
 func _stats() -> void:
 	for z: StringName in Game.building._zones:
@@ -274,6 +340,48 @@ func _who() -> void:
 	keys.sort_custom(func(a: String, b: String) -> bool: return rows[a][0] + rows[a][1] * 800 > rows[b][0] + rows[b][1] * 800)
 	for k: String in keys.slice(0, 60):
 		print("   who %-46s tris %6d  draws %3d  cast %3d" % [k, rows[k][0], rows[k][1], rows[k][2]])
+## What this view asks for, before detail levels: triangles by kind of thing, for the
+## picture and for the torch's shadow, heaviest first.
+func _weigh() -> void:
+	var eye := player.cam.global_position
+	var seen := {}
+	var shadow := {}
+	var planes := player.cam.get_frustum()
+	for z: StringName in Game.building._zones:
+		var holder: Node3D = Game.building._zones[z]
+		if not holder.visible:
+			continue
+		for n: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+			if not n.is_visible_in_tree():
+				continue
+			var mesh: Mesh = (n as MultiMeshInstance3D).multimesh.mesh if n is MultiMeshInstance3D else ((n as MeshInstance3D).mesh if n is MeshInstance3D else null)
+			if mesh == null:
+				continue
+			var box := n.global_transform * n.get_aabb()
+			var far := eye.distance_to(box.get_center())
+			if (n.visibility_range_begin > 0.0 and far < n.visibility_range_begin) or (n.visibility_range_end > 0.0 and far > n.visibility_range_end):
+				continue
+			var out := false
+			for plane: Plane in planes:
+				out = out or plane.is_point_over(box.get_support(-plane.normal))
+			var tris := _faces(mesh) * ((n as MultiMeshInstance3D).multimesh.instance_count if n is MultiMeshInstance3D else 1)
+			var kind := "%s/%s" % [z, String(n.get_meta(&"hero")).get_file().get_basename() if n.has_meta(&"hero") else (mesh.resource_name if mesh.resource_name != "" else String(n.name))]
+			kind = kind.rstrip("0123456789_")
+			if not out and n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				seen[kind] = int(seen.get(kind, 0)) + tris
+			if n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and far < 20.0:
+				shadow[kind] = int(shadow.get(kind, 0)) + tris
+	for part: Array in [["picture", seen], ["shadow", shadow]]:
+		var rows: Array = []
+		var total := 0
+		for k: String in part[1]:
+			rows.append([part[1][k], k])
+			total += int(part[1][k])
+		rows.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+		var line := "  %s %d:" % [part[0], total]
+		for i in mini(16, rows.size()):
+			line += "  %s %d" % [rows[i][1], rows[i][0]]
+		print(line)
 
 
 func _faces(mesh: Mesh) -> int:
@@ -325,6 +433,15 @@ func view(shot: String, pos: Vector3, yaw: float, pitch: float, torch: bool, ins
 	await snap(shot)
 
 
+## With the eye at an exact place in the air, torch on.
+func ladder_view(shot: String, eye: Vector3, yaw: float, pitch: float) -> void:
+	if not wants(shot):
+		return
+	player.set_physics_process(false)
+	await view(shot, eye - Vector3(0.0, player._eye, 0.0), yaw, pitch, true, 1.0)
+	player.set_physics_process(true)
+
+
 ## Down by the floor with the torch on, two rings already spreading in front.
 func low_view(shot: String, pos: Vector3, yaw: float, pitch: float) -> void:
 	if not wants(shot):
@@ -340,6 +457,8 @@ func low_view(shot: String, pos: Vector3, yaw: float, pitch: float) -> void:
 
 
 func snap(shot: String) -> void:
+	for i in 8:
+		await get_tree().physics_frame      # which rooms are drawn is decided here, not by the picture's own clock
 	await wait(14)     # long enough for the still shadow maps to settle: the counts are steady-state
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
@@ -352,6 +471,7 @@ func snap(shot: String) -> void:
 			var holder: Node3D = Game.building._zones[z]
 			line += " %s=%s/%d" % [z, "on" if holder.visible else "off", holder.find_children("*", "GeometryInstance3D", true, false).size()]
 		print(line)
+		_weigh()
 	print("saved ", shot, "  tris ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"  draws ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"  objects ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)))

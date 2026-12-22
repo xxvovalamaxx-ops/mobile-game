@@ -52,6 +52,34 @@ func _check_held_torch() -> void:
 	player._set_flashlight(was, true)
 
 
+## The corridor's ivy (src/world/hero_ivy.gd): cheap, out of the doorways, and alive to a draught.
+func _check_ivy() -> void:
+	var leaves := 0
+	var in_the_way := 0
+	var draws := 0
+	var blade: ShaderMaterial
+	for n in get_tree().get_nodes_in_group(HeroIvy.GROUP):
+		draws += 1
+		var mmi := n as MultiMeshInstance3D
+		if mmi == null or mmi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or mmi.visibility_range_begin != HeroIvy.NEAR:
+			continue
+		blade = mmi.material_override
+		leaves += mmi.multimesh.instance_count
+		for i in mmi.multimesh.instance_count:
+			var p := mmi.position + mmi.multimesh.get_instance_transform(i).origin
+			if g.room_at(Vector3(p.x, 0.1, p.z)) != &"corridor" or p.y > 1.6:
+				continue
+			for side: Array in [[4.7, 3.5], [4.7, 6.6], [4.7, 8.5], [4.7, 12.5], [7.9, 3.5], [7.9, 11.0]]:
+				if absf(p.z - float(side[0])) < 0.3 and p.x > float(side[1]) + 0.1 and p.x < float(side[1]) + 1.0:
+					in_the_way += 1
+	check(leaves > 4000 and draws <= 110, "the ivy is there, a few draws in all", "%d leaves, %d pieces" % [leaves, draws])
+	check(in_the_way == 0, "no ivy hangs across a doorway at head height", "%d leaves" % in_the_way)
+	Mats.set_wind(1.0)
+	var blown: float = blade.get_shader_parameter(&"sway") if blade != null else 0.0
+	Mats.set_wind(0.0)
+	check(blade != null and blown > float(blade.get_shader_parameter(&"sway")) * 2.0, "a draught moves the ivy", "%.3f" % blown)
+
+
 func check(ok: bool, what: String, detail: String = "") -> void:
 	checks += 1
 	if not ok:
@@ -213,7 +241,7 @@ func _physical() -> void:
 	player.place(Vector3(2.0, 0.05, 6.8), -PI * 0.5)
 	Game.touch_ui = true
 	for i in 200:
-		main.hud._stick_vec = Vector2(0, -1.0) if i < 130 else Vector2.ZERO
+		main.hud._stick_vec = Vector2(0, -1.45) if i < 130 else Vector2.ZERO
 		if i > 60 and i < 90:
 			player.look(Vector2(14.0 if i < 75 else -14.0, 0.0))
 		await frames(1)
@@ -248,6 +276,7 @@ func _run() -> void:
 	check(absf(hunter.global_position.y - Building.UP) < 0.25, "hunter rests on the ward floor", str(hunter.global_position))
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
 	_check_held_torch()
+	_check_ivy()
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 
 	print("\n== rooms")
@@ -275,7 +304,7 @@ func _run() -> void:
 	kdoor.value = 0.0
 	kdoor._apply()
 	print("     fridge -> nest     door shut %5.1f  door open %5.1f" % [shut, open])
-	check(level_at(lobby, 6, balcony_ear) < 8.0, "crouched steps in the lobby are not heard from the balcony")
+	check(level_at(lobby, 8.6, balcony_ear) < 8.0, "crouched steps in the lobby are not heard from the balcony")
 	check(level_at(lobby, 38, balcony_ear) > 8.0, "running in the lobby is heard from the balcony")
 	check(level_at(lobby, 20, nest_ear) < hunter.threshold(), "walking in does not wake it")
 	check(open > shut + 5.0, "a shut door muffles the fridge", "%.1f vs %.1f" % [shut, open])
@@ -299,6 +328,24 @@ func _run() -> void:
 				length += path[i].distance_to(path[i - 1])
 			var ok := Vector2(last.x - wp.x, last.z - wp.z).length() < 0.6 and absf(last.y - wp.y) < 0.6
 			check(ok, "path from the nest to %s %s" % [id, wp], "%d points, %.1f m, ends %s" % [path.size(), length, last])
+
+	# The corridor's old doors stand where they stopped (src/world/hero_doors.gd):
+	# solid, and out of the way.
+	var room_for := SphereShape3D.new()
+	room_for.radius = 0.45
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = room_for
+	ask.collision_mask = 1 | (1 << 6)
+	var door_clear := true
+	for at: Vector3 in [Vector3(3.99, 1.0, 5.1), Vector3(3.99, 1.0, 4.6), Vector3(3.95, 1.0, 4.3), Vector3(3.86, 1.0, 4.0), Vector3(3.7, 1.0, 3.6)]:
+		ask.transform = Transform3D(Basis.IDENTITY, at)
+		door_clear = door_clear and b.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
+	check(door_clear, "ninety centimetres to walk past the open exam room door")
+	for leaf: Array in HeroDoors.LEAVES:
+		var mid: Vector3 = leaf[1]
+		var across := (leaf[4] as Vector3) * 0.3
+		var hit := b.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(mid - across, mid + across, 1))
+		check(not hit.is_empty(), "an old door is solid", str(mid))
 
 	print("\n== front door: slow is silent, fast is loud")
 	var door := b.entry_door
@@ -709,12 +756,21 @@ func _run() -> void:
 	body.height = 1.6
 	lane.shape = body
 	lane.collision_mask = 1 | (1 << 6)
-	var clear := true
+	var passable := true
 	for i in 29:
 		lane.transform.origin = b.spawn_pos.lerp(Vector3(4.5, 0.05, 14.9), i / 28.0) + Vector3(0, 0.95, 0)
-		clear = clear and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
-	check(clear, "nothing in the yard blocks the path from the gate to the door")
+		passable = passable and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
+	check(passable, "nothing in the yard blocks the path from the gate to the door")
 
+	var renamed := 0
+	for mi in b.hero_meshes:
+		renamed += 1 if not String(mi.get_meta(&"hero")).ends_with(String(mi.name)) else 0
+	check(renamed == 0, "every sculpted piece keeps its own name", str(renamed))
+	if b.baked != null:
+		var live := 0
+		for light: Light3D in main.find_children("*", "Light3D", true, false):
+			live += 1 if light.shadow_enabled and light.is_visible_in_tree() and light is SpotLight3D else 0
+		check(live <= 1, "with baked light, only the torch throws a moving shadow", str(live))
 	# The phone renderer lights a surface with at most eight spots.
 	var worst := 0
 	var worst_room := ""
@@ -797,7 +853,9 @@ func _run() -> void:
 	await frames(3)
 	check(not get_tree().paused, "and resumes")
 
+	await preload("res://tests/test_feel.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
+	preload("res://tests/test_roots.gd").new().run(self)
 
 	await _hud()
 
