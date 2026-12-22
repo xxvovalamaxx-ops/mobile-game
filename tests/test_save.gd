@@ -3,8 +3,9 @@ extends RefCounted
 ## run in it). Called by run_tests.gd (`t`). Everything here is written to its
 ## own folder: a player's saved run is never opened.
 
-const DIR := "user://test_saves"
-const FILE := DIR + "/run.save"
+# A folder of its own for each run: two runs of the tests at once would overwrite each other's saves.
+static var DIR := "user://test_saves/%d" % OS.get_process_id()
+static var FILE := DIR + "/run.save"
 const CYCLES := 20     # with --only=save; each is a whole new building, so the full run does five
 
 var t: Node
