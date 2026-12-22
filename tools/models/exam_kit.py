@@ -42,6 +42,9 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+COARSE = 1.0          # above 1: the version for across the room, with fewer points everywhere
+
+
 class Shape:
     """Points, faces, a UV and three paint amounts per point. Points are never shared across a hard edge or a UV seam;
     normals are worked out at the end from where points coincide."""
@@ -177,6 +180,8 @@ class Shape:
         """A box with rounded edges, cut fine enough to be dented. `edge`: extra wear where it is rounded.
         `skip`: faces nobody sees, as "-y", "+z"..."""
         lo, hi = Vector(lo), Vector(hi)
+        if COARSE > 1:
+            seg, cut = 1, max(cut * COARSE, 0.25)
         r = min(r, 0.499 * min(hi[i] - lo[i] for i in range(3)))
         ang = [math.tan(math.radians(45.0 * (1 - k / seg))) for k in range(seg)]
         lines = []
@@ -214,6 +219,8 @@ class Shape:
         """A sheet cut out along its true torn edge. `outline(x, y)`, `holes(x, y)`: numpy fields in metres, > 0 inside the
         sheet, > 0 inside a hole. `place(x, y, d)` puts a point of the unrolled sheet in the room (d: distance to the
         nearest tear); `grid`: spacing of the points between; `near`: spacing close to a tear."""
+        if COARSE > 1:
+            grid, tol, near = grid * COARSE, tol * COARSE * 1.6, None
         x0, y0, x1, y1 = bounds
         nx, ny = int((x1 - x0) / step) + 1, int((y1 - y0) / step) + 1
         gx, gy = np.meshgrid(x0 + np.arange(nx) * step, y0 + np.arange(ny) * step)

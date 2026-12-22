@@ -698,7 +698,7 @@ def sheet_mesh(w, sheet, mesh, lod, seams):
     tol = ({PAINT: 0.0015, SKIM: 0.0019, BROWN: 0.0023} if lod == 0 else {PAINT: 0.0065, SKIM: 0.011, BROWN: 0.009})[sheet]
     least = {PAINT: 6e-4, SKIM: 9e-4, BROWN: 9e-4}[sheet] if lod == 0 else 5e-3
     if st.lid:                     # nobody's face comes nearer to it than an arm's length
-        tol, least = tol * (2.0 if lod == 0 else 1.7), least * 2.0
+        tol, least = tol * (2.0 if lod == 0 else 2.6), least * (2.0 if lod == 0 else 4.0)
     if lod == 1:
         a = w.close(blur(a, 2.0) + 0.08)        # far off the thin cracks close
 

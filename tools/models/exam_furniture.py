@@ -45,11 +45,14 @@ def pipe(s, pts, r, kind=ENAMEL, n=10, wear=0.12, foot=0.0, xf=None, caps=True):
     def age(p, w):
         up = smooth(foot, 0.0, p.y + 0.05 * wobble(p, 14.0, 3.0)) if foot else 0.0
         return max(w if caps else 0.0, 0.0) * 0.0 + wear * (1.0 + wobble(p, 11.0, 5.0)) + 0.85 * up
+    if kit.COARSE > 1:
+        pts, n = (pts if len(pts) < 8 else list(pts)[::2] + [pts[-1]]), max(4, n // 2)
     return part(s, lambda: s.tube(pts, r, n=n, wear=wear, caps=caps), kind, xf, age)
 
 
 def lathe(s, prof, at=(0, 0, 0), kind=CHROME, n=16, wear=0.15, xf=None, tilt=None):
     m = Matrix.Translation(at) @ (tilt or Matrix.Identity(4))
+    n = max(5, n // 2) if kit.COARSE > 1 else n
     return part(s, lambda: s.lathe(prof, n=n, wear=wear), kind, (xf @ m) if xf else m, lambda p, w: w * (1.0 + 0.8 * wobble(p, 20.0, 2.0)))
 
 
@@ -64,6 +67,8 @@ def box(s, lo, hi, r=0.006, kind=ENAMEL, seg=1, cut=0.2, wear=0.06, edge=0.5, xf
 
 def screw(s, at, out, r=0.004, kind=IRON, xf=None, seed=0):
     """A round-headed slotted screw, its slot turned anyhow."""
+    if kit.COARSE > 1:
+        return
     z = Vector(out).normalized()
     m = Matrix.Translation(at) @ Vector((0, 1, 0)).rotation_difference(z).to_matrix().to_4x4() @ Matrix.Rotation(seed * 2.4, 4, 'Y')
     lathe(s, [(r, 0.0), (r * 0.93, r * 0.35), (r * 0.6, r * 0.62), (0.0, r * 0.7)], kind=kind, n=8, wear=0.6, xf=(xf @ m) if xf else m)
@@ -284,12 +289,12 @@ class Pad:
             for ln, fn in ((self.L - 2 * self.R, lambda q: (self.R + q, 0.0, (0, 0, 1))), (self.W - 2 * self.R, lambda q: (self.L, self.R + q, (1, 0, 0))),
                            (self.L - 2 * self.R, lambda q: (self.L - self.R - q, self.W, (0, 0, -1))), (self.W - 2 * self.R, lambda q: (0.0, self.W - self.R - q, (-1, 0, 0)))):
                 if q < ln:
-                    if r.random() > 0.1:
+                    if r.random() > (0.1 if kit.COARSE == 1 else 0.55):
                         u, v, out = fn(q)
                         out = Vector(out)
                         at = self.xf @ (Vector((u, 0.011 + r.gauss(0, 0.0007), -v)) + out * 0.0022)
                         m = Matrix.Translation(at) @ Vector((0, 1, 0)).rotation_difference(self.xf.to_3x3() @ out).to_matrix().to_4x4()
-                        part(s, lambda: s.lathe([(0.0053, 0.0), (0.0036, 0.0022), (0.0, 0.0028)], n=6, wear=0.75), BRASS, m)
+                        part(s, lambda: s.lathe([(0.0053, 0.0), (0.0036, 0.0022), (0.0, 0.0028)] if kit.COARSE == 1 else [(0.0062, 0.0), (0.0, 0.003)], n=6 if kit.COARSE == 1 else 4, wear=0.75), BRASS, m)
                     break
                 q -= ln
 
@@ -308,6 +313,8 @@ class Pad:
 
     def hairs(self, s):
         """Horsehair and thread, sticking out of the rips."""
+        if kit.COARSE > 1:
+            return
         r = random.Random(self.seed + 7)
         made, tries = 0, 0
         while made < 170 and tries < 20000:
@@ -331,7 +338,7 @@ class Pad:
 
 
 def coil(s, at, r, turns, height, xf, kind=IRON, lean=(0.0, 0.0)):
-    n = int(turns * 20)
+    n = int(turns * (20 if kit.COARSE == 1 else 12))
     pts = [xf @ (Vector(at) + Vector((math.cos(TAU * turns * k / n) * r + lean[0] * k / n, height * k / n, math.sin(TAU * turns * k / n) * r + lean[1] * k / n))) for k in range(n + 1)]
     pipe(s, pts, 0.0017, kind, 6, 0.7)
 
@@ -449,6 +456,8 @@ def tray(s, xf, w, d, h=0.018, kind=ENAMEL, wear=0.12, kidney=False):
 
 def tool(s, xf, ln, seed, kind=CHROME):
     """Scissors or forceps, lying a little open."""
+    if kit.COARSE > 1:
+        return
     r = random.Random(seed)
     gape = r.uniform(0.05, 0.16)
     for side in (-1, 1):
@@ -670,7 +679,7 @@ def scale():
     box(s, (-0.215, -0.028, -0.003), (0.195, -0.014, 0.003), 0.0012, CHROME, 1, 0.1, 0.3, 0.4, sag)
     for x in (-0.22, 0.2):
         box(s, (x - 0.006, -0.034, -0.007), (x + 0.006, 0.02, 0.006), 0.002, CHROME, 1, 0.1, 0.35, 0.4, sag)
-    for k in range(43):       # notches to 10 kg above, 100 g marks below
+    for k in range(43 if kit.COARSE == 1 else 0):       # notches to 10 kg above, 100 g marks below
         x = -0.2 + 0.4 * k / 42
         tall = 0.0075 if k % 5 == 0 else 0.0045
         part(s, lambda: s.box((x - 0.0006, 0.0, 0.0018), (x + 0.0006, tall, 0.0026), 0.2), RUBBER, sag)
@@ -684,7 +693,7 @@ def scale():
     # The measuring rod up its back. Its arm was last set for a child: 1.20 m, and left folded out.
     box(s, (-0.011, 0.6, 0.002), (0.011, 1.38, 0.013), 0.0015, CHROME, 1, 0.16, 0.25, 0.4)
     box(s, (-0.0075, 1.1, -0.004), (0.0075, 1.985, 0.0045), 0.0012, CHROME, 1, 0.12, 0.2, 0.4)
-    for k in range(76):
+    for k in range(76 if kit.COARSE == 1 else 0):
         y = 1.12 + k * 0.01
         if 1.17 < y < 1.225:
             continue
@@ -1382,12 +1391,21 @@ def shades():
 MAKERS = {"shades": shades, "radiator": radiator, "coat": coat, "pendant": pendant, "switch": switch, "bin": bin_, "fallen": fallen, "couch": couch, "cabinet": cabinet, "scale": scale, "lamp": lamp, "sink": sink, "desk": desk, "desk_things": desk_things, "charts": charts}
 
 
+FAR = ("couch", "cabinet", "scale", "desk", "sink")      # these come twice: <name>_far for across the room
+
+
 def main():
     for name, make in MAKERS.items():
         if ONLY is None or name in ONLY:
             kit.fresh()
             make()
             kit.export(name)
+            if name in FAR:
+                kit.fresh()
+                kit.COARSE = 2.6
+                make()
+                kit.COARSE = 1.0
+                kit.export(name + "_far")
 
 
 if __name__ == "__main__":

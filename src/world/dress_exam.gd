@@ -7,7 +7,8 @@ extends RefCounted
 ## Shell, furniture and papers are made by tools/models/exam_*.py; this places them.
 
 const DIR := "res://assets/models/own/exam/"
-const NEAR := 2.3            ## Metres from the middle of a stretch of wall at which its fine mesh takes over.
+const NEAR := 2.1            ## Metres from the middle of a stretch of wall at which its fine mesh takes over.
+const FAR := 2.7             ## The same for the furniture.
 const HOLE := Vector3(0.1, 2.42, -0.42)      ## Where the bricks are missing (HOLE in exam_shell.py).
 
 ## Where each thing stands: at, turned by. Nothing is quite square to anything.
@@ -99,7 +100,15 @@ static func _stand(b: Building, file: String, spot: Array, id: String = "") -> M
 	mi.transform = at(spot)
 	mi.lod_bias = 0.7
 	b._put(mi)
-	if file in PLAIN:       # a plain body throws its shadow
+	if file in PLAIN:       # a plain body throws its shadow, and a plainer copy will do from across the room
+		var far := piece(file + "_far", id)
+		far.transform = mi.transform
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		far.custom_aabb = mi.mesh.get_aabb()      # the same box for both, so one goes exactly where the other comes
+		far.visibility_range_begin = FAR
+		mi.custom_aabb = far.custom_aabb
+		mi.visibility_range_end = FAR
+		b._put(far)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var shade := piece("shades", file)
 		shade.transform = mi.transform
