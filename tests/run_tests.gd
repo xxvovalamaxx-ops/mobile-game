@@ -532,3 +532,5 @@ func _run() -> void:
 	await frames(3)
 	check(not get_tree().paused, "and resumes")
 
+	await preload("res://tests/test_sound.gd").new().run(self)
+
