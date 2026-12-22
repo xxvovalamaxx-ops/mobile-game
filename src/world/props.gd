@@ -10,7 +10,7 @@ extends RefCounted
 const PATH := "res://assets/models/%s/%s_1k.gltf"
 const PLANTS: Array[String] = ["fern_02", "weed_plant_02", "shrub_03", "shrub_sorrel_01", "nettle_plant"]
 
-## A thousand years of dust: every model is darkened a little, some a lot.
+## Fifty years of dust: every model is darkened a little, some a lot.
 const AGE := Color(0.74, 0.73, 0.68)
 const AGE_OF := {
 	"steel_frame_shelves_01": Color(0.42, 0.37, 0.3),

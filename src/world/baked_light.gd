@@ -13,6 +13,7 @@ const PATH := "res://assets/baked/clinic_light.res"
 @export var layout := 0                       ## Fingerprint of the shell this was baked for.
 @export var atlas: Texture2D                  ## Shell lightmap, RGBA half float.
 @export var lean: Texture2D                   ## Which way the light at that spot comes from.
+@export var age: Texture2D                    ## What the years did there: r water, g plaster lost, b growth, a dust (tools/bake/age.py).
 @export var charts := PackedVector4Array()    ## Per shell face: atlas x, y, w, h in texels (w = 0: never seen).
 @export var zones := PackedStringArray()      ## Per shell face: the room it faces.
 @export var air_data := PackedByteArray()     ## Six-direction light grid, RGBA half float, stacked along depth.
@@ -49,6 +50,7 @@ func publish() -> void:
 	RenderingServer.global_shader_parameter_set(&"air_cells", Vector3(air_cells))
 	RenderingServer.global_shader_parameter_set(&"shell_light", atlas)
 	RenderingServer.global_shader_parameter_set(&"shell_lean", lean)
+	RenderingServer.global_shader_parameter_set(&"shell_age", age)
 
 
 ## x = daylight, y = through the front door, z = the least light there ever is,
