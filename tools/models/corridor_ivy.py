@@ -6,7 +6,7 @@
 Writes into assets/models/own/corridor/ (Godot metres, Y up, true position):
   ivy_leaf.png   4 x 2 cells of leaf: colour, and in alpha the distance to the edge
   ivy_map.png    the same cells: normal x, normal y, how much light comes through, roughness
-  ivy.glb        the stems, one mesh per 4 m of corridor
+  ivy.glb        the stems: knotted and hairy (near) and plain (far) per 2 m of corridor, plain ones per 4 m for shadows
   ivy.tres       the leaves: shapes of the eight kinds, then one record per leaf (src/world/hero_ivy.gd)
 
 The plant: runners root by the pillars where water comes down, climb, and creep along the top of the
@@ -45,6 +45,7 @@ PILLAR = (0.32, 0.16)                # width, how proud
 BEAM = 2.7                           # underside
 HOLES = [(7.2, 8.5, 5.8, 6.8)]       # through the ceiling slab: x, x, z, z
 SLAB = 0.2                           # its thickness
+CHUNK = 2.0                          # metres of corridor drawn as one piece
 END_DOOR = (5.6, 7.0, 2.2)           # in the far wall: z, z, height
 PIPE = ((2.0, 2.65, 7.70), (15.9, 2.79, 7.84))
 # Where the light comes from: the sky through the hole, the dark doorways a little, the two ends.
@@ -66,24 +67,27 @@ def smooth(a, b, x):
 # One cell of the picture covers SPAN x SPAN of that space from (X0, Y0).
 
 CELL, COLS, ROWS = 512, 4, 2
-SPAN, X0, Y0 = 1.32, -0.66, -0.29
+SPAN, X0, Y0 = 1.40, -0.70, -0.32
 
 # Right half of each outline from the notch at the stalk to the tip: basal lobe (foot, tip), bay,
 # side lobe, bay. Third number: how round that corner is.
-FIVE = [(0.17, -0.20, 9), (0.49, -0.13, 1.6), (0.355, 0.12, 7), (0.625, 0.42, 1.2), (0.245, 0.50, 8)]
-NARROW = [(0.13, -0.17, 9), (0.41, -0.22, 1.6), (0.25, 0.10, 7), (0.50, 0.38, 1.2), (0.165, 0.46, 8)]
-BROAD = [(0.20, -0.17, 12), (0.53, -0.06, 3), (0.465, 0.15, 10), (0.62, 0.41, 2), (0.36, 0.53, 12)]
-YOUNG = [(0.15, -0.13, 14), (0.38, -0.05, 14), (0.43, 0.12, 14), (0.47, 0.31, 6), (0.27, 0.52, 14)]
+# Broad and soft, with shallow bays: grown ivy, not a star.
+FIVE = [(0.21, -0.20, 12), (0.50, -0.10, 4), (0.450, 0.10, 11), (0.61, 0.36, 2.2), (0.335, 0.49, 11)]
+THREE = [(0.25, -0.22, 15), (0.47, -0.11, 14), (0.520, 0.06, 13), (0.64, 0.30, 1.6), (0.320, 0.43, 10)]
+BROAD = [(0.22, -0.18, 13), (0.53, -0.05, 6), (0.500, 0.15, 13), (0.59, 0.39, 4), (0.390, 0.57, 15)]
+YOUNG = [(0.18, -0.15, 15), (0.41, -0.07, 13), (0.455, 0.10, 13), (0.52, 0.29, 2.5), (0.300, 0.46, 11)]
+UNEVEN = [(0.19, -0.21, 12), (0.52, -0.15, 3), (0.430, 0.09, 10), (0.58, 0.40, 2.4), (0.300, 0.53, 10)]
+SLIM = [(0.17, -0.17, 13), (0.43, -0.13, 4), (0.380, 0.08, 11), (0.55, 0.33, 2.0), (0.270, 0.46, 11)]
 KINDS = [
     # outline, fold at the midrib, bend across, bend along (radians), what happened to it
-    dict(shape=FIVE, fold=0.24, across=-0.75, along=0.55, look="live"),
-    dict(shape=NARROW, fold=0.34, across=-0.60, along=0.45, look="live"),
-    dict(shape=BROAD, fold=0.14, across=-0.80, along=0.70, look="live"),
-    dict(shape=YOUNG, fold=0.30, across=-0.25, along=0.20, look="young"),
-    dict(shape=FIVE, fold=0.18, across=-0.95, along=0.60, look="eaten"),
-    dict(shape=BROAD, fold=0.30, across=0.25, along=0.90, look="scorched"),
-    dict(shape=FIVE, fold=0.55, across=1.90, along=1.60, look="dead"),
-    dict(shape=NARROW, fold=0.12, across=-1.30, along=1.10, look="yellow"),
+    dict(shape=FIVE, fold=0.24, across=-0.85, along=0.62, look="live"),
+    dict(shape=THREE, fold=0.30, across=-1.00, along=0.75, look="live"),
+    dict(shape=BROAD, fold=0.18, across=-0.70, along=0.50, look="live"),
+    dict(shape=YOUNG, fold=0.26, across=-0.30, along=0.22, look="young"),
+    dict(shape=UNEVEN, fold=0.14, across=-0.80, along=0.55, look="eaten"),
+    dict(shape=BROAD, fold=0.24, across=0.35, along=0.85, look="scorched"),
+    dict(shape=THREE, fold=0.34, across=1.15, along=1.45, look="dead"),
+    dict(shape=SLIM, fold=0.10, across=-1.10, along=0.95, look="yellow"),
 ]
 
 
@@ -129,8 +133,14 @@ def outline(half, seed):
     for step in range(60):
         w = (soft * 5 > step)[:, None] * 0.5
         p = p + w * ((np.roll(p, 1, 0) + np.roll(p, -1, 0)) * 0.5 - p)
-    wave = np.sin(np.linspace(0, TAU * 9, len(p)) + r.random() * 6) * 0.004
-    c = p.mean(0)
+    # The margin wavers, never evenly, and here and there has a blunt tooth.
+    turn = np.linspace(0, TAU, len(p), endpoint=False)
+    wave = sum(np.sin(turn * k + r.uniform(0, TAU)) * r.uniform(0.3, 1.0) * 0.016 / k ** 0.6 for k in range(3, 15)) * 0.42
+    for _ in range(5):
+        away = np.abs((turn - r.uniform(0, TAU) + math.pi) % TAU - math.pi)
+        wave += np.exp(-(away / 0.035) ** 2) * r.uniform(0.006, 0.022)
+    wave *= smooth(0.02, 0.16, np.linalg.norm(p, axis=1))
+    c = np.array([0.0, 0.25])
     return p + (p - c) * wave[:, None]
 
 
@@ -258,7 +268,7 @@ def draw_leaf(kind, seed):
     big, mid, fine = noise(3, 1), noise(9, 2), noise(40, 3, 3)
     any_vein = np.minimum(dm, ds)
     # Between the veins the blade swells like a quilt; the veins lie in creases.
-    height = 0.0095 * (1 - np.exp(-(any_vein / 0.040) ** 2)) - 0.0035 * main + 0.0015 * second - 0.0008 * net + 0.022 * (mid - 0.5) + 0.0022 * (fine - 0.5)
+    height = 0.0052 * (1 - np.exp(-(any_vein / 0.040) ** 2)) + 0.017 * (1 - np.exp(-(dm / 0.13) ** 2)) + 0.0035 * main + 0.0012 * second - 0.0008 * net + 0.022 * (mid - 0.5) + 0.0022 * (fine - 0.5)
     rough = 0.33 + 0.16 * (mid - 0.5) + 0.10 * main + 0.12 * (fine - 0.5)
 
     def col(*c):
@@ -281,7 +291,7 @@ def draw_leaf(kind, seed):
         if look == "young":
             c = c * col(1.45, 1.5, 1.05)
         if look == "yellow":
-            c = blend(col(0.17, 0.15, 0.028), c, np.clip(halo * 1.2 + smooth(0.55, 0.75, big) * 0.7, 0, 1))
+            c = blend(col(0.150, 0.135, 0.030), c, np.clip(halo * 1.2 + smooth(0.55, 0.75, big) * 0.7, 0, 1))
         c = blend(c, c * 1.55 + 0.008, halo)
         c = blend(c, col(0.165, 0.205, 0.105), main * 0.85)
         c = blend(c, col(0.085, 0.125, 0.052), second * 0.6)
@@ -294,7 +304,7 @@ def draw_leaf(kind, seed):
         spot = smooth(0.70, 0.90, noise(23, 6, 3))
         c = blend(c, col(0.050, 0.040, 0.020), spot * 0.8)
         rim = 1 - smooth(0.004, 0.017, edge)
-        c = blend(c, col(0.085, 0.060, 0.030), rim * 0.55)
+        c = blend(c, col(0.110, 0.115, 0.050) if look == "young" else col(0.080, 0.072, 0.036), rim * 0.5)
     if look in ("scorched", "yellow", "eaten"):
         reach = {"scorched": 0.150, "yellow": 0.055, "eaten": 0.030}[look]
         gap = np.minimum(edge, np.clip(holes, 0, None)) if look != "scorched" else edge
@@ -307,20 +317,20 @@ def draw_leaf(kind, seed):
         rough = rough + 0.32 * burn
     if look != "dead":
         # It drips in here: beads of water sit on the wax.
-        for k in range(85):
+        for k in range({"live": (150, 70, 35)[seed % 3], "eaten": 60}.get(look, 30)):
             if k % 3:       # mostly in the creases, where it gathers
                 i = int(r.integers(0, main_n))
                 c0 = a[i] + r.normal(0, 0.035, 2)
             else:
                 c0 = np.array([r.uniform(-0.5, 0.5), r.uniform(-0.15, 0.9)])
-            size = 0.007 + 0.024 * r.random() ** 2.2
+            size = 0.0050 + 0.0155 * r.random() ** 2.4
             dx, dy = (q[:, 0] - c0[0]) / size, (q[:, 1] - c0[1]) * r.uniform(0.75, 1.0) / size
             d = dx * dx + dy * dy
             bead = d < 1
-            height = np.where(bead, height + size * 0.6 * np.sqrt(np.clip(1 - d, 0, 1)), height)
+            height = np.where(bead, height + size * 0.52 * np.sqrt(np.clip(1 - d, 0, 1)), height)
             rough = np.where(bead, 0.05, rough)
             # A drop is a lens: dark where the light goes in, bright where it gathers.
-            c = np.where(bead[:, None], c * (0.85 - 0.55 * dy)[:, None], c)
+            c = np.where(bead[:, None], c * (0.90 - 0.40 * dy)[:, None], c)
     h = height.reshape(n, n)
     dy, dx = np.gradient(h, SPAN / n)
     nx, ny = -dx * 1.25, dy * 1.25
@@ -374,36 +384,59 @@ def bent(kind, x, y):
     return np.array([px, py, pz])
 
 
+def hull_round(ring, corners):
+    """Push the corners of a coarse outline out until nothing of the leaf is cut off."""
+    p = corners.copy()
+    for _ in range(60):
+        moved = 0.0
+        for i in range(len(p)):
+            j = (i + 1) % len(p)
+            d = p[j] - p[i]
+            length = np.linalg.norm(d)
+            out = np.array([d[1], -d[0]]) / length
+            t = (ring - p[i]) @ d / length ** 2
+            near = (t > 0) & (t < 1) & (np.abs((ring - p[i]) @ out) < 0.16)
+            over = ((ring[near] - p[i]) @ out).max() + 0.008 if near.any() else 0.0
+            if over > 0:
+                moved = max(moved, over)
+                p[i] += out * over * 0.5
+                p[j] += out * over * 0.5
+        if moved < 0.002:
+            break
+    return p
+
+
+SPOKES = 24
+
+
 def leaf_table():
-    """20 corners per kind: 16 of the near blade, 4 of the far kite. Rows of x y z u nx ny nz v."""
+    """69 corners per kind: 16 of the near blade, 4 of the far kite, 49 of the blade at arm's length
+    (its middle, then SPOKES points half way out, then as many on the edge). Rows of x y z u nx ny nz v."""
     rows = []
     for i, kind in enumerate(KINDS):
         ring = outline(kind["shape"], 11 + i)
         n = len(ring) // 12
-        flat = [np.array([0.0, -0.015]), np.array([0.0, 0.33]), np.array([0.0, 0.68]), ring[6 * n] + [0, 0.035]]
-        for s in (1, -1):
-            for k in range(1, 6):
-                p = ring[(k * n if s > 0 else 12 * n - k * n) % len(ring)]
-                # A little outside the drawn edge, which does the fine cutting.
-                away = [np.array([0.0, -0.045]), np.array([0.05 * s, -0.03]), np.array([0.05 * s, 0.0]), np.array([0.05 * s, 0.025]), np.array([0.055 * s, 0.035])][k - 1]
-                flat.append(p + away)
-            flat.append(ring[(4 * n) if s > 0 else (8 * n)] * 0.48)
+        # Notch, right lobes and bays, tip, left ones back down.
+        hull = hull_round(ring, np.array([ring[k * n] for k in range(12)]))
+        flat = [hull[0], np.array([0.0, 0.33]), np.array([0.0, 0.68]), hull[6]]
+        flat += [hull[k] for k in range(1, 6)] + [ring[4 * n] * 0.48]
+        flat += [hull[12 - k] for k in range(1, 6)] + [ring[8 * n] * 0.48]
         flat += [np.array([0.0, -0.75]), np.array([0.95, 0.15]), np.array([0.0, 1.35]), np.array([-0.95, 0.15])]
+        middle = np.array([0.0, 0.14])
+        edge = hull_round(ring, np.array([ring[k * n * 12 // SPOKES] for k in range(SPOKES)]))
+        flat += [middle] + [middle + (p - middle) * 0.55 for p in edge] + list(edge)
         for j, (x, y) in enumerate(flat):
-            far = j >= 16
-            if far:
+            if 16 <= j < 20:
                 # The kite runs past the leaf: carry its slope on instead of its curl.
                 side = bent(kind, 0.45, 0.2)
                 tip = bent(kind, 0.0, 1.0)
-                p = np.array([x, y, abs(x) * side[2] / max(side[0], 0.1) + max(y, 0) * tip[2] * 0.8])
                 slope = side[2] / max(side[0], 0.1)
+                p = np.array([x, y, abs(x) * slope + max(y, 0) * tip[2] * 0.8])
                 nrm = unit([-math.copysign(slope, x) if x else 0.0, -tip[2] * 0.8 * (y > 0), 1.0])
             else:
                 p = bent(kind, x, y)
                 e = 0.03
-                du = bent(kind, x + e, y) - bent(kind, x - e, y)
-                dv = bent(kind, x, y + e) - bent(kind, x, y - e)
-                nrm = unit(np.cross(du, dv))
+                nrm = unit(np.cross(bent(kind, x + e, y) - bent(kind, x - e, y), bent(kind, x, y + e) - bent(kind, x, y - e)))
             rows.append([*p, (x - X0) / SPAN, *nrm, 1 - (y - Y0) / SPAN])
     return np.array(rows, np.float32)
 
@@ -466,6 +499,11 @@ def light_dir(p):
         d = np.array(at) - p
         v += d * power / (0.4 + float(d @ d)) ** 1.5
     return unit(v)
+
+
+def in_doorway(p):
+    """Where people walk through: what hung here has been brushed off."""
+    return any(a + 0.02 < p[0] < b - 0.02 and abs(p[2] - z) < 0.35 and p[1] < h - 0.30 for z, a, b, h in OPENINGS)
 
 
 def sky(p):
@@ -650,24 +688,30 @@ def hang(p, d, n, length, thick, phase, lush=1.0, twist=1.0, clear=None, dead=Fa
         dist, m = surface(q)
         if dist < clear:
             q += m * (clear - dist) * 0.45
-        if q[1] < 0.03:
+        if q[1] < 0.03 or in_doorway(q):
             break
         p = q
     if dead:
         # Bare twigs fork off it, brittle and angular.
         for i in range(3, len(s.pts) - 1):
-            if rng.random() < 0.17:
-                twig = Strand("dead", thick * 0.6, 0.0005, phase)
-                strands.append(twig)
+            if rng.random() < 0.34:
                 a = rng.uniform(0, TAU)
-                td = unit([math.cos(a) * 0.8, -0.75, math.sin(a) * 0.8])
-                tp = s.pts[i].copy()
-                for j in range(int(rng.uniform(3, 11))):
-                    twig.add(tp, s.depth[i])
-                    if rng.random() < 0.4:
-                        td = unit(td + rng.normal(0, 0.35, 3) - UP * 0.12)
-                    tp = tp + td * STEP
+                fork(s.pts[i], [math.cos(a) * 0.8, -0.6, math.sin(a) * 0.8], int(rng.uniform(3, 13)), s.depth[i], thick * (1 - 0.6 * i / len(s.pts)) * 0.62, phase, 0)
     return s
+
+
+def fork(p, d, count, depth, thick, phase, level):
+    """A dead side shoot: short straight pieces, a knee at every node, smaller ones off it."""
+    twig = Strand("dead", thick, 0.0004, phase)
+    strands.append(twig)
+    p, d = np.array(p, float), unit(d)
+    for j in range(count):
+        twig.add(p, depth)
+        if j % 2 and rng.random() < 0.75:
+            d = unit(d + rng.normal(0, 0.42, 3) - UP * 0.14)
+        if level < 2 and j > 1 and rng.random() < 0.30:
+            fork(p, d + rng.normal(0, 0.8, 3), max(count - j - 1, 3), depth, thick * 0.6, phase, level + 1)
+        p = p + d * STEP * 0.8
 
 
 def garland(x, z, length, count, y=2.71, spread=0.09, lush=1.0):
@@ -779,7 +823,7 @@ def grow():
                             (9.83, 2.72, 6.5, 0.55), (13.98, 2.72, 6.3, 0.6), (2.55, 2.96, 7.62, 0.7), (8.30, 3.02, 6.79, 0.9), (7.21, 3.05, 6.6, 0.6)]:
         p = np.array([x, y, z])
         dist, n = surface(p)
-        hang(p + n * (0.008 - dist), [rng.normal(0, 0.4), -0.2, rng.normal(0, 0.4)], n, length, rng.uniform(0.0020, 0.0032), rng.uniform(0, TAU), dead=True)
+        hang(p + n * (0.008 - dist), [rng.normal(0, 0.4), -0.2, rng.normal(0, 0.4)], n, length, rng.uniform(0.0016, 0.0026), rng.uniform(0, TAU), dead=True)
 
 
 # ================================================================ the leaves on it
@@ -796,7 +840,7 @@ leaves = []      # dict per leaf
 def put_leaves():
     for s in strands:
         count = len(s.pts)
-        if count < 4 or s.kind == "dead":
+        if count < 4:
             continue
         pts = np.array(s.pts)
         run = (count - 1) * STEP
@@ -826,6 +870,8 @@ def put_leaves():
                 chance = 0.86
             elif s.kind == "young":
                 chance = 0.72
+            elif s.kind == "dead":
+                chance = 0.09
             if rng.random() > chance:
                 continue
             dist, n = surface(node)
@@ -834,7 +880,7 @@ def put_leaves():
             free = np.array([-0.75 + 0.5 * math.cos(turn), 0.15, 0.55 * math.sin(turn)])
             lamp = light_dir(node)
             open_sky = sky(node)
-            face = unit(n * (1.0 * hold) + free * (1 - hold) * 0.8 + lamp * (0.45 + 0.75 * open_sky) + UP * 0.22 + rng.normal(0, 0.24, 3))
+            face = unit(n * (1.0 * hold) + free * (1 - hold) * 0.8 + lamp * (0.45 - 0.42 * open_sky) + UP * (0.22 - 0.12 * open_sky) + rng.normal(0, 0.24, 3))
             if n[1] < -0.6 and hold > 0.5:
                 face = unit(free + lamp * 0.6 - UP * 0.15 + rng.normal(0, 0.25, 3))      # under a ceiling
             out = np.cross(along, face)
@@ -846,7 +892,7 @@ def put_leaves():
             if abs(float(unit(tip) @ face)) > 0.92:
                 tip = tip + out
             r = frame(face, tip)
-            stalk = size * rng.uniform(0.45, 1.05)
+            stalk = size * rng.uniform(0.55, 1.35)
             foot = node + (out * 0.55 + face * 0.62 + UP * 0.18) * stalk
             # Keep the blade out of the wall.
             for _ in range(3):
@@ -857,7 +903,9 @@ def put_leaves():
             young = float(1 - smooth(0.02, 0.30, left)) if s.kind != "climb" else 0.0
             young = max(young, open_sky * rng.uniform(0.15, 0.75))
             pick = rng.random()
-            if size < 0.027 or (young > 0.75 and size < 0.045):
+            if s.kind == "dead":
+                size, pick, young = min(size, 0.045), 0.0, 0.0
+            if s.kind != "dead" and size < 0.027 or (young > 0.75 and size < 0.045):
                 kind = 3
             elif pick < 0.030:
                 kind = 6
@@ -918,53 +966,110 @@ def thin_out(pts, slack):
     return sorted(keep)
 
 
+def weathered(pts, s):
+    """Old wood is never a smooth sweep: it leans one way, then the other, from node to node."""
+    count = len(pts)
+    at = np.arange(count)
+    d = np.gradient(pts, axis=0)
+    d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+    side = np.cross(d, [0.31, 0.22, 0.93])
+    side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
+    other = np.cross(d, side)
+    size = min(0.0008 + s.thick * 0.55, 0.0034)
+    a, b, c = rng.uniform(0, TAU, 3)
+    knee = np.where(at % 2, 1.0, -1.0) * size * 0.55
+    held = np.clip(np.sin(np.pi * at / max(count - 1, 1)), 0, 1) ** 0.3
+    return pts + (side * (knee + size * np.sin(at * 0.83 + a) + size * 0.8 * np.sin(at * 0.37 + b))[:, None] + other * (size * np.sin(at * 0.61 + c))[:, None]) * held[:, None]
+
+
 def tubes():
-    """All stems as tapered tubes, sorted into 4 m of corridor each."""
+    """All stems as tapered tubes, twice: worn and knotted for the eye, plain for far off and for shadows."""
     parts = {}
     for s in strands:
         if len(s.pts) < 3:
             continue
-        pts = np.array(s.pts)
-        count = len(pts)
-        t = np.linspace(0, 1, count)
-        rad = s.thick * (1 - t) + s.thin * t if s.kind != "climb" else s.thick * (1 - 0.45 * t)
-        keep = thin_out(pts, 0.0035 if s.kind in ("loop", "dead") else 0.0060)
-        sides = 6 if s.thick > 0.0042 else (5 if s.thick > 0.0027 else (4 if s.kind in ("loop", "dead") else 3))
-        ref = unit(np.cross(pts[1] - pts[0], [0.3, 0.2, 0.9]))
-        old, new = np.array([0.070, 0.056, 0.040]), np.array([0.075, 0.080, 0.036])
-        if s.kind == "dead":
-            old = new = np.array([0.085, 0.066, 0.048])
-        elif s.kind == "loop":
-            new = old * 1.15
-        pos, nrm, uv, uv2, col = [], [], [], [], []
-        for i in keep:
-            a, b = pts[max(i - 1, 0)], pts[min(i + 1, count - 1)]
-            d = unit(b - a)
-            ref = unit(ref - d * float(ref @ d))
-            other = np.cross(d, ref)
-            # Knees at the nodes, and never quite round.
-            r = rad[i] * (1 + (0.16 * math.sin(i * 2.4 + s.phase) if s.thick > 0.0025 else 0.0))
-            tone = old * (1 - t[i]) + new * t[i] if s.kind in ("hang", "creep") else (old if s.kind != "loop" else new)
-            for k in range(sides + 1):
-                ang = TAU * k / sides
-                v = ref * math.cos(ang) + other * math.sin(ang)
-                pos.append(pts[i] + v * r * (1 + 0.12 * math.sin(ang * 2 + s.phase)))
-                nrm.append(v)
-                uv.append((k / sides, i * STEP / 0.06))
-                uv2.append((s.depth[i], s.phase % TAU))
-                col.append((*tone, 1.0))
-        ring = sides + 1
-        idx = []
-        for i in range(len(keep) - 1):
-            for k in range(sides):
-                a, b = i * ring + k, i * ring + k + 1
-                idx += [a, b, a + ring, b, b + ring, a + ring]
-        part = parts.setdefault(int(np.clip(pts[:, 0].mean() // 4, 0, 3)), [[], [], [], [], [], [], 0])
-        for store, got in zip(part, (pos, nrm, uv, uv2, col)):
-            store.extend(got)
-        part[5].extend([j + part[6] for j in idx])
-        part[6] += len(pos)
+        pts = weathered(np.array(s.pts), s)
+        for name, plain, wide in (("near", False, CHUNK), ("far", True, CHUNK), ("shade", True, 4.0)):
+            tube(parts, s, pts, plain, "%s_%d" % (name, np.clip(pts[:, 0].mean() // wide, 0, 15.9 // wide)))
     return parts
+
+
+def tube(parts, s, pts, plain, key):
+    if plain and s.thick < 0.0012 and s.kind == "dead":
+        return
+    count = len(pts)
+    t = np.linspace(0, 1, count)
+    rad = s.thick * (1 - t) + s.thin * t if s.kind != "climb" else s.thick * (1 - 0.45 * t)
+    woody = s.thick > 0.0025 and not plain
+    keep = thin_out(pts, 0.0080 if plain else (0.0020 if woody else (0.0022 if s.kind in ("dead", "loop") else 0.0032)))
+    sides = (4 if s.thick > 0.0042 else 3) if plain else (6 if s.thick > 0.0042 else (5 if woody else (4 if s.kind in ("loop", "dead") else 3)))
+    ref = unit(np.cross(pts[1] - pts[0], [0.3, 0.2, 0.9]))
+    shade = rng.uniform(0.75, 1.2)
+    old, new = np.array([0.050, 0.039, 0.028]) * shade, np.array([0.058, 0.066, 0.028]) * shade
+    if s.kind == "dead":
+        old = new = np.array([0.060, 0.048, 0.036]) * shade
+    elif s.kind == "loop":
+        new = old
+    pos, nrm, uv, uv2, col, idx = [], [], [], [], [], []
+
+    def ring(at, r, tone, along):
+        for k in range(sides + 1):
+            ang = TAU * k / sides
+            v = ref * math.cos(ang) + other * math.sin(ang)
+            # Never round: two flutes and a flat side that wind up the stem.
+            bump = 1 + 0.15 * math.sin(ang * 2 + s.phase + along * 14) + 0.09 * math.sin(ang * 3 - along * 23)
+            pos.append(at + v * r * bump)
+            nrm.append(v)
+            uv.append((k / sides, along / 0.06))
+            uv2.append((depth, s.phase % TAU))
+            col.append((*tone, 1.0))
+    rings = 0
+    for i in keep:
+        a, b = pts[max(i - 1, 0)], pts[min(i + 1, count - 1)]
+        d = unit(b - a)
+        ref = unit(ref - d * float(ref @ d))
+        other = np.cross(d, ref)
+        depth = s.depth[i]
+        tone = old * (1 - t[i]) + new * t[i] if s.kind in ("hang", "creep", "young") else old
+        r = rad[i] * (1 + 0.10 * math.sin(i * 2.4 + s.phase))
+        if woody and i % 3 == 0 and 0 < i < count - 1:
+            # A knot where a leaf once sat.
+            ring(pts[i] - d * r * 1.6, r, tone, i * STEP - r * 1.6)
+            ring(pts[i], r * rng.uniform(1.16, 1.42), tone * 0.85, i * STEP)
+            ring(pts[i] + d * r * 1.6, r, tone, i * STEP + r * 1.6)
+            rings += 3
+        else:
+            ring(pts[i], r, tone, i * STEP)
+            rings += 1
+    wide = sides + 1
+    for i in range(rings - 1):
+        for k in range(sides):
+            a, b = i * wide + k, i * wide + k + 1
+            idx += [a, b, a + wide, b, b + wide, a + wide]
+    if not plain and (s.kind in ("climb", "loop") or (s.kind == "young" and s.thick > 0.0019)):
+        # The brown hair it holds on with, thick on the side towards the wall.
+        for i in range(2, count - 2):
+            dist, n = surface(pts[i])
+            if dist > 0.05:
+                continue
+            d = unit(pts[i + 1] - pts[i])
+            for _ in range(rng.poisson(3.4 if s.kind == "climb" else 1.6)):
+                out = unit(np.cross(d, rng.normal(0, 1, 3)) - n * 1.5)
+                root = pts[i] + d * rng.uniform(0, STEP) + out * rad[i] * 0.8
+                tip = root + unit(out + d * rng.normal(0, 0.8) - n * 0.5) * rng.uniform(0.003, 0.010)
+                k = len(pos)
+                for q in (root - d * 0.0003, root + d * 0.0003, tip):
+                    pos.append(q)
+                    nrm.append(-n)
+                    uv.append((0.5, 0.5))
+                    uv2.append((s.depth[i], s.phase % TAU))
+                    col.append((0.062, 0.043, 0.026, 1.0))
+                idx += [k, k + 1, k + 2]
+    part = parts.setdefault(key, [[], [], [], [], [], [], 0])
+    for store, got in zip(part, (pos, nrm, uv, uv2, col)):
+        store.extend(got)
+    part[5].extend([j + part[6] for j in idx])
+    part[6] += len(pos)
 
 
 def write_glb(path, parts):
@@ -987,9 +1092,9 @@ def write_glb(path, parts):
             "TEXCOORD_0": put(np.array(uv, np.float32), 5126, "VEC2", 34962), "TEXCOORD_1": put(np.array(uv2, np.float32), 5126, "VEC2", 34962),
             "COLOR_0": put(np.array(col, np.float32), 5126, "VEC4", 34962)},
             "indices": put(np.array(idx, np.uint32).reshape(-1, 1), 5125, "SCALAR", 34963), "material": 0}
-        meshes.append({"name": "ivy_stems_%d" % key, "primitives": [prim]})
-        nodes.append({"name": "ivy_stems_%d" % key, "mesh": len(meshes) - 1})
-        print("stems %d: %d triangles" % (key, len(idx) // 3))
+        meshes.append({"name": "stems_" + key, "primitives": [prim]})
+        nodes.append({"name": "stems_" + key, "mesh": len(meshes) - 1})
+        print("stems %s: %d triangles" % (key, len(idx) // 3))
     blob += b"\0" * (-len(blob) % 4)
     head = json.dumps({"asset": {"version": "2.0", "generator": "corridor_ivy.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
                        "materials": [{"name": "stem", "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 0.8}}],
@@ -999,30 +1104,29 @@ def write_glb(path, parts):
         f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(head) + len(blob)) + struct.pack("<II", len(head), 0x4E4F534A) + head + struct.pack("<II", len(blob), 0x004E4942) + blob)
 
 
-CHUNK = 2.0
-
-
 def write_leaves(path):
     """Half floats, five times four per leaf, laid out as Godot's MultiMesh wants them:
     three rows of the transform (from the middle of its 2 m chunk), then
     (stalk end in the leaf's own space, how much light reaches it), (kind + youth, depth it swings at, phase, tone).
-    Within a chunk the leaves you see most come first, so a far view can stop early."""
+    `chunks` counts them off: first leaf and how many, north half then south half of each chunk.
+    Within a half the leaves you see most come first, so a far view can stop early."""
     chunks = {}
     for l in leaves:
         mid = l["foot"] + l["r"][:, 1] * l["size"] * 0.4
-        chunks.setdefault(int(np.clip(mid[0] // CHUNK, 0, 7)), []).append(l)
+        chunks.setdefault((int(np.clip(mid[0] // CHUNK, 0, 7)), int(mid[2] > (NORTH + SOUTH) / 2)), []).append(l)
     rows, starts, middles = [], [], []
-    for key in sorted(chunks):
-        group = sorted(chunks[key], key=lambda l: -l["seen"] * l["size"] * l["size"])
+    for key in range(8):
         middle = np.array([(key + 0.5) * CHUNK, 1.65, (NORTH + SOUTH) / 2])
-        starts += [len(rows), len(group)]
         middles += [float(v) for v in middle]
-        for l in group:
-            b = l["r"] * l["size"]
-            o = l["foot"] - middle
-            stalk = l["r"].T @ (l["node"] - l["foot"]) / l["size"]
-            rows.append([b[0, 0], b[0, 1], b[0, 2], o[0], b[1, 0], b[1, 1], b[1, 2], o[1], b[2, 0], b[2, 1], b[2, 2], o[2],
-                         *stalk, l["seen"], l["kind"] + min(l["young"], 0.98), l["sway"], l["phase"] % TAU, l["tone"]])
+        for half in (0, 1):
+            group = sorted(chunks.get((key, half), []), key=lambda l: -l["seen"] * l["size"] * l["size"])
+            starts += [len(rows), len(group)]
+            for l in group:
+                b = l["r"] * l["size"]
+                o = l["foot"] - middle
+                stalk = l["r"].T @ (l["node"] - l["foot"]) / l["size"]
+                rows.append([b[0, 0], b[0, 1], b[0, 2], o[0], b[1, 0], b[1, 1], b[1, 2], o[1], b[2, 0], b[2, 1], b[2, 2], o[2],
+                             *stalk, l["seen"], l["kind"] + min(l["young"], 0.98), l["sway"], l["phase"] % TAU, l["tone"]])
     data = np.array(rows, np.float16)
     table = leaf_table()
     with open(path, "w", newline="\n") as f:

@@ -14,7 +14,7 @@ render_mode cull_disabled, skip_vertex_transform, alpha_to_coverage;
 
 uniform sampler2D leaf_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D map_tex : filter_linear_mipmap, repeat_disable;    // normal x, normal y, light through, roughness
-uniform vec4 shapes[320];
+uniform sampler2D shapes : filter_nearest, repeat_disable;            // a row per kind, two texels per corner
 
 varying vec3 wn;
 varying vec3 wt;
@@ -26,6 +26,7 @@ varying flat vec3 air_minus;
 varying flat vec3 air_tone;
 varying vec3 glow;              // light through the blade, relative to its own colour
 varying float seen;
+varying vec3 skin;              // the blade without the water on it
 
 void vertex() {
 	float kind = floor(INSTANCE_CUSTOM.x);
@@ -35,10 +36,12 @@ void vertex() {
 	vec3 p;
 	vec3 n;
 	if (UV.y == 0.0) {
-		int at = int(kind) * 40 + int(UV.x + 0.5) * 2;
-		p = shapes[at].xyz;
-		n = shapes[at + 1].xyz;
-		leaf_uv = vec2(shapes[at].w, shapes[at + 1].w);
+		ivec2 at = ivec2(int(UV.x + 0.5) * 2, int(kind));
+		vec4 a = texelFetch(shapes, at, 0);
+		vec4 b = texelFetch(shapes, at + ivec2(1, 0), 0);
+		p = a.xyz;
+		n = b.xyz;
+		leaf_uv = vec2(a.w, b.w);
 		stalk = 0.0;
 		// The blade nods on its stalk.
 		p.z += sin(TIME * 2.6 + own) * p.y * sway * 0.9;
@@ -48,7 +51,7 @@ void vertex() {
 		float t = UV.x;
 		vec3 knee = vec3(0.0, -0.45, 0.0) * length(COLOR.xyz);
 		p = 2.0 * t * (1.0 - t) * knee + t * t * COLOR.xyz;
-		p.x += UV.y * mix(0.016, 0.026, t);
+		p.x += UV.y * mix(0.012, 0.019, t * t);
 		n = vec3(UV.y * 0.6, 0.0, 0.8);
 		leaf_uv = vec2(0.0);
 		stalk = 1.0;
@@ -71,56 +74,68 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(wn);
 	float face = FRONT_FACING ? 1.0 : -1.0;
+	vec3 dry = n;
 	vec3 col;
 	float through = 0.0;
-	float rough = 0.55;
+	float rough = 0.8;
 	ALPHA = 1.0;
 	if (stalk > 0.5) {
-		col = mix(vec3(0.085, 0.045, 0.030), vec3(0.075, 0.095, 0.035), leaf.y) * leaf.w;
+		col = mix(vec3(0.060, 0.044, 0.026), vec3(0.070, 0.092, 0.034), clamp(leaf.y * 1.4, 0.0, 1.0)) * leaf.w;
 	} else {
 		vec2 at = (vec2(mod(leaf.x, 4.0), floor(leaf.x * 0.25)) + clamp(leaf_uv, vec2(0.006), vec2(0.994))) * vec2(0.25, 0.5);
 		vec4 tex = texture(leaf_tex, at, -0.6);
 		ALPHA = tex.a;
-		vec4 map = texture(map_tex, at, -0.3);
-		vec2 lean = (map.xy * 2.0 - 1.0) * 1.2;
+		// The underside has no water on it and duller veins: read it blurred.
+		vec4 map = texture(map_tex, at, face > 0.0 ? -0.3 : 1.6);
+		vec2 lean = map.xy * 2.0 - 1.0;
+		float drop = face > 0.0 ? smoothstep(0.16, 0.09, map.w) : 0.0;
 		vec3 across = normalize(wt - n * dot(wt, n));
-		n = normalize(n + across * lean.x + cross(n, across) * lean.y);
+		vec3 along = cross(n, across);
+		dry = normalize(n + (across * lean.x + along * lean.y) * mix(0.9, 0.12, drop));
+		n = normalize(n + across * lean.x + along * lean.y);
 		rough = map.w;
 		through = map.z;
 		// Old leaves are blue-black, young ones yellow-green.
-		vec3 tint = mix(vec3(0.74, 0.86, 0.92), vec3(2.0, 1.75, 0.95), leaf.y) * leaf.w;
+		vec3 tint = leaf.x > 5.5 ? vec3(leaf.w) : mix(vec3(0.74, 0.86, 0.90), vec3(2.0, 1.75, 0.95), leaf.y) * leaf.w;
 		col = tex.rgb * tint;
 		if (face < 0.0) {
 			// The underside is paler and has no wax.
-			col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.0, 1.12, 0.78), 0.45) * 1.7;
-			rough = min(rough + 0.25, 1.0);
+			col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.0, 1.12, 0.78), 0.35) * 1.4;
+			rough = max(rough + 0.2, 0.6);
 		}
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALPHA_ANTIALIASING_EDGE = 0.35;
 	ALPHA_TEXTURE_COORDINATE = leaf_uv * 512.0;
 	n *= face;
+	dry *= face;
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	seen = leaf.z;
+	skin = normalize((VIEW_MATRIX * vec4(dry, 0.0)).xyz);
 	// Chlorophyll lets yellow-green pass and little else.
-	glow = mix(vec3(0.55, 1.15, 0.12), vec3(1.3, 1.5, 0.25), leaf.y) * through;
+	glow = (leaf.x > 5.5 && leaf.x < 6.5 ? vec3(0.8, 0.6, 0.35) : mix(vec3(0.75, 1.10, 0.22), vec3(1.3, 1.45, 0.30), leaf.y)) * through;
 	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	float on = light_levels.w;
-	IRRADIANCE = vec4(air_tone * ivy_air_from(n, air_plus, air_minus) * seen, on);
-	// What comes through from behind, and the room mirrored in the wax.
+	IRRADIANCE = vec4(air_tone * ivy_air_from(dry, air_plus, air_minus) * seen, on);
+	// What comes through from behind, and the room mirrored in the wax. The sky is
+	// a small bright patch, so its mirror image is far brighter than its average.
 	vec3 mirrored = reflect(-look, n);
-	float fresnel = 0.04 + 0.5 * pow(1.0 - clamp(dot(look, n), 0.0, 1.0), 5.0);
-	EMISSION = air_tone * seen * on * (col * glow * ivy_air_from(-n, air_plus, air_minus)
-			+ fresnel * (1.0 - rough) * ivy_air_from(mirrored, air_plus, air_minus));
+	float fresnel = 0.045 + 0.6 * pow(1.0 - clamp(dot(look, n), 0.0, 1.0), 5.0);
+	float all = ivy_air_from(vec3(0.577), air_plus, air_minus) + ivy_air_from(vec3(-0.577), air_plus, air_minus);
+	float bright = ivy_air_from(mirrored, air_plus, air_minus);
+	bright *= 0.4 + 1.3 * bright / max(all, 1e-4);
+	float shine = 1.0 - rough;
+	EMISSION = air_tone * seen * on * (col * glow * ivy_air_from(-dry, air_plus, air_minus) + fresnel * shine * shine * 1.15 * bright);
 }
 
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	vec3 lit = LIGHT_COLOR * ATTENUATION * mix(0.35, 1.0, seen);
-	DIFFUSE_LIGHT += lit * (max(nl, 0.0) + max(-nl, 0.0) * glow) / PI;
+	float on_skin = dot(skin, LIGHT);
+	DIFFUSE_LIGHT += lit * (max(on_skin, 0.0) + max(-on_skin, 0.0) * glow) / PI;
 	if (nl > 0.0) {
 		vec3 h = normalize(LIGHT + VIEW);
 		float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
