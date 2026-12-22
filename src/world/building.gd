@@ -121,6 +121,10 @@ func assemble() -> void:
 	if not for_baking:
 		baked = BakedLight.load_for(shell_layout())
 	if baked != null:
+		# The windows were built before anyone knew there was a bake: their stand-in lamps go.
+		for entry: Array in _day_lights:
+			(entry[0] as Light3D).free()
+		_day_lights.clear()
 		baked.publish()
 		_dress_shell()
 		Hero.light(self)
@@ -847,7 +851,7 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 		shaft.transform = Transform3D(Basis(side, up, face), center + normal * 0.06 + dir * length * 0.5)
 		_put(shaft)
 	window_spots.append({"center": center, "normal": normal, "size": Vector2(width, height), "dir": dir, "power": light_energy, "color": Color(0.86, 0.94, 0.86), "boards": boards})
-	if light_energy > 0.0 and baked == null and not for_baking:
+	if light_energy > 0.0 and not for_baking:      # a stand-in, thrown out again if there is a bake
 		var lamp := SpotLight3D.new()
 		lamp.position = center + normal * 0.1
 		lamp.basis = Basis.looking_at(dir, Vector3.UP)

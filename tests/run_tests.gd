@@ -745,6 +745,11 @@ func _run() -> void:
 		passable = passable and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
 	check(passable, "nothing in the yard blocks the path from the gate to the door")
 
+	if b.baked != null:
+		var live := 0
+		for light: Light3D in main.find_children("*", "Light3D", true, false):
+			live += 1 if light.shadow_enabled and light.is_visible_in_tree() and light is SpotLight3D else 0
+		check(live <= 1, "with baked light, only the torch throws a moving shadow", str(live))
 	# The phone renderer lights a surface with at most eight spots.
 	var worst := 0
 	var worst_room := ""
