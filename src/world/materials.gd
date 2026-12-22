@@ -170,7 +170,7 @@ static func get_mat(id: StringName) -> Material:
 		&"shaft":
 			m = _shader_mat(SHAFT, {})
 		&"hole_shaft":
-			m = _shader_mat(SHAFT, {"strength": 0.06, "color": Color(0.88, 0.89, 0.8)})
+			m = _shader_mat(SHAFT, {"strength": 0.05, "color": Color(0.9, 0.89, 0.8)})
 		&"beam":
 			m = _shader_mat(BEAM, {})
 		&"blades":
@@ -237,6 +237,12 @@ static func plant(model: String, tint: Color = Color(1.35, 1.4, 1.15), sway: flo
 	_cache[key] = m
 	_plants.append([m, sway])
 	return m
+
+
+## Let the draught move a material that has a `sway`.
+static func sways(m: ShaderMaterial, sway: float) -> void:
+	m.set_shader_parameter(&"sway", sway)
+	_plants.append([m, sway])
 
 
 ## A draught moving through: 0 is still air, 1 is the height of a gust.
