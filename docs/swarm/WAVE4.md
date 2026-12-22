@@ -46,3 +46,19 @@ Now: clean beige box steps, a green stick for a handrail, flat walls. Sculpt the
 
 ## GREEN: as in WAVE3.md, under the rule above
 FRONT and LOBBY need your ferns, moss cushions, grass tufts and seedlings within the hour: commit the first useful set early (fern x3, moss x5, tuft x2), tell the lead in one line, then go on. Then replace every lime weed that `_scatter` puts in the building.
+
+---
+# Fifth wave (22 December, night). Base: the lead's branch at 81ad2ff, all clinic rooms are in
+The rule AS IS and everything above still hold. Merge `claude/laughing-heisenberg-b460i4` before you start and before you finish. New since then: baked light is held back above 0.45 (`layers_to_light`), scanned furniture gets fifty years by `Mats.model` (`age`), items have new models (`Items.build`, `Items.build_held`),
+plants come from `Greens`, `tests/shots.tscn -- --void` paints the outside pink (find cracks), `PortalCull` hides what openings hide. The rooms to match are kitchen, exam, store, ward, lobby.
+
+## WEIGHT (its own specialist; the most important number in the project)
+Goal: every view in `tests/shots.gd` numbered 01_ to 33_ at or under 350k triangles and 260 draws, in the game's own counters (`--count` lists what costs what), with pictures that do not change to the eye (compare before and after, mean difference under 1.5 %, look at both). Today: 07_ 1.2 million / 710, 24_ 1.08 million, 03_ 0.7 to 1.35 million, 14_ 0.7 million, 15_ 0.68 million, 05_ 0.43 million.
+Ways, roughly in order of worth: openings for every room and not only from the lobby (make `portal_cull.gd` general: rooms, doors that are open or shut, the hole, the balcony; what the torch's shadow map needs through the same openings); no shadows from things under 15 cm or beyond the torch's reach, one coarse shadow body for the rest; far versions that arrive sooner
+(half of what is drawn is behind a wall or smaller than a hand on screen); merging the small draws of a room by material; plants. Never by making anything within 2 m of the eye worse. Then a test that fails when a view goes over its limit, so it stays won.
+
+## LIVING, BEDROOM, FLAT HALL: the family's apartment upstairs
+As in WAVE3.md, raised to the level of the clinic's rooms: sculpted walls with four layers of old wallpaper, a ceiling that came down in one corner, boards, real furniture falling apart, the hour in which they left, frozen, and then fifty years. Pictures: `flat_living.png`, `flat_bedroom.png` for what is there; the owner's pictures for matter, light and colour.
+
+## IRON, SAVE, MATTER: as in WAVE3.md
+IRON: the hinge is good, its rust is too orange (real rust 0.06 to 0.10, brown); finish the set, put it on every door. SAVE and MATTER: rooms, items and doors have changed since you stopped; read before you write.
