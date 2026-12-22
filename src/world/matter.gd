@@ -13,11 +13,13 @@ const G := 9.81
 ## low: how far under its middle the weight sits (a share of its height).
 ## soft: how much of a landing it swallows, 0 stone .. 1 a heap of coats.
 ## brace: newtons it bears when it is caught between a door and something solid.
+## brittle: it breaks instead of bouncing.
 ## jam: newtons a hand's length of it holds when it is set against a door on
 ##   purpose, tight under the leaf or tilted under the handle. Smooth stuff slips.
 const OF := {
 	&"metal": {"friction": 0.42, "bounce": 0.24, "low": 0.04, "soft": 0.0, "brace": 1400.0, "jam": 150.0},
-	&"glass": {"friction": 0.36, "bounce": 0.14, "low": 0.12, "soft": 0.0, "brace": 60.0, "jam": 0.0},      # the base is the heavy end
+	&"glass": {"friction": 0.36, "bounce": 0.14, "low": 0.12, "soft": 0.0, "brace": 60.0, "jam": 0.0, "brittle": true},      # the base is the heavy end
+	&"china": {"friction": 0.4, "bounce": 0.08, "low": 0.08, "soft": 0.0, "brace": 120.0, "jam": 0.0, "brittle": true},
 	&"wood": {"friction": 0.6, "bounce": 0.1, "low": 0.06, "soft": 0.1, "brace": 1200.0, "jam": 800.0},
 	&"plastic": {"friction": 0.48, "bounce": 0.2, "low": 0.08, "soft": 0.1, "brace": 420.0, "jam": 450.0},
 	&"cloth": {"friction": 0.9, "bounce": 0.0, "low": 0.0, "soft": 0.85, "brace": 40.0, "jam": 260.0},
@@ -50,16 +52,24 @@ static func of(mat: StringName) -> Dictionary:
 
 # ------------------------------------------------------------ weight
 
+## `l` and everything that rests on it, and on that. `seen` is left out.
+static func pile(l: Loose, seen: Array = []) -> Array[Loose]:
+	var out: Array[Loose] = [l]
+	seen.append(l)
+	if l.small or seen.size() > 12:
+		return out
+	for o in _against(l, Vector3.UP * 0.025, seen):
+		if o.global_position.y > l.global_position.y and not seen.has(o):
+			out.append_array(pile(o, seen))
+	return out
+
+
 ## Kilograms standing on the floor where `l` stands: its own, and whatever is
 ## piled on top of it.
 static func burden(l: Loose, seen: Array = []) -> float:
-	seen.append(l)
-	var total := l.mass
-	if l.small or seen.size() > 12:
-		return total
-	for o in _against(l, Vector3.UP * 0.025, seen):
-		if o.global_position.y > l.global_position.y:
-			total += burden(o, seen)
+	var total := 0.0
+	for o in pile(l, seen):
+		total += o.mass
 	return total
 
 
@@ -80,7 +90,7 @@ static func resist(l: Loose, dir: Vector3, depth: int = 0, seen: Array = []) -> 
 	var hit := KinematicCollision3D.new()
 	# From a finger's breadth up, so the floor it slides on is not in its way.
 	var from := l.global_transform.translated(Vector3.UP * 0.012)
-	if not l.test_move(from, dir * 0.05, hit) or absf(hit.get_normal().y) > 0.6:
+	if not l.test_move(from, dir * 0.015, hit) or absf(hit.get_normal().y) > 0.6:
 		return f
 	var next := hit.get_collider() as Loose
 	if next != null:
@@ -137,11 +147,32 @@ static func load_on(d: Draggable, target: float, push: float) -> float:
 		if l.brittle() and push > float(of(l.material).brace) and pinned(l, way):
 			l.crush()
 			continue
-		var f := resist(l, way, 0, seen)
-		if l.jam_door == d:
-			f += l.jam_hold
-		total += f * clampf(at.x / (d.leaf_size.x * 0.85), 0.12, 1.15)
+		total += resist(l, way, 0, seen) * _lever(d, at)
+	# What was set against it on purpose holds until it has been dragged clear,
+	# even while a shove has knocked it a finger's breadth away.
+	for l in d.wedges:
+		if is_instance_valid(l) and not l.carried:
+			var at := inv * l.global_position
+			if at.z * turn < 0.0:
+				total += l.jam_hold * _lever(d, at)
 	return total
+
+
+## The leaf has crept from `was` to where it is now with these still wedged: they
+## are dragged along as they stand, scraping, until they have come too far.
+static func drag_wedges(d: Draggable, was: float) -> void:
+	var by := d.value - was
+	for l in d.wedges:
+		if not is_instance_valid(l) or l.carried:
+			continue
+		var at := d.global_transform.affine_inverse() * l.global_position
+		if at.z * by < 0.0:
+			l.dragged(-d.global_basis.z.normalized() * by * maxf(at.x, 0.1))
+
+
+## Weight at the handle counts in full, weight by the hinge for next to nothing.
+static func _lever(d: Draggable, at: Vector3) -> float:
+	return clampf(at.x / (d.leaf_size.x * 0.85), 0.12, 1.15)
 
 
 static func _leaf_at(d: Draggable, v: float) -> Transform3D:
@@ -216,11 +247,19 @@ static func _against(l: Loose, by: Vector3, but: Array = []) -> Array[Loose]:
 static func unsettle(l: Loose) -> void:
 	if not l.is_inside_tree() or Game.building == null:
 		return
-	for o in _against(l, Vector3.UP * 0.03):
+	for o in pile(l):
+		if o == l:
+			continue
+		if l.blamed():
+			o.blame_player(4.0)
 		if o.sleeping and not o.freeze:
-			if l.blamed():
-				o.blame_player(4.0)
 			o.wake()
+		_shed(o, l.blamed())
+	_shed(l, l.blamed())
+
+
+## Loot lying on it gets a weight of its own.
+static func _shed(l: Loose, blamed: bool) -> void:
 	if l.small:
 		return
 	# Loot has no body to feel the floor go: look for it over the whole top.
@@ -235,7 +274,7 @@ static func unsettle(l: Loose) -> void:
 		var p := hit.collider as Pickup
 		if p != null and not p.is_pack and not p.get_parent() is Draggable and p.global_position.y > box.get_center().y:
 			var fell := loosen(p)
-			if l.blamed():
+			if blamed:
 				fell.blame_player(4.0)
 
 

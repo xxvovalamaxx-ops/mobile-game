@@ -39,6 +39,7 @@ var settled := false                    # every piece lies still and the bodies 
 var bodies: Array[RigidBody3D] = []
 
 var _plain := false
+var _china := false
 var _from := Transform3D.IDENTITY
 var _velocity := Vector3.ZERO
 var _change := Vector3.ZERO
@@ -55,13 +56,14 @@ var _tinkles := 7
 ## of its base), `velocity` how it was moving when it hit, and `change` what the
 ## hit did to that velocity: it points away from whatever was struck.
 ## `plain` leaves out what the item's own glass held: lid, label, fruit.
-static func burst(id: StringName, from: Transform3D, velocity: Vector3, change: Vector3, plain: bool = false) -> Shatter:
+static func burst(id: StringName, from: Transform3D, velocity: Vector3, change: Vector3, plain: bool = false, china: bool = false) -> Shatter:
 	if Game.building == null:
 		return null
 	var s := Shatter.new()
 	s.name = "Shatter"
 	s.item_id = id
 	s._plain = plain
+	s._china = china
 	s._from = from
 	s._velocity = velocity
 	s._change = change
@@ -72,7 +74,7 @@ static func burst(id: StringName, from: Transform3D, velocity: Vector3, change: 
 
 
 func _ready() -> void:
-	var def := Items.def(item_id)
+	var def := _was()
 	_pieces = cut(def.get("shape", &"bottle"))
 	if _plain:      # the glass comes first in the list, so the numbers stay what they were
 		_pieces = _pieces.filter(func(p: Dictionary) -> bool: return p.kind == &"glass")
@@ -212,7 +214,7 @@ func _fuse() -> void:
 	for kind: StringName in tools:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (tools[kind] as SurfaceTool).commit()
-		mi.material_override = _mat(kind, Items.def(item_id))
+		mi.material_override = _mat(kind, _was())
 		mi.layers = Building.MOVING_LAYER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
@@ -227,7 +229,14 @@ static func _jitter(amount: float) -> Vector3:
 	return Vector3(randf_range(-amount, amount), randf_range(-amount, amount), randf_range(-amount, amount))
 
 
+## What it was: an item, or a cup.
+func _was() -> Dictionary:
+	return {"china": true, "shape": &"jar"} if _china else Items.def(item_id)
+
+
 static func _mat(kind: StringName, def: Dictionary) -> Material:
+	if def.has("china"):
+		return Mats.flat(Color(0.42, 0.40, 0.34), 0.35)
 	var color: Color = def.get("color", Color(0.3, 0.36, 0.32))
 	if kind != &"glass":
 		return Items.material_of("wares")

@@ -507,9 +507,10 @@ func _ease_cue(delta: float) -> void:
 	var d := on as Draggable
 	if d == null:
 		# A fingertip on what goes in the pack, an open hand on what can be moved.
-		var plain := on is Loose and (on as Loose).item_id == &""
+		var plain := on is Still or (on is Loose and (on as Loose).item_id == &"")
 		_cue = &"open" if plain else &"point"
-		target = on.global_position + Vector3.UP * (0.0 if plain else 0.07)
+		if not on is Still:
+			target = on.global_position + Vector3.UP * (0.0 if plain else 0.07)
 	elif d == player.grabbed:
 		_cue = &"fist"
 		target = d.grab_point_world()

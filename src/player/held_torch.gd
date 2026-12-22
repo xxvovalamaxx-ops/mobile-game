@@ -139,12 +139,10 @@ func fling(thing: Node3D = null, girth: float = 0.07) -> void:
 func hold(at: Vector3, half: float, both: bool) -> void:
 	_want_on = true
 	_girth = half * 2.0
-	_on_flat = 1.0 if both else 0.0
+	_on_flat = 0.35 if both else 0.0
 	# Thumb up, palm against its left side, the arm coming in from below.
 	var b := Basis.from_euler(Vector3(0.42, -0.20, 0.0)) * Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK)
 	_on_at = Transform3D(b, at - b * _seat(half))
-	if both:
-		_on_at.origin += Vector3(0.0, -0.05, 0.10)
 
 
 ## From the wrist to the middle of what lies in the palm.

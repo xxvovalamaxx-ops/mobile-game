@@ -634,7 +634,7 @@ func _shoulder(delta: float) -> void:
 	_heave += delta
 	if _heave >= 1.1:
 		_heave = 0.0
-		d.shoulder(clampf(strength() / Matter.HUNT, 0.25, 1.0))
+		d.shoulder(strength() * Matter.HEAVE)
 		Game.vibrate(24, 0.3)
 	d.ai_push = strength() * (Matter.HEAVE if _heave < 0.4 else 0.7)
 	if not d.ai_busy:

@@ -46,6 +46,7 @@ var _pitch := 0.0
 var _eye := EYE_STAND
 var _step_dist := 0.0
 var _focus_timer := 0.0
+var _focus_shape := 0                # which of the things on a Still
 var _breath_cd := 0.0
 var _looked_at := -10.0            # when the view was last swiped
 var _motion := 0.0
@@ -579,8 +580,8 @@ func pick(screen_pos: Vector2, fuzz: float = 0.0) -> Dictionary:
 		if hit.is_empty():
 			continue
 		var node := hit.collider as Node3D
-		if node is Draggable or node is Pickup or node is Loose:
-			return {"node": node, "point": hit.position}
+		if node is Draggable or node is Pickup or node is Loose or node is Still:
+			return {"node": node, "point": hit.position, "shape": hit.shape}
 	return {}
 
 
@@ -598,6 +599,7 @@ func _update_focus() -> void:
 	else:
 		focus = hit.node
 		focus_point = hit.point
+		_focus_shape = hit.shape
 
 
 func has_item(id: StringName) -> bool:
@@ -654,9 +656,12 @@ func release_grab() -> void:
 func hold(screen_pos: Vector2) -> StringName:
 	if input_locked or grabbed != null or hands.busy():
 		return &""
-	var node: Node3D = pick(screen_pos, 30.0).get("node")
+	var hit := pick(screen_pos, 30.0)
+	var node: Node3D = hit.get("node")
 	if node == null or node is Draggable:
 		return &""
+	if node is Still:
+		node = (node as Still).take(hit.shape)
 	return _grip(node)
 
 
@@ -680,6 +685,9 @@ func tap(screen_pos: Vector2) -> void:
 	var node: Node3D = hit.get("node")
 	if node == null and focus != null and is_instance_valid(focus):
 		node = focus
+		hit.shape = _focus_shape
+	if node is Still:
+		node = (node as Still).take(hit.shape)
 	if node is Pickup:
 		_collect(node as Pickup)
 	elif node is Loose:

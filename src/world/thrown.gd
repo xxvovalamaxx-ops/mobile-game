@@ -49,6 +49,8 @@ func _on_hit(body: Node) -> void:
 	_done = true
 	if body is Hunter:
 		(body as Hunter).struck(_prev_velocity, mass)
+	elif body is Still:
+		(body as Still).knock.call_deferred(global_position, _prev_velocity, true)
 	var soft := Matter.softness(body, global_position)
 	var speed := _prev_velocity.length() * (1.0 - soft * 0.75)
 	var d := Items.def(item_id)

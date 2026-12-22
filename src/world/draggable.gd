@@ -226,16 +226,17 @@ func ai_stop() -> void:
 	load = 0.0
 
 
-## A shoulder against the leaf. `k` 0..1 is how hard. What was set against it is
-## worked loose a little every time.
-func shoulder(k: float) -> void:
+## A shoulder against the leaf, with `push` newtons in it. What was set against it
+## is worked loose: a lot by what it can hardly bear, little by what it can.
+func shoulder(push: float) -> void:
+	var k := clampf(push / (Matter.HUNT * Matter.HEAVE), 0.25, 1.0)
 	Sfx.play_at(&"thud", handle_world(), lerpf(-9.0, 3.0, k), Sfx.rpitch(lerpf(1.0, 0.78, k)), 5.0)
 	_shiver_speed += lerpf(0.3, 0.95, k)
 	if sheds_dust:
 		_shed_dust(k)
 	for l in wedges:
 		if is_instance_valid(l):
-			l.jam_hold *= lerpf(0.985, 0.95, k)
+			l.jam_hold *= 1.0 - 0.05 * minf(1.0, pow(push / maxf(l.jam_hold, 1.0), 3.0))
 
 
 func force_closed() -> void:
@@ -351,8 +352,11 @@ func _physics_process(delta: float) -> void:
 				_on_shut(absf(target - value) / delta)
 			elif held and is_zero_approx(target) and not levers.is_empty():
 				Sfx.play_at(&"latch", handle_world(), -21.0, Sfx.rpitch(0.85))     # eased home
+			var was := value
 			value = target
 			_apply()
+			if not wedges.is_empty():
+				Matter.drag_wedges(self, was)
 			if stop_speed > 0.0:
 				_hit_stop(stop_speed)
 			if shut_speed >= 0.0 and is_zero_approx(value):

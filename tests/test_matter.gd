@@ -29,6 +29,7 @@ func run(tests: Node) -> void:
 	p.inventory.clear()
 	await _hands()
 	await _piles()
+	await _small_things()
 	await _landing()
 	await _doors()
 	await _ways()
@@ -129,12 +130,12 @@ func settle(l: Loose, most: float = 4.0) -> float:
 
 ## Send the hunter from the corridor into the kitchen and time it. Returns
 ## { in, seconds, thuds, tried, load }.
-func send(state: int, seconds: float, goal: Vector3 = Vector3(11.5, 0.0, 11.3), from: Vector3 = Vector3(9.8, 0.05, 6.3)) -> Dictionary:
+func send(state: int, seconds: float, goal: Vector3 = Vector3(11.5, 0.0, 11.3), from: Vector3 = Vector3(9.8, 0.05, 6.3), enraged: float = 0.0) -> Dictionary:
 	var room := b.graph.room_at(goal)
 	h._given_up.clear()
 	h._strain = 0.0
 	h._strain_on = null
-	h.enraged = 0.0
+	h.enraged = enraged
 	h._reel = 0.0
 	h.velocity = Vector3.ZERO
 	h.global_position = from
@@ -296,11 +297,13 @@ func _piles() -> void:
 	await t.sim(1.5)
 	t.check(is_instance_valid(high) and high.global_position.y < high_y - 0.2, "take a box away and what it held up comes down", "%.2f m" % (high_y - high.global_position.y))
 	t.check(not is_instance_valid(loot), "loot that lay on it falls like everything else")
-	for l in b.loose:
-		if is_instance_valid(l) and l.global_position.distance_to(Vector3(3.2, 0.4, 6.9)) < 1.6:
-			print("     DEBUG ", l.material, " ", l.item_id, " ", l.global_position, " blamed ", l.blamed(), " quiet ", l._quiet_until, " hits ", l.hits, " asleep ", l.sleeping)
-	print("     DEBUG ", t.heard.map(func(e: Dictionary) -> Array: return [e.kind, e.loudness, e.by_player]))
-	t.check(t.loudest_heard(&"impact") > 15.0 or t.loudest_heard(&"smash") > 80.0, "and all of it is yours to answer for", "%.0f, %.0f" % [t.loudest_heard(&"impact"), t.loudest_heard(&"smash")])
+	var fell := 0
+	var blamed := 0
+	for ev: Dictionary in t.heard:
+		if ev.source is Loose and ev.source != low:
+			fell += 1
+			blamed += 1 if ev.by_player else 0
+	t.check(fell > 0 and blamed == fell, "and all of it is yours to answer for", "%d of %d sounds" % [blamed, fell])
 	p.hands.drop()
 	await t.sim(1.0)
 	var jars: Array = []
@@ -320,6 +323,48 @@ func _piles() -> void:
 	await settle(over)
 	t.check(ok and over.global_position.y > 0.5 and over.sleeping and over.global_basis.y.y > 0.99, "one box is stood on another", "%.2f m up" % over.global_position.y)
 	await clear_out([under, over])
+
+
+# ------------------------------------------------------------ small things
+
+## Cups, plates and jars on the kitchen's table and shelves: nothing until they are touched.
+func _small_things() -> void:
+	print("\n== matter: the small things")
+	var s: Still = b.stills.get(&"kitchen")
+	t.check(s != null and s.count() > 35, "the kitchen's crockery is there", "%d things" % (s.count() if s != null else 0))
+	var bodies := b.find_children("*", "RigidBody3D", true, false).size()
+	var table := Vector3(9.98, 0.76, 11.05)
+	p.place(Vector3(11.0, 0.05, 11.9), PI * 0.5)
+	# The salt tin, by a tap.
+	var before := s.count()
+	var cup: Loose = null
+	for spot: Vector3 in [Vector3(9.85, 0.80, 10.92), Vector3(9.91, 0.82, 11.44), Vector3(10.11, 0.79, 10.92), Vector3(10.23, 0.79, 11.17)]:
+		await look_at(spot)
+		p.tap(px(spot))
+		await t.frames(1)
+		if p.hands.held != null:
+			cup = p.hands.held
+			break
+	t.check(cup != null and s.count() == before - 1, "a tap takes one thing off the table, and only that", cup.label() if cup != null else "nothing")
+	t.check(b.find_children("*", "RigidBody3D", true, false).size() == bodies + 1, "and only then is it a body")
+	if cup != null:
+		await t.sim(0.8)
+		p.hands.hurl()
+		await t.sim(2.0)
+		t.check(cup == null or not is_instance_valid(cup) or cup.hits > 0, "thrown, it lands like anything else")
+	# A bottle thrown at a laid table.
+	var left := s.count()
+	p.place(Vector3(11.3, 0.05, 11.05), PI * 0.5)
+	await t.frames(2)
+	await look_at(table + Vector3(0.0, 0.04, 0.0))
+	p.inventory.assign([&"can_beans"])
+	t.heard.clear()
+	p.throw_item()
+	await t.sim(3.0)
+	t.check(s.count() < left, "a tin thrown at the table takes what stands there with it", "%d things" % (left - s.count()))
+	t.check(t.loudest_heard(&"impact") > 10.0 or t.loudest_heard(&"smash") > 10.0, "loudly")
+	t.check(s.untouched().size() == s.count(), "a saved run can ask what is still in its place")
+	p.inventory.clear()
 
 
 # ------------------------------------------------------------ landing
@@ -376,6 +421,9 @@ func _doors() -> void:
 	var free := await send(Hunter.State.INVESTIGATE, 20.0)
 	t.check(free.in and free.load < 1.0, "it opens a free door as before", "%.1f s" % free.seconds)
 
+	d.force_closed()
+	var dash := await send(Hunter.State.HUNT, 20.0)
+
 	# Weight: it goes, but slower, and you hear it.
 	d.force_closed()
 	var crates: Array = []
@@ -412,13 +460,13 @@ func _doors() -> void:
 	t.check(chair.sleeping and chair.global_basis.y.y < 0.92 and chair.global_basis.y.y > 0.6, "tilted against it, and it stays so", "%.0f degrees" % rad_to_deg(acos(clampf(chair.global_basis.y.y, -1.0, 1.0))))
 	var pose := chair.global_transform
 	var hold := chair.jam_hold
-	var again := func() -> void:
+	var again := func(seat: Loose, stood: Transform3D, newtons: float) -> void:
 		d.force_closed()
-		chair.global_transform = pose
-		chair.linear_velocity = Vector3.ZERO
-		chair.angular_velocity = Vector3.ZERO
-		chair.wake()
-		chair.jam(d, hold)
+		seat.global_transform = stood
+		seat.linear_velocity = Vector3.ZERO
+		seat.angular_velocity = Vector3.ZERO
+		seat.wake()
+		seat.jam(d, newtons)
 	p.place(Vector3(3.0, 0.05, 1.1), 0.0)
 
 	var stroll := await send(Hunter.State.WANDER, 25.0)
@@ -428,16 +476,45 @@ func _doors() -> void:
 	t.check(h._dest.z < 8.0, "for a while that is as far as it goes", str(h._dest))
 	var look := await send(Hunter.State.INVESTIGATE, 25.0)
 	t.check(look.gave_up and h.state == Hunter.State.SEARCH and look.heaves >= 2, "having heard something, it tries harder, then feels about outside", "%.1f s, %d heaves" % [look.seconds, look.heaves])
-	again.call()
+	again.call(chair, pose, hold)
 	await t.sim(0.6)
 	var hunt := await send(Hunter.State.HUNT, 40.0)
-	t.check(hunt.in and hunt.heaves >= 3 and hunt.seconds > free.seconds + 2.0, "hunting, it breaks in, heave after heave", "%.1f s, %d heaves, %.0f N" % [hunt.seconds, hunt.heaves, hunt.load])
+	t.check(hunt.in and hunt.heaves >= 3 and hunt.seconds > dash.seconds + 3.0, "hunting, it breaks in, heave after heave", "%.1f s instead of %.1f, %d heaves, %.0f N" % [hunt.seconds, dash.seconds, hunt.heaves, hunt.load])
 
-	# More than it can shift, even then.
+	# A chair of wood is another matter: all its fury does not shift it. A stun and its rage do.
 	h.global_position = b.nest_pos
 	await clear_out([chair])
 	d.force_closed()
-	var weight := solid(Vector3(0.45, 1.6, 0.4), &"wood", 60.0, Vector3(11.24, 0.0, 8.26))
+	chair = chair_near(Vector3(0.5, 0.5, 9.5))
+	chair.global_position = Vector3(11.4, 0.6, 10.3)
+	p.place(KITCHEN_SIDE, 0.0)
+	await t.frames(3)
+	p.hands.take(chair)
+	await t.sim(1.2)
+	await set_down(Vector3(11.5, 1.0, 8.03))
+	await settle(chair)
+	pose = chair.global_transform
+	hold = chair.jam_hold
+	p.place(Vector3(3.0, 0.05, 1.1), 0.0)
+	var barred := await send(Hunter.State.HUNT, 30.0)
+	t.check(chair.material == &"wood" and barred.gave_up and not barred.in, "a wooden chair keeps even a hunting one out, once", "%.1f s, %d heaves, held %.0f N" % [barred.seconds, barred.heaves, barred.load])
+	again.call(chair, pose, hold)
+	await t.sim(0.6)
+	var rage := await send(Hunter.State.HUNT, 40.0, Vector3(11.5, 0.0, 11.3), Vector3(9.8, 0.05, 6.3), 40.0)
+	t.check(rage.in, "but not one that has been hurt", "%.1f s, %d heaves" % [rage.seconds, rage.heaves])
+	await clear_out([chair])
+	d.force_closed()
+
+	# Where the weight stands is what counts: the same cupboard at the handle, and by the hinge.
+	var loads: Array[float] = []
+	for x: float in [11.75, 11.2]:
+		var weight := solid(Vector3(0.35, 1.2, 0.4), &"wood", 60.0, Vector3(x, 0.0, 8.24))
+		await settle(weight)
+		loads.append(Matter.load_on(d, -0.03, Matter.HAND))
+		await clear_out([weight])
+	t.check(loads[0] > 250.0 and loads[1] < loads[0] * 0.4, "a cupboard holds a door by its handle side, hardly by its hinge", str(loads))
+
+	# Pushed in under the leaf.
 	var wedge := solid(Vector3(0.3, 0.08, 0.12), &"wood", 0.6, Vector3(11.8, 0.0, 9.0))
 	p.place(KITCHEN_SIDE, 0.0)
 	p.hands.take(wedge)
@@ -445,11 +522,8 @@ func _doors() -> void:
 	var wedged: bool = await set_down(Vector3(11.8, 0.9, 8.03))
 	await settle(wedge)
 	t.check(wedged and wedge.jam_door == d and wedge.global_position.y < 0.12, "a piece of wood is pushed in under the door", "holds %.0f N" % wedge.jam_hold)
-	p.place(Vector3(3.0, 0.05, 1.1), 0.0)
-	var barred := await send(Hunter.State.HUNT, 40.0)
-	t.check(barred.gave_up and not barred.in, "a cupboard and a wedge behind the door, and it gives up even then", "%.1f s, %d heaves, %.0f N" % [barred.seconds, barred.heaves, barred.load])
-	await clear_out([weight, wedge])
-	d.force_closed()
+	t.check(wedge.jam_state() == {"door": &"kitchen", "hold": wedge.jam_hold}, "and can say so by name, for a saved run")
+	await clear_out([wedge])
 
 	# Smooth things do not wedge, rough ones do, whatever they are called.
 	var grips: Array[float] = []
@@ -492,10 +566,10 @@ func _doors() -> void:
 	await t.sim(4.0)
 	t.check(is_zero_approx(front.value), "take it away and it shuts", "%.2f rad" % front.value)
 
-	# Glass caught between the leaf and something that does not give.
-	var wall := solid(Vector3(0.3, 0.6, 0.3), &"wood", 90.0, Vector3(11.7, 0.0, 8.5))
-	var bottle := add(&"bottle", Vector3(11.7, 0.0, 8.3))
-	await settle(bottle)
+	# Whatever it was made into: glass caught between the leaf and something that does not give.
+	var wall := solid(Vector3(0.3, 0.6, 0.3), &"wood", 90.0, Vector3(11.7, 0.0, 8.28))
+	var pane := solid(Vector3(0.24, 0.3, 0.05), &"glass", 0.8, Vector3(11.7, 0.0, 8.095))
+	await settle(pane)
 	p.place(HALL_SIDE, PI)
 	t.heard.clear()
 	d.begin_grab(d.handle_world(), false)
@@ -503,7 +577,7 @@ func _doors() -> void:
 		d.request(-0.012)
 		await t.frames(1)
 	d.end_grab()
-	t.check(t.loudest_heard(&"smash") > 80.0, "a bottle between a door and a wall breaks", "%.2f rad" % d.value)
+	t.check(t.loudest_heard(&"smash") > 80.0, "glass caught between a door and something solid breaks", "%.2f rad" % d.value)
 	t.check(absf(d.value) < 1.2, "and the wall still holds the door", "%.0f N at %.2f rad" % [d.load, d.value])
 	await clear_out([wall])
 	d.force_closed()

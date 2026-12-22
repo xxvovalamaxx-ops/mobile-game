@@ -78,6 +78,7 @@ func take(node: Node3D) -> StringName:
 	_since = 0.0
 	if too_much(l):
 		hauled = l
+		Matter.unsettle(l)
 		_grip = _p.global_basis.inverse() * (l.global_position - _p.global_position)
 		_turned = angle_difference(_p.rotation.y, l.global_rotation.y)
 		l.wake()
@@ -283,7 +284,12 @@ func _fits(l: Loose, xf: Transform3D, space: PhysicsDirectSpaceState3D, but: Dra
 	q.transform = xf.translated(Vector3.UP * 0.02)
 	q.collision_mask = 1 | (1 << 6) | Loose.BIG | Loose.SMALL | _p.collision_layer
 	q.exclude = [l.get_rid()] if but == null else [l.get_rid(), but.get_rid()]
-	return space.intersect_shape(q, 1).is_empty()
+	for hit in space.intersect_shape(q, 8):
+		# A tin or a bottle in the way gets pushed over, as it would be.
+		var o := hit.collider as Loose
+		if o == null or not o.small or o.mass > 1.0:
+			return false
+	return true
 
 
 func _begin(d: Draggable) -> bool:
@@ -349,12 +355,20 @@ func show(hand: HeldTorch) -> void:
 	var at := _p.cam.to_local(held.global_position)
 	if at.length() > 1.15:
 		return          # still on its way into the hands
-	var both := needs_both(held)
-	var turn := _p.cam.global_basis.inverse() * held.global_basis
-	var half := minf(held.size.x, held.size.z) * 0.5
-	if both:
-		half = (absf(turn.x.x) * held.size.x + absf(turn.y.x) * held.size.y + absf(turn.z.x) * held.size.z) * 0.5
-	hand.hold(at, half, both)
+	if not needs_both(held):
+		hand.hold(at, minf(held.size.x, held.size.z) * 0.5, false)
+		return
+	# By its left edge, as high up as the eye still sees it: the back of a chair,
+	# the upper corner of a box.
+	var eye := _p.cam.global_transform.affine_inverse() * held.global_transform
+	var best := INF
+	for c in held.outline():
+		var v := eye * c
+		var bad := v.x + absf(v.y + 0.22) * 1.3 + absf(v.z + 0.55) * 0.4
+		if bad < best:
+			best = bad
+			at = v
+	hand.hold(at + Vector3(0.015, -0.05, 0.0), 0.012, true)
 
 
 ## In the hand it is lit by the hand's own lamp, and throws no shadow into the beam.

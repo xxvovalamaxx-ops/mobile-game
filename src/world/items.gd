@@ -73,7 +73,7 @@ const DB := {
 ## Loudness of a hard impact per material (scaled by impact speed).
 const IMPACT_LOUDNESS := {
 	&"glass": 50.0, &"metal": 48.0, &"wood": 38.0, &"plastic": 26.0,
-	&"cloth": 8.0, &"paper": 4.0, &"card": 12.0, &"stone": 44.0, &"organic": 14.0,
+	&"cloth": 8.0, &"paper": 4.0, &"card": 12.0, &"china": 46.0, &"stone": 44.0, &"organic": 14.0,
 }
 
 

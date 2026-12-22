@@ -15,7 +15,7 @@ extends RigidBody3D
 
 const BIG := 1 << 7       # physics layer 8
 const SMALL := 1 << 8     # physics layer 9
-const HIT_CLIP := {&"metal": &"tin", &"glass": &"clink", &"wood": &"knock", &"plastic": &"knock", &"cloth": &"rustle", &"paper": &"rustle", &"card": &"rustle", &"stone": &"knock"}
+const HIT_CLIP := {&"metal": &"tin", &"glass": &"clink", &"wood": &"knock", &"plastic": &"knock", &"cloth": &"rustle", &"paper": &"rustle", &"card": &"rustle", &"stone": &"knock", &"china": &"clink"}
 const ITEM_MASS := {&"bottle": 0.45, &"jar": 0.8, &"can": 0.42, &"vial": 0.12, &"tin": 0.35, &"canister": 1.6, &"battery": 0.14,
 	&"roll": 0.08, &"coil": 0.7, &"keys": 0.1, &"paper": 0.02}
 const ROUND: Array[StringName] = [&"bottle", &"jar", &"can", &"vial", &"battery", &"roll"]
@@ -27,7 +27,7 @@ const LOOK_AROUND := 0.4      # s between looks at which room it is in and who c
 const OUT_OF_SIGHT := 14.0    # m from the player: nothing further off is worth simulating for long
 const RESTLESS := 12.0        # s awake, and hardly moving: enough
 const HUNTER := 1 << 2
-const JAM_SLIP := 0.16        # m: shifted this far, it no longer holds the door it was set against
+const JAM_SLIP := 0.36        # m: dragged this far, it no longer holds the door it was set against
 
 static var _hulls: Dictionary = {}    # model and size -> ConvexPolygonShape3D
 
@@ -330,6 +330,20 @@ func jam(door: Draggable, newtons: float) -> void:
 	door.wedges.append(self)
 
 
+## Pushed along by the door it is wedged against, still wedged.
+func dragged(by: Vector3) -> void:
+	global_position += by
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	wake()
+	if Game.now() >= _next_scrape:
+		_next_scrape = Game.now() + 0.3
+		Sfx.play_at(&"scrape", global_position, -5.0, Sfx.rpitch(0.85, 0.12), 4.0)
+		_emit(24.0 * loud_scale, &"scrape")
+	if global_position.distance_to(_jam_at) > JAM_SLIP:
+		free_jam.call_deferred()
+
+
 ## What it holds shut, for whoever keeps the run: the door by its name.
 func jam_state() -> Dictionary:
 	if jam_door == null or not is_instance_valid(jam_door):
@@ -469,6 +483,8 @@ func _on_hit(body: Node) -> void:
 		(body as Hunter).struck(_prev_velocity, mass)
 	if _strike_until > 0.0:
 		_spent.call_deferred()
+	if body is Still and _prev_velocity.length() > 1.0:
+		(body as Still).knock.call_deferred(global_position, _prev_velocity, blamed())
 	var soft := Matter.softness(body, global_position)
 	var jolt := (linear_velocity - _prev_velocity).length() * (1.0 - soft * 0.75)
 	if brittle() and jolt > SMASH_JOLT:
@@ -480,9 +496,9 @@ func _on_hit(body: Node) -> void:
 	_sound(clampf(speed / 4.5, 0.1, 1.0), soft)
 
 
-## Glass breaks, whatever it was made into.
+## Glass and china break, whatever they were made into.
 func brittle() -> bool:
-	return material == &"glass"
+	return Matter.of(material).get("brittle", false)
 
 
 ## Caught between two things that are both stronger than glass.
@@ -497,10 +513,10 @@ func _smash() -> void:
 	free_jam()
 	hits += 1
 	Sfx.play_at(&"glass_smash", global_position, 1.0, Sfx.rpitch(), 5.0)
-	_emit(85.0, &"smash")
+	_emit(lerpf(58.0, 85.0, clampf(mass / 0.45, 0.0, 1.0)), &"smash")
 	# A jar nobody can put in a pack breaks like one that can, without the fruit.
 	var plain := item_id == &""
-	Shatter.burst((&"bottle" if size.y > 0.2 else &"jar_peaches") if plain else item_id, global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -size.y * 0.5, 0)), _prev_velocity, linear_velocity - _prev_velocity, plain)
+	Shatter.burst((&"bottle" if size.y > 0.2 else &"jar_peaches") if plain else item_id, global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -size.y * 0.5, 0)), _prev_velocity, linear_velocity - _prev_velocity, plain, material == &"china")
 	if Game.building != null:
 		Game.building.loose.erase(self)
 	queue_free()

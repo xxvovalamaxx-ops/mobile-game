@@ -66,6 +66,7 @@ var ground_box: Node3D                # the yard's collider; hero_front.gd draws
 var surfaces: Array[Dictionary] = []  # { rect: Rect2 (x, z), type }
 var floors: Dictionary = {}           # room id -> ShaderMaterial of that room's floor
 var loose: Array[Loose] = []          # everything that can be knocked about
+var stills: Dictionary = {}           # draw zone -> Still: small things nothing has touched yet
 var spawn_pos := Vector3(4.3, 0.05, 22.0)      # just inside the gate, the whole front in view
 var spawn_yaw := 0.0
 var nest_pos := Vector3(1.5, UP + 0.05, 0.7)
@@ -138,6 +139,7 @@ func assemble() -> void:
 	Greens.dress(self)
 	Greens.flush(self)
 	_flush_leaves()
+	Still.flush(self)
 	if int(seeds.get("visit", 0)) != 0:
 		Changes.apply(self, Changes.plan(self, seeds.visit))
 	_bake_nav()
