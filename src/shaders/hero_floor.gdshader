@@ -30,12 +30,12 @@ uniform vec4 ripples[6];             // x, z, age in seconds (negative = none), 
 uniform vec4 spring = vec4(0.0);     // x, z, strength of water that keeps falling in one place
 uniform float draught = 0.0;         // a gust moving through, 0..1
 uniform float room_top = 3.0;
-uniform vec3 wall_tone = vec3(0.34, 0.36, 0.27);   // what the walls look like in a mirror
+uniform vec3 wall_tone = vec3(0.240, 0.230, 0.185);   // what the walls look like in a mirror
 uniform vec4 torch_at = vec4(0.0);   // position, energy (0 = off)
 uniform vec4 torch_to = vec4(0.0, 0.0, -1.0, 0.77);
 uniform vec4 hole = vec4(7.85, 6.3, 0.65, 0.5);       // the daylight in the ceiling: x, z, half its size
 uniform vec4 far_door = vec4(6.3, 1.1, 0.7, 1.1);     // and at the far end: z, y, half its size
-uniform float gleam = 2.6;
+uniform float gleam = 2.0;
 uniform vec4 walker = vec4(0.0);     // x, z, height of the one who stayed, 1 = in this room
 
 varying vec3 wpos;
@@ -55,7 +55,7 @@ vec3 mirror(vec3 from, vec3 dir, float blurred) {
 	float blotch = textureLod(noise_tex, spot * 0.21 + vec2(0.37, 0.11), blurred * 4.0).r;
 	vec3 seen = wall_tone * mix(0.35, 1.5, smoothstep(0.34, 0.64, blotch));
 	// The painted band along the lower wall.
-	seen *= mix(vec3(0.55, 0.72, 0.55), vec3(1.0), abs(facing.y) < 0.5 ? smoothstep(1.2 - blurred * 0.4, 1.3 + blurred * 0.4, hit.y) : 1.0);
+	seen *= mix(vec3(0.82, 0.84, 0.74), vec3(1.0), abs(facing.y) < 0.5 ? smoothstep(1.2 - blurred * 0.4, 1.3 + blurred * 0.4, hit.y) : 1.0);
 	vec3 light = seen * torch_falls(hit, facing, torch_at, torch_to);
 	if (walker.w > 0.0) {
 		// Whoever stands between the water and the wall.
@@ -87,7 +87,7 @@ vec3 daylight_in(vec3 from, vec3 dir, float rough) {
 		// Its rim is torn, and things hang in it.
 		float torn = textureLod(noise_tex, at * 0.55, 0.0).r;
 		at += (torn - 0.5) * vec2(0.9, -0.7);
-		light += vec3(0.84, 0.95, 0.95) * 0.40 * soft_box(at - hole.xy, hole.zw, 0.08 + rough * reach * 0.55) * clear * smoothstep(0.30, 0.52, torn + rough * 0.3);
+		light += vec3(0.84, 0.95, 0.95) * 0.40 * soft_box(at - hole.xy, hole.zw, 0.20 + rough * reach * 0.6) * clear * mix(0.45, 1.0, smoothstep(0.28, 0.6, torn));
 	}
 	if (dir.x > 0.05) {
 		vec3 at = from + dir * ((room_rect.z - from.x) / dir.x);
@@ -125,7 +125,7 @@ void fragment() {
 	// On the faces of the tiles the outline is the sunken ground's own, so it
 	// runs across joints and leaves corners dry; a crooked tile only bends it.
 	float film = map.g * 24.0 - 14.0;
-	float bent = map.g > 0.5 ? film + clamp(depth - film, -2.5, 2.5) * 0.30 - grain * 1.9 - (n_fine - 0.5) * 2.4 : -2.5;
+	float bent = map.g > 0.5 ? film + clamp(depth - film, -2.5, 2.5) * 0.30 - grain * 0.8 - (n_fine - 0.5) * 2.8 : -2.5;
 	float face_up = stone * smoothstep(0.6, 0.95, vcol.g);
 	depth = mix(depth, bent, face_up);
 
@@ -138,10 +138,7 @@ void fragment() {
 			}
 		}
 		if (spring.z > 0.0) {
-			vec2 d = p - spring.xy;
-			float r = max(length(d), 0.004);
-			float swing = r * 88.0 - TIME * 15.0;
-			wave += vec3(d / r * cos(swing), sin(swing)) * exp(-r * 4.2) * spring.z * 0.4;
+			wave += drip_rings(p - spring.xy, TIME, spring.z);
 		}
 		// Looking down through a tilted skin, the stone below shifts.
 		uv += wave.xy * clamp(depth, 0.0, 8.0) * 0.0022;
@@ -181,36 +178,28 @@ void fragment() {
 	col = mix(col, texture(moss_albedo, laid * 2.1).rgb * vec3(0.42, 0.46, 0.27), grow * 0.8);
 
 	// Just above the water the stone has drawn it up and is dark with it.
-	float soft = fwidth(depth);
-	float pool = smoothstep(0.0, 0.30 + soft, depth);
+	float pool = pool_cover(depth, fwidth(depth));
 	float damp = max(smoothstep(0.38, 0.66, 0.12 + min(map.g * 2.0, 1.0) + (tone - 0.5) * 0.62 + (n_fine - 0.5) * 1.15 + (0.5 - hra.r) * 0.55), smoothstep(-2.6, -0.1, depth));
+	// A hand's breadth of dark stone round every pool, whatever tile it falls on.
+	float halo = smoothstep(0.50, 0.92, min(map.g * 2.0, 1.0) + (n_fine - 0.5) * 0.45);
 	damp *= 1.0 - 0.25 * dirt * (1.0 - pool);
 	col *= mix(1.0, 0.45, damp);
-	float below = max(depth, 0.0);
-	// Clear at the edge, brown with what is stirred up in it where it is deep.
-	vec3 through = exp(-below * vec3(0.13, 0.155, 0.21)) * vec3(0.60, 0.585, 0.53);
-	col = mix(col, (col * through + vec3(0.0120, 0.0092, 0.0060) * (1.0 - exp(-below * 0.22))) * (1.0 + wave.z * 1.2), pool);
+	col *= mix(vec3(1.0), vec3(0.74, 0.69, 0.60), halo);
+	col = mix(col, pool_colour(col, depth, wave.z), pool);
 
 	vec3 m = normal_from_rg(mix(nrg, vec2(0.5), dirt * 0.4), (1.0 + damp * 0.1) * mix(0.45, 1.0, smoothstep(0.3, 0.8, n.y)));
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
 	bumped = normalize(mix(bumped, n + vec3(lumps.x * 0.88 - lumps.y * 0.47, 0.0, -lumps.x * 0.47 - lumps.y * 0.88), dirt));
-	// The water's lip: where it stops it bends down to the stone, and that bend
-	// is what draws its outline.
-	vec3 r1 = cross(py, n);
-	vec3 r2 = cross(n, px);
-	float det = dot(px, r1);
-	vec3 rise = sign(det) * (dFdx(depth) * r1 + dFdy(depth) * r2) / max(abs(det), 1e-9);
-	float lip = pool * (1.0 - smoothstep(0.35, 1.3 + soft, depth)) * (1.0 - smoothstep(0.8, 2.6, soft));
-	rise *= lip * 0.28 / max(length(rise), 30.0);
-	bumped = normalize(mix(bumped, vec3(-wave.x - rise.x, 1.0, -wave.y - rise.z), pool));
+	// The grain still stands up through the thin of it.
+	bumped = normalize(mix(bumped, vec3(-wave.x, 1.0, -wave.y), pool));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 
 	float shade = mix(map.b, 1.0, pool * 0.5);
 	ALBEDO = col * mix(0.28, 1.0, shade);
-	ROUGHNESS = mix(mix(mix(hra.g, 0.95, dirt), mix(0.10, 0.44, smoothstep(0.30, 0.72, hra.r * 0.6 + n_fine * 0.45)), damp), 0.05, pool);
+	ROUGHNESS = mix(mix(mix(hra.g, 0.95, dirt), mix(0.10, 0.44, smoothstep(0.30, 0.72, hra.r * 0.6 + n_fine * 0.45)), damp), pool_rough(n_large), pool);
 	AO = mix(hra.b, 1.0, max(pool, damp * 0.5)) * shade;
 	AO_LIGHT_AFFECT = 0.35;
-	SPECULAR = mix(mix(0.4, 0.62, damp), 0.9, pool);
+	SPECULAR = mix(mix(0.4, 0.55, damp), POOL_SPECULAR, pool);
 	// The broken side of a tile is rough all through and takes no polish.
 	float broken = (1.0 - smoothstep(0.25, 0.7, n.y)) * (1.0 - pool);
 	ROUGHNESS = mix(ROUGHNESS, 0.88, broken);
@@ -220,9 +209,7 @@ void fragment() {
 		vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		vec3 skin = normalize(mix(mix(n, bumped, 0.75), bumped, pool));
 		vec3 back = reflect(-eye, skin);
-		float grazing = 1.0 - clamp(dot(eye, skin), 0.0, 1.0);
-		float g2 = grazing * grazing;
-		float sheen = 0.04 + 0.96 * g2 * g2 * grazing;
+		float sheen = pool_mirror(dot(eye, skin));
 		vec3 seen = daylight_in(wpos, back, ROUGHNESS) * gleam;
 		if (torch_at.w > 0.0) {
 			seen += mirror(wpos, back, 1.0 - pool) * mix(0.30, 1.0, pool);

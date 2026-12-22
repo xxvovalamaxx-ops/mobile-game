@@ -4,6 +4,7 @@ shader_type spatial;
 // millimetre, which no atlas can hold when you put your face to it.
 
 #include "res://src/shaders/baked.gdshaderinc"
+#include "res://src/shaders/water.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
@@ -17,6 +18,7 @@ uniform float detail_bump = 0.6;
 uniform bool detail_turn = false;       // the scan's grain lies down, ours stands up
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float rough_scale = 1.0;
+uniform vec4 pools[2];                  // standing water on this floor: x, z, radii (0 = none). What lies in it or near it is wet through
 
 varying vec3 wpos;
 
@@ -40,8 +42,10 @@ void fragment() {
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL * sqrt(max(1.0 - dot(rg, rg), 0.06)));
 	// Vertex alpha below 1: it stands in water, or has just come out of it.
 	float wet = 1.0 - vcol.a;
-	ALBEDO = col * vcol.rgb * mix(1.0, 0.5, wet);
+	float soaked = soaked_by(pools[0], pools[1], wpos, (lum - 1.0) * 0.10 + (arm.r - 0.8) * 0.2);
+	ALBEDO = col * vcol.rgb * mix(1.0, 0.5, wet) * mix(vec3(1.0), SOAKED, soaked * (1.0 - wet * 0.6));
 	ROUGHNESS = clamp(mix(arm.g * rough_scale + (lum - 1.0) * 0.06 * near, 0.11, wet * 0.85), 0.06, 1.0);
+	ROUGHNESS = mix(ROUGHNESS, 0.36, soaked * (1.0 - wet));
 	METALLIC = arm.b;
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.55;

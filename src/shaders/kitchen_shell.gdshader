@@ -8,6 +8,7 @@ render_mode cull_disabled;
 
 #include "res://src/shaders/baked.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/water.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -19,6 +20,7 @@ uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap_anisotropic;  
 uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float room_top = 3.0;
 uniform float gain = 1.0;
+uniform vec4 pools[2];       // standing water on the floor (x, z, radii): plaster that fell into it is soaked
 
 const vec3 PAINT_MEAN = vec3(0.242, 0.371, 0.357);
 const vec3 STONE_MEAN = vec3(0.060, 0.050, 0.042);
@@ -135,8 +137,9 @@ void fragment() {
 	m.xy *= min(1.0, 0.8 / max(length(m.xy), 0.001));
 	vec3 bumped = normalize(t * m.x + b * m.y + n * max(m.z, 0.25));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
-	ALBEDO = col * gain;
-	ROUGHNESS = clamp(rough, 0.08, 1.0);
+	float soaked = soaked_by(pools[0], pools[1], wpos, (bumped.x + bumped.z) * 0.12);
+	ALBEDO = col * gain * mix(vec3(1.0), SOAKED * 0.8, soaked);
+	ROUGHNESS = mix(clamp(rough, 0.08, 1.0), 0.40, soaked);
 	SPECULAR = 0.35;
 	AO = 1.0 - 0.5 * smoothstep(0.3, 0.7, edge) * (1.0 - lift) * (1.0 - torn);
 	AO_LIGHT_AFFECT = 0.5;
