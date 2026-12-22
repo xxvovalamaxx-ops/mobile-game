@@ -169,6 +169,8 @@ static func get_mat(id: StringName) -> Material:
 			m = _shader_mat(LEAF, {"atlas": load("res://assets/textures/leaf_atlas/leaf_atlas.png"), "roughness": 0.55})
 		&"shaft":
 			m = _shader_mat(SHAFT, {})
+		&"hole_shaft":
+			m = _shader_mat(SHAFT, {"strength": 0.2, "color": Color(0.8, 0.88, 0.9)})
 		&"beam":
 			m = _shader_mat(BEAM, {})
 		&"blades":

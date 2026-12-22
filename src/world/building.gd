@@ -1181,7 +1181,18 @@ func _build_corridor() -> void:
 	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
 	# Two floors of the building have fallen in here: open sky, and what comes in with it.
 	var middle := COLLAPSE_ROOF.get_center()
-	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 3.0, "color": Color(0.8, 0.92, 1.0)})
+	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 11.0, "color": Color(0.86, 0.94, 1.0)})
+	# The daylight hangs in the wet air under it: a few thin sheets, wider towards the floor.
+	for k in 3:
+		var shaft := MeshInstance3D.new()
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2(1.25 + 0.3 * k, UP + 0.6)
+		shaft.mesh = sheet
+		shaft.material_override = Mats.get_mat(&"hole_shaft")
+		shaft.position = Vector3(COLLAPSE.position.x + 0.2 + 0.45 * k, sheet.size.y * 0.5, COLLAPSE.get_center().y)
+		shaft.rotation = Vector3(0.0, PI * 0.5, 0.0)
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_put(shaft)
 	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
 	_window(Vector3(0.105, 1.7, 6.3), Vector3.RIGHT, 1.2, 1.3, 1.5)
 
