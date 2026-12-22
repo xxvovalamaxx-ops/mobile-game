@@ -1143,6 +1143,7 @@ func _build_flat() -> void:
 	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, true, false)
 	_zone = &"flat_bed"
 	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false)
+	DressFlatLiving.dress(self)
 
 
 func _build_corridor() -> void:
