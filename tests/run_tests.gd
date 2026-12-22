@@ -540,6 +540,23 @@ func _run() -> void:
 	check(hunter.state == Hunter.State.WANDER, "and eventually gives up", "%.1f s" % (guard / 60.0))
 	check(Game.catches == 0, "a silent, hidden player was not found")
 
+	print("\n== the ward")
+	check(b.nest_pos.distance_to(DressWard.NEST) < 0.5, "it sleeps in the hollow of its nest")
+	for id: String in ["nest", "nest_fine", "nest_growth", "shelf", "toy", "shoe_l", "shoe_r", "pillow_small", "frame", "jar_buttons", "jar_shells", "jar_flowers", "spoon_0", "spoon_3",
+			"mug_0", "locker", "drip", "pendant", "bed_sunk", "bed_slid", "bed_made", "curtain", "crack", "crumbs", "roots", "nest_heap", "window", "hoard_a", "hoard_b"]:
+		var piece := DressWard.piece(id)
+		var dressed := piece.mesh != null
+		for i in (piece.mesh.get_surface_count() if dressed else 0):
+			dressed = dressed and piece.get_surface_override_material(i) != null
+		check(dressed, "our own model is there and dressed: " + id)
+		piece.free()
+	check(HeroWard.parts("walls").size() == 4 and HeroWard.parts("ceiling").size() == 1 and HeroWard.parts("floor").size() == 1, "its walls, ceiling and boards are sculpted")
+	var kept := {}      # what it looks after stays where it was put until somebody touches it
+	for l: Loose in b.loose:
+		if is_instance_valid(l) and l.display_name in ["Bear", "Family photograph", "Spoon", "Small shoe", "Jar of buttons", "Enamel mug"]:
+			kept[l.display_name] = kept.get(l.display_name, 0) + (1 if l.global_position.y > Building.UP + 0.02 else 0)
+	check(kept == {"Bear": 1, "Family photograph": 1, "Spoon": 4, "Small shoe": 2, "Jar of buttons": 1, "Enamel mug": 2}, "its things are where it left them", str(kept))
+
 	print("\n== it opens doors")
 	var kd: Draggable = b.doors[&"kitchen"]
 	check(kd.is_blocking(), "kitchen door starts shut")

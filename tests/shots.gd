@@ -218,6 +218,16 @@ func _ready() -> void:
 	await view("x_street_right", Vector3(4.5, 0.05, 19.6), -0.95, 0.05, false, 0.0)
 	await view("x_street_up", Vector3(4.5, 0.05, 17.2), 0.35, 0.42, false, 0.0)
 
+	place_hunter(Vector3(12.0, 0.02, 6.8), PI * 0.5, Hunter.State.WANDER)      # out of the way
+	await view("x_ward_door", Vector3(2.75, Building.UP + 0.05, 4.25), 0.0, -0.1, true, 1.0)
+	await view("x_ward_nest", Vector3(2.75, Building.UP + 0.05, 1.85), 0.85, -0.32, true, 1.0)
+	await view("x_ward_beds", Vector3(2.2, Building.UP + 0.05, 3.8), -0.95, -0.16, true, 1.0)
+	await view("x_ward_floor", Vector3(2.35, Building.UP + 0.05, 3.3), -0.62, -0.62, true, 1.0)
+	await view("x_ward_hoard", Vector3(1.75, Building.UP + 0.05, 2.75), 1.45, -0.42, true, 1.0)
+	await view("x_ward_bed", Vector3(1.95, Building.UP + 0.05, 1.45), 0.68, -0.72, true, 1.0)
+	await view("x_ward_wall", Vector3(3.3, Building.UP + 0.05, 1.6), 0.12, -0.18, true, 1.0)
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_ward_asleep", Vector3(3.0, Building.UP + 0.05, 2.7), 0.62, -0.24, true, 1.0)
 	# The upper storey (src/world/dress_upper.gd): up through the hole, round it, over it.
 	await view("x_upper_through", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.88, true, 1.0)
 	await view("x_upper_through_dark", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.88, false, 1.0)
