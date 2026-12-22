@@ -285,6 +285,8 @@ static func model(from: BaseMaterial3D, tint: Color) -> Material:
 			_two_sided.code = MODEL.code.replace("render_mode cull_back;", "render_mode cull_disabled;")
 		m.shader = _two_sided
 	m.set_shader_parameter(&"albedo_tex", from.albedo_texture)
+	m.set_shader_parameter(&"age", 0.9)
+	m.set_shader_parameter(&"noise_tex", noise())
 	m.set_shader_parameter(&"tint", from.albedo_color * tint)
 	if from.normal_enabled and from.normal_texture != null:
 		m.set_shader_parameter(&"normal_tex", from.normal_texture)

@@ -3,6 +3,7 @@
 #include "res://src/shaders/baked.gdshaderinc"
 
 uniform float sway = 0.03;      // Mats.set_wind turns this up when a draught comes through
+uniform float street = 0.0;     // 1 for a plant out in the yard, under the open sky (hero_front.gd)
 
 // How far a point has swung that hangs `drop` metres below its hold. Everything
 // on one shoot shares a phase, so leaves stay on their stem.
@@ -16,6 +17,13 @@ vec3 ivy_swing(float drop, float phase) {
 // The light in the air here, kept as how much comes from each of six sides
 // and one colour, so the pixels can ask for any direction without a lookup.
 void ivy_air(vec3 wpos, out vec3 plus, out vec3 minus, out vec3 tone) {
+	if (street > 0.5) {
+		// The overcast sky of street_light.gdshaderinc from the same six sides.
+		plus = vec3(0.34, 0.98, 0.50);
+		minus = vec3(0.47, 0.09, 0.34);
+		tone = vec3(0.95, 1.01, 0.99);
+		return;
+	}
 	vec3 lum = vec3(0.3, 0.59, 0.11);
 	float stack = air_cells.z * 6.0;
 	vec3 sum = vec3(0.0);

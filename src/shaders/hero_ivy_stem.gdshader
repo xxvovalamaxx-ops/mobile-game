@@ -32,5 +32,5 @@ void fragment() {
 	ROUGHNESS = 0.78;
 	SPECULAR = 0.3;
 	// Under the leaves it is darker than the air around them.
-	IRRADIANCE = vec4(day * 0.6, light_levels.w);
+	IRRADIANCE = vec4(day * 0.6, max(light_levels.w, street));
 }

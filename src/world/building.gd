@@ -62,6 +62,7 @@ var graph := RoomGraph.new()
 var doors: Dictionary = {}            # id -> Draggable (hinged doors on portals)
 var draggables: Array[Draggable] = []
 var entry_door: Draggable
+var ground_box: Node3D                # the yard's collider; hero_front.gd draws what is seen of it
 var surfaces: Array[Dictionary] = []  # { rect: Rect2 (x, z), type }
 var floors: Dictionary = {}           # room id -> ShaderMaterial of that room's floor
 var loose: Array[Loose] = []          # everything that can be knocked about
@@ -78,7 +79,7 @@ var _nav_region: NavigationRegion3D
 var _zone: StringName = &"lobby"      # which draw zone the builders are filling
 var _zones: Dictionary = {}           # zone -> Node3D holding what is only drawn when it can be seen
 var _leaves: Dictionary = {}          # zone -> Array of [Transform3D, Color tint, Color custom]
-var _plants: Dictionary = {}          # zone -> { [kind, cell] -> Array of Transform3D }, kept by greens.gd
+var _plants: Dictionary = {}          # zone -> { plot -> { kind -> Array of Transform3D } }, kept by greens.gd
 var _trims: Dictionary = {}           # [zone, material, layers] -> Array of [Transform3D, size]
 var _batches: Dictionary = {}         # [zone, material, layers] -> SurfaceTool
 var _lumps: Array[ArrayMesh] = []
@@ -533,14 +534,15 @@ func _around(whole: Rect2, hole: Rect2) -> Array[Rect2]:
 
 ## Moulded casing around a doorway in a wall that runs along X: flat boards with
 ## a bead inside and out, a capped head, and blocks for the trolleys to hit.
-func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"casing", layers: int = 1, turned: bool = false) -> void:
+func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"casing", layers: int = 1, turned: bool = false, outer: bool = true) -> void:
 	var half := T * 0.5
 	var top := y0 + height
 	# The lining of the opening itself.
-	_casing_bit(turned, Vector3(x0 - 0.01, y0, z - half - 0.004), Vector3(x0 + 0.014, top, z + half + 0.004), mat, layers)
-	_casing_bit(turned, Vector3(x1 - 0.014, y0, z - half - 0.004), Vector3(x1 + 0.01, top, z + half + 0.004), mat, layers)
-	_casing_bit(turned, Vector3(x0, top - 0.014, z - half - 0.004), Vector3(x1, top + 0.01, z + half + 0.004), mat, layers)
-	for s: float in [-1.0, 1.0]:
+	var front := half + 0.004 if outer else -0.03      # the street side has joinery of its own (hero_front.gd)
+	_casing_bit(turned, Vector3(x0 - 0.01, y0, z - half - 0.004), Vector3(x0 + 0.014, top, z + front), mat, layers)
+	_casing_bit(turned, Vector3(x1 - 0.014, y0, z - half - 0.004), Vector3(x1 + 0.01, top, z + front), mat, layers)
+	_casing_bit(turned, Vector3(x0, top - 0.014, z - half - 0.004), Vector3(x1, top + 0.01, z + front), mat, layers)
+	for s: float in ([-1.0, 1.0] if outer else [-1.0]):
 		var face := z + s * half
 		# [inner edge, outer edge, how far it stands proud], measured from the opening.
 		for part: Array in [[-0.008, 0.125, 0.026], [-0.012, 0.02, 0.038], [0.1, 0.132, 0.044]]:
@@ -669,7 +671,7 @@ func _plant(model: String, _only: String, pos: Vector3, scale: float, _outside: 
 func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int, scale_min: float, scale_max: float, outside: bool = false) -> void:
 	for i in count:
 		var p := Vector3(rect.position.x + _rng.randf() * rect.size.x, y, rect.position.y + _rng.randf() * rect.size.y)
-		_plant(model, variants[_rng.randi() % variants.size()], p, _rng.randf_range(scale_min, scale_max), outside)
+		_plant(model, variants[_rng.randi() % variants.size()], p if outside or model == "fern_02" else Greens.settle(self, p), _rng.randf_range(scale_min, scale_max), outside)
 
 
 func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door") -> Draggable:
@@ -878,7 +880,7 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall_kitchen", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 0.1, 15.9, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1), Vector3(6.6, 7.7, 2.1), Vector3(8.5, 9.6, 2.1), Vector3(12.5, 13.6, 2.1)])
 	_zone = &"entry"
-	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
+	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS, false, false)
 	# Room dividers.
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
 	_wall_z(9.0, 8.1, 13.9, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, 0.05)
@@ -895,8 +897,7 @@ func _build_shell() -> void:
 	# Upper storey walls.
 	_wall_x(4.6, 0.1, 6.0, UP, TOP, &"wall_ward", [Vector3(2.4, 3.6, 2.1)])
 	_zone = &"upper"
-	_frame_x(4.6, 2.4, 3.6, 2.1, UP)
-	_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")              # guard over the stair hole
+	_mesh_of(_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")).free()      # guard over the stair hole: its looks are in upper/stairs.glb
 	# The apartment: papered walls inside, clinic plaster on the hall side.
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_bedroom", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, -0.05)
@@ -905,17 +906,11 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
-	_frame_x(10.2, 6.2, 7.3, 2.1, UP, &"casing", 1, true)
 	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
 	_frame_x(4.6, 11.5, 12.6, 2.1, UP)
-	# Balcony rail over the lobby: see-through, so whatever walks up there shows.
+	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
-	_trim(Vector3(0.1, UP + 0.98, 7.96), Vector3(9.0, UP + 1.05, 8.04), &"wood")
-	_trim(Vector3(0.1, UP, 7.96), Vector3(9.0, UP + 0.06, 8.04), &"wood")
-	for i in 20:
-		_trim(Vector3(0.3 + i * 0.45, UP, 7.98), Vector3(0.34 + i * 0.45, UP + 1.0, 8.02), &"metal")
-
 	# Floor slabs between storeys.
 	_slab(&"upper_hall", 0.0, 4.5, 16.0, 8.1, COLLAPSE)     # corridor ceiling / upper hall floor
 	_slab(&"ward", 0.0, -0.9, 6.0, 4.5)            # exam ceiling / ward floor
@@ -937,7 +932,7 @@ func _build_shell() -> void:
 
 func _build_stairs() -> void:
 	_zone = &"stairs"
-	# One smooth ramp to walk on, visual steps on top.
+	# One smooth ramp to walk on; the steps you see are only a picture of it.
 	var rise := UP
 	var z_bottom := 4.5
 	var z_top := 0.25
@@ -957,18 +952,8 @@ func _build_stairs() -> void:
 	body.position = Vector3(7.0, rise * 0.5, (z_bottom + z_top) * 0.5) - normal * 0.1
 	body.add_to_group(&"nav")
 	add_child(body)
-	var steps := 16
-	for i in steps:
-		var z0 := z_bottom - run * float(i) / steps
-		var z1 := z_bottom - run * float(i + 1) / steps
-		_trim(Vector3(6.1, 0.0, z1), Vector3(7.9, rise * float(i + 1) / steps - 0.03, z0), &"concrete")
-	# A handrail on the open side.
-	_trim_at(Transform3D(Basis(Vector3.RIGHT, angle), Vector3(6.17, rise * 0.5 + 0.95, (z_bottom + z_top) * 0.5)), Vector3(0.05, 0.05, length), &"metal")
-	for i in 5:
-		var f := (float(i) + 0.5) / 5.0
-		_trim(Vector3(6.155, rise * f, z_bottom - run * f - 0.015), Vector3(6.185, rise * f + 0.95, z_bottom - run * f + 0.015), &"metal")
+	DressUpper.stairs(self)     # the worn flight, its rail, the walls it climbs between
 	_scatter("weed_plant_02", WEEDS, Rect2(8.2, 0.9, 1.6, 3.4), 0.0, 5, 0.9, 1.5)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(8.2, -0.6, 1.6, 5.0), 0.0, 6, 1.5, 2.4)
 
 
 func _build_doors() -> void:
@@ -1000,58 +985,19 @@ func _build_doors() -> void:
 
 func _build_lobby() -> void:
 	_zone = &"lobby"
-	# Reception desk: public side faces the entrance, staff side faces north.
-	_box(Vector3(5.74, 0.98, 9.36), Vector3(8.26, 1.035, 10.16), &"wood_pale")  # top
-	_box(Vector3(5.8, 0.0, 10.04), Vector3(8.2, 0.98, 10.1), &"wood")           # public panel
-	_box(Vector3(5.8, 0.0, 9.4), Vector3(5.86, 0.98, 10.04), &"wood")
-	_box(Vector3(8.14, 0.0, 9.4), Vector3(8.2, 0.98, 10.04), &"wood")
-	for i in 6:
-		_trim(Vector3(5.84 + i * 0.46, 0.06, 10.1), Vector3(5.9 + i * 0.46, 0.94, 10.114), &"door")
-	_trim(Vector3(5.78, 0.0, 10.1), Vector3(8.22, 0.07, 10.125), &"metal")
-	_box(Vector3(6.1, 0.0, 9.42), Vector3(7.0, 0.6, 10.0), &"wood_pale")        # pedestal under the drawer
 	_drawer(Vector3(6.55, 0.63, 9.42), PI, 0.8, 0.55, 0.3, [&"battery", &"bandage"])
 	_item(&"keys", Vector3(6.35, 1.04, 9.78), 0.6)
 	_item(&"note_reception", Vector3(7.55, 1.04, 9.8), 0.2)
-	_deco(Props.build("clipboard"), Transform3D(Basis(Vector3.UP, 0.4), Vector3(7.05, 1.036, 9.7)))
-	_loose("SchoolChair_01", Vector3(7.45, 0, 8.85), 0.3, &"plastic", 4.0, false)
-
-	# Waiting chairs where the bench used to be, a dead set in the corner.
-	_loose("SchoolChair_01", Vector3(0.5, 0, 9.5), PI * 0.5, &"plastic", 4.0, false)
-	_loose("SchoolChair_01", Vector3(0.52, 0, 10.2), PI * 0.5 + 0.1, &"plastic", 4.0, false)
-	_loose("SchoolChair_01", Vector3(1.5, 0, 11.3), 2.2, &"plastic", 4.0, false, false, "", 0.0, true)
-	_model("wooden_crate_01", Vector3(8.35, 0, 8.6), 0.15)
-	_deco(Props.build("Television_01"), Transform3D(Basis(Vector3.UP, -0.35), Vector3(8.35, 0.35, 8.6)))
-	_deco(Props.build("wall_clock"), Transform3D(Basis.IDENTITY, Vector3(7.0, 2.25, 8.105)))
+	DressLobby._materials()
+	DressLobby._seat(self, Vector3(7.45, 0, 8.85), 0.3, 1)
+	# Everything else in the room: the birch, the ivy, the desk, who waited here.
+	DressLobby.dress(self)
 	_model("trashbag", Vector3(8.45, 0, 13.4), 0.7)
-
-	# Rubble from the skylight and a sapling growing towards it.
-	_rubble(Vector3(6.75, 0, 12.7), Vector3(1.1, 0.35, 1.0), 0.3)
-	_rubble(Vector3(7.05, 0.3, 12.9), Vector3(0.8, 0.3, 0.7), -0.5)
-	_rubble(Vector3(2.45, 0, 13.25), Vector3(0.9, 0.25, 0.7), 0.2)
-	_tree(Vector3(3.3, 0.0, 10.55), 4.4, 0.05, false)
 
 	_surface(2.6, 11.9, 6.4, 13.9, &"leaves")
 	_surface(3.6, 10.1, 5.5, 11.7, &"glass")
-	_puddle(&"lobby", Vector2(4.6, 11.0), Vector2(1.25, 0.85))
-	_litter(Rect2(1.5, 10.5, 6.0, 3.4), 420, false)
-	_litter(Rect2(0.2, 8.2, 8.6, 5.7), 240, false)
-	_shards(Rect2(3.6, 10.1, 1.9, 1.6), 260)
-	# What grows where the light falls.
-	_scatter("fern_02", FERNS, Rect2(2.4, 9.7, 3.0, 2.6), 0.0, 5, 0.55, 0.95)
-	_scatter("fern_02", FERNS, Rect2(0.3, 12.2, 3.2, 1.5), 0.0, 3, 0.7, 1.1)
-	_scatter("nettle_plant", NETTLES, Rect2(0.3, 12.7, 3.3, 1.1), 0.0, 7, 2.4, 3.6)
-	_scatter("nettle_plant", NETTLES, Rect2(5.4, 12.9, 3.3, 0.9), 0.0, 6, 2.2, 3.4)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, 8.3, 8.4, 5.5), 0.0, 14, 0.9, 1.7)
-	_scatter("shrub_03", SHRUBS, Rect2(1.6, 11.6, 5.6, 2.2), 0.0, 5, 0.9, 1.6)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(2.2, 9.4, 4.8, 4.2), 0.0, 14, 1.6, 2.6)
-	# Growth spilling over the balcony, around the door and down the walls.
-	for i in 9:
-		_strand(Vector3(0.6 + i * 0.95 + _rng.randf() * 0.3, UP + 0.1, 8.12), _rng.randf_range(0.8, 2.3), false)
-	for i in 5:
-		_strand(Vector3(3.2 + i * 0.6, TOP, 10.1 + _rng.randf() * 2.3), _rng.randf_range(1.0, 2.8), false)
-	_ivy(Vector3(0.11, 0.3, 9.0), Vector3(0, 0, 4.5), Vector3(0, 4.5, 0), Vector3.RIGHT, 170, false)
-	_ivy(Vector3(1.0, 2.5, 13.89), Vector3(6.5, 0, 0), Vector3(0, 3.2, 0), Vector3.FORWARD, 150, false)
-	_ivy(Vector3(8.89, 0.2, 10.6), Vector3(0, 0, 3.0), Vector3(0, 3.6, 0), Vector3.LEFT, 110, false)
+	_puddle(&"lobby", DressLobby.POOL, Vector2(0.85, 0.7))
+	_puddle(&"lobby", Vector2(4.35, 12.2), Vector2(0.75, 0.4))
 
 	# The lobby's own windows.
 	_window(Vector3(1.95, 1.65, 13.895), Vector3.FORWARD, 1.5, 1.3, 2.2)
@@ -1059,24 +1005,7 @@ func _build_lobby() -> void:
 	for wx in [1.95, 4.75, 7.75]:
 		_window(Vector3(wx, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.3, 0.0, false)
 
-	# Light shaft under the skylight, the dust in it, and what drifts down.
-	for yaw in [0.0, PI * 0.5]:
-		var shaft := MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(2.6, TOP)
-		shaft.mesh = quad
-		shaft.material_override = Mats.get_mat(&"shaft")
-		shaft.position = Vector3(4.5, TOP * 0.5, 11.25)
-		shaft.rotation.y = yaw
-		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_put(shaft)
-	var motes := dust_emitter(40, Vector3(1.1, 2.6, 1.0), 9.0)
-	motes.position = Vector3(4.5, 3.0, 11.25)
-	motes.one_shot = false
-	motes.gravity = Vector3(0, -0.02, 0)
-	motes.preprocess = 6.0
-	_put(motes)
-	motes.emitting = true
+	# What drifts down through the skylight.
 	_leaf_fall = CPUParticles3D.new()
 	_leaf_fall.amount = 5
 	_leaf_fall.lifetime = 7.6
@@ -1097,7 +1026,11 @@ func _build_lobby() -> void:
 	_leaf_fall.anim_offset_max = 1.0
 	var leaf_quad := QuadMesh.new()
 	leaf_quad.size = Vector2(0.085, 0.085)
-	leaf_quad.material = Mats.get_mat(&"falling_leaf")
+	# They are only ever seen in the beam, so they carry its light with them.
+	var lit := (Mats.get_mat(&"falling_leaf") as StandardMaterial3D).duplicate() as StandardMaterial3D
+	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lit.albedo_color = Color(0.66, 0.5, 0.25)
+	leaf_quad.material = lit
 	_leaf_fall.mesh = leaf_quad
 	_leaf_fall.position = Vector3(4.5, TOP + 0.1, 11.25)
 	_leaf_fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1155,7 +1088,7 @@ func _build_corridor() -> void:
 	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
 	# Two floors of the building have fallen in here: open sky, and what comes in with it.
 	var middle := COLLAPSE_ROOF.get_center()
-	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 11.0, "color": Color(0.86, 0.94, 1.0)})
+	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": Vector2(2.8, 2.4), "level": 6.5, "color": Color(0.86, 0.94, 1.0)})
 	# The daylight hangs in the wet air under it: a few thin sheets, wider towards the floor.
 	for k in 3:
 		var shaft := MeshInstance3D.new()
@@ -1167,43 +1100,25 @@ func _build_corridor() -> void:
 		shaft.rotation = Vector3(0.0, PI * 0.5, 0.0)
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_put(shaft)
-	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
+	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(PI * 0.5, PI, 0.06)     # pinned right way up, not quite straight
 
 
 func _build_exam() -> void:
 	_zone = &"exam"
-	_model("old_bed_frame", Vector3(1.95, 0, 0.97), PI * 0.5, false)                  # the couch
-	_blocker(Vector3(0.95, 0.0, 0.52), Vector3(2.95, 0.55, 1.42))
-	_box(Vector3(3.4, 0.0, -0.8), Vector3(4.6, 0.58, -0.2), &"wood_pale")               # cabinet
-	_box(Vector3(3.4, 0.92, -0.8), Vector3(4.6, 0.97, -0.2), &"wood_pale")
-	_box(Vector3(3.4, 0.58, -0.8), Vector3(3.45, 0.92, -0.2), &"wood_pale")
-	_box(Vector3(4.55, 0.58, -0.8), Vector3(4.6, 0.92, -0.2), &"wood_pale")
-	_drawer(Vector3(4.0, 0.6, -0.2), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"])
-	_item(&"bottle", Vector3(4.2, 0.97, -0.5), 2.0)
-	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.7, 0.97, -0.45)))
-	# The doctor's desk under where the window was.
-	_model("metal_office_desk", Vector3(0.6, 0, 3.2), PI * 0.5)
-	_item(&"bottle", Vector3(0.45, 0.79, 2.6), 1.0)
-	_deco(Props.build("clipboard"), Transform3D(Basis(Vector3.UP, 1.2), Vector3(0.6, 0.785, 3.5)))
-	_loose("SchoolChair_01", Vector3(1.5, 0, 2.85), -PI * 0.5 + 0.5, &"plastic", 4.0, false)
-	_loose("metal_stool_02", Vector3(3.3, 0, 1.8), 0.4, &"metal", 3.0, false, true)
+	DressExam.dress(self)
+	DressExam.drawer(_drawer(Vector3(4.0, 0.6, -0.2), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"]))
+	_item(&"bottle", Vector3(3.88, 0.97, -0.31), 2.0)
+	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.62, 0.97, -0.29)))
+	_item(&"bottle", Vector3(0.33, 0.784, 2.63), 1.0)
+	DressKitchen.chair(self, Vector3(1.30, 0, 3.06), -PI * 0.5 + 0.75)
+	DressKitchen.grime(_loose("metal_stool_02", Vector3(3.05, 0, 1.75), 0.4, &"metal", 3.0, false, true), Color(0.42, 0.38, 0.33))
 	# A bucket somebody put under the drip. It filled a long time ago.
 	var bucket := _loose("wooden_bucket_01", Vector3(4.9, 0, 3.0), 0.6, &"wood", 2.5, false, true)
 	bucket.display_name = "Bucket"
 	_drip(Vector3(4.9, H - 0.05, 3.0), &"exam", 0.5)
 	_puddle(&"exam", Vector2(4.85, 3.05), Vector2(0.75, 0.6))
-	_model("trashbag", Vector3(5.45, 0, 4.1), 0.3)
-	_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true)
+	DressKitchen.grime(_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true), Color(0.4, 0.33, 0.27))
 	_surface(0.3, -0.6, 2.2, 0.4, &"leaves")
-	_litter(Rect2(0.2, -0.7, 5.6, 5.2), 180, false)
-	_ivy(Vector3(0.11, 0.2, -0.6), Vector3(0, 0, 2.6), Vector3(0, 2.6, 0), Vector3.RIGHT, 90, false)
-	_ivy(Vector3(0.4, 0.2, -0.79), Vector3(2.6, 0, 0), Vector3(0, 2.4, 0), Vector3.BACK, 70, false)
-	_strand(Vector3(5.2, H, 3.7), 1.1, false)
-	_strand(Vector3(1.1, H, -0.3), 1.5, false)
-	_scatter("fern_02", FERNS, Rect2(0.3, -0.6, 1.9, 1.0), 0.0, 3, 0.6, 1.0)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.3, -0.6, 5.4, 5.0), 0.0, 9, 0.9, 1.6)
-	_scatter("nettle_plant", NETTLES, Rect2(0.3, -0.6, 1.6, 1.0), 0.0, 4, 2.2, 3.2)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, -0.6, 5.4, 5.0), 0.0, 10, 1.5, 2.4)
 
 
 func _build_kitchen() -> void:
@@ -1298,11 +1213,7 @@ func _build_upstairs() -> void:
 		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
 	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
 	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
-	for side: Rect2 in [Rect2(0.3, 4.8, 6.5, 3.0), Rect2(8.8, 4.8, 3.5, 3.0)]:
-		_scatter("weed_plant_02", WEEDS, side, UP, 7, 0.9, 1.5)
-		_scatter("shrub_sorrel_01", SORRELS, side, UP, 6, 1.5, 2.4)
-	for x in [1.5, 4.4, 6.5, 10.6, 13.9]:
-		_strand(Vector3(x, TOP, 5.8 + _rng.randf() * 1.9), _rng.randf_range(0.8, 2.0), false)
+	DressUpper.dress(self)      # the hall where the roof came down and went on through the floor
 	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
 	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
 
@@ -1352,31 +1263,21 @@ func _build_upstairs() -> void:
 
 func _build_outside() -> void:
 	_zone = &"outside"
-	var ground := _box(Vector3(-30, -0.3, 14.1), Vector3(46, -0.02, 46), &"ground", true, SUN_LAYERS, false)
-	floors[&"outside"] = _mesh_of(ground).material_override
+	ground_box = _box(Vector3(-30, -0.5, 14.1), Vector3(46, HeroFront.YARD, 46), &"ground", true, SUN_LAYERS, false)
+	floors[&"outside"] = _mesh_of(ground_box).material_override
 	# The yard is fenced in by undergrowth; invisible walls keep the player near.
 	for wall in [[Vector3(-6.5, 0, 14), Vector3(-6, 4, 27)], [Vector3(22, 0, 14), Vector3(22.5, 4, 27)], [Vector3(-6.5, 0, 26.5), Vector3(22.5, 4, 27)],
 			[Vector3(-6.5, 0, 14.0), Vector3(-0.1, 4, 14.1)], [Vector3(16.1, 0, 14.0), Vector3(22.5, 4, 14.1)]]:
 		_blocker(wall[0], wall[1], false)
-	_box(Vector3(3.5, -0.02, 14.1), Vector3(5.5, 0.0, 15.0), &"concrete", true, SUN_LAYERS, false)      # the step
 	# The front door stands in the street's light as well as the lobby's.
 	for g in entry_door.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).layers = SUN_LAYERS
 	DressStreet.dress(self)
 	# A car that never left, under what is left of its cover.
-	_model("covered_car", Vector3(12.1, 0, 16.9), PI * 0.5 + 0.06, true, "", 0.0, false, SUN_LAYERS)
-	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(9.9, 0.0, 17.9)))
-	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(9.95, 0.16, 17.96)))
-	_scatter("shrub_sorrel_01", SORRELS.slice(0, 2), Rect2(2.6, 15.0, 3.8, 7.0), 0.0, 18, 1.4, 2.4, true)
-	_litter(Rect2(-3.5, 14.2, 18.0, 9.0), 520, true)
-	_drift(Rect2(-0.1, 14.15, 3.8, 0.8), 130, 0.1, Vector3.FORWARD)
-	_drift(Rect2(5.3, 14.15, 6.5, 0.8), 150, 0.1, Vector3.FORWARD)
+	_model("covered_car", Vector3(12.1, HeroFront.YARD, 16.9), PI * 0.5 + 0.06, true, "", 0.0, false, SUN_LAYERS)
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(9.25, HeroFront.YARD, 17.3)))
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(9.32, HeroFront.YARD + 0.16, 17.38)))
 	_surface(-6.0, 14.1, 22.0, 27.0, &"leaves")
-	# Loose leaves round the edges of the ivy's masses.
-	_ivy(Vector3(6.4, 0.1, 14.17), Vector3(3.0, 0, 0), Vector3(0, 5.6, 0), Vector3.BACK, 130, true)
-	_ivy(Vector3(-0.1, 0.1, 14.17), Vector3(3.7, 0, 0), Vector3(0, 5.6, 0), Vector3.BACK, 110, true)
-	for i in 5:
-		_strand(Vector3(3.5 + i * 0.45, 2.56, 15.45), _rng.randf_range(0.2, 0.55), true)
 
 
 func _build_lights() -> void:
@@ -1485,7 +1386,40 @@ func _update_zones() -> void:
 			on = zone == &"entry" or (front_open and SEEN_FROM_YARD.has(zone))
 		elif SEEN_FROM.has(zone) and graph.rooms.has(room):
 			on = (SEEN_FROM[zone] as Array).has(room)
+			if zone == &"corridor":
+				on = on and DressUpper.corridor_from(self, room, Game.player.global_position)
 		_show(zone, on)
+	_shut_the_dark(front_open and not graph.rooms.has(room))
+
+
+## From the yard only the lobby and the corridor are drawn. What lies beyond them is dark, not sky:
+## two unlit cards, one in the exam room's doorway and one along the balcony.
+var _dark: MeshInstance3D
+
+func _shut_the_dark(on: bool) -> void:
+	if _dark == null:
+		if not on:
+			return
+		var v := PackedVector3Array()
+		for r: Array in [[3.4, 0.0, 4.7, 2.2, 4.62], [0.0, 3.1, 10.2, 6.3, 7.9]]:
+			for c: Vector2 in [Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])]:
+				v.append(Vector3(c.x, c.y, r[4]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = v
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		paint.albedo_color = Color(0.016, 0.018, 0.017)
+		_dark = MeshInstance3D.new()
+		_dark.name = "beyond"
+		_dark.mesh = mesh
+		_dark.material_override = paint
+		_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_dark)
+	_dark.visible = on
 
 
 const FLAT: Array[StringName] = [&"flat_hall", &"flat_living", &"flat_bed"]

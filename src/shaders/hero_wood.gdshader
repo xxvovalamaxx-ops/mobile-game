@@ -5,7 +5,11 @@ shader_type spatial;
 // it has gone from here. So the paint always ends where a sliver ends.
 
 #include "res://src/shaders/hero_light.gdshaderinc"
+#include "res://src/shaders/street_light.gdshaderinc"
 
+uniform vec3 wood_tone = vec3(1.0);     // rain and sun turn a board browner or greyer
+uniform bool street = false;          // joinery of the front (hero_front.gd): lit by the open sky on its outer side
+uniform sampler2D street_data : repeat_disable, filter_linear_mipmap;      // the wall's own map of how much sky it sees
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D plank_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;      // rgb bare wood, a hold of the paint
 uniform sampler2D plank_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;    // relief of the wood
@@ -108,7 +112,7 @@ void fragment() {
 	skin *= mix(0.6, 1.08, smoothstep(0.28, 0.66, broad * 0.75 + runs * 0.25));     // hands, damp, soot: never evenly
 	float iron = clamp(told_.a * (0.45 + 1.1 * runs), 0.0, 1.0);
 	skin *= 1.0 + 0.28 * brink * brink * close;                          // the broken edge is clean
-	vec3 bare = wood.rgb * (0.68 + 0.2 * board.x);
+	vec3 bare = wood.rgb * wood_tone * (0.68 + 0.2 * board.x);
 	bare = mix(bare, bare * vec3(0.86, 0.66, 0.47), clamp(told_.a * 1.2, 0.0, 0.55));      // brown under the hinges
 	bare *= 1.0 - (0.25 + 0.5 * close) * shade;                         // in the shadow of the lip
 	bare = mix(bare, mix(under, top, 0.35) * 0.5, side);                 // the coats, end on
@@ -129,5 +133,13 @@ void fragment() {
 	SPECULAR = mix(0.3, 0.45, paint);
 	AO = (1.0 - told_.g * 0.7) * (1.0 - 0.4 * shade);
 	AO_LIGHT_AFFECT = 0.45;
-	IRRADIANCE = hero_light(vec2(0.0), wpos, (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
+	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	vec3 wb = (INV_VIEW_MATRIX * vec4(bumped, 0.0)).xyz;
+	IRRADIANCE = hero_light(vec2(0.0), wpos, wn, wb);
+	if (street) {
+		float open = texture(street_data, vec2((wpos.x + 0.15) / 16.384, 1.0 - (wpos.y + 0.12) / 6.656)).r;
+		open = mix(open, 0.8, smoothstep(14.35, 14.8, wpos.z));      // away from the wall its map says nothing
+		float outer = smoothstep(14.02, 14.2, wpos.z + max(wn.z, 0.0) * 0.32);
+		IRRADIANCE = vec4(mix(IRRADIANCE.rgb * IRRADIANCE.a, street_light(wn, wb, open), outer), 1.0);
+	}
 }

@@ -7,6 +7,7 @@ Every texture and model in `assets/textures` and `assets/models` (except
 They are photo scans or artist-made models. Nothing here came out of an
 image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 
+`assets/textures/papers` (the lobby's forms, letters and photographs) is drawn with plain maths by `tools/models/papers.py`.
 `assets/textures/street` (the street's foliage atlas, birch bark and the clinic's
 sign) is made by the scripts in `tools/models`: Blender renders and painted noise,
 using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships with Blender).
@@ -16,6 +17,8 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 | [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | texture | Rob Tuytel |
 | [blue_plaster_weathered](https://polyhaven.com/a/blue_plaster_weathered) | texture | Amal Kumar |
 | [concrete_moss](https://polyhaven.com/a/concrete_moss) | texture | Rob Tuytel |
+| [concrete_floor_damaged_01](https://polyhaven.com/a/concrete_floor_damaged_01) | texture | Rob Tuytel |
+| [cracked_concrete_02](https://polyhaven.com/a/cracked_concrete_02) | texture | Charlotte Baglioni |
 | [cracked_concrete_wall](https://polyhaven.com/a/cracked_concrete_wall) | texture | Dimitrios Savva, Rico Cilliers |
 | [damaged_plaster](https://polyhaven.com/a/damaged_plaster) | texture | Amal Kumar |
 | [dirty_tiles](https://polyhaven.com/a/dirty_tiles) | texture | Jenelle van Heerden, Matterfield |
@@ -24,6 +27,7 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 | [leaves_forest_ground](https://polyhaven.com/a/leaves_forest_ground) | texture | Dario Barresi, Dimitrios Savva |
 | [mud_forest](https://polyhaven.com/a/mud_forest) | texture | eye-candy.xyz |
 | [old_wood_floor](https://polyhaven.com/a/old_wood_floor) | texture | Guillaume Monsergent |
+| [plywood](https://polyhaven.com/a/plywood) | texture | Rob Tuytel |
 | [plastered_stone_wall](https://polyhaven.com/a/plastered_stone_wall) | texture | Rob Tuytel |
 | [plastered_wall](https://polyhaven.com/a/plastered_wall) | texture | Amal Kumar |
 | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) | texture | Amal Kumar |
@@ -82,6 +86,8 @@ Modelled, painted and baked by scripts in this repository, with nothing scanned 
 | --- | --- |
 | `models/own/fridge` | `tools/models/build_fridge.py` |
 | `models/own/kitchenware` | `tools/models/build_kitchenware.py` |
+| `models/own/front` (the street face, porch, windows, carport, yard, trees, their maps) | `tools/models/front_*.py`; its wall and ground are painted from the Poly Haven scans `worn_mossy_plasterwall`, `red_brick_plaster_patch_02` (Rob Tuytel), `cracked_concrete_02`, `concrete_floor_damaged_01`, `concrete_moss`, `leaves_forest_ground`, `mud_forest`, `plastered_wall` and `plastered_stone_wall`; its ivy is the corridor's |
+| `models/own/items` (everything the player can pick up) | `tools/models/items.py`, `items_kit.py`: painted noise only, handwriting included |
 | `models/own/kitchen` (sink, tap, worktop, tiles, units, cooker, floor, walls, ceiling) | `tools/models/kitchen_*.py`; two of the Poly Haven scans above, `cracked_concrete_wall` and `grey_plaster_02`, are baked into the worktop and the floor |
 
 ## Made for this game

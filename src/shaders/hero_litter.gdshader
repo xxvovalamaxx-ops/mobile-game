@@ -13,6 +13,8 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_disable;
 uniform sampler2D map_tex : hint_default_black, repeat_disable, filter_linear;   // r = water level, as in hero_floor.gdshader
 uniform vec4 map_rect = vec4(0.0, 4.6, 16.0, 3.4);
+uniform bool pools = true;         // false where there is no such map (the yard)
+uniform float bright = 1.0;
 
 varying flat vec4 tone;
 varying flat float wet;
@@ -65,7 +67,7 @@ void fragment() {
 	if (leaf.a < 0.42) {
 		discard;
 	}
-	vec3 col = leaf.rgb;
+	vec3 col = leaf.rgb * bright;
 	// The underside is paler and duller, with the ribs standing out.
 	bool under = FRONT_FACING == (vcol.r > 0.5);
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
@@ -74,6 +76,7 @@ void fragment() {
 	col *= tone.rgb * mix(vec3(1.12, 1.0, 0.86), vec3(0.80, 0.625, 0.45), wet);
 	// The part of it that hangs below the water goes brown, with a bright line where it dips in.
 	float under_by = (texture(map_tex, (wpos.xz - map_rect.xy) / map_rect.zw).r * 0.04 - 0.032 - wpos.y) * 1000.0;
+	under_by = pools ? under_by : -10.0;
 	float sunk = smoothstep(-0.2, 0.3, under_by);
 	col = mix(col, col * 0.55 * exp(-max(under_by, 0.0) * vec3(0.12, 0.15, 0.2)) + vec3(0.018, 0.0135, 0.008) * (1.0 - exp(-max(under_by, 0.0) * 0.25)), sunk);
 	vec3 m = normal_from_rg(texture(normal_tex, UV).rg, 1.45);

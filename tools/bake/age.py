@@ -17,6 +17,7 @@ spot on the walls, floors and ceilings:
 Runs after pack.py (it reads atlas.rgbah) and writes age.rgba8 beside it, in
 the lightmap's own layout, so the shaders look both up with the same UV2.
 """
+import hashlib
 import json
 import os
 import sys
@@ -39,17 +40,26 @@ def main():
     f, size = coarse(f)          # the weather is worked out at 5 cm whatever the light's density
     faces = Faces(f, size)
 
-    water = np.zeros((size, size))
-    for src in leaks(info):
-        n = max(200, int(drops * src["share"]))
-        p = src["at"] + (rng.random((n, 3)) - 0.5) * src["spread"]
-        rain(faces, water, p, src["on"], rng)
-    for _ in range(2):          # a drop is wider than the line it was followed along
-        water = blur(water, faces.owner)
-    # Compare by order of magnitude: a drip for fifty years still leaves a mark.
-    w = np.log1p(water * 60.0 / np.percentile(water[water > 0], 99))
-    w = np.clip(w / np.log1p(60.0), 0, 1)
-    w = np.maximum(w, creep(faces, w, 14))
+    # Following the drops takes minutes and depends only on the building, not on its light:
+    # keep the answer for as long as the building, the leaks and this file stay the same.
+    same = hashlib.sha1(f.tobytes() + repr((leaks(info), drops)).encode() + open(__file__, "rb").read()).hexdigest()[:16]
+    kept = os.path.join(folder, f"water_{same}.npy")
+    if os.path.exists(kept):
+        w = np.load(kept)
+        print("the rain fell as before")
+    else:
+        water = np.zeros((size, size))
+        for src in leaks(info):
+            n = max(200, int(drops * src["share"]))
+            p = src["at"] + (rng.random((n, 3)) - 0.5) * src["spread"]
+            rain(faces, water, p, src["on"], rng)
+        for _ in range(2):          # a drop is wider than the line it was followed along
+            water = blur(water, faces.owner)
+        # Compare by order of magnitude: a drip for fifty years still leaves a mark.
+        w = np.log1p(water * 60.0 / np.percentile(water[water > 0], 99))
+        w = np.clip(w / np.log1p(60.0), 0, 1)
+        w = np.maximum(w, creep(faces, w, 14))
+        np.save(kept, w)
     # Rising damp: outside walls and ground floors never quite dry at the foot.
     foot = faces.up_from_floor
     rise = np.where(faces.kind == WALL, 0.42 * np.exp(-foot / 0.28) * (faces.pos[..., 1] < 3.1), 0.0)

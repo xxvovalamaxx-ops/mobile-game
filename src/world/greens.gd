@@ -4,8 +4,9 @@ extends RefCounted
 ## mushrooms, lichen. Modelled in tools/models/greens.py, all cut from one sheet
 ## and drawn with one material (src/shaders/greens.gdshader).
 ##
-## Each plant comes near, middle and far. They are drawn in beds, one draw per
-## kind for every few metres of a room, and a whole bed steps down together.
+## Each plant comes near, middle and far. A room is cut into plots of a few
+## metres. Close to you a plot is drawn kind by kind, every shoot of it; farther
+## off the whole plot is one mesh, one draw.
 ##
 ## To lay something on a wall, a ledge or a floor:
 ##     Greens.moss(b, Vector3(3.2, 1.1, 4.72), Vector3.BACK)
@@ -13,12 +14,14 @@ extends RefCounted
 ##     Greens.ledge(b, Vector3(3.2, 2.8, 15.5), Vector3.BACK)
 
 const DIR := "res://assets/models/own/greens/"
-const CELL := 3.6                         # metres a bed covers
+const CELL := 3.6                         # metres a plot covers
+const EDGE := Vector3(0.0, 0.0, 1.0)      # laid so that the corridor is one plot wide
+const CLOSE := 4.6                        # from the middle of a plot: nearer than this it is drawn in full
 ## Error in metres that the middle and the far version stand for: with the
 ## project's three pixels they take over at about 1.8 and 4.5 m.
 const STEPS := [0.0085, 0.021]
-## These throw a shadow of their own in the torch; the rest is too low to.
-const TALL := ["fern", "gras", "ivy_", "mush", "moss"]
+## These throw no shadow worth drawing.
+const LOW := ["moss_b", "moss_e", "ivy_c", "lichen_a", "lichen_b", "lichen_c"]
 
 ## What the scans used to stand for, so that old calls still work: kinds, and
 ## what the old model's scale has to be divided by.
@@ -31,6 +34,7 @@ const INSTEAD := {
 }
 
 static var _meshes: Dictionary = {}       # kind -> ArrayMesh with its simpler versions inside
+static var _parts: Dictionary = {}        # "fern_a_1" -> the mesh as modelled
 static var _material: ShaderMaterial
 
 
@@ -57,7 +61,7 @@ static func _load() -> void:
 		push_warning("Missing plants: greens.glb")
 		return
 	var root := scene.instantiate()
-	var found := {}
+	var found := _parts
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		found[String(n.name)] = (n as MeshInstance3D).mesh
 	root.free()
@@ -87,23 +91,48 @@ static func _load() -> void:
 		_meshes[kind] = out
 
 
-## Note a plant at `xform` in the building's current zone; beds are made in flush().
+## Note a plant at `xform` in the building's current zone; drawn from flush() on.
 static func put(b: Building, kind: String, xform: Transform3D) -> void:
 	if not b._plants.has(b._zone):
 		b._plants[b._zone] = {}
-	var beds: Dictionary = b._plants[b._zone]
-	var cell := Vector3i((xform.origin / CELL).floor())
-	var key := [kind, cell.x, cell.y, cell.z]
-	if not beds.has(key):
-		beds[key] = []
-	(beds[key] as Array).append(xform)
+	var plots: Dictionary = b._plants[b._zone]
+	var cell := Vector3i(((xform.origin - EDGE) / CELL).floor())
+	if not plots.has(cell):
+		plots[cell] = {}
+	var plot: Dictionary = plots[cell]
+	if not plot.has(kind):
+		plot[kind] = []
+	(plot[kind] as Array).append(xform)
 
 
 ## A plant asked for by the name of the scan it replaces.
 static func stand(b: Building, model: String, pos: Vector3, scale: float, yaw: float) -> void:
 	var swap: Array = INSTEAD.get(model, INSTEAD["weed_plant_02"])
 	var kinds: Array = swap[0]
-	put(b, kinds[_pick(pos, kinds.size())], Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale / float(swap[1])), pos))
+	var kind: String = kinds[_pick(pos, kinds.size())]
+	var size := scale / float(swap[1])
+	put(b, kind, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), pos))
+	# Something always grows at the foot of something else.
+	if _pick(pos * 2.3, 10) < 4 and not kind.begins_with("moss"):
+		var side := Vector3(cos(yaw), 0.0, sin(yaw)) * (0.05 + 0.05 * size)
+		moss(b, pos + side, Vector3.UP, "e" if size < 0.8 else "a", yaw, 0.7)
+
+
+## Seeds and spores come to rest where water leaves them: along the walls, in the
+## corners, seldom out on the open floor where feet and draughts go.
+static func settle(b: Building, pos: Vector3) -> Vector3:
+	if _pick(pos * 0.7, 10) < 2:
+		return pos
+	for id: StringName in b.graph.rooms:
+		for box: AABB in (b.graph.rooms[id] as RoomGraph.Room).boxes:
+			if not box.has_point(pos + Vector3.UP * 0.2) or id == &"outside":
+				continue
+			var gaps := [pos.x - box.position.x, box.end.x - pos.x, pos.z - box.position.z, box.end.z - pos.z]
+			var least: float = gaps.min()
+			var out: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][gaps.find(least)]
+			var moved := pos + out * maxf(least - 0.17 - least * least * 0.12, 0.0)
+			return pos if _by_a_door(b, moved) else moved
+	return pos
 
 
 ## Lay a plant on any surface. `turn` spins it about the normal; for a wall 0 keeps its top up.
@@ -137,36 +166,76 @@ static func _pick(pos: Vector3, count: int) -> int:
 	return absi(hash(Vector3i((pos * 1000.0).round()))) % count
 
 
-## Turn everything noted into beds.
+## Turn everything noted into plots.
 static func flush(b: Building) -> void:
 	for zone: StringName in b._plants:
 		b._zone = zone
-		var beds: Dictionary = b._plants[zone]
-		for key: Array in beds:
-			var kind: String = key[0]
-			var shape := mesh(kind)
-			if shape == null:
-				continue
-			var spots: Array = beds[key]
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_custom_data = true
-			mm.mesh = shape
-			mm.instance_count = spots.size()
-			for i in spots.size():
-				var at: Transform3D = spots[i]
-				var a := float(_pick(at.origin, 1000)) * 0.001
-				var c := float(_pick(at.origin * 3.1, 1000)) * 0.001
-				mm.set_instance_transform(i, at)
-				mm.set_instance_custom_data(i, Color(0.80 + 0.28 * a, 0.16 * c * c, a * TAU, c))
-			var bed := MultiMeshInstance3D.new()
-			bed.multimesh = mm
-			bed.material_override = material()
-			var outside := zone == &"outside"
-			bed.layers = Building.SUN_LAYERS if outside else Building.PLANT_LAYER
-			bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if TALL.has(kind.left(4)) and not outside else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			b._put(bed)
+		for cell: Vector3i in b._plants[zone]:
+			_plot(b, b._plants[zone][cell], zone == &"outside")
 	b._plants.clear()
+
+
+static func _plot(b: Building, plot: Dictionary, outside: bool) -> void:
+	var far := MeshInstance3D.new()
+	far.mesh = _together(plot)
+	if far.mesh == null:
+		return
+	far.material_override = material()
+	far.layers = Building.SUN_LAYERS if outside else Building.PLANT_LAYER
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.visibility_range_begin = CLOSE
+	far.visibility_range_begin_margin = 0.3
+	far.lod_bias = 0.4 if outside else 1.0      # nobody kneels to the undergrowth in the yard
+	b._put(far)
+	for kind: String in plot:
+		var spots: Array = plot[kind]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = mesh(kind)
+		mm.instance_count = spots.size()
+		for i in spots.size():
+			var at: Transform3D = spots[i]
+			var a := float(_pick(at.origin, 1000)) * 0.001
+			var c := float(_pick(at.origin * 3.1, 1000)) * 0.001
+			mm.set_instance_transform(i, at)
+			mm.set_instance_custom_data(i, Color(0.80 + 0.28 * a, 0.16 * c * c, a * TAU, c))
+		var bed := MultiMeshInstance3D.new()
+		bed.name = "%s_x%d" % [kind, spots.size()]
+		bed.multimesh = mm
+		bed.material_override = material()
+		bed.layers = far.layers
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if outside or LOW.has(kind) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		b._put(bed)
+		# Shown exactly while the plot's one mesh is not.
+		bed.visibility_parent = bed.get_path_to(far)
+
+
+## A whole plot as one mesh: middle versions, and far ones for a greater distance.
+static func _together(plot: Dictionary) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var ends := PackedInt32Array([0, 0])
+	for step in 2:
+		for kind: String in plot:
+			if mesh(kind) == null:
+				continue
+			var level := 2 if step == 1 or kind.begins_with("moss") or kind.begins_with("mush") else 1
+			var part: Mesh = _parts["%s_%d" % [kind, level]]
+			for at: Transform3D in plot[kind]:
+				st.append_from(part, 0, at)
+				ends[step] += part.surface_get_array_index_len(0)
+	if ends[0] == 0:
+		return null
+	var arrays := st.commit_to_arrays()
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	arrays[Mesh.ARRAY_INDEX] = index.slice(0, ends[0])
+	var lower := {}
+	if ends[1] < ends[0]:
+		lower[STEPS[1]] = index.slice(ends[0])
+	var out := ArrayMesh.new()
+	out.resource_name = "plot"
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lower)
+	return out
 
 
 # ---------------------------------------------------------------- where it settles by itself
@@ -214,13 +283,21 @@ static func dress(b: Building) -> void:
 			if roll > chance or _by_a_door(b, at):
 				continue
 			if which < 0.62:
-				moss(b, at + into * (0.036 + 0.012 * off), Vector3.UP, "b", along + spin + (PI if off > 0.5 else 0.0) + TAU, size)
+				moss(b, at + into * (0.014 + 0.016 * off), Vector3.UP, "b", along + spin + (PI if off > 0.5 else 0.0) + TAU, size)
+				if which < 0.25:
+					moss(b, at + into * (0.05 + 0.06 * off), Vector3.UP, "c", along + (PI if off > 0.5 else 0.0) + TAU, size * 0.8)
 			elif which < 0.80:
 				moss(b, at + into * (0.075 + 0.05 * off), Vector3.UP, "a", off * TAU, size * 0.9)
 			elif which < 0.94:
 				moss(b, at + into * (0.10 + 0.14 * off), Vector3.UP, "e", off * TAU, size)
 			else:
 				put(b, "mushroom_a" if off < 0.6 else "mushroom_b", Transform3D(Basis(Vector3.UP, off * TAU).scaled(Vector3.ONE * size), at + into * (0.055 + 0.03 * off)))
+
+	# Lichen wants stone, rain and daylight: under the skylight, nowhere else indoors.
+	b._zone = &"lobby"
+	for i in 9:
+		var at := Vector3(dice.randf_range(2.9, 6.6), 0.002, dice.randf_range(9.6, 13.2))
+		on(b, "lichen_" + ["a", "b", "a", "c"][i % 4], at, Vector3.UP, dice.randf() * TAU, dice.randf_range(0.7, 1.2))
 
 
 static func _by_a_door(b: Building, at: Vector3) -> bool:

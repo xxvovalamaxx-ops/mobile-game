@@ -2,7 +2,7 @@ extends Node
 ## Renders a set of reference views to tests/shots/ so the look can be checked
 ## without a phone in hand.
 ##
-##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count]
+##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count] [--without=room,room]
 ##
 ## Each shot prints its triangle and draw-call counts. `--count` adds where
 ## the triangles are (per room, heaviest first) and which rooms each view draws.
@@ -61,6 +61,12 @@ func _ready() -> void:
 		(main.get_node("Lens") as CanvasLayer).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+	# --without=corridor,lobby takes rooms out of the picture, to see what each one costs a view.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--without="):
+			for z in a.trim_prefix("--without=").split(","):
+				if Game.building._zones.has(StringName(z)):
+					(Game.building._zones[StringName(z)] as Node3D).position.y = -300.0
 	if Game.building.baked == null:
 		# No bake for this layout: the flat boxes are still drawn and would hide the sculpted walls.
 		for part: Dictionary in Game.building.shell:
@@ -92,6 +98,24 @@ func _ready() -> void:
 	await view("11_kitchen_fridge", Vector3(13.95, 0.05, 11.1), -0.85, -0.1, true, 1.0)
 	await view("12_kitchen_wide", Vector3(10.0, 0.05, 8.8), -2.3, -0.08, true, 1.0)
 	await view("13_exam", Vector3(4.05, 0.05, 4.1), 0.35, -0.1, true, 1.0)
+	# The exam room from everywhere a player stands. Close to a wall the torch turns itself down, which takes a second.
+	for v: Array in [["x_exam_door", Vector3(3.55, 0.05, 5.6), 0.08, -0.05],
+			["x_exam_left", Vector3(4.0, 0.05, 3.2), 1.35, -0.12],
+			["x_exam_back", Vector3(1.6, 0.05, 1.75), -2.35, -0.08],
+			["x_exam_corner", Vector3(2.6, 0.05, 1.6), 0.85, 0.12],
+			["x_exam_right", Vector3(3.4, 0.05, 1.6), -0.75, -0.05],
+			["x_exam_desk", Vector3(1.75, 0.05, 2.6), 2.05, -0.42],
+			["x_exam_sink", Vector3(4.95, 0.05, 2.75), -2.2, -0.25],
+			["x_exam_heap", Vector3(1.9, 0.05, 1.9), 0.62, -0.38],
+			["x_exam_cabinet", Vector3(3.6, 0.05, 0.75), -0.2, -0.16],
+			["x_exam_scale", Vector3(4.75, 0.05, 0.6), -0.45, -0.1]]:
+		if wants(v[0]):
+			player.place(v[1], v[2])
+			player._head.rotation.x = v[3]
+			player._pitch = v[3]
+			player._set_flashlight(true, true)
+			await wait(80)
+			await view(v[0], v[1], v[2], v[3], true, 1.0)
 	await view("14_stairs", Vector3(7.15, 0.05, 5.6), 0.0, 0.2, true, 1.0)
 	await view("15_upper_hall", Vector3(9.6, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
 	await view("16_balcony_down", Vector3(4.5, Building.UP + 0.05, 7.4), PI, -0.6, false, 1.0)
@@ -157,6 +181,7 @@ func _ready() -> void:
 	await view("x_floor_back", Vector3(9.5, 0.05, 6.8), PI * 0.5, -0.25, true, 1.0)
 
 	await _physics_views()
+	await _item_views()
 	await _door_views()
 
 	# Close by the corridor's walls, the torch raking along them, without the plants in front.
@@ -179,13 +204,38 @@ func _ready() -> void:
 	await view("x_ivy_under", Vector3(6.55, 0.05, 6.3), -PI * 0.5, 0.80, false, 1.0)
 	await view("x_ivy_far_end", Vector3(12.6, 0.05, 6.3), -PI * 0.5 + 0.30, 0.12, true, 1.0)
 
+	# What grows low down (src/world/greens.gd), from a crouch.
+	await low_view("x_green_roots", Vector3(5.1, 0.05, 5.7), -PI * 0.5 + 0.75, -0.35)
+	await low_view("x_green_lobby", Vector3(2.0, 0.05, 11.6), PI * 0.5 + 0.9, -0.3)
+	await low_view("x_green_lobby_mid", Vector3(5.6, 0.05, 11.6), 0.9, -0.22)
+	await low_view("x_green_exam", Vector3(2.3, 0.05, 1.2), 0.85, -0.35)
+	await low_view("x_green_upper", Vector3(2.4, Building.UP + 0.05, 6.0), 0.5, -0.3)
+	await low_view("x_green_stairs", Vector3(8.6, 0.05, 3.4), -0.75, -0.3)
+
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
 	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)
 	await view("x_street_left", Vector3(4.5, 0.05, 19.6), 0.75, 0.05, false, 0.0)
 	await view("x_street_right", Vector3(4.5, 0.05, 19.6), -0.95, 0.05, false, 0.0)
 	await view("x_street_up", Vector3(4.5, 0.05, 17.2), 0.35, 0.42, false, 0.0)
 
+	# The upper storey (src/world/dress_upper.gd): up through the hole, round it, over it.
+	await view("x_upper_through", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.88, true, 1.0)
+	await view("x_upper_through_dark", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.88, false, 1.0)
+	await view("x_upper_under", Vector3(7.5, 0.05, 6.3), -PI * 0.5, 1.2, false, 1.0)
+	await view("x_upper_west", Vector3(4.4, Building.UP + 0.05, 6.5), -PI * 0.5, -0.12, true, 1.0)
+	await view("x_upper_edge", Vector3(6.75, Building.UP + 0.05, 6.9), -PI * 0.5 + 0.45, -0.75, true, 1.0)
+	await view("x_upper_sky", Vector3(6.2, Building.UP + 0.05, 6.0), -PI * 0.5, 0.42, false, 1.0)
+	await view("x_upper_walkway", Vector3(9.0, Building.UP + 0.05, 1.2), PI, -0.1, true, 1.0)
+	await view("x_upper_landing", Vector3(7.0, Building.UP + 0.05, -0.3), PI, -0.5, true, 1.0)
+	await view("x_upper_steps", Vector3(7.0, 0.9, 3.6), 0.25, -0.35, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_lobby_wide", Vector3(4.15, 0.05, 13.5), -0.02, 0.2, false, 1.0)
+	await view("x_lobby_west", Vector3(4.6, 0.05, 12.0), 1.0, 0.03, true, 1.0)
+	await view("x_lobby_mound", Vector3(4.0, 0.05, 13.4), -0.32, -0.32, false, 1.0)
+	await view("x_lobby_heart", Vector3(4.15, 0.05, 12.6), -0.62, -0.62, true, 1.0)
+	await view("x_lobby_up", Vector3(3.6, 0.05, 13.0), -0.45, 0.85, false, 1.0)
+	await view("x_lobby_behind", Vector3(6.1, 0.05, 8.75), -PI * 0.5 - 0.1, -0.3, true, 1.0)
+	await view("x_lobby_south", Vector3(4.2, 0.05, 9.2), PI + 0.35, -0.12, true, 1.0)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
 	kitchen_door.value = -1.72
 	kitchen_door._apply()
@@ -362,6 +412,72 @@ func _door_views() -> void:
 	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+	# The street face: from the gate, and up close.
+	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, false, 0.0)
+	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, false, 0.0)
+	await view("x_front_right", Vector3(6.0, 0.05, 17.6), -0.50, 0.10, false, 0.0)
+	await view("x_front_porch", Vector3(4.2, 0.05, 16.4), -0.12, 0.12, false, 0.0)
+	await view("x_front_wall", Vector3(6.75, 0.05, 15.1), 0.05, 0.12, false, 0.0)
+	await view("x_front_ivy", Vector3(8.6, 0.05, 15.7), -0.65, 0.05, false, 0.0)
+	await view("x_front_sill", Vector3(7.4, 0.05, 15.2), 0.1, -0.12, false, 0.0)
+	await view("x_front_ground", Vector3(4.4, 0.05, 18.0), 0.5, -0.75, false, 0.0)
+	await view("x_front_yard", Vector3(4.4, 0.05, 16.0), PI + 0.5, -0.08, false, 0.0)
+	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
+	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
+	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
+
+
+## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
+func _item_views() -> void:
+	# Wherever the storeroom put them: an arm's length off, from the middle of the room.
+	for id: StringName in [&"lamp_oil", &"first_aid", &"rope", &"battery", &"water_bottle"]:
+		for p in Game.building.find_children("*", "StaticBody3D", true, false):
+			if not p is Pickup or (p as Pickup).item_id != id or Game.graph.room_at((p as Pickup).global_position) != &"store":
+				continue
+			var at := (p as Pickup).global_position
+			var away := Vector3(13.0 - at.x, 0.0, 2.2 - at.z).normalized()
+			var from := at + away * 0.85
+			await view("x_items_store_" + String(id), Vector3(from.x, 0.05, from.z), atan2(away.x, away.z), -atan2(1.62 - at.y, 0.85), true, 1.0)
+			break
+	await view("x_items_note", Vector3(10.75, 0.05, 7.05), PI, -0.12, true, 1.0)
+	await view("x_items_desk", Vector3(6.75, 0.05, 10.75), 0.0, -0.62, true, 1.0)
+	await view("x_items_locker", Vector3(1.25, Building.UP + 0.05, 2.75), PI * 0.5, -0.72, true, 1.0)
+	var held := Node3D.new()
+	add_child(held)
+	for id: StringName in [&"bottle", &"jar_peaches", &"note_reception", &"first_aid"]:
+		if not wants("x_items_hand_" + String(id)):
+			continue
+		player.place(Vector3(3.2, 0.05, 6.3), -PI * 0.5)
+		var thing := Items.build_held(id)
+		held.add_child(thing)
+		player._pitch = -0.12
+		player._head.rotation.x = -0.12
+		await wait(3)
+		held.global_transform = player.cam.global_transform * Transform3D(Basis.from_euler(Vector3(1.1 if id == &"note_reception" else 0.25, 0.3, 0.12)), Vector3(-0.12, -0.17, -0.42))
+		await view("x_items_hand_" + String(id), Vector3(3.2, 0.05, 6.3), -PI * 0.5, -0.12, true, 1.0)
+		thing.queue_free()
+	held.queue_free()
+	if wants("x_items_shards"):
+		player.place(Vector3(1.0, 0.05, 6.3), -PI * 0.5)
+		for toss: Array in [[&"bottle", Vector3(3.2, 0.9, 6.05), Vector3(0.5, -5.5, 0.1)], [&"jar_peaches", Vector3(3.35, 0.9, 6.5), Vector3(0.3, -5.5, 0.0)]]:
+			var t := Thrown.create(toss[0])
+			Game.building.add_child(t)
+			t.global_position = toss[1]
+			t.linear_velocity = toss[2]
+		for i in 330:
+			await get_tree().physics_frame
+		await low_view("x_items_shards", Vector3(2.75, 0.05, 6.3), -PI * 0.5, -0.62)
+	if wants("x_items_flight"):
+		var flying: Array = []
+		for toss: Array in [[&"bottle", Vector3(4.5, 1.45, 6.1)], [&"jar_peaches", Vector3(4.7, 1.2, 6.65)], [&"can_beans", Vector3(4.6, 1.75, 6.5)]]:
+			var t := Thrown.create(toss[0])
+			Game.building.add_child(t)
+			t.freeze = true
+			t.global_transform = Transform3D(Basis.from_euler(Vector3(1.0, 0.4, 0.9) * (1.0 + flying.size())), toss[1])
+			flying.append(t)
+		await view("x_items_flight", Vector3(3.2, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+		for t: Thrown in flying:
+			t.queue_free()
 
 
 ## Where the triangles are: per room, the heaviest things in it.
@@ -518,6 +634,9 @@ func view(shot: String, pos: Vector3, yaw: float, pitch: float, torch: bool, ins
 	await wait(3)
 	player._rig_basis = player.cam.global_basis
 	main._inside_mix = inside
+	await wait(2)
+	for i in 40:
+		player._update_bounce(1.0 / 30.0)      # the eye has got used to the light
 	await snap(shot)
 
 
