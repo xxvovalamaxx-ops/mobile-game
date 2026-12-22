@@ -164,7 +164,7 @@ static func flush(b: Building) -> void:
 			bed.material_override = material()
 			var outside := zone == &"outside"
 			bed.layers = Building.SUN_LAYERS if outside else Building.PLANT_LAYER
-			bed.lod_bias = 0.35 if outside else 1.0      # nobody kneels to the undergrowth in the yard
+			bed.lod_bias = 0.75 if outside else 1.0      # nobody kneels to the undergrowth in the yard
 			bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if TALL.has(kind.left(4)) and not outside else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b._put(bed)
 	b._plants.clear()

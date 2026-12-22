@@ -159,7 +159,7 @@ def boards():
             cup = rng.uniform(-0.05, 0.05)
             l0, l1 = -long / 2, long / 2
             splits = [(int(rng.integers(0, 2)), l0, l0 + rng.uniform(0.15, 0.6), 0.004, 0.02), (int(rng.integers(0, 2)), l1 - rng.uniform(0.1, 0.5), l1, 0.003, 0.02)]
-            info = board(p, frame, sec, l0, l1, seed=seed[0], base=0.95, raw=True, chips=2 if far else 9, gap=0.3 if far else 0.09, tol=0.004 if far else 0.0012, foot=0.02, rot_=rng.uniform(0.0, 0.05), splits=[] if far else splits,
+            info = board(p, frame, sec, l0, l1, seed=seed[0], base=1.4, raw=True, chips=2 if far else 9, gap=0.3 if far else 0.09, tol=0.004 if far else 0.0012, foot=0.02, rot_=rng.uniform(0.0, 0.05), splits=[] if far else splits,
                          bend=lambda l, a, k=cup: (0.006 * np.sin(l * 2.2 + k * 90), k * (l / 0.9) ** 2 * 0.12))
             nails = [(l0 + 0.11, -h * 0.45), (l0 + 0.10, h * 0.5), (l1 - 0.12, -h * 0.5), (l1 - 0.11, h * 0.4)]
             nail_row(p, frame, nails, t, sprung=(int(rng.integers(0, 4)),))
@@ -179,7 +179,7 @@ def bench():
         h, t = 0.044, 0.034
         sec = [(-h, 0, 0.6, 0.2), (-h, t, 0.7, 0.0)] + crack(-h * 0.3, t) + crack(h * 0.4, t) + [(h, t, 0.7, 0.0), (h, 0, 0.6, 0.2)]
         l1 = (x1 - x0) / 2
-        board(p, frame, sec, -l1, l1, seed=seed[0], base=0.93, raw=True, chips=12, gap=0.08, tol=0.0012, foot=0.02, rot_=0.05, damp=0.6, splits=[(0, -l1, -l1 + 0.5, 0.004, 0.02), (1, l1 - 0.6, l1, 0.005, 0.02)],
+        board(p, frame, sec, -l1, l1, seed=seed[0], base=1.4, raw=True, chips=12, gap=0.08, tol=0.0012, foot=0.02, rot_=0.05, damp=0.6, splits=[(0, -l1, -l1 + 0.5, 0.004, 0.02), (1, l1 - 0.6, l1, 0.005, 0.02)],
               bend=lambda l, a, k=k: (0.004 * np.sin(l * 3 + k), -0.012 * (1 - (l / l1) ** 2)))
     return p
 
@@ -202,7 +202,7 @@ def shelter():
         sec = [(-h, -t, 0.7, 0.2), (-h, t, 0.7, 0.0)] + crack(0.004, t) + [(h, t, 0.7, 0.0), (h, -t, 0.7, 0.2)]
         kw.setdefault("gap", 0.25)
         kw.setdefault("tol", 0.003)
-        board(p, frame, sec, -long / 2, long / 2, seed=seed[0], base=0.95, raw=True, chips=kw.pop("chips", 4), **kw)
+        board(p, frame, sec, -long / 2, long / 2, seed=seed[0], base=1.4, raw=True, chips=kw.pop("chips", 4), **kw)
     at = lambda u, v, down=0.0: kit.roof(u, v)[0] - np.array([0, down, 0])
     for u, v, kick in ((0.03, 0.95, 0.10), (0.97, 0.94, 0.62), (0.03, 0.10, 0.0), (0.97, 0.12, 0.0), (0.03, 0.52, -0.05), (0.98, 0.50, 0.12)):
         top = at(u, v, 0.16)
@@ -239,7 +239,7 @@ def shelter():
             h, t = wide / 2, 0.020
             sec = [(-h, 0, 0.6, 0.2), (-h, t, 0.7, 0.0)] + crack(r.uniform(-0.3, 0.3) * h, t) + [(h, t, 0.7, 0.0), (h, 0, 0.6, 0.2)]
             l1 = long / 2
-            board(p, (R, (q0 + q1) / 2 + out * lift), sec, -l1, l1, seed=seed[0], base=0.95, raw=True, chips=4, gap=0.3, tol=0.003, damp=0.5, foot=0.03, rot_=0.10,
+            board(p, (R, (q0 + q1) / 2 + out * lift), sec, -l1, l1, seed=seed[0], base=1.4, raw=True, chips=4, gap=0.3, tol=0.003, damp=0.5, foot=0.03, rot_=0.10,
                   splits=[(0, l1 - r.uniform(0.2, 0.9), l1, 0.006, 0.03)], bend=lambda l, a, d=dip, l1=l1: (0 * l, d * (1 - (l / l1) ** 2)))
     return p
 

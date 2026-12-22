@@ -26,6 +26,10 @@ void fragment() {
 	float f1 = texture(noise_tex, p * 15.0).r;
 	float f2 = texture(noise_tex, p * 37.0 + 0.37).r;
 	float fur = mix(0.5, smoothstep(0.3, 0.7, f1 * 0.5 + f2 * 0.5), near);
+	// It ends in tufts, not where the triangles do.
+	if (COLOR.r * 1.5 + (f1 - 0.5) * 0.9 + (texture(noise_tex, p * 5.0).r - 0.5) * 0.7 < 0.16) {
+		discard;
+	}
 	float broad = texture(noise_tex, p * 0.9).r;
 	float tuft = dot(texture(moss_albedo, p / 0.4).rgb, vec3(2.4));
 	float tip = clamp(0.30 + COLOR.r * 0.55 + (fur - 0.5) * 0.8 + (tuft - 1.0) * 0.35, 0.0, 1.0);

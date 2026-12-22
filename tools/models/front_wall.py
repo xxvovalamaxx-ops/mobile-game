@@ -81,7 +81,7 @@ def water():
         out = np.maximum(out, a * strength) + 0.18 * np.minimum(out, a * strength)
     # Water draws threads, not clouds.
     thread = S.noise(0.5, 0.008, 12, sx=1.0, sy=16.0, slope=0.55)
-    return np.clip(out * (0.62 + 0.42 * thread), 0, 1.3), thread
+    return np.clip(out * (0.74 + 0.46 * thread), 0, 1.4), thread
 
 
 wet, thread = water()
@@ -198,13 +198,13 @@ def colour():
     # The last coat of paint: a pale green lime wash, bleached where rain washes it, gone olive where it stays damp.
     tone = S.noise(2.4, 0.12, 51, slope=0.8)
     spots = S.noise(0.22, 0.012, 52, slope=0.4)
-    paint = mix(np.broadcast_to(v(0.268, 0.268, 0.178), (S.h, S.w, 3)), v(0.430, 0.405, 0.300), smooth(tone + 0.35 * spots, -0.7, 1.3))
-    paint = mix(paint, v(0.155, 0.160, 0.076), 0.75 * smooth(0.6 * low + 0.45 * wet + 0.3 * tone + 0.22 * spots, 0.35, 1.2))
+    paint = mix(np.broadcast_to(v(0.248, 0.260, 0.188), (S.h, S.w, 3)), v(0.425, 0.418, 0.340), smooth(tone + 0.35 * spots, -0.7, 1.3))
+    paint = mix(paint, v(0.128, 0.142, 0.074), 0.75 * smooth(0.6 * low + 0.45 * wet + 0.3 * tone + 0.22 * spots, 0.35, 1.2))
     paint = paint * (0.35 + 0.65 * gray(pm, 0.4)) * (0.90 + 0.2 * v1[..., None])
     paint *= (1 - 0.5 * fine[..., None])
     # Under it, older coats: cream and ochre; under those, sand and lime.
     old = S.noise(1.1, 0.05, 53, slope=0.7)
-    under = mix(np.broadcast_to(v(0.400, 0.350, 0.240), (S.h, S.w, 3)), v(0.315, 0.232, 0.135), smooth(old + 0.3 * spots, 0.1, 1.4)) * ps
+    under = mix(np.broadcast_to(v(0.385, 0.345, 0.250), (S.h, S.w, 3)), v(0.295, 0.215, 0.128), smooth(old + 0.3 * spots, 0.1, 1.4)) * ps
     bare = mix(np.broadcast_to(v(0.205, 0.172, 0.118), (S.h, S.w, 3)), v(0.29, 0.252, 0.182), smooth(spots, -0.8, 1.4)) * (0.25 + 0.75 * gray(pc, 0.5))
     skim_left = smooth(0.7 * old + 0.8 * (v2 - 0.5) + 0.5 * (v1 - 0.5) - 0.8 * smooth(eq, 0.0, 0.036) - 0.7 * wet - 0.6 * low + 0.28 * grain + 0.75, -0.06, 0.06)
     under = mix(bare, under, skim_left)
@@ -216,8 +216,8 @@ def colour():
     # Dust and lime below each tear; then the black: soot and algae where water runs.
     col = mix(col, v(0.30, 0.275, 0.215), 0.22 * has_p * smooth(spots, 0.2, 1.6))
     line = 0.5 + 0.5 * np.tanh(thread * 1.1)
-    broad_dirt = smooth(0.42 * S.noise(2.2, 0.08, 55, sx=1.0, sy=2.6, slope=0.8) + 1.25 * np.exp(-np.maximum(6.34 - y, 0) / 0.42) + 0.55 * wet + 0.25 * low + 0.16 * thread, -0.15, 1.25)
-    col = col * (1 - broad_dirt[..., None] * v(0.50, 0.48, 0.60))
+    broad_dirt = smooth(0.50 * S.noise(2.2, 0.08, 55, sx=1.0, sy=2.6, slope=0.8) + 1.35 * np.exp(-np.maximum(6.34 - y, 0) / 0.42) + 0.55 * wet + 0.25 * low + 0.16 * thread, -0.15, 1.25)
+    col = col * (1 - broad_dirt[..., None] * v(0.60, 0.57, 0.68))
     run = np.clip(wet, 0, 1) ** 1.2 * (0.45 + 0.55 * line)
     col = col * (1 - run[..., None] * v(0.50, 0.46, 0.55))
     ink = np.clip(np.clip(wet - 0.12, 0, 1) ** 1.5 * (0.15 + 1.05 * line) * (0.75 + 0.25 * np.tanh(spots)), 0, 1)
@@ -240,8 +240,8 @@ def colour():
     col = mix(col, v(0.012, 0.011, 0.009), split * has_r * 0.9)
     # Two great tides over the whole face: brown where the gutters failed, bleached where rain still beats on it.
     tide2 = S.noise(3.0, 0.25, 57, sx=1.3, sy=0.8, slope=0.9)
-    col = col * (1 - 0.34 * smooth(tide2, 0.1, 1.5)[..., None] * v(0.75, 0.95, 1.35)) * (1 + 0.10 * smooth(tide2, -0.2, -1.6))[..., None]
-    return col * v(1.05, 0.985, 0.86) * shade[..., None]
+    col = col * (1 - 0.46 * smooth(tide2 + 0.35 * spots + 0.3 * thread, 0.1, 1.7)[..., None] * v(0.85, 0.92, 1.12)) * (1 + 0.10 * smooth(tide2, -0.2, -1.6))[..., None]
+    return col * v(0.93, 0.925, 0.89) * shade[..., None]
 
 
 def big_shade():

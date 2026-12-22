@@ -15,8 +15,8 @@ float street_mist(vec3 p) {
 
 vec3 street_sky(vec3 n) {
 	float up = n.y * 0.5 + 0.5;
-	vec3 sky = mix(vec3(0.165, 0.152, 0.112), vec3(0.96, 0.965, 0.90), up * up * (1.9 - 0.9 * up));
-	return sky + vec3(0.52, 0.445, 0.29) * smoothstep(-0.35, 1.0, dot(n, STREET_GLOW));
+	vec3 sky = mix(vec3(0.165, 0.152, 0.112), vec3(0.93, 0.955, 0.92), up * up * (1.9 - 0.9 * up));
+	return sky + vec3(0.42, 0.385, 0.295) * smoothstep(-0.35, 1.0, dot(n, STREET_GLOW));
 }
 
 // Light on a surface that faces `n` and is roughened to `bumped`, seeing `open` of its share of the sky.

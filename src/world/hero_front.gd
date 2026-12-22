@@ -324,5 +324,5 @@ static func _greens(b: Building) -> void:
 			for k in int(bed[1 + kind]):
 				var at := Vector3(area.position.x + rng.randf() * area.size.x, YARD + 0.01, area.position.y + rng.randf() * area.size.y)
 				var id: String = [["fern_a", "fern_b", "fern_c"], ["grass_a", "grass_c", "grass_b"], ["ivy_a", "ivy_b", "ivy_c"]][kind][rng.randi() % 3]
-				var size: float = [rng.randf_range(1.4, 2.7), rng.randf_range(0.9, 1.7), rng.randf_range(0.9, 1.5)][kind]
+				var size: float = [rng.randf_range(1.1, 2.1), rng.randf_range(0.9, 1.7), rng.randf_range(0.9, 1.5)][kind]
 				Greens.put(b, id, Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.15, 0.15))).scaled(Vector3.ONE * size), at))
