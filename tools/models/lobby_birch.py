@@ -140,23 +140,24 @@ LV, LT, LUV, LC, lcount = [], [], [], [], 0
 
 
 def leaf(at, way, face, size, phase):
-    """A blade in four triangles, folded along the rib and drooping at the tip."""
+    """A blade in six triangles, folded along the rib and drooping at the tip."""
     global lcount
     y = way / np.linalg.norm(way)
     x = np.cross(y, face)
     x /= max(np.linalg.norm(x), 1e-6)
     z = np.cross(x, y)
     fold, droop = rng.uniform(0.10, 0.34), rng.uniform(0.05, 0.32)
-    pts = [(0, 0, 0), (-0.42, 0.34, fold * 0.42), (0.42, 0.34, fold * 0.42), (0, 0.45, 0), (0, 1.0, -droop)]
+    pts = [(0, 0, 0), (-0.45, 0.10, fold * 0.40), (-0.45, 0.47, fold * 0.36 - droop * 0.2), (0.45, 0.10, fold * 0.40), (0.45, 0.47, fold * 0.36 - droop * 0.2), (0, 0.44, -droop * 0.12), (0, 1.0, -droop)]
+    tris = np.array([(0, 5, 1), (1, 5, 2), (2, 5, 6), (0, 3, 5), (3, 4, 5), (4, 6, 5)])
     v = np.array([at + (p[0] * x + p[1] * y + p[2] * z) * size for p in pts])
     kind = rng.choice(4, p=(0.46, 0.34, 0.14, 0.06))
     uv = np.array([(0.5 + p[0], p[1]) for p in pts])
     uv = np.stack([(kind + 0.02 + uv[:, 0] * 0.96) / 4, 0.01 + uv[:, 1] * 0.98], 1)
     LV.append(v)
-    LT.append(np.array([(0, 3, 1), (0, 2, 3), (1, 3, 4), (3, 2, 4)]) + lcount)
-    LUV.append(uv[np.array([(0, 3, 1), (0, 2, 3), (1, 3, 4), (3, 2, 4)])])
-    LC.append(np.tile((rng.uniform(0.35, 1.0), phase % 1.0, rng.random(), 1.0), (5, 1)) * np.array([[0.2, 1, 1, 1], [0.6, 1, 1, 1], [0.6, 1, 1, 1], [0.6, 1, 1, 1], [1, 1, 1, 1]]))
-    lcount += 5
+    LT.append(tris + lcount)
+    LUV.append(uv[tris])
+    LC.append(np.tile((rng.uniform(0.35, 1.0), phase % 1.0, rng.random(), 1.0), (7, 1)) * np.array([[s, 1, 1, 1] for s in (0.2, 0.4, 0.7, 0.4, 0.7, 0.6, 1.0)]))
+    lcount += 7
 
 
 def inside(p):
@@ -259,7 +260,7 @@ def leaves_png():
     img = np.zeros((n, n * 4, 4))
     y, x = np.mgrid[0:n, 0:n]
     u, v = (x + 0.5) / n - 0.5, 1 - (y + 0.5) / n       # v runs from the stalk up to the tip
-    tones = [((0.080, 0.112, 0.036), 0.0), ((0.096, 0.118, 0.040), 0.25), ((0.190, 0.165, 0.045), 0.6), ((0.120, 0.080, 0.036), 0.9)]
+    tones = [((0.046, 0.058, 0.024), 0.0), ((0.058, 0.064, 0.027), 0.25), ((0.100, 0.082, 0.030), 0.6), ((0.074, 0.050, 0.025), 0.9)]
     for k, (tone, sick) in enumerate(tones):
         s = np.clip((v - 0.13) / 0.85, 0, 1)             # the blade starts above its stalk
         half = 0.415 * np.sin(np.pi * np.clip(s, 0, 1) ** 0.58) ** 0.86 * (1 - 0.30 * s) * (1 + 0.05 * fbm(v * 1.0, u * 0 + k, 2.0, 2, k))

@@ -9,9 +9,11 @@ extends Node
 ## things that would be drawn anyway, so zones and distances work as before.
 
 const EVERY := 4                # frames between two looks at the same thing
+const DEEP := 2.2               # metres back from the doorway: what lies behind it is small on screen now, and needs less
 const LEEWAY := 0.35            # metres added all round: a moving eye, a torch held low, a leaf that sways
 ## Openings in the wall at `z`: from x, to x, from y, to y.
 const DOOR := {"z": 7.9, "x0": 3.5, "x1": 4.6, "y0": -0.1, "y1": 2.1}
+const WARD := {"z": 4.6, "x0": 2.35, "x1": 3.65, "y0": 3.2, "y1": 5.4}
 const BALCONY := {"z": 8.0, "x0": 0.1, "x1": 8.9, "y0": 3.2, "y1": 6.2}
 ## What each zone has to be seen through.
 const THROUGH := {&"corridor": DOOR, &"exam": DOOR, &"stairs": DOOR, &"kitchen": DOOR, &"store": DOOR, &"upper": BALCONY, &"ward": BALCONY,
@@ -20,7 +22,8 @@ const THROUGH := {&"corridor": DOOR, &"exam": DOOR, &"stairs": DOOR, &"kitchen":
 var b: Building
 var hidden := 0                 # how many it is holding back (the tests read this)
 
-var _things: Array = []         # [GeometryInstance3D, opening, world box or null if it moves, hidden?]
+var _things: Array = []         # [GeometryInstance3D, zone, world box or null if it moves, hidden?, heavy: 0 no, 1 yes, 2 only a shadow, 3 a wall, detail it had, plain now?]
+var _heavy := {}                # instance id -> that number
 var _next_list := 0.0
 var _turn := 0
 
@@ -46,7 +49,17 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(entry[0]):
 			continue
 		var g: GeometryInstance3D = entry[0]
-		var hide := active and not _reaches(eye, entry[2] if entry[2] != null else _box(g), entry[1])
+		var box: AABB = entry[2] if entry[2] != null else _box(g)
+		var gap: Dictionary = THROUGH[entry[1]]
+		var hide: bool = active and (not _reaches(eye, box, gap) or (entry[1] == &"ward" and not _reaches(eye, box, WARD)))
+		# Seen down a dark passage: coarser, and by the doorway's own shadow only.
+		var plain: bool = active and entry[4] > 0 and gap == DOOR and eye.z - DOOR.z > DEEP - (0.4 if entry[6] else 0.0)
+		hide = hide or (plain and entry[4] == 2)
+		if plain != entry[6]:
+			entry[6] = plain
+			g.lod_bias = float(entry[5]) * (0.3 if plain else 1.0)
+			if entry[4] == 1:
+				RenderingServer.instance_geometry_set_cast_shadows_setting(g.get_instance(), (RenderingServer.SHADOW_CASTING_SETTING_OFF if plain else int(g.cast_shadow)) as RenderingServer.ShadowCastingSetting)
 		if hide or entry[3]:
 			# Told every time: showing a zone again resets what the renderer knew.
 			RenderingServer.instance_set_visible(g.get_instance(), not hide and g.is_visible_in_tree())
@@ -65,7 +78,7 @@ func _list() -> void:
 	var was := {}
 	for entry: Array in _things:
 		if is_instance_valid(entry[0]):
-			was[entry[0]] = entry[3]
+			was[entry[0]] = entry
 	_things.clear()
 	hidden = 0
 	for zone: StringName in THROUGH:
@@ -79,9 +92,33 @@ func _list() -> void:
 			while up != holder and up != null and not moves:
 				moves = up is RigidBody3D or up is Draggable
 				up = up.get_parent()
-			var held: bool = was.get(g, false)
-			_things.append([g, THROUGH[zone], null if moves else _box(g), held])
+			var old: Array = was.get(g, [])
+			var held: bool = not old.is_empty() and old[3]
+			_things.append([g, zone, null if moves else _box(g), held, _weight(g), g.lod_bias if old.is_empty() else old[5], false if old.is_empty() else old[6]])
 			hidden += 1 if held else 0
+
+
+func _weight(g: GeometryInstance3D) -> int:
+	var id := g.get_instance_id()
+	if not _heavy.has(id):
+		var mesh: Mesh = null
+		var many := 1
+		if g is MeshInstance3D:
+			mesh = (g as MeshInstance3D).mesh
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
+			mesh = (g as MultiMeshInstance3D).multimesh.mesh
+			many = (g as MultiMeshInstance3D).multimesh.instance_count
+		var corners := 0
+		if mesh is ArrayMesh:
+			for s in mesh.get_surface_count():
+				corners += maxi((mesh as ArrayMesh).surface_get_array_index_len(s), (mesh as ArrayMesh).surface_get_array_len(s))
+		var weight := 1 if corners * many > 4500 else 0
+		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			weight = 2 if weight == 1 else 0
+		elif weight == 1 and String(g.name).contains("walls"):
+			weight = 3
+		_heavy[id] = weight
+	return _heavy[id]
 
 
 static func _box(g: GeometryInstance3D) -> AABB:

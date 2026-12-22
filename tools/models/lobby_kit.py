@@ -205,7 +205,7 @@ class Thing:
             for j in range(nv):
                 for i in range(nu):
                     q = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
-                    if side:
+                    if not side:          # s, t and the upper side make a left-handed set
                         q.reverse()
                     if cell is None:
                         uvs = [(S[b] * size[0] + off[0], T[a] * size[1] + off[1]) for a, b in q]
@@ -221,7 +221,7 @@ class Thing:
             for m in range(len(rim)):
                 q = (m + 1) % len(rim)
                 l = (top[rim[q][0]][rim[q][1]] - top[rim[m][0]][rim[m][1]]).length
-                self.face([up[q], up[m], dn[m], dn[q]], [(run + l, a * thick), (run, a * thick), (run, b * thick), (run + l, b * thick)], edge or mat)
+                self.face([up[m], up[q], dn[q], dn[m]], [(run, a * thick), (run + l, a * thick), (run + l, b * thick), (run, b * thick)], edge or mat)
                 run += l
 
     def outline(self, pts, thick, mat, frame, edge=None, tone=None):

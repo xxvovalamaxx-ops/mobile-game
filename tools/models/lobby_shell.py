@@ -92,7 +92,7 @@ def wall(name, origin, along, x0, x1, y0, y1, holes, seed, blown=(), torn=(), ke
     for cx, cy, rx, ry in blown:
         a = (max(cx - rx * 1.7, x0 + 0.002), max(cy - ry * 1.7, y0 + 0.002), min(cx + rx * 1.7, x1 - 0.002), min(cy + ry * 1.7, y1 - 0.002))
         if a[2] - a[0] > 0.05 and a[3] - a[1] > 0.05:
-            laths(b, at, frame, a, seed + int(cx * 40) % 90, far=y0 > 2.0)
+            laths(b, at, frame, a, seed + int(cx * 40) % 90, far=cy > 4.0)
     cx_, cy_, own, crack = cells(wx, wy, plate, seed + 40)
     F = 0.045 + 0.085 * fbm(wx, wy, 1.3, 4, seed + 50) + 0.016 * fbm(wx, wy, 9, 3, seed + 51) + dry * 0.06
     if foot:                                  # damp rises out of the ground
@@ -121,22 +121,17 @@ def walls():
     out = []
     E, W, N, S = (8.9, 0, 8.1), (0.1, 0, 13.9), (0.1, 0, 8.1), (8.9, 0, 13.9)
     # East, on the right as you come in: the water's way down. Laths bare in two places as big as a door.
-    blown = [(2.55, 3.55, 0.62, 0.72), (1.35, 4.75, 0.34, 0.42), (4.15, 2.05, 0.30, 0.46), (3.7, 5.3, 0.36, 0.28)]
-    torn = [(2.6, 3.4, 1.05, 1.35), (1.3, 4.7, 0.62, 0.8), (4.1, 2.0, 0.66, 0.9), (3.7, 5.3, 0.9, 0.6), (2.9, 0.9, 0.6, 0.55), (5.2, 3.9, 0.35, 0.8)]
+    blown = [(2.45, 3.15, 0.92, 1.05), (1.25, 4.75, 0.40, 0.46), (4.2, 2.0, 0.46, 0.66), (3.7, 5.3, 0.42, 0.32)]
+    torn = [(2.5, 3.15, 1.12, 1.3), (1.3, 4.7, 0.6, 0.72), (4.2, 2.0, 0.66, 0.9), (3.7, 5.3, 0.8, 0.55), (2.9, 0.9, 0.6, 0.45), (5.2, 3.9, 0.35, 0.8)]
     kept = [(0.55, 2.2, 0.38, 0.6), (0.6, 0.9, 0.4, 0.35), (3.35, 1.75, 0.28, 0.42), (1.75, 1.7, 0.42, 0.5), (5.2, 1.3, 0.4, 0.5), (4.9, 5.0, 0.35, 0.3), (0.45, 5.5, 0.3, 0.4)]
-    for k, (a, c) in enumerate([(0, 2.9), (2.9, 5.8)]):
-        out.append(wall("e_low_%d" % k, E, (0, 0, 1), a, c, 0.0, 3.1, [], 131, blown, torn, kept, step=0.16, tol=0.0062))
-        out.append(wall("e_high_%d" % k, E, (0, 0, 1), a, c, 3.1, TOP, [], 131, blown, torn, kept, step=0.26, tol=0.0105, foot=False))
+    out.append((wall("e", E, (0, 0, 1), 0, 5.8, 0.0, TOP, [], 131, blown, torn, kept, step=0.2, tol=0.0078), 2, (11.0,), 3.1))
     # West, behind the chairs: dry. The paint has crazed, and gone where backs and rain in the door reached it.
     torn = [(3.0, 0.42, 1.0, 0.18), (0.9, 1.9, 0.35, 0.5), (4.6, 2.6, 0.45, 0.3), (1.6, 4.6, 0.8, 0.5), (5.3, 0.6, 0.35, 0.4)]
-    for k, (a, c) in enumerate([(0, 2.9), (2.9, 5.8)]):
-        out.append(wall("w_low_%d" % k, W, (0, 0, -1), a, c, 0.0, 3.1, [], 151, [(0.95, 1.85, 0.15, 0.2)], torn, dry=0.75, step=0.2, tol=0.0078, plate=0.55))
-        out.append(wall("w_high_%d" % k, W, (0, 0, -1), a, c, 3.1, TOP, [], 151, [], torn, dry=0.55, step=0.3, tol=0.0125, plate=0.6, foot=False))
+    out.append((wall("w", W, (0, 0, -1), 0, 5.8, 0.0, TOP, [], 151, [(0.95, 1.85, 0.15, 0.2)], torn, dry=0.65, step=0.25, tol=0.0098, plate=0.55), 2, (11.0,), 3.1))
     # North, under the balcony: the opening to the corridor and the dead door, both in their casings.
     holes = [(3.24, -1, 4.66, 2.28), (6.32, -1, 7.78, 2.28)]
     torn = [(5.55, 1.6, 0.42, 1.0), (5.6, 2.6, 0.7, 0.3), (2.2, 0.7, 0.5, 0.35), (8.3, 2.3, 0.4, 0.4), (3.0, 2.6, 0.35, 0.22)]
-    for k, (a, c) in enumerate([(0, 2.9), (2.9, 5.9), (5.9, 8.8)]):
-        out.append(wall("n_low_%d" % k, N, (1, 0, 0), a, c, 0.0, 2.985, holes, 171, [(5.7, 1.35, 0.17, 0.34), (1.95, 0.75, 0.16, 0.12)], torn, dry=0.45, step=0.18, tol=0.0070, plate=0.48))
+    out.append((wall("n", N, (1, 0, 0), 0, 8.8, 0.0, 2.985, holes, 171, [(5.7, 1.35, 0.17, 0.34), (1.95, 0.75, 0.16, 0.12)], torn, dry=0.45, step=0.18, tol=0.0070, plate=0.48), 0, (3.0, 6.0), 9.0))
     # South, behind you: windows and the front door. Water ran down from every sill.
     sill = lambda x: 8.8 - (x - 0.1)
     holes = [(sill(5.21), -1, sill(3.79), 2.28)]
@@ -145,9 +140,7 @@ def walls():
     for x in (1.95, 4.75, 7.75):
         holes.append((sill(x) - 0.88, 3.90, sill(x) + 0.88, 5.42))
     torn = [(sill(1.95), 0.55, 0.8, 0.35), (sill(7.75), 0.55, 0.7, 0.33), (sill(1.95), 3.3, 0.6, 0.5), (sill(4.75), 3.4, 0.7, 0.35), (sill(7.75), 3.2, 0.6, 0.6), (sill(6.3), 2.0, 0.3, 0.7)]
-    for k, (a, c) in enumerate([(0, 2.95), (2.95, 5.85), (5.85, 8.8)]):
-        out.append(wall("s_low_%d" % k, S, (-1, 0, 0), a, c, 0.0, 3.1, holes, 191, [(sill(6.45), 1.7, 0.16, 0.3)], torn, dry=0.25, step=0.24, tol=0.0095))
-        out.append(wall("s_high_%d" % k, S, (-1, 0, 0), a, c, 3.1, TOP, holes, 191, [], torn, dry=0.25, step=0.32, tol=0.0130, foot=False))
+    out.append((wall("s", S, (-1, 0, 0), 0, 8.8, 0.0, TOP, holes, 191, [(sill(6.45), 1.7, 0.16, 0.3)], torn, dry=0.25, step=0.28, tol=0.0112), 0, (3.05, 5.95), 3.1))
     return out
 
 
@@ -191,9 +184,9 @@ def ceiling():
     at = flat((X0, TOP, Z0), (1, 0, 0), (0, 0, 1))              # looks down
     frame = np.stack([np.array((1.0, 0, 0)), np.array((0, 0, 1.0)), np.array((0, -1.0, 0))], 1)
     hx0, hx1, hz0, hz1 = 3.0 - X0, 6.0 - X0, 10.0 - Z0, 12.5 - Z0
-    for part, (a0, a1, c0, c1) in enumerate([(0, 4.4, 0, 2.9), (4.4, 8.8, 0, 2.9), (0, 4.4, 2.9, 5.8), (4.4, 8.8, 2.9, 5.8)]):
-        b = Body("ceiling_%d" % part)
-        g = Grid(a0, c0, a1, c1, 0.006)
+    for _ in range(1):
+        b = Body("ceiling")
+        g = Grid(0, 0, 8.8, 5.8, 0.006)
         wx, wy = jag(g.x, g.y, 205, 0.8, 1.5)
         rim = np.maximum(np.maximum(hx0 - wx, wx - hx1), np.maximum(hz0 - wy, wy - hz1))          # metres outside the skylight
         whole = np.minimum(g.inside(0.0) + 0.0005, np.maximum(np.maximum(hx0 - g.x, g.x - hx1), np.maximum(hz0 - g.y, g.y - hz1)) - 0.03)
@@ -216,7 +209,7 @@ def ceiling():
             return 0.019 + g.read(hang, p) + 0.016 * k ** 2.0
         b.sheet(F, g, at, 0.0032, "ceiling", depth=droop, step=0.18, tol=0.0100, small=0.014, ring=0.03, own=lambda p, g=g, own=own: g.read(own, p), under="coat",
                 lift=lambda p, d=droop: np.clip(d(p) / 0.09, 0, 1), wob=0.0008)
-        out.append(b)
+        out.append((b, 0, (4.5,), 11.0))
     # Laths in four runs round the hole, their ends over the edge; joists behind them.
     b = Body("rim")
     for k, area in enumerate([(hx0 - 1.0, hz0 - 0.95, hx1 + 1.25, hz0 - 0.03), (hx0 - 1.0, hz1 + 0.03, hx1 + 1.25, hz1 + 0.75), (hx0 - 0.85, hz0 - 0.03, hx0 - 0.03, hz1 + 0.03), (hx1 + 0.03, hz0 - 0.03, hx1 + 1.3, hz1 + 0.03)]):
@@ -239,8 +232,51 @@ def ceiling():
     return out
 
 
+def cut(ob, axis, at, across):
+    """One wall in pieces for the camera to leave out: every face goes to the piece its middle lies in, and
+    keeps the normals it had, so no seam shows. `axis`/`at`: where it is cut along; `across`: the other cut,
+    at that height for a wall, at that z for the ceiling. The game's axes."""
+    me = ob.data
+    n = len(me.polygons)
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    loops = np.empty(n * 3, np.int32)
+    me.loops.foreach_get("vertex_index", loops)
+    nor = np.empty(n * 9, np.float32)
+    me.corner_normals.foreach_get("vector", nor)
+    uv = np.empty(n * 6, np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    col = np.empty(n * 12, np.float32)
+    me.color_attributes[0].data.foreach_get("color", col)
+    name, layer, tint = ob.name, me.uv_layers.active.name, me.color_attributes[0].name
+    mid = co[loops].reshape(-1, 3, 3).mean(1)
+    game = np.stack([mid[:, 0], mid[:, 2], -mid[:, 1]], 1)            # Blender's z is the game's y
+    other = 1 if name != "ceiling" else 2
+    part = np.searchsorted(np.array(at), game[:, axis]) * 2 + (game[:, other] > across)
+    out = []
+    for k in np.unique(part):
+        f = np.where(part == k)[0]
+        corner = (f[:, None] * 3 + np.arange(3)).ravel()
+        used, back = np.unique(loops[corner], return_inverse=True)
+        m = bpy.data.meshes.new("%s_%d" % (name, k))
+        m.from_pydata(co[used].tolist(), [], back.reshape(-1, 3).tolist())
+        m.uv_layers.new(name=layer).data.foreach_set("uv", uv.reshape(-1, 2)[corner].ravel())
+        c = m.color_attributes.new(tint, 'FLOAT_COLOR', 'CORNER')
+        c.data.foreach_set("color", col.reshape(-1, 4)[corner].ravel())
+        m.color_attributes.active_color = c
+        m.normals_split_custom_set(nor.reshape(-1, 3)[corner].tolist())
+        o = bpy.data.objects.new("%s_%d" % (name, k), m)
+        bpy.context.scene.collection.objects.link(o)
+        out.append(o)
+    bpy.data.objects.remove(ob)
+    return out
+
+
 def export(name, bodies, angle=35):
-    obs = [b.bare(KINDS, angle) for b in bodies]
+    obs = []
+    for b in bodies:
+        obs += cut(b[0].bare(KINDS, angle), *b[1:]) if isinstance(b, tuple) else [b.bare(KINDS, angle)]
     kit.pick(obs)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_yup=True, export_apply=True)
     print("KIT", name, sum(len(o.data.polygons) for o in obs), "tris", os.path.getsize(os.path.join(OUT, name + ".glb")) // 1024, "KB")

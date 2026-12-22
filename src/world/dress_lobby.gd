@@ -21,9 +21,9 @@ const KIT := "res://assets/models/own/lobby/%s.glb"      # tools/models/lobby_ki
 ## [coat, grain shows] [undercoat, edges go first] [bare, how far gone] [rough coat, rough bare, metal, rusts]
 const KIT_MATTER := {
 	"steel": [Color(0.3, 0.31, 0.28, 0.0), Color(0.13, 0.115, 0.095, 0.12), Color(0.1, 0.05, 0.027, 0.02), Vector4(0.36, 0.95, 0.55, 1.0)],
-	"ply": [Color(0.2, 0.112, 0.052, 1.0), Color(0.25, 0.175, 0.1, 0.2), Color(0.19, 0.165, 0.13, 0.0), Vector4(0.36, 0.9, 0.0, 0.0)],
+	"ply": [Color(0.17, 0.097, 0.048, 1.0), Color(0.155, 0.105, 0.062, 0.16), Color(0.135, 0.115, 0.09, -0.02), Vector4(0.36, 0.9, 0.0, 0.0)],
 	"core": [Color(0.2, 0.14, 0.08, 1.0), Color(0.15, 0.115, 0.075, 0.1), Color(0.12, 0.1, 0.075, 0.03), Vector4(0.92, 0.95, 0.0, 0.0)],
-	"varnish": [Color(0.135, 0.07, 0.034, 1.0), Color(0.21, 0.14, 0.078, 0.22), Color(0.16, 0.14, 0.112, 0.01), Vector4(0.4, 0.9, 0.0, 0.0)],
+	"varnish": [Color(0.115, 0.060, 0.030, 1.0), Color(0.098, 0.060, 0.034, 0.10), Color(0.108, 0.088, 0.066, -0.035), Vector4(0.4, 0.9, 0.0, 0.0)],
 	"laminate": [Color(0.17, 0.2, 0.165, 0.0), Color(0.11, 0.074, 0.05, 0.12), Color(0.18, 0.125, 0.07, -0.03), Vector4(0.4, 0.8, 0.0, 0.0)],
 	"bakelite": [Color(0.013, 0.012, 0.011, 0.0), Color(0.045, 0.04, 0.034, 0.1), Color(0.05, 0.042, 0.033, -0.03), Vector4(0.27, 0.75, 0.0, 0.0)],
 	"brass": [Color(0.17, 0.11, 0.04, 0.0), Color(0.05, 0.045, 0.026, -0.1), Color(0.045, 0.06, 0.04, 0.04), Vector4(0.42, 0.85, 0.7, 0.0)],
@@ -338,7 +338,7 @@ static func _piece(kind: String, seed: float, dust: float = 0.8, damp: float = 0
 	mi.set_instance_shader_parameter(&"seed", seed)
 	mi.set_instance_shader_parameter(&"dust", dust)
 	mi.set_instance_shader_parameter(&"damp", damp)
-	mi.lod_bias = 0.55
+	mi.lod_bias = 0.32
 	return mi
 
 
@@ -473,7 +473,7 @@ static func _behind_the_desk(b: Building, st: Stock, rng: RandomNumberGenerator)
 		var mi := _model(run[0]).get_aabb()
 		_lifted(b, run[0], mid + Vector3(float(run[1]) + mi.size.x * 0.5, 0.109 + int(run[2]) * 0.37, 0.18), 0.0, &"cloth", 3.0, true, "Files", 31.0 + float(run[3]) * 7.0)
 	# Fives, scratched in rows with a key. They get shorter, then they stop.
-	var wall := EAST - 0.003
+	var wall := EAST - 0.019          # on the face of the plaster, not of the brick
 	for row in 7:
 		var z := 9.3 + rng.randf_range(-0.06, 0.04)
 		for group in ([7, 6, 7, 7, 5, 4, 2][row] as int):
@@ -501,10 +501,10 @@ static func _waiting(b: Building, st: Stock, rng: RandomNumberGenerator) -> void
 		_seat(b, Vector3(0.47 + rng.randf_range(0.0, 0.03), 0.0, 8.8 + i * 0.56), PI * 0.5 + rng.randf_range(-0.06, 0.06), [0, 2, 0, 1, 0][i])
 	_seat(b, Vector3(1.2, 0.0, 10.35), 0.7, 1, true, 0.4)
 	# The rail that kept their backs off the paint.
-	b._trim(Vector3(WEST, 0.7, 8.3), Vector3(WEST + 0.022, 0.84, 11.6), &"lobby_ply")
+	b._trim(Vector3(WEST, 0.7, 8.3), Vector3(WEST + 0.042, 0.84, 11.6), &"lobby_ply")
 
 	# The notice board: where people put up the faces of whoever had not come.
-	var board := Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.02), Vector3(WEST, 1.66, 9.0))
+	var board := Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.02), Vector3(WEST + 0.026, 1.66, 9.0))
 	_fixed(b, "board", board, 41.0, 0.5)
 	var upright := Basis(Vector3.RIGHT, PI * 0.5)
 	for card: Array in [
@@ -516,7 +516,7 @@ static func _waiting(b: Building, st: Stock, rng: RandomNumberGenerator) -> void
 	# Some let go, and lie where they fell.
 	for p: Array in [[Vector3(1.0, 0.02, 9.3), 0.4, 3], [Vector3(0.9, 0.03, 8.62), -0.9, 1], [Vector3(1.35, 0.02, 8.9), 1.9, 4]]:
 		st.paper(Transform3D(Basis(Vector3.UP, p[1]), p[0]), Vector2(0.17, 0.22), p[2], 0.03)
-	b._deco(Props.build("wall_clock", "", 0.56), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(WEST + 0.004, 2.5, 9.55)))
+	b._deco(Props.build("wall_clock", "", 0.56), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(WEST + 0.028, 2.5, 9.55)))
 
 	# The front door lets the leaves in; the draught takes them to this wall.
 

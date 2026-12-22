@@ -13,7 +13,9 @@ const BIRCH := Vector3(5.3, 0.0, 11.0)
 const NEAR := 3.2           # folded ivy leaves up to here, from the middle of a clump
 const FOLDED := 0.30        # the share of them worth folding
 const FAR := 0.62           # the share drawn at all from further off
-const SHADE := 0.16         # and the share that throws the shadow
+const SHADE := 0.12         # and the share that throws the shadow
+const STEMS := 2.6          # knots and forks in the stems up to here, from the middle of a piece
+const PATCH := 3.0          # litter goes in squares of this, so that only the one you stand in is drawn in full
 
 
 static func build(b: Building) -> void:
@@ -62,7 +64,7 @@ static func _shell(b: Building) -> void:
 		for id: String in parts:
 			# The boxes behind throw the walls' shadows; laths round the hole and skirting throw their own.
 			var mi := _stand(b, parts[id], low, id in ["rim", "skirting"])
-			mi.lod_bias = 0.42
+			mi.lod_bias = 0.2 if id in ["rim", "skirting"] else 0.42
 
 
 static func _floor(b: Building) -> void:
@@ -81,7 +83,7 @@ static func _floor(b: Building) -> void:
 	slab.set_shader_parameter(&"detail_bump", 0.45)
 	var soil := Mats._organic("mud_forest", {"tint": Color(0.40, 0.36, 0.30), "tex_size": 0.7, "moss_amount": 0.42, "moss_tint": Color(0.30, 0.33, 0.19), "roughness": 0.95, "normal_strength": 1.5})
 	for id: String in parts:
-		_stand(b, parts[id], soil if id == "soil" else slab).lod_bias = 0.6
+		_stand(b, parts[id], soil if id == "soil" else slab).lod_bias = 0.4
 
 
 # ---------------------------------------------------------------- what grows
@@ -104,7 +106,7 @@ static func _birch(b: Building) -> void:
 		return
 	var bark := Mats._shader_mat(load("res://src/shaders/lobby_bark.gdshader"), {"white_tex": load("res://assets/textures/street/birch_diff.jpg"), "white_normal": load("res://assets/textures/street/birch_nor_gl.jpg"),
 		"brown_tex": Mats.tex("bark_brown_02", "diff"), "brown_normal": Mats.tex("bark_brown_02", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff")})
-	_stand(b, parts["wood"], bark, true).lod_bias = 0.8
+	_stand(b, parts["wood"], bark, true).lod_bias = 0.36
 	if b.for_baking:        # leaves move, so the baked light must not know them
 		return
 	var leaf := ShaderMaterial.new()
@@ -185,7 +187,7 @@ static func _ivy(b: Building) -> void:
 			if count == 0:
 				continue
 			var floats := plant.unpack(plant.chunks[c * 4 + side * 2], count)
-			var room := AABB(Vector3(-1.2, -1.75, -3.1 + side * 3.0), Vector3(2.4, 6.6, 3.1))
+			var room := _reach(floats)
 			if count < HeroIvy.FEW:
 				HeroIvy._show(b, far, floats, blade, at, room, 0.0, 0.0)
 				continue
@@ -195,14 +197,22 @@ static func _ivy(b: Building) -> void:
 			HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	var stems := _parts("ivy")
 	for id: String in stems:          # stems_near_2
-		var bits := id.split("_")
 		var mi := _stand(b, stems[id], stem)
 		mi.layers = Building.PLANT_LAYER
-		mi.custom_aabb = AABB(Vector3(int(bits[2]) * 2.0 - 0.2, 0.0, 8.0), Vector3(2.4, 6.4, 6.0))
-		if bits[1] == "near":
-			mi.visibility_range_end = NEAR
+		mi.custom_aabb = mi.mesh.get_aabb().grow(0.12)
+		if id.contains("_near_"):
+			mi.visibility_range_end = STEMS
 		else:
-			mi.visibility_range_begin = NEAR
+			mi.visibility_range_begin = STEMS
+			mi.lod_bias = 0.4
+
+
+## The space a share of leaves takes up, and a little to swing in.
+static func _reach(floats: PackedFloat32Array) -> AABB:
+	var box := AABB(Vector3(floats[3], floats[7], floats[11]), Vector3.ZERO)
+	for i in range(0, floats.size(), HeroIvy.FLOATS):
+		box = box.expand(Vector3(floats[i + 3], floats[i + 7], floats[i + 11]))
+	return box.grow(0.16)
 
 
 # ---------------------------------------------------------------- what has come down
@@ -243,16 +253,17 @@ static func _fall(b: Building) -> void:
 		spots.append([Vector3(2.7 + rng.randf() * 3.7, 0.018 + rng.randf() * 0.006, 11.9 + rng.randf() * 1.9), Vector3(rng.randfn(0.0, 0.1), 1.0, rng.randfn(0.0, 0.1)).normalized(), 0.45, 1.0])
 	for i in 70:
 		spots.append([Vector3(0.4 + rng.randf() * 8.2, 0.018, 8.4 + rng.randf() * 5.2), Vector3(rng.randfn(0.0, 0.08), 1.0, rng.randfn(0.0, 0.08)).normalized(), 0.2, 1.0])
-	var points := _points(spots.size(), func(i: int) -> Array:
-		var s: Array = spots[i]
+	var row := func(s: Array) -> Array:
 		var which: int = [0, 0, 1, 2, 2, 2, 3, 4, 5, 7][rng.randi() % 10]
 		var size: float = [0.090, 0.086, 0.066, 0.092, 0.106, 0.088, 0.086, 0.114][which] * rng.randf_range(0.7, 1.12)
 		var wet := int(clampf(float(s[2]) + rng.randfn(0.0, 0.2), 0.0, 1.0) * 7.0)
-		return [s[0], s[1], Vector2(wet + (8 if rng.randf() < 0.4 else 0) + rng.randf() * 0.999, size), Color((which + 0.02) / 8.0, rng.randf() ** 1.6 * 0.9 + 0.1, rng.randf(), s[3])])
+		return [s[0], s[1], Vector2(wet + (8 if rng.randf() < 0.4 else 0) + rng.randf() * 0.999, size), Color((which + 0.02) / 8.0, rng.randf() ** 1.6 * 0.9 + 0.1, rng.randf(), s[3])]
 	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
 	var plain := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
-	HeroFloor._show(b, HeroFloor._leaves(points, close), leaf, 0.0, HeroFloor.NEAR, false)
-	HeroFloor._show(b, HeroFloor._leaves(points, plain), leaf, HeroFloor.NEAR, 0.0, false)
+	for patch: Array in _patches(spots):
+		var points := _points(patch.map(row))
+		HeroFloor._show(b, HeroFloor._leaves(points, close), leaf, 0.0, 2.6, false)
+		HeroFloor._show(b, HeroFloor._leaves(points, plain), leaf, 2.6, 0.0, false)
 
 	# Plaster, paint and stone, thick at the foot of what shed it.
 	var crumbs: Array = []
@@ -260,20 +271,50 @@ static func _fall(b: Building) -> void:
 			[0.4, 10.4, 0.2, 1.4, 70, 1], [1.95, 13.65, 0.6, 0.12, 50, 1], [7.75, 13.65, 0.6, 0.12, 50, 1], [5.3, 11.0, 0.7, 0.6, 130, 2], [4.4, 10.0, 3.4, 2.0, 150, 2]]:
 		for i in int(fall[4]):
 			crumbs.append([Vector3(clampf(float(fall[0]) + rng.randfn(0.0, fall[2]), 0.14, 8.86), 0.018, clampf(float(fall[1]) + rng.randfn(0.0, fall[3]), 8.14, 13.86)), fall[5]])
-	var crumb_points := _points(crumbs.size(), func(i: int) -> Array:
-		var kind: int = crumbs[i][1]
-		return [crumbs[i][0], Vector3(rng.randfn(0.0, 0.3), 1.0, rng.randfn(0.0, 0.3)).normalized(), Vector2(rng.randf(), 0.006 + 0.060 * rng.randf() ** 3.2), Color((kind + 0.5) / 3.0, [0.55, 0.12, 0.6][kind] * rng.randf_range(0.7, 1.3), rng.randf(), 1.0)])
-	HeroFloor._show(b, HeroFloor._crumbs(crumb_points, HeroFloor._crumb_mesh()), Mats._shader_mat(HeroFloor.CRUMB, {}), 0.0, 6.5, false)
+	var grit := Mats._shader_mat(HeroFloor.CRUMB, {})
+	for patch: Array in _patches(crumbs):
+		var rows := patch.map(func(c: Array) -> Array:
+			var kind: int = c[1]
+			return [c[0], Vector3(rng.randfn(0.0, 0.3), 1.0, rng.randfn(0.0, 0.3)).normalized(), Vector2(rng.randf(), 0.006 + 0.060 * rng.randf() ** 3.2), Color((kind + 0.5) / 3.0, [0.55, 0.12, 0.6][kind] * rng.randf_range(0.7, 1.3), rng.randf(), 1.0)])
+		HeroFloor._show(b, HeroFloor._crumbs(_points(rows), HeroFloor._crumb_mesh()), grit, 0.0, 3.2, false)
+		# From across the room only the lumps count.
+		var lumps := rows.filter(func(c: Array) -> bool: return (c[2] as Vector2).y > 0.017)
+		if not lumps.is_empty():
+			HeroFloor._show(b, HeroFloor._crumbs(_points(lumps), _lump()), grit, 3.2, 0.0, false)
+
+
+## Things on the floor, sorted by the square they lie in.
+static func _patches(things: Array) -> Array:
+	var out := {}
+	for t: Array in things:
+		var key := Vector2i(int((t[0] as Vector3).x / PATCH), int(((t[0] as Vector3).z - 8.0) / PATCH))
+		if not out.has(key):
+			out[key] = []
+		(out[key] as Array).append(t)
+	return out.values()
+
+
+## A crumb for the far side of the room: eight faces, none alike.
+static func _lump() -> ArrayMesh:
+	var c: Array[Vector3] = [Vector3(0.46, 0.02, 0.06), Vector3(-0.40, -0.04, 0.10), Vector3(0.05, 0.36, -0.06), Vector3(-0.03, -0.30, 0.04), Vector3(0.08, 0.03, 0.47), Vector3(-0.06, 0.05, -0.42)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]:
+		var n := (c[f[1]] - c[f[0]]).cross(c[f[2]] - c[f[0]]).normalized()
+		var out := n.dot(c[f[0]]) > 0.0
+		for k: int in ([0, 2, 1] if out else [0, 1, 2]):
+			st.set_normal(n if out else -n)
+			st.add_vertex(c[f[k]])
+	return st.commit()
 
 
 ## Arrays as HeroFloor reads them: position, normal, (flags + turn, size), four numbers.
-static func _points(count: int, make: Callable) -> ArrayMesh:
+static func _points(rows: Array) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var c := PackedColorArray()
-	for i in count:
-		var row: Array = make.call(i)
+	for row: Array in rows:
 		v.append(row[0])
 		n.append(row[1])
 		uv.append(row[2])

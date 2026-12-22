@@ -32,7 +32,10 @@ void fragment() {
 	vec3 col = white * mix(vec3(0.62, 0.60, 0.54), vec3(0.78, 0.76, 0.70), broad);
 	col = mix(col, col * vec3(0.66, 0.68, 0.46), smoothstep(0.45, 0.75, broad * 0.6 + fine * 0.4 - wnrm.x * 0.12) * 0.7);
 	col = mix(col, brown * vec3(0.34, 0.31, 0.29) * (0.6 + 0.8 * fine), dark);
-	col = mix(col, brown * vec3(0.60, 0.50, 0.42) * (0.75 + 0.5 * broad), COLOR.r);
+	// Young wood is dark: red-brown and shining, crossed by pale pores, greyed with dust and algae.
+	float pore = smoothstep(0.62, 0.72, texture(noise_tex, UV * vec2(0.9, 7.0) + 0.11).r);
+	vec3 young = mix(brown * vec3(0.36, 0.29, 0.25), vec3(0.045, 0.047, 0.034), 0.25 + 0.5 * smoothstep(0.4, 0.7, broad)) * (0.55 + 0.9 * fine) + 0.035 * pore;
+	col = mix(col, young, COLOR.r);
 	vec2 rg = mix(texture(white_normal, UV).rg, texture(brown_normal, UV * vec2(0.8, 0.5)).rg, max(dark, COLOR.r));
 	float inner = COLOR.b * float(!FRONT_FACING);
 	col = mix(col, vec3(0.200, 0.125, 0.070) * (0.7 + 0.6 * fine), inner);
