@@ -1208,14 +1208,14 @@ func _build_exam() -> void:
 	_item(&"bottle", Vector3(3.88, 0.97, -0.31), 2.0)
 	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.62, 0.97, -0.29)))
 	_item(&"bottle", Vector3(0.33, 0.784, 2.63), 1.0)
-	_loose("SchoolChair_01", Vector3(1.36, 0, 3.02), -PI * 0.5 + 0.75, &"plastic", 4.0, false)
-	_loose("metal_stool_02", Vector3(3.05, 0, 1.75), 0.4, &"metal", 3.0, false, true)
+	DressKitchen.chair(self, Vector3(1.30, 0, 3.06), -PI * 0.5 + 0.75)
+	DressKitchen.grime(_loose("metal_stool_02", Vector3(3.05, 0, 1.75), 0.4, &"metal", 3.0, false, true), Color(0.42, 0.38, 0.33))
 	# A bucket somebody put under the drip. It filled a long time ago.
 	var bucket := _loose("wooden_bucket_01", Vector3(4.9, 0, 3.0), 0.6, &"wood", 2.5, false, true)
 	bucket.display_name = "Bucket"
 	_drip(Vector3(4.9, H - 0.05, 3.0), &"exam", 0.5)
 	_puddle(&"exam", Vector2(4.85, 3.05), Vector2(0.75, 0.6))
-	_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true)
+	DressKitchen.grime(_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true), Color(0.4, 0.33, 0.27))
 	_surface(0.3, -0.6, 2.2, 0.4, &"leaves")
 
 

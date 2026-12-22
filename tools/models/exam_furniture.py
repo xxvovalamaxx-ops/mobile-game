@@ -553,7 +553,7 @@ def cabinet():
     # Mirrored, so its hinges are on the right.
     t.v = [Vector((-v.x, v.y, v.z)) for v in t.v]
     t.f = [tuple(reversed(f)) for f in t.f]
-    s.add(t, Matrix.Translation((hw - 0.006, y0 - 0.001, dp + 0.018)) @ Matrix.Rotation(1.15, 4, 'Y') @ Matrix.Rotation(-0.006, 4, 'Z'))
+    s.add(t, Matrix.Translation((hw - 0.006, y0 - 0.001, dp + 0.018)) @ Matrix.Rotation(0.95, 4, 'Y') @ Matrix.Rotation(-0.006, 4, 'Z'))
     # On top, out of a child's reach: a box and an old case.
     box(s, (-0.42, y1 + 0.026, 0.05), (-0.08, y1 + 0.2, 0.3), 0.004, CARD, 1, 0.06, 0.5, 0.5, None, 0.02, 51.0)
     done(s, shade=0.3)
@@ -974,9 +974,9 @@ def charts():
                 y = lerp(y1, y0, q)
                 dx, dy, dz = off(t, q)
                 edge = rip(t, q) if rip else 0.0
-                row.append(s.p((x + (t - 0.5) * w + dx + 0.0, y + dy + edge, 0.006 + dz + 0.0016 * abs(wobble((t * 3, q * 9, seed), 1.0, seed))), (lerp(u0, u1, t), lerp(v0, v1, q) - (edge / (y1 - y0)) * (v1 - v0)), 0.2, 0.3))
+                row.append(s.p((x + (t - 0.5) * w + dx + 0.0, y + dy + edge, 0.0125 + dz + 0.0016 * abs(wobble((t * 3, q * 9, seed), 1.0, seed))), (lerp(u0, u1, t), lerp(v0, v1, q) - (edge / (y1 - y0)) * (v1 - v0)), 0.2, 0.3))
             rows.append(row)
-        s.strip(rows)
+        s.strip(rows, flip=True)
 
     # The bottom has come away and rolled up on itself; its top corner has torn off the nail.
     def roll(t, q):
@@ -989,11 +989,89 @@ def charts():
     hung("eyes", -2.02, 1.2, 1.76, 0.28, lambda t, q: (0.0, 0.0, 0.05 * smooth(0.55, 1.0, q) * smooth(0.45, 1.0, t) + 0.012 * smooth(0.25, 0.0, q) * smooth(0.3, 0.0, t)), 5, 14, 8)
     s.use("solid")
     for x, y in ((-0.08, 2.085), (0.02, 2.088), (-0.08, 1.5), (0.082, 1.32), (-0.082, 0.98), (-2.145, 1.2125), (-2.145, 1.5), (-1.895, 1.748), (-2.03, 1.75)):
-        lathe(s, [(0.0055, 0.0), (0.0045, 0.0018), (0.0, 0.0026)], (x, y, 0.0085), IRON, 8, 0.7, tilt=Matrix.Rotation(math.pi / 2, 4, 'X'))
+        lathe(s, [(0.0055, 0.0), (0.0045, 0.0018), (0.0, 0.0026)], (x, y, 0.0145), IRON, 8, 0.7, tilt=Matrix.Rotation(math.pi / 2, 4, 'X'))
     done(s, shade=0.1, ground=None)
 
 
-MAKERS = {"couch": couch, "cabinet": cabinet, "scale": scale, "lamp": lamp, "sink": sink, "desk": desk, "desk_things": desk_things, "charts": charts}
+def fallen():
+    """What came down: ceiling plaster in plates with whitewash on one side, laths, bricks out of the hole, tiles off the
+    splash, glass under the cabinet, papers. In the room's own coordinates; the bits are thickest under where they broke off."""
+    s = Shape("fallen")
+    r = random.Random(77)
+    lie = lambda x, z: 0.004 + 0.075 * max(0.0, 1.0 - math.hypot((x - 0.48) / 0.8, (z + 0.42) / 0.62)) ** 1.1 + 0.02 * smooth(0.45, 0.05, min(x - 0.1, z + 0.8, 5.9 - x, 4.5 - z))
+    s.use("soft")
+    plaster = (0.95, 0.95)
+    # (x, z, spread, how many, largest)
+    for cx, cz, sp, n, big in ((0.75, -0.2, 0.42, 34, 0.17), (1.6, 0.25, 0.4, 16, 0.10), (4.85, 2.95, 0.34, 22, 0.085), (2.55, -0.6, 0.2, 16, 0.10), (5.7, 1.15, 0.13, 16, 0.10), (0.28, 1.5, 0.16, 14, 0.09), (2.7, 4.32, 0.2, 14, 0.09), (1.2, 4.3, 0.3, 10, 0.08), (3.2, 1.6, 1.2, 26, 0.045)):
+        for k in range(n):
+            x, z = min(max(cx + r.gauss(0, sp), 0.16), 5.84), min(max(cz + r.gauss(0, sp * 0.8), -0.74), 4.44)
+            size = 0.012 + (big - 0.012) * r.random() ** 2.2
+            if 0.95 < x < 2.8 and 0.7 < z < 1.3 and size > 0.05:
+                continue
+            walk = min(x - 0.1, z + 0.8, 5.9 - x, 4.5 - z) > 0.45
+            plate(s, (x, lie(x, z) + 0.0015 * r.random(), z), size, min(0.017, 0.006 + 0.09 * size) if not walk else min(0.0125, 0.004 + 0.08 * size), plaster, 1000 + k * 7 + int(cx * 100), 0.05 if walk else 0.16, (6, 11))
+    # Two slabs of the ceiling that came down whole: one against the wall, one across the heap.
+    for at, size, rot in (((0.27, 0.16, 0.30), 0.30, (0.0, 0.3, 1.15)), ((0.72, 0.088, -0.42), 0.27, (0.12, 1.2, -0.14))):
+        t = Shape("t")
+        t.use("soft")
+        plate(t, (0, 0, 0), size, 0.017, plaster, int(size * 1000), 0.0, (8, 12))
+        s.add(t, Matrix.Translation(at) @ Matrix.Rotation(rot[1], 4, 'Y') @ Matrix.Rotation(rot[0], 4, 'X') @ Matrix.Rotation(rot[2], 4, 'Z'))
+    # Laths: snapped lengths, lying over each other.
+    for k in range(17):
+        x, z, ln = 0.35 + abs(r.gauss(0, 0.75)), -0.45 + abs(r.gauss(0, 0.55)), r.uniform(0.18, 0.75)
+        if k > 12:
+            x, z = r.uniform(0.6, 2.6), r.uniform(1.5, 2.3)
+        a = r.uniform(-0.5, 0.5) if k % 3 else r.uniform(0, math.pi)
+        dx, dz = math.cos(a) * ln / 2, math.sin(a) * ln / 2
+        x, z = min(max(x, 0.16 + abs(dx)), 5.8), min(max(z, -0.72 + abs(dz)), 4.4)
+        y0, y1 = lie(x - dx, z - dz) + 0.004 + 0.016 * r.random() * (z < 0.3), lie(x + dx, z + dz) + 0.004
+        m = Matrix.Translation((x, (y0 + y1) / 2, z)) @ Matrix.Rotation(-a, 4, 'Y') @ Matrix.Rotation(math.atan2(y1 - y0, ln), 4, 'Z') @ Matrix.Rotation(r.gauss(0, 0.15), 4, 'X')
+        since = part(s, lambda: s.rbox((-ln / 2, -0.0032, -0.0145), (ln / 2, 0.0032, 0.0145), 0.0012, 1, 0.11, 0.5, 0.4, seed=k * 0.7), BOARD, None)
+        for i in range(since, len(s.v)):          # broken across the grain, a little bowed
+            p = s.v[i]
+            if abs(p.x) > ln / 2 - 0.004:
+                p.x += math.copysign(1, p.x) * 0.028 * wobble((p.z * 90, k, 0), 1.0, k)
+            p.y += 0.006 * math.sin(p.x * 5 + k)
+            s.v[i] = m @ p
+    # Papers off the desk.
+    for name, x, z, a, k in (("form", 1.05, 3.62, 0.5, 1), ("card", 1.32, 2.42, 2.2, 2), ("blank", 0.98, 2.55, 1.1, 3), ("form", 1.95, 3.25, 2.9, 4), ("card", 2.35, 1.72, 0.3, 5), ("blank", 3.0, 3.95, 1.9, 6)):
+        t = Shape("t")
+        w, h = (0.21, 0.29) if name != "card" else (0.15, 0.105)
+        sheet(t, name, Matrix.Identity(4), w, h, lambda t_, q, k=k: 0.016 * smooth(0.65, 1.0, t_) * smooth(0.5, 1.0, q) * (k % 2) + 0.010 * smooth(0.3, 0.0, q) * smooth(0.6, 0.0, t_), k, 7, 8)
+        s.add(t, move(x, lie(x, z) + 0.003, z, a))
+    s.use("solid")
+    # Seven bricks came out of the hole; three are whole. Old mortar still sits on them.
+    for k, (x, y, z, a, b, half) in enumerate(((0.42, 0.10, -0.52, 0.4, 0.2, 1.0), (0.30, 0.095, -0.22, 1.7, -0.12, 1.0), (0.62, 0.085, -0.28, 2.4, 0.35, 0.55), (0.22, 0.155, -0.46, 0.9, 0.5, 0.6), (0.95, 0.05, -0.55, 0.1, 0.1, 1.0), (0.80, 0.045, 0.12, 2.0, 0.2, 0.4), (0.48, 0.15, -0.38, 2.9, 0.7, 0.45))):
+        m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, 'Y') @ Matrix.Rotation(b, 4, 'X')
+        ln = 0.24 * half
+        since = part(s, lambda: s.rbox((-ln / 2, -0.0325, -0.0575), (ln / 2, 0.0325, 0.0575), 0.006, 1, 0.03, 0.5, 0.4, seed=k * 1.3), 7 / 8, None)
+        for i in range(since, len(s.v)):
+            p = s.v[i]
+            n = 0.004 * wobble(p, 28.0, k, 3)
+            if half < 1 and p.x > ln / 2 - 0.008:
+                p.x += 0.03 * wobble((p.y * 22, p.z * 22, k), 1.0, k, 3)
+            s.v[i] = m @ (p * (1 + n / 0.06))
+            s.c[i] = (1.0, 0.5, 1.0 / 8 * 6)
+    # Tiles off the splash, face up and face down.
+    for k in range(15):
+        x, z = 5.62 + r.gauss(0, 0.13), 3.45 + r.gauss(0, 0.34)
+        x = min(x, 5.84)
+        plate(s, (x, lie(x, z) + 0.002, z), r.uniform(0.02, 0.085), 0.0065, (CHINA, CARD) if k % 3 else (CARD, CHINA), 400 + k, 0.08, (4, 6))
+    for k in range(5):
+        plate(s, (r.gauss(0.0, 0.2) + 3.95, 0.006, -0.08 + abs(r.gauss(0, 0.12))), r.uniform(0.015, 0.05), 0.006, (CHINA, CARD), 450 + k, 0.05, (4, 6))
+    # Glass from the cabinet's struck pane, fanned out where it burst.
+    for k in range(34):
+        a, d = r.gauss(0.0, 0.7), abs(r.gauss(0, 0.33))
+        x, z = 3.72 + math.sin(a) * d, -0.14 + math.cos(a) * d
+        n = r.randint(3, 4)
+        size = 0.006 + 0.05 * r.random() ** 2.4
+        ring = sorted(r.uniform(0, TAU) for _ in range(n))
+        m = Matrix.Translation((x, 0.0065, z)) @ Matrix.Rotation(r.uniform(0, TAU), 4, 'Y') @ Matrix.Rotation(r.gauss(0, 0.05), 4, 'X') @ Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+        pane(s, [(math.cos(q) * size * r.uniform(0.6, 1), math.sin(q) * size * r.uniform(0.6, 1)) for q in ring], 0.0, 0.003, (k, 0), m, (0, 0), 0.5)
+    done(s, shade=0.12, rays=24)
+
+
+MAKERS = {"fallen": fallen, "couch": couch, "cabinet": cabinet, "scale": scale, "lamp": lamp, "sink": sink, "desk": desk, "desk_things": desk_things, "charts": charts}
 
 
 def main():

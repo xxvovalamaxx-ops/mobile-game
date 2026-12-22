@@ -29,7 +29,9 @@ static func dress(b: Building) -> void:
 	b._rng.seed = 1966
 	b._zone = &"exam"
 	_shell(b)
+	_floor(b)
 	_furniture(b)
+	_ivy(b)
 	b._zone = &"exam"
 	b._rng.state = kept
 
@@ -120,18 +122,128 @@ static func _shell(b: Building) -> void:
 	b.bake_lights.append({"at": HOLE + Vector3(0.02, 0.0, 0.0), "facing": Vector3.RIGHT, "size": Vector2(0.36, 0.3), "level": 9.0, "color": Color(0.86, 0.94, 1.0)})
 
 
-## The flat boxes stay for collisions, sound and the light bake; without a bake they would also be drawn.
+## The flat boxes stay for collisions, sound and the light bake; with a bake their faces give way of
+## themselves (Building._dress_shell). Without one they are what is drawn, and would show through every
+## gap, so the faces that look into this room are taken off them.
 static func _clear_flat(b: Building) -> void:
 	if b.for_baking:
 		return
-	var room := AABB(Vector3(0.0, 0.0, -1.0), Vector3(6.1, 3.2, 5.6))
+	var walls := {Vector3.RIGHT: 0.1, Vector3.LEFT: -5.9, Vector3.BACK: -0.8, Vector3.FORWARD: -4.5, Vector3.DOWN: -Building.H, Vector3.UP: 0.0}
 	for s: Dictionary in b.shell:
 		var lo: Vector3 = s.a
 		var hi: Vector3 = s.b
-		if s.facade or not room.grow(0.02).encloses(AABB(lo, hi - lo)) or lo.y < -0.1:
+		var inside := lo.x < 5.95 and hi.x > 0.05 and lo.z < 4.55 and hi.z > -0.85 and lo.y < 3.05 and hi.y > -0.05
+		if s.facade or not inside:
 			continue
-		# Shared with the stairs and the corridor: those rooms bring their own faces once there is a bake.
-		(s.mesh as MeshInstance3D).set_meta(&"exam_flat", true)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var half := (hi - lo) * 0.5
+		var gone := false
+		for n: Vector3 in walls:
+			if absf((lo if n.x + n.y + n.z < 0.0 else hi).dot(n) - float(walls[n])) < 0.001:
+				gone = true
+				continue
+			var u := Vector3(absf(n.y) + absf(n.z), absf(n.x), 0.0)
+			var v := n.cross(u)
+			for c: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				st.set_normal(n)
+				st.add_vertex((n + u * c.x + v * c.y) * half)
+		if gone:
+			(s.mesh as MeshInstance3D).mesh = st.commit()
+
+
+## Tiles laid by the corridor's mason, mud, water, leaves and crumbs (exam_floor.py). The shaders are the corridor's.
+static func _floor(b: Building) -> void:
+	var map := load(DIR + "floor_map.png")
+	var spread := Vector4(0.0, -0.9, 6.0, 5.5)
+	b._wet()
+	var old: ShaderMaterial = b.floors[&"exam"]
+	var tile := Mats._shader_mat(HeroFloor.FLOOR, {
+		"albedo_tex": load(HeroFloor.TEX % "stone_diff"), "normal_tex": load(HeroFloor.TEX % "stone_nor"), "hra_tex": load(HeroFloor.TEX % "stone_hra"), "map_tex": map, "map_rect": spread,
+		"soil_albedo": Mats.tex("mud_forest", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.93, 0.89, 0.77),
+		"hole": Vector4(0.12, -0.42, 0.2, 0.2), "far_door": Vector4(4.05, 1.05, 0.5, 1.0), "gleam": 0.0})
+	for key in ["room_rect", "puddles", "ripples", "spring", "wall_tone", "room_top"]:
+		var was: Variant = old.get_shader_parameter(key)
+		if was != null:
+			tile.set_shader_parameter(key, was)
+	b.floors[&"exam"] = tile
+	for mi in Hero.place(b, "exam", "floor", {"": tile}, &"exam", [&"floor"]):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mats := {
+		"soil": Mats._shader_mat(HeroFloor.SOIL, {"soil_albedo": Mats.tex("mud_forest", "diff"), "litter_albedo": Mats.tex("leaves_forest_ground", "diff"),
+			"litter_normal": Mats.tex("leaves_forest_ground", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl")}),
+		"bark": Mats._shader_mat(HeroFloor.BARK, {"albedo_tex": load(HeroFloor.TEX % "root_diff"), "normal_tex": load(HeroFloor.TEX % "root_nor"), "moss_albedo": Mats.tex("concrete_moss", "diff")}),
+		"stones": Mats._shader_mat(Mats.ORGANIC, {"albedo_tex": load(HeroFloor.TEX % "stone_diff"), "normal_tex": load(HeroFloor.TEX % "stone_nor"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.50, 0.475, 0.40), "tex_size": 0.5, "moss_amount": 0.12, "moss_tint": Color(0.30, 0.33, 0.15), "roughness": 0.85, "normal_strength": 1.6}),
+	}
+	var leaf := ShaderMaterial.new()
+	leaf.shader = HeroFloor.LITTER
+	leaf.set_shader_parameter("albedo_tex", load(HeroFloor.TEX % "leaves_diff"))
+	leaf.set_shader_parameter("normal_tex", load(HeroFloor.TEX % "leaves_nor"))
+	leaf.set_shader_parameter("map_tex", map)
+	leaf.set_shader_parameter("map_rect", spread)
+	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
+	var far := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
+	var bit := HeroFloor._crumb_mesh()
+	var crumb := Mats._shader_mat(HeroFloor.CRUMB, {})
+	for mi in Hero.place(b, "exam", "debris", mats, &"exam"):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		match String(mi.name).get_slice("_", 0):
+			"leaves":
+				HeroFloor._show(b, HeroFloor._leaves(mi.mesh, close), leaf, 0.0, NEAR, false)
+				HeroFloor._show(b, HeroFloor._leaves(mi.mesh, far), leaf, NEAR, 0.0, false)
+				mi.queue_free()
+			"crumbs":
+				HeroFloor._show(b, HeroFloor._crumbs(mi.mesh, bit), crumb, 0.0, HeroFloor.CRUMBS_TO, false)
+				mi.queue_free()
+	# What broke off the ceiling, the walls and the cabinet, where it landed.
+	var fell := piece("fallen")
+	fell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b._put(fell)
+
+
+## The corridor's leaf on a plant of this room's own (exam_ivy.py).
+static func _ivy(b: Building) -> void:
+	if b.for_baking:        # leaves move, so the baked light must not know them
+		return
+	var plant := load(DIR + "ivy.tres") as HeroIvy
+	if plant == null:
+		push_warning("Missing the exam room's ivy: run tools/models/exam_ivy.py")
+		return
+	var table := plant.table()
+	var blade := HeroIvy._blade(table)
+	var stem := ShaderMaterial.new()
+	stem.shader = HeroIvy.STEM
+	stem.set_shader_parameter(&"bark_tex", Mats.tex("bark_brown_02", "diff"))
+	stem.set_shader_parameter(&"bark_normal", Mats.tex("bark_brown_02", "nor_gl"))
+	for m: ShaderMaterial in [blade, stem]:
+		m.set_shader_parameter(&"sway", HeroIvy.SWAY)
+		Mats._plants.append([m, HeroIvy.SWAY])
+	var near := HeroIvy._near_mesh(table)
+	var far := HeroIvy._far_mesh(table)
+	var room := AABB(Vector3(-1.2, -1.7, -2.8), Vector3(2.4, 3.2, 5.6))
+	for c in plant.chunks.size() / 4:
+		var mid := Vector3(plant.middles[c * 3], plant.middles[c * 3 + 1], plant.middles[c * 3 + 2])
+		for side in 2:
+			var count := plant.chunks[c * 4 + side * 2 + 1]
+			if count == 0:
+				continue
+			var floats := plant.unpack(plant.chunks[c * 4 + side * 2], count)
+			if count < HeroIvy.FEW:
+				HeroIvy._show(b, far, floats, blade, mid, room, 0.0, 0.0)
+				continue
+			HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, 0.4), blade, mid, room, 0.0, 3.0)
+			HeroIvy._show(b, far, HeroIvy._part(floats, 0.4, 1.0), blade, mid, room, 0.0, 3.0)
+			HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, 0.8), blade, mid, room, 3.0, 0.0)
+			HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, 0.35), blade, mid, room, 0.0, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for mi in Hero.place(b, "exam", "ivy", {"stem": stem}, &"exam"):
+		var bits := String(mi.name).split("_")      # stems_near_0
+		mi.layers = Building.PLANT_LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(int(bits[2]) * 2.0 - 0.2, 0.0, -0.9), Vector3(2.4, 3.1, 5.5))
+		if bits[1] == "near":
+			mi.visibility_range_end = 3.0
+		else:
+			mi.visibility_range_begin = 3.0
 
 
 static func _furniture(b: Building) -> void:
