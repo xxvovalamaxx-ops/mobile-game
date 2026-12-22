@@ -5,15 +5,28 @@ extends RefCounted
 
 const DIR := "res://assets/models/own/corridor/"
 const NEAR := 3.3      # metres from the middle of a piece at which its fine mesh takes over
+const BACK_OFF := {"n": Vector3.FORWARD, "s": Vector3.BACK, "e": Vector3.RIGHT, "w": Vector3.LEFT}     # into each wall
 
 
 static func build(b: Building) -> void:
 	for mi in Hero.place(b, "corridor", "walls", {"walls": material()}, &"corridor", [&"wall"]):
-		# Each stretch of wall is there twice, fine and coarse.
-		if String(mi.name).ends_with("_far"):
+		var called := String(mi.name)
+		if called.ends_with("_far"):
 			mi.visibility_range_begin = NEAR
-		elif not (String(mi.name) in ["skirting", "fillers"]):
+			# The coarse copy throws every shadow, near or far: the torch's shadow map shows
+			# nothing under two centimetres, and the fine mesh would be drawn a second time for it.
+			# It stands a little back in the wall, or it would shade the fine one it stands for.
+			var shade := MeshInstance3D.new()
+			shade.name = called + "_shade"
+			shade.mesh = mi.mesh
+			shade.transform = mi.transform.translated(BACK_OFF[called[0]] * 0.012)
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			b._zone = &"corridor"
+			b._put(shade)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif not (called in ["skirting", "fillers"]):
 			mi.visibility_range_end = NEAR
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func material() -> ShaderMaterial:
