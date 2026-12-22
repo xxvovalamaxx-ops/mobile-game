@@ -41,6 +41,11 @@ func _ready() -> void:
 	hunter.set_physics_process(false)
 	Game.director.set_physics_process(false)
 
+	# --hide=group leaves something out, to see what it costs.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hide="):
+			for n in get_tree().get_nodes_in_group(a.trim_prefix("--hide=")):
+				(n as Node3D).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
 	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, false, 0.0)
@@ -112,6 +117,14 @@ func _ready() -> void:
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
 	await _physics_views()
+
+	# The ivy by torchlight, an arm away: the thick corner, a garland, and the two
+	# masses that frame the corridor.
+	await view("x_ivy_corner", Vector3(4.72, 0.05, 6.35), -0.80, 0.28, true, 1.0)
+	await view("x_ivy_garland", Vector3(4.80, 0.05, 6.40), -PI * 0.5, 0.30, true, 1.0)
+	await view("x_ivy_by_camera", Vector3(1.45, 0.05, 7.25), -2.30, 0.20, true, 1.0)
+	await view("x_ivy_under", Vector3(5.0, 0.05, 6.9), -PI * 0.5 - 0.25, 0.42, false, 1.0)
+	await view("x_ivy_far_end", Vector3(12.6, 0.05, 6.9), -PI * 0.5 + 0.25, 0.12, true, 1.0)
 
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
 	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)

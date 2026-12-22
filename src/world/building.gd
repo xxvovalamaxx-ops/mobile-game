@@ -1144,18 +1144,11 @@ func _build_corridor() -> void:
 		_box(Vector3(x - 0.14, 0.0, 5.6), Vector3(x + 0.14, H, 5.7), &"wall")
 		_box(Vector3(x - 0.14, 0.0, 7.8), Vector3(x + 0.14, H, 7.9), &"wall")
 		_box(Vector3(x - 0.14, 2.7, 5.7), Vector3(x + 0.14, H, 7.8), &"ceiling", true, 1, false)
-		_drape(Vector3(x - 0.15, 2.72, 5.7), Vector3(x - 0.15, 2.72, 6.5), 9, 1.1)
-		_drape(Vector3(x - 0.15, 2.72, 7.1), Vector3(x - 0.15, 2.72, 7.8), 9, 1.3)
-		_ivy(Vector3(x - 0.14, 0.05, 5.71), Vector3(0.28, 0, 0), Vector3(0, 2.9, 0), Vector3.BACK, 26, false)
-		_ivy(Vector3(x - 0.14, 0.05, 7.79), Vector3(0.28, 0, 0), Vector3(0, 2.9, 0), Vector3.FORWARD, 30, false)
+	HeroIvy.build(self)     # up the pillars, over the beams, hanging
 	for run: Array in [[0.1, 1.46, 5.6], [1.74, 2.27, 5.6], [3.73, 5.46, 5.6], [10.0, 10.26, 5.6], [10.54, 12.36, 5.6], [14.29, 15.9, 5.6]]:
 		_skirting(Vector3(run[0], 0, run[2]), Vector3(run[1], 0, run[2]), Vector3.BACK)
 	for run: Array in [[0.1, 1.46, 7.9], [1.74, 2.36, 7.9], [4.64, 5.46, 7.9], [5.74, 10.26, 7.9], [12.24, 14.01, 7.9], [14.29, 15.9, 7.9]]:
 		_skirting(Vector3(run[0], 0, run[2]), Vector3(run[1], 0, run[2]), Vector3.FORWARD)
-	# Over the doorways the ivy has come through from the lobby.
-	_drape(Vector3(2.4, 2.56, 7.86), Vector3(4.6, 2.56, 7.86), 34, 1.0)
-	_drape(Vector3(6.2, 2.74, 5.66), Vector3(9.8, 2.74, 5.66), 26, 0.9)
-	_drape(Vector3(2.3, 2.24, 5.66), Vector3(3.7, 2.24, 5.66), 14, 0.7)
 	_drift(Rect2(0.15, 7.2, 2.2, 0.68), 240, 0.1, Vector3.BACK)
 	_drift(Rect2(4.6, 7.15, 5.6, 0.73), 420, 0.12, Vector3.BACK)
 	_drift(Rect2(3.7, 5.62, 2.5, 0.6), 240, 0.1, Vector3.FORWARD)
@@ -1186,11 +1179,6 @@ func _build_corridor() -> void:
 	_surface(0.2, 5.7, 2.4, 6.85, &"leaves")
 	_litter(Rect2(0.2, 5.7, 2.4, 1.2), 150, false)
 	_litter(Rect2(0.2, 5.6, 15.6, 2.3), 170, false)
-	for x in [1.2, 5.0, 9.4, 13.3, 15.2]:
-		_strand(Vector3(x, H, 5.9 + _rng.randf() * 1.8), _rng.randf_range(0.5, 1.5), false)
-	_ivy(Vector3(5.8, 0.1, 7.89), Vector3(4.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 300, false)
-	_ivy(Vector3(3.8, 0.1, 5.61), Vector3(1.6, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 110, false)
-	_ivy(Vector3(14.0, 0.1, 5.61), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
 	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 5.65, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
 	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 7.45, 15.6, 0.4), 0.0, 9, 0.9, 1.5)
 	_scatter("fern_02", FERNS, Rect2(0.3, 5.8, 1.6, 0.9), 0.0, 2, 0.6, 0.9)
