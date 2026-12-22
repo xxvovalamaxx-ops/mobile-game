@@ -129,6 +129,14 @@ def grow():
     # One got as far as the canopy, and hangs over its corner.
     for x in (2.9, 3.0, 3.12, 6.05, 6.12):
         drop(x, 3.07, 1.5, rng.uniform(0.15, 0.6), 1.0, 0.015)
+    # Over the carport's roof, from the curtain, and down off its front edge.
+    for i in range(46):
+        u = rng.uniform(0.0, 1.0) ** 0.8
+        q, _ = kit.roof(u, 1.02)
+        drop(q[0], q[1] + 0.03, q[2] - kit.FACE, rng.uniform(0.08, 0.6) * (1.0 if rng.random() < 0.8 else 1.7), 1.0, 0.0)
+    for i in range(16):
+        q, _ = kit.roof(-0.01, rng.uniform(0.1, 1.0))
+        drop(q[0], q[1] + 0.03, q[2] - kit.FACE, rng.uniform(0.1, 0.55), 1.0, 0.0)
     # Dead wood that still holds: bare, grey, fanning out over the plaster.
     for x, y, long, lean in ((0.3, 0, 4.6, 0.12), (0.2, 0, 3.4, 0.3), (6.7, 0, 3.0, 0.1), (8.75, 0, 5.4, -0.1), (12.9, 0, 5.0, 0.0), (2.5, 0, 2.2, -0.2)):
         s = climb(x, y, long, 0.42, rng.uniform(0.0035, 0.007), "climb", lean)
@@ -167,11 +175,11 @@ def write_leaves(path):
     chunks = {}
     for l in ivy.leaves:
         mid = outward(l["foot"] + l["r"][:, 1] * l["size"] * 0.4)
-        chunks.setdefault((int(np.clip(mid[0] // 2, 0, 7)), int(mid[1] > 3.2)), []).append(l)
+        chunks.setdefault((int(np.clip(mid[0] // 2, 0, 7)), 2 if mid[2] > 15.7 else int(mid[1] > 3.2)), []).append(l)
     rows, starts, middles, per = [], [], [], {}
     for key in range(8):
-        for level in (0, 1):
-            middle = np.array([(key + 0.5) * 2, 1.6 + 3.2 * level, 14.35])
+        for level in (0, 1, 2):
+            middle = np.array([(key + 0.5) * 2, 1.6 + 3.2 * (level == 1), 14.35 if level < 2 else 17.6])
             middles += [float(v) for v in middle]
             group = sorted(chunks.get((key, level), []), key=lambda l: -l["seen"] * l["size"] * l["size"])
             starts += [len(rows), len(group), 0, 0]

@@ -207,51 +207,10 @@ func _yard() -> void:
 	_fence(_buf(&"street_stone"), _buf(&"street_rust"))
 
 
-## What was a roof over the ambulance bay: posts, rafters, and sheets that slid
-## when the front corner gave way.
+## The posts of the carport (tools/models/front_wood.py), to walk into.
 func _shelter() -> void:
-	var wood := _buf(&"street_wood", &"east")
-	var tin := _buf(&"street_rust", &"east")
-	var moss := _buf(&"street_moss", &"east")
-	var corner := [Vector3(10.35, 2.62, 14.3), Vector3(14.0, 2.55, 14.3), Vector3(10.35, 2.3, 18.7), Vector3(14.0, 1.5, 18.5)]
-	var on := func(u: float, v: float) -> Vector3:
-		var sag := -0.16 * sin(u * PI) * sin(v * PI)
-		return (corner[0] as Vector3).lerp(corner[1], u).lerp((corner[2] as Vector3).lerp(corner[3], u), v) + Vector3(0, sag, 0)
-	for p: Array in [[0.03, 0.97], [0.97, 0.94], [0.03, 0.5], [0.97, 0.45]]:
-		var top: Vector3 = on.call(p[0], p[1])
-		var foot := Vector3(top.x + _r(-0.12, 0.12), -0.1, top.z + _r(-0.1, 0.1))
-		if p[0] > 0.5 and p[1] > 0.9:
-			foot.x += 0.75       # the post that kicked out
-		var up := (top - foot).normalized()
-		var side := up.cross(Vector3.BACK).normalized()
-		wood.box(Transform3D(Basis(side, up, side.cross(up)), (top + foot) * 0.5), Vector3(0.12, top.distance_to(foot), 0.12))
-		b._blocker(Vector3(foot.x - 0.08, 0, foot.z - 0.08), Vector3(foot.x + 0.08, 2.0, foot.z + 0.08), false)
-	for k in 5:
-		_beam(wood, on.call(k / 4.0, 0.0) + Vector3(0, -0.07, 0), on.call(k / 4.0, 1.0) + Vector3(0, -0.07, 0), 0.06, 0.11)
-	for v: float in [0.02, 0.5, 0.98]:
-		_beam(wood, on.call(0.0, v) + Vector3(0, -0.15, 0), on.call(1.0, v) + Vector3(0, -0.15, 0), 0.08, 0.12)
-	for row in 7:
-		for col in 9:
-			if rng.randf() < (0.1 if col < 6 else 0.28):
-				continue
-			var u := (col + 0.5) / 9.0
-			var v := (row + 0.5) / 7.0
-			var p: Vector3 = on.call(u, v)
-			var x_dir := ((on.call(minf(u + 0.05, 1.0), v) as Vector3) - (on.call(maxf(u - 0.05, 0.0), v) as Vector3)).normalized()
-			var z_dir := ((on.call(u, minf(v + 0.05, 1.0)) as Vector3) - (on.call(u, maxf(v - 0.05, 0.0)) as Vector3)).normalized()
-			var up := z_dir.cross(x_dir).normalized()
-			var xf := Transform3D(Basis(x_dir, up, x_dir.cross(up)).rotated(up, _r(-0.05, 0.05)).rotated(x_dir, 0.03), p + up * (0.03 + _r(0.0, 0.015)))
-			var slab := Vector3(0.43, 0.014, 0.74)
-			(tin if (row + col * 3) % 4 != 0 else wood).box(xf, slab)
-			if rng.randf() < 0.75:
-				moss.plate([Vector2(-0.2, -0.3), Vector2(_r(-0.05, 0.1), -0.36), Vector2(0.21, _r(-0.3, -0.1)), Vector2(0.18, 0.2), Vector2(_r(-0.1, 0.1), 0.35), Vector2(-0.22, _r(0.0, 0.3))], 0.02,
-					xf * Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0, 0.018, 0)))
-
-
-func _beam(buf: Buf, from: Vector3, to: Vector3, wide: float, high: float) -> void:
-	var z := (to - from).normalized()
-	var x := Vector3.UP.cross(z).normalized()
-	buf.box(Transform3D(Basis(x, z.cross(x), z), (from + to) * 0.5), Vector3(wide, high, from.distance_to(to)))
+	for p: Vector2 in [Vector2(9.97, 18.25), Vector2(14.25, 18.1), Vector2(9.87, 16.5), Vector2(13.8, 16.4)]:
+		b._blocker(Vector3(p.x - 0.1, HeroFront.YARD, p.y - 0.1), Vector3(p.x + 0.1, 2.0, p.y + 0.1), false)
 
 
 ## The railings between the yard and the road, and the gate nobody shut.

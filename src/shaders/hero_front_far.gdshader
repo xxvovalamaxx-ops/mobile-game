@@ -29,8 +29,8 @@ void fragment() {
 		discard;
 	}
 	// Three depths of mist: a grey trunk, a pale one, a shadow in the white. It lies thickest on the ground.
-	float mist = 0.30 + 0.62 * smoothstep(0.0, 0.9, look.y);
-	mist = clamp(mist + 0.28 * smoothstep(4.0, 0.0, high) * look.y, 0.0, 0.97);
+	float mist = 0.16 + 0.78 * smoothstep(0.0, 0.85, look.y);
+	mist = clamp(mist + 0.30 * smoothstep(3.5, -0.3, high) * (0.4 + look.y), 0.0, 0.97);
 	vec3 col = mix(vec3(0.030, 0.029, 0.023), vec3(0.085, 0.080, 0.045), t.r) * (0.8 + 0.5 * look.z);
 	ALBEDO = mix(col, STREET_MIST, mist);
 }

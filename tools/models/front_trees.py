@@ -124,7 +124,7 @@ def write(tree, name, parts, roots=True):
                 pts, rad = pts[::2], rad[::2]
         p, n, t, uv = kit.tube(pts, rad, sides, squash)
         big = max(round(TAU * thick / 0.5), 1) if birch else max(round(TAU * thick / 0.55), 1)
-        uv = np.stack([uv[:, 0] * big, uv[:, 1] / 1.0], 1)
+        uv = np.stack([uv[:, 0] * big, -uv[:, 1] / 1.0], 1)
         if level == 0:
             n = kit.normals(p, t)
             w = sides + 1
@@ -220,7 +220,56 @@ def bush(seed, high):
     return t
 
 
+def birch_sheet():
+    """Birch bark, half a metre round and one along, tiling both ways: papery sheets that peel sideways, dashed with
+    pores, scarred black where boughs were, and rough black where the trunk outgrew it."""
+    S = kit.Sheet(1024, 2048, 0.5 / 1024, (0.0, 0.0))
+    rng = np.random.default_rng(12)
+    v = lambda r, g, b: np.array([r, g, b], np.float32)
+    mix = lambda a, b, t: a + (b - a) * t[..., None]
+    broad, band, fine = S.noise(0.30, 0.01, 1, sy=0.8), S.noise(0.16, 0.002, 2, sx=7.0, sy=1.0, slope=0.4), S.noise(0.02, 0.001, 3, slope=0.2)
+    wave = S.noise(0.12, 0.01, 4, sx=1.5) * 0.004
+    pores = np.zeros((S.h, S.w), np.float32)
+
+    def stamp(cx, cy, wide, high, soft):
+        dx = np.abs((S.x - cx + 0.25) % 0.5 - 0.25)
+        dy = np.abs((S.y - cy + wave + 0.5) % 1.0 - 0.5)
+        return 1 - smooth(np.hypot(dx / wide, dy / high), soft, 1.0)
+    for _ in range(620):
+        cx, cy, wide, high = rng.random() * 0.5, rng.random(), rng.uniform(0.004, 0.012) * (3.2 if rng.random() < 0.22 else 1), rng.uniform(0.0008, 0.0022)
+        pores = np.maximum(pores, stamp(cx, cy, wide, high, 0.3) * rng.uniform(0.5, 1.0))
+    # A sheet lets go along a level line and rolls up: under it the bark is tan and clean.
+    peel = smooth(S.noise(0.13, 0.004, 5, sx=3.6, sy=0.8, slope=0.7) + 0.25 * band, 1.75, 1.85)
+    rim = np.clip(peel - np.roll(peel, 5, 0), 0, 1)
+    # Black: a few old boughs' brows, and torn plates.
+    scar = np.zeros_like(pores)
+    for _ in range(3):
+        cx, cy, w = rng.random() * 0.5, rng.random(), rng.uniform(0.035, 0.07)
+        dx = (S.x - cx + 0.25) % 0.5 - 0.25
+        dy = (S.y - cy + 0.5) % 1.0 - 0.5
+        brow = np.abs(dy + np.abs(dx) * 0.42 - 0.010) / (0.012 * np.clip(1 - np.abs(dx) / w, 0.02, 1)) + 0.25 * fine
+        scar = np.maximum(scar, (1 - smooth(brow, 0.6, 1.2)) * (np.abs(dx) < w))
+        scar = np.maximum(scar, 1 - smooth(np.hypot(dx / 0.013, dy / 0.010) + 0.2 * fine, 0.7, 1.1))
+    torn = smooth(S.noise(0.17, 0.003, 6, sx=1.0, sy=1.5, slope=0.75) + 0.12 * fine, 1.75, 1.95)
+    black = np.maximum(scar, torn)
+    col = mix(np.broadcast_to(v(0.46, 0.44, 0.375), (S.h, S.w, 3)), v(0.66, 0.64, 0.575), smooth(broad * 0.6 + band * 0.5, -1.2, 1.3))
+    col = mix(col, v(0.30, 0.31, 0.235), 0.55 * smooth(S.noise(0.22, 0.004, 7), 0.4, 1.8))        # algae, soot
+    col = mix(col, v(0.44, 0.335, 0.235) * (0.85 + 0.15 * band)[..., None], 0.8 * peel)
+    col = mix(col, v(0.10, 0.082, 0.066), 0.85 * rim)
+    col = mix(col, v(0.135, 0.105, 0.082), 0.82 * pores)
+    col = mix(col, v(0.032, 0.028, 0.024) * (1.0 + 0.45 * fine)[..., None], black)
+    col *= (1 + 0.05 * fine)[..., None]
+    h = 0.0010 * np.clip(band, -2, 2) * 0.5 - 0.0009 * pores - 0.0045 * black * (1 + 0.35 * fine) - 0.0012 * peel + 0.0012 * rim + 0.00025 * fine
+    gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * S.cell), (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * S.cell)
+    ln = np.sqrt(1 + gx * gx + gy * gy)
+    kit.write_jpg(os.path.join(kit.OUT, "birch_albedo.jpg"), kit.to_srgb(col[::-1]), 3)
+    kit.write_jpg(os.path.join(kit.OUT, "birch_normal.jpg"), np.stack([-gx / ln * 0.5 + 0.5, -gy / ln * 0.5 + 0.5, 1 / ln * 0.5 + 0.5], -1)[::-1], 3)
+    kit.stub(os.path.join(kit.OUT, "birch_albedo.jpg"))
+    kit.stub(os.path.join(kit.OUT, "birch_normal.jpg"), True)
+
+
 if __name__ == "__main__":
+    birch_sheet()
     parts = []
     # seed, height, radius at the foot, kind, where boughs start, reach, lean
     write(Tree(5, 11.5, 0.135, "birch", 0.30, 3.2, (0.075, -0.045)), "birch_a", parts)

@@ -45,8 +45,8 @@ static func build(b: Building) -> void:
 		_plain(mi)
 		if mi.name == &"stone":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var green := wood(Color(0.098, 0.128, 0.078), Color(0.150, 0.140, 0.092))
-	var pale := wood(Color(0.300, 0.300, 0.240), Color(0.170, 0.175, 0.135))
+	var green := wood(Color(0.128, 0.156, 0.098), Color(0.175, 0.158, 0.105))
+	var pale := wood(Color(0.235, 0.228, 0.175), Color(0.150, 0.148, 0.110))
 	for mi in Hero.place(b, "front", "wood", {"wood": pale, "iron": HeroDoors.iron()}, &"outside"):
 		_plain(mi)
 		if mi.name == &"porch":
@@ -143,13 +143,7 @@ static func moss() -> ShaderMaterial:
 
 
 static func _sign() -> ShaderMaterial:
-	if not _mats.has("sign"):
-		var m := ShaderMaterial.new()
-		m.shader = Mats.MODEL
-		m.set_shader_parameter(&"albedo_tex", load("res://assets/textures/street/sign_diff.jpg"))
-		m.set_shader_parameter(&"arm_tex", load("res://assets/textures/street/sign_arm.jpg"))
-		_mats["sign"] = m
-	return _mats["sign"]
+	return _simple("sign", "hero_front_sign", {"sign_tex": load("res://assets/textures/street/sign_diff.jpg"), "rust_albedo": Mats.tex("rusty_metal_sheet", "diff"), "rust_normal": Mats.tex("rusty_metal_sheet", "nor_gl")})
 
 
 ## The corridor's paint on the corridor's boards (HeroDoors), in another colour and standing in the rain.
@@ -217,7 +211,8 @@ static func _ground(b: Building) -> void:
 	maps["sheet"] = false
 	var forest := _simple("forest", "hero_front_ground", maps)
 	var leaf := _simple("litter", "hero_litter", {"albedo_tex": load(HeroFloor.TEX % "leaves_diff"), "normal_tex": load(HeroFloor.TEX % "leaves_nor")})
-	leaf.set_shader_parameter("map_rect", Vector4(-900.0, -900.0, 1.0, 1.0))      # the corridor's water is not out here
+	leaf.set_shader_parameter("pools", false)      # the corridor's water is not out here
+	leaf.set_shader_parameter("bright", 1.35)
 	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
 	var far := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
 	for mi in Hero.place(b, "front", "ground", {"ground": near, "forest": forest, "twigs": bark("bark")}, &"outside"):
@@ -243,9 +238,9 @@ static func _ground(b: Building) -> void:
 
 static func bark(kind: String) -> ShaderMaterial:
 	var birch := kind == "birch"
-	return _simple("tree_" + kind, "hero_front_bark", {"albedo_tex": load("res://assets/textures/street/birch_diff.jpg") if birch else Mats.tex("bark_brown_02", "diff"),
-		"normal_tex": load("res://assets/textures/street/birch_nor_gl.jpg") if birch else Mats.tex("bark_brown_02", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"),
-		"tone": Vector3(0.62, 0.62, 0.58) if birch else Vector3(0.62, 0.60, 0.56), "birch": 1.0 if birch else 0.0})
+	return _simple("tree_" + kind, "hero_front_bark", {"albedo_tex": load(DIR + "birch_albedo.jpg") if birch else Mats.tex("bark_brown_02", "diff"),
+		"normal_tex": load(DIR + "birch_normal.jpg") if birch else Mats.tex("bark_brown_02", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"),
+		"tone": Vector3(0.80, 0.80, 0.76) if birch else Vector3(0.62, 0.60, 0.56), "birch": 1.0 if birch else 0.0})
 
 
 static func _trees(b: Building) -> void:
@@ -325,5 +320,5 @@ static func _greens(b: Building) -> void:
 			for k in int(bed[1 + kind]):
 				var at := Vector3(area.position.x + rng.randf() * area.size.x, YARD + 0.01, area.position.y + rng.randf() * area.size.y)
 				var id: String = [["fern_a", "fern_b", "fern_c"], ["grass_a", "grass_c", "grass_b"], ["ivy_a", "ivy_b", "ivy_c"]][kind][rng.randi() % 3]
-				var size: float = [rng.randf_range(1.0, 1.9), rng.randf_range(0.8, 1.5), rng.randf_range(0.9, 1.5)][kind]
+				var size: float = [rng.randf_range(1.4, 2.7), rng.randf_range(0.9, 1.7), rng.randf_range(0.9, 1.5)][kind]
 				Greens.put(b, id, Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.15, 0.15))).scaled(Vector3.ONE * size), at))

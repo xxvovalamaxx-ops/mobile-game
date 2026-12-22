@@ -274,7 +274,7 @@ def maps():
 
 # ================================================================ the mesh
 
-HOLES = [(c - WIN, s, c + WIN, h) for c, s, h in LOW + HIGH] + [(PORCH[0], -0.2, PORCH[1], PORCH[2])]
+HOLES = [(c - WIN, s, c + WIN, h) for c, s, h in LOW + HIGH] + [(PORCH[0], -0.3, PORCH[1], PORCH[2])]
 CUTS = [-0.1, 1.95, 4.5, 6.6, 8.6, 10.6, 12.6, 14.35, 16.1]
 
 
@@ -342,12 +342,12 @@ def mesh():
         pts, z = np.concatenate(P0), np.concatenate(Z0)
         for k in range(len(CUTS) - 1):
             x0, x1 = CUTS[k], CUTS[k + 1]
-            inside = (pts[:, 0] > x0 + 0.004) & (pts[:, 0] < x1 - 0.004) & (pts[:, 1] > -0.096) & (pts[:, 1] < 6.496)
+            inside = (pts[:, 0] > x0 + 0.004) & (pts[:, 0] < x1 - 0.004) & (pts[:, 1] > -0.114) & (pts[:, 1] < 6.496)
             hx = [h for h in HOLES if h[0] < x1 and h[2] > x0]
             for h in hx:
                 inside &= ~((pts[:, 0] > h[0] - 0.004) & (pts[:, 0] < h[2] + 0.004) & (pts[:, 1] > h[1] - 0.004) & (pts[:, 1] < h[3] + 0.004))
             q, qz = pts[inside], z[inside]
-            loops = [(x0, -0.1, x1, 6.5)] + [(max(h[0], x0 + 0.0), max(h[1], -0.1), min(h[2], x1), h[3]) for h in hx]
+            loops = [(x0, -0.26, x1, 6.5)] + [(max(h[0], x0 + 0.0), max(h[1], -0.26), min(h[2], x1), h[3]) for h in hx]
             border, edges = [], []
             gap = 0.05 if lod == "near" else 0.3
             for (a0, b0, a1, b1) in loops:
@@ -382,13 +382,13 @@ def mesh():
     xs = sorted({-0.1, 16.1} | {h[0] for h in HOLES} | {h[2] for h in HOLES})
     for a, b in zip(xs[:-1], xs[1:]):
         cuts = sorted((h[1], h[3]) for h in HOLES if h[0] < (a + b) / 2 < h[2])
-        lo = -0.1
+        lo = -0.26
         for c, d in cuts + [(6.5, 6.5)]:
             if c > lo:
                 m.add([(a, lo, FACE - 0.045), (b, lo, FACE - 0.045), (b, c, FACE - 0.045), (a, c, FACE - 0.045)], (0, 0, 1), (0, 0, 0, 1), [(0, 1, 2), (0, 2, 3)])
             lo = d
     for ex, s in ((-0.1, -1), (16.1, 1)):
-        q = [(ex, -0.1, FACE + 0.004), (ex, -0.1, -1.0), (ex, 6.5, -1.0), (ex, 6.5, FACE + 0.004)]
+        q = [(ex, -0.26, FACE + 0.004), (ex, -0.26, -1.0), (ex, 6.5, -1.0), (ex, 6.5, FACE + 0.004)]
         m.add(q, (s, 0, 0), (0, 0, 0, 1), [(0, 2, 1), (0, 3, 2)] if s < 0 else [(0, 1, 2), (0, 2, 3)])
     parts.append(("behind", "wall", m))
     kit.write_glb(os.path.join(kit.OUT, "wall.glb"), parts)

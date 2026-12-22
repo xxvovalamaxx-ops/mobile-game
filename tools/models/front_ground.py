@@ -49,10 +49,10 @@ half = half_at(z)
 on_path = (np.abs(mx - mid_line(mz)) < half_at(mz) + (r1 - 0.5) * 0.7) & (mz > 15.25)
 apron = (mz < 14.98 + (r2 - 0.5) * 0.25) & (mx > -0.3) & (np.abs(mx - 4.5) > 1.65)
 there = (on_path & (v1 < 0.955)) | (apron & (v1 < 0.80))
-broken = r3 > 0.40                                # these are in pieces
+broken = r3 > 0.52                                # these are in pieces
 ragged = 0.0035 * S.noise(0.10, 0.006, 6, slope=0.5)          # a broken edge crumbles
 e = np.where(broken, np.minimum(e1, e2), e1) + ragged
-gap = 0.0065 + 0.010 * smooth(slow, -0.5, 1.6) + 0.006 * smooth(spots, 0.2, 1.4)
+gap = 0.0030 + 0.009 * smooth(slow, -0.2, 1.8) + 0.007 * smooth(spots, 0.4, 1.6)
 P = np.where(there, e - gap, -np.maximum(gap - e, 0.004)).astype(np.float32)
 P = np.where(there & broken & (v2 > 0.93), -0.01, P)       # a piece has gone
 say("slabs cover %.2f" % (P > 0).mean())
@@ -96,7 +96,7 @@ def colour():
     # The slabs: each its own mix, worn pale in the middle of the way, green and black at the edges.
     pat = np.clip(S.tile(gray(m(conc), 0.3), 2.6, (0.4, 0.2)), 0.25, 2.0) ** 0.8 * np.clip(S.tile(gray(m(crack_c), 0.3), 1.7, (0.9, 0.5)), 0.3, 1.9) ** 0.7
     worn = np.exp(-((x - mid_line(z)) / 0.95) ** 2)
-    stone = mix(np.broadcast_to(v(0.150, 0.138, 0.104), (S.h, S.w, 3)), v(0.255, 0.238, 0.188), np.clip(0.25 + 0.45 * worn + 0.5 * (r1 - 0.5) + 0.16 * spots, 0, 1)) * pat
+    stone = mix(np.broadcast_to(v(0.082, 0.074, 0.055), (S.h, S.w, 3)), v(0.172, 0.155, 0.116), np.clip(0.25 + 0.45 * worn + 0.5 * (r1 - 0.5) + 0.16 * spots, 0, 1)) * pat
     lichen = smooth(S.noise(0.10, 0.01, 7, slope=0.4) + 0.4 * moss_n, 1.5, 2.1)
     stone = mix(stone, v(0.30, 0.30, 0.235), 0.45 * lichen)
     film = smooth(0.5 * moss_n + 0.35 * spots + 0.6 * (1 - worn) + 0.6 * np.exp(-np.maximum(P, 0) / 0.05), 0.25, 1.35)
@@ -112,7 +112,7 @@ def colour():
     earth = mix(soil, leaf, cover)
     col = mix(earth, stone, smooth(P, -0.0015, 0.0015))
     # Dirt washed over the edges of the slabs, and lying in what is chipped.
-    silt = smooth(0.7 * slow + 0.55 * spots + 0.9 * smooth(off, -0.55, 0.0) + 0.6 * near_water - 0.35 * grain, 0.75, 1.5) * (P > 0)
+    silt = smooth(0.7 * slow + 0.55 * spots + 0.9 * smooth(off, -0.55, 0.0) + 0.6 * near_water - 0.35 * grain, 0.35, 1.35) * (P > 0)
     col = mix(col, earth * 0.8 + 0.2 * stone, 0.85 * silt)
     mt = np.clip(S.tile(gray(m(moss_c), 0.0)[..., 0], 0.42), 0.2, 2.6)
     lush = mix(np.broadcast_to(v(0.028, 0.031, 0.011), (S.h, S.w, 3)), v(0.080, 0.074, 0.026), smooth(S.noise(0.5, 0.02, 9), -0.8, 1.1))
@@ -250,11 +250,11 @@ def loose():
     on_steps = ((np.abs(x - 4.5) < 1.36) & (z < 15.36)).astype(np.float32)
     wall_ = np.exp(-np.maximum(z - 14.1, 0) / 0.28) * smooth(np.abs(x - 4.5), 1.62, 1.7)
     clump = np.clip(0.55 + 0.6 * slow + 0.35 * spots, 0.03, 2.2)
-    want = 0.30 * smooth(off, -0.7, 0.3) * clump + 0.045 * clump ** 2 + 0.55 * kerb * clump + 1.0 * wall_ * clump + 0.25 * np.exp(-np.abs(P) / 0.012) * clump
+    want = 0.30 * smooth(off, -0.8, 0.2) * clump + 0.10 * clump ** 2 + 0.55 * kerb * clump + 1.0 * wall_ * clump + 0.25 * np.exp(-np.abs(P) / 0.012) * clump
     want = np.where(on_steps > 0, 0.10 * clump * (0.3 + smooth(np.abs(x - 4.5), 0.6, 1.3)) + 0.9 * np.exp(-np.abs(z - 15.04) / 0.05) * smooth(np.abs(x - 4.5), 0.5, 1.2) + 1.2 * np.exp(-(1.36 - np.abs(x - 4.5)) / 0.10), want)
     want = want * ~((np.abs(np.abs(x - 4.5) - 1.5) < 0.17) & (z < 15.55)) * (0.35 + 0.65 * smooth(21.5 - z, 0, 2)) * (0.3 + 0.7 * smooth(9.5 - np.abs(x - 4.5), 0, 3)) * (1 - 0.6 * water)
     parts = []
-    count = 5200
+    count = 7000
     px, pz = scatter(want, count)
     y = ground_y(px, pz)
     kinds = rng.choice(8, count, p=np.array([k[0] for k in KINDS]) / sum(k[0] for k in KINDS))

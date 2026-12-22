@@ -31,6 +31,17 @@ EAVES = ((-0.4, 6.32, 14.05), (16.4, 6.5, 14.56))
 TOP = 6.52
 
 
+def roof(u, v):
+    """The carport's roof: u from the house's corner to the right, v from the wall down to the yard. Point and normal."""
+    def at(u, v):
+        a, b, c, d = (np.array(q) for q in ((9.75, 2.66, 14.45), (13.8, 2.60, 14.45), (9.80, 2.30, 18.45), (13.75, 1.62, 18.30)))
+        u, v = np.asarray(u, float)[..., None], np.asarray(v, float)[..., None]
+        p = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
+        return p - np.array([0, 1.0, 0]) * (0.17 * np.sin(np.clip(u, 0, 1) * np.pi) * np.sin(np.clip(v, 0, 1) * np.pi) + 0.05 * np.sin(np.clip(u, 0, 1) * np.pi * 2.4) * v)
+    n = np.cross(at(u, np.asarray(v) + 0.01) - at(u, np.asarray(v) - 0.01), at(np.asarray(u) + 0.01, v) - at(np.asarray(u) - 0.01, v))
+    return at(u, v), n / np.linalg.norm(n, axis=-1, keepdims=True)
+
+
 def panes(i, high):
     """One window: its bars and its lights of glass. Returns [(x0, y0, x1, y1)] of the panes, and which cross bars are gone."""
     c, sill, head = (HIGH if high else LOW)[i]

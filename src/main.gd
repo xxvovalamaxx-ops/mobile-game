@@ -169,13 +169,9 @@ func _build_environment() -> void:
 	# Low, through the trees behind you: it rakes the front of the clinic in patches.
 	_sun.basis = Basis.looking_at(-DressStreet.TO_SUN)
 	_sun.light_color = Color(1.0, 0.95, 0.84)
-	_sun.light_energy = 0.75       # it only just gets through the cloud
+	_sun.light_energy = 0.4        # it only just gets through the cloud: no shadow, the models carry their own shade
 	_sun.light_cull_mask = 2
-	_sun.shadow_enabled = true
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 42.0
-	_sun.shadow_bias = 0.06
-	_sun.shadow_blur = 2.2
+	_sun.shadow_enabled = false
 	add_child(_sun)
 	_fill = DirectionalLight3D.new()
 	# The sky itself, from overhead and a little to the right.

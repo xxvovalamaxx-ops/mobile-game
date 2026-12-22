@@ -184,8 +184,68 @@ def bench():
     return p
 
 
+def shelter():
+    """The roof over the ambulance bay: four posts, one kicked out; rafters; two courses of boards that have slid and rotted."""
+    p = Part("shelter")
+    YARD = kit.YARD
+
+    def stick(a, b, wide, high, raw=True, **kw):
+        a, b = np.array(a, float), np.array(b, float)
+        seed[0] += 31
+        along = b - a
+        long = np.linalg.norm(along)
+        along /= long
+        side = np.cross(along, UP if abs(along[1]) < 0.9 else Z)
+        side /= np.linalg.norm(side)
+        frame = (np.stack([along, side, np.cross(along, side)], 1), (a + b) / 2)
+        h, t = wide / 2, high / 2
+        sec = [(-h, -t, 0.7, 0.2), (-h, t, 0.7, 0.0)] + crack(0.004, t) + [(h, t, 0.7, 0.0), (h, -t, 0.7, 0.2)]
+        kw.setdefault("gap", 0.25)
+        kw.setdefault("tol", 0.003)
+        board(p, frame, sec, -long / 2, long / 2, seed=seed[0], base=0.95, raw=True, chips=kw.pop("chips", 4), **kw)
+    at = lambda u, v, down=0.0: kit.roof(u, v)[0] - np.array([0, down, 0])
+    for u, v, kick in ((0.03, 0.95, 0.10), (0.97, 0.94, 0.62), (0.03, 0.10, 0.0), (0.97, 0.12, 0.0), (0.03, 0.52, -0.05), (0.98, 0.50, 0.12)):
+        top = at(u, v, 0.16)
+        stick((top[0] + kick, YARD - 0.1, top[2] + 0.04), top, 0.115, 0.115, gap=0.12, tol=0.0018, chips=10, damp=0.7, foot=0.0, splits=[(0, -0.9, 0.6, 0.006, 0.03)])
+    for v in (0.08, 0.52, 0.95):
+        stick(at(-0.03, v, 0.10), at(1.03, v, 0.10), 0.07, 0.13)
+    for u in np.linspace(0.03, 0.97, 6):
+        stick(at(u, -0.01, 0.035), at(u, 1.01 - 0.05 * rng.random(), 0.035), 0.05, 0.07)
+    r = np.random.default_rng(8)
+    for course, (v0, v1) in enumerate(((0.44, 1.05), (-0.03, 0.56))):
+        u = 0.0
+        while u < 1.0:
+            wide = r.uniform(0.14, 0.20)
+            m = u + wide / 2 / 4.05
+            u += wide / 4.05 + r.uniform(0.0, 0.004)
+            if r.random() < 0.13:
+                continue
+            slip = r.uniform(0.0, 0.035) + (r.uniform(0.05, 0.16) if r.random() < 0.16 else 0)
+            a, b = min(v0 + slip, 0.9), v1 + slip * 0.8 - (r.uniform(0.05, 0.25) if r.random() < 0.18 else 0)
+            q0, n0 = kit.roof(m, a)
+            q1, _ = kit.roof(m + r.normal(0, 0.006), b)
+            mid, _ = kit.roof(m, (a + b) / 2)
+            seed[0] += 31
+            along = q1 - q0
+            long = np.linalg.norm(along)
+            along /= long
+            out = n0 if n0[1] > 0 else -n0
+            side = np.cross(out, along)
+            side /= np.linalg.norm(side)
+            out = np.cross(along, side)
+            R = np.stack([along, side, out], 1) @ rot(X, r.normal(0, 0.05))
+            dip = (mid - (q0 + q1) / 2) @ out
+            lift = 0.012 + 0.022 * course + (r.uniform(0.0, 0.03) if r.random() < 0.3 else 0)
+            h, t = wide / 2, 0.020
+            sec = [(-h, 0, 0.6, 0.2), (-h, t, 0.7, 0.0)] + crack(r.uniform(-0.3, 0.3) * h, t) + [(h, t, 0.7, 0.0), (h, 0, 0.6, 0.2)]
+            l1 = long / 2
+            board(p, (R, (q0 + q1) / 2 + out * lift), sec, -l1, l1, seed=seed[0], base=0.95, raw=True, chips=4, gap=0.3, tol=0.003, damp=0.5, foot=0.03, rot_=0.10,
+                  splits=[(0, l1 - r.uniform(0.2, 0.9), l1, 0.006, 0.03)], bend=lambda l, a, d=dip, l1=l1: (0 * l, d * (1 - (l / l1) ** 2)))
+    return p
+
+
 total = 0
-todo = [porch(), leaf_(), boards(), bench()] + [window(i, True) for i in range(5)] + [window(i, False) for i in range(4)]
+todo = [porch(), leaf_(), boards(), bench(), shelter()] + [window(i, True) for i in range(5)] + [window(i, False) for i in range(4)]
 for part in todo:
     part.build()
     total += part.tris()
