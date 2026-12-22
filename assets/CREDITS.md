@@ -1,11 +1,13 @@
 # Asset credits
 
+Every texture and model in `assets/textures` and `assets/models` (except `own/`) is from
 Every texture and model in `assets/textures` and `assets/models` (except
 `assets/models/own`, see the end) is from
 [Poly Haven](https://polyhaven.com), released under CC0 (public domain).
 They are photo scans or artist-made models. Nothing here came out of an
 image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 
+`assets/textures/papers` (the lobby's forms, letters and photographs) is drawn with plain maths by `tools/models/papers.py`.
 `assets/textures/street` (the street's foliage atlas, birch bark and the clinic's
 sign) is made by the scripts in `tools/models`: Blender renders and painted noise,
 using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships with Blender).
@@ -15,6 +17,8 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 | [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | texture | Rob Tuytel |
 | [blue_plaster_weathered](https://polyhaven.com/a/blue_plaster_weathered) | texture | Amal Kumar |
 | [concrete_moss](https://polyhaven.com/a/concrete_moss) | texture | Rob Tuytel |
+| [concrete_floor_damaged_01](https://polyhaven.com/a/concrete_floor_damaged_01) | texture | Rob Tuytel |
+| [cracked_concrete_02](https://polyhaven.com/a/cracked_concrete_02) | texture | Charlotte Baglioni |
 | [cracked_concrete_wall](https://polyhaven.com/a/cracked_concrete_wall) | texture | Dimitrios Savva, Rico Cilliers |
 | [damaged_plaster](https://polyhaven.com/a/damaged_plaster) | texture | Amal Kumar |
 | [dirty_tiles](https://polyhaven.com/a/dirty_tiles) | texture | Jenelle van Heerden, Matterfield |
@@ -23,6 +27,9 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 | [leaves_forest_ground](https://polyhaven.com/a/leaves_forest_ground) | texture | Dario Barresi, Dimitrios Savva |
 | [mud_forest](https://polyhaven.com/a/mud_forest) | texture | eye-candy.xyz |
 | [old_wood_floor](https://polyhaven.com/a/old_wood_floor) | texture | Guillaume Monsergent |
+| [plywood](https://polyhaven.com/a/plywood) | texture | Rob Tuytel |
+| [plastered_stone_wall](https://polyhaven.com/a/plastered_stone_wall) | texture | Rob Tuytel |
+| [plastered_wall](https://polyhaven.com/a/plastered_wall) | texture | Amal Kumar |
 | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) | texture | Amal Kumar |
 | [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | texture | Dimitrios Savva, Rico Cilliers |
 | [wood_peeling_paint_weathered](https://polyhaven.com/a/wood_peeling_paint_weathered) | texture | Dimitrios Savva, Rob Tuytel |
@@ -71,11 +78,28 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | model | James Ray Cock |
 | [worn_metal_rack](https://polyhaven.com/a/worn_metal_rack) | model | Luca B |
 
+## Our own models
+
+Modelled, painted and baked by scripts in this repository, with nothing scanned or downloaded in them unless a line says so.
+
+| Files | Made by |
+| --- | --- |
+| `models/own/fridge` | `tools/models/build_fridge.py` |
+| `models/own/kitchenware` | `tools/models/build_kitchenware.py` |
+| `models/own/front` (the street face, porch, windows, carport, yard, trees, their maps) | `tools/models/front_*.py`; its wall and ground are painted from the Poly Haven scans `worn_mossy_plasterwall`, `red_brick_plaster_patch_02` (Rob Tuytel), `cracked_concrete_02`, `concrete_floor_damaged_01`, `concrete_moss`, `leaves_forest_ground`, `mud_forest`, `plastered_wall` and `plastered_stone_wall`; its ivy is the corridor's |
+| `models/own/items` (everything the player can pick up) | `tools/models/items.py`, `items_kit.py`: painted noise only, handwriting included |
+| `models/own/kitchen` (sink, tap, worktop, tiles, units, cooker, floor, walls, ceiling) | `tools/models/kitchen_*.py`; two of the Poly Haven scans above, `cracked_concrete_wall` and `grey_plaster_02`, are baked into the worktop and the floor |
+
 ## Made for this game
 
+| Asset | Kind | Made from |
+| --- | --- | --- |
+| `models/own/hunter` | models, skeletons, maps | Sculpted, rigged and baked by `tools/models/build_hunter.py`, `hunter_head.py`, `hunter_frills.py` and `hunter_face.py` in Blender. The starting body is `GEO-body_male_realistic` from the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by the Blender Studio (blender.org demo files, CC0); growth, jeans, wounds and all maps are our own. |
 Modelled, posed and baked in Blender by the scripts in `tools/models`.
 
 | Asset | Script | Starts from |
 | --- | --- | --- |
-| hand_torch | `build_hand_torch.py` | The arm of `GEO-body_male_realistic` in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle v1.4.1 (Dan Ulrich, Blender Studio; marked CC0 in the file itself). The torch, the pose, the skin and all maps are our own. |
+| hand_torch | `build_hand_torch.py` | The arm of `GEO-body_male_realistic` in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle v1.4.1 (Dan Ulrich, Blender Studio; marked CC0 in the file itself). The torch, the pose, the skin and all maps are our own (`hand_form.py`, `hand_skin.py`, `torch_metal.py`). |
+| corridor walls | `corridor_walls.py` | Nothing: masks, sheets, cracks, stones, moss and the four small maps are worked out in the script. The surfaces use the Poly Haven scans above. |
 | corridor: ceiling, services, roof | `corridor_ceiling.py` | All our own: the plaster, slabs, bars, lamps, pipes and doorway, the map of stains and cracks (`ceiling_marks.png`) and the broken concrete (`broken_concrete_*.jpg`) come out of the script. The surfaces on them are the scans listed above. |
+| store: shelves, tins, boxes, torch, desk, cabinet, ceiling, walls, wallpaper, debris | `store_kit.py`, `store_shelf.py`, `store_goods.py`, `store_room.py` | Nothing: all modelled by the scripts. The rust, cardboard, labels, wallpaper, ceiling board and veneer (`store_*.jpg`, `store_steel_data.png`) are worked out from noise by `store_tex.py`. The bare walls use the scans the corridor uses. |

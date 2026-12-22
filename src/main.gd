@@ -4,8 +4,8 @@ extends Node3D
 
 const OUTSIDE_AMBIENT := 0.9
 const INSIDE_AMBIENT := 0.07
-const STREET_FOG := Color(0.79, 0.83, 0.74)      # the mist, and the sky where the two meet (foliage and bark shaders have it too)
-const STREET_FOG_DENSITY := 0.012
+const STREET_FOG := Color(0.835, 0.838, 0.809)    # the mist, and the sky where the two meet (street_light.gdshaderinc has it too)
+const STREET_FOG_DENSITY := 0.0035               # thin in the yard itself: its depth comes in sheets (dress_street.gd)
 const STREET_FOG_ON_SKY := 0.35
 const WAKE_SPOT := Vector3(4.5, 0.05, 16.3)
 
@@ -125,7 +125,7 @@ func _build_environment() -> void:
 	_env = Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	# Overcast, and thinnest where the sun stands: no disc, only a glow.
-	sky_mat.sky_top_color = Color(0.74, 0.8, 0.76)
+	sky_mat.sky_top_color = Color(0.80, 0.815, 0.80)
 	sky_mat.sky_horizon_color = STREET_FOG
 	sky_mat.ground_horizon_color = STREET_FOG
 	sky_mat.ground_bottom_color = Color(0.1, 0.13, 0.09)
@@ -168,20 +168,16 @@ func _build_environment() -> void:
 	_sun = DirectionalLight3D.new()
 	# Low, through the trees behind you: it rakes the front of the clinic in patches.
 	_sun.basis = Basis.looking_at(-DressStreet.TO_SUN)
-	_sun.light_color = Color(1.0, 0.93, 0.76)
-	_sun.light_energy = 2.9
+	_sun.light_color = Color(1.0, 0.95, 0.84)
+	_sun.light_energy = 0.4        # it only just gets through the cloud: no shadow, the models carry their own shade
 	_sun.light_cull_mask = 2
-	_sun.shadow_enabled = true
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 42.0
-	_sun.shadow_bias = 0.06
-	_sun.shadow_blur = 2.2
+	_sun.shadow_enabled = false
 	add_child(_sun)
 	_fill = DirectionalLight3D.new()
 	# The sky itself, from overhead and a little to the right.
 	_fill.basis = Basis.looking_at(Vector3(-0.35, -0.85, -0.4))
 	_fill.light_color = Color(0.62, 0.76, 0.72)
-	_fill.light_energy = 1.2
+	_fill.light_energy = 0.5
 	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_fill.light_cull_mask = 2
 	_fill.shadow_enabled = false

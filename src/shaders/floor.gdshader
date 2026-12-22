@@ -12,10 +12,10 @@ shader_type spatial;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D arm_tex : hint_default_white, repeat_enable, filter_linear_mipmap;
-uniform sampler2D litter_albedo : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D litter_normal : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D arm_tex : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D litter_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D litter_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 litter_tint : source_color = vec3(0.8, 0.72, 0.6);
 uniform float tex_size = 2.0;
@@ -33,7 +33,9 @@ uniform vec4 puddles[6];             // x, z, radius x, radius z (radius 0 = unu
 uniform vec4 ripples[6];             // x, z, age in seconds (negative = none), strength
 uniform vec4 spring = vec4(0.0);     // x, z, strength of water that keeps falling in one place
 uniform float draught = 0.0;         // a gust moving through, 0..1
+uniform vec3 murk = vec3(2.3, 1.7, 2.1);           // what standing water swallows of each colour
 uniform float room_top = 3.0;
+uniform vec3 band_tone = vec3(0.55, 0.72, 0.55);   // and the painted band along the lower half of them
 uniform vec3 wall_tone = vec3(0.34, 0.36, 0.27);   // what the walls look like in a mirror
 uniform vec4 torch_at = vec4(0.0);   // position, energy (0 = off)
 uniform vec4 torch_to = vec4(0.0, 0.0, -1.0, 0.77);
@@ -62,7 +64,7 @@ vec3 mirror(vec3 from, vec3 dir) {
 	float blotch = textureLod(noise_tex, spot * 0.21 + vec2(0.37, 0.11), 0.0).r;
 	vec3 seen = wall_tone * mix(0.35, 1.5, smoothstep(0.34, 0.64, blotch));
 	// The painted band along the lower wall.
-	seen *= abs(facing.y) < 0.5 && hit.y < 1.25 ? vec3(0.55, 0.72, 0.55) : vec3(1.0);
+	seen *= abs(facing.y) < 0.5 && hit.y < 1.25 ? band_tone : vec3(1.0);
 	vec3 light = seen * torch_falls(hit, facing, torch_at, torch_to);
 	if (walker.w > 0.0) {
 		// Whoever stands between the water and the wall.
@@ -167,7 +169,7 @@ void fragment() {
 	float pool = smoothstep(0.0, 0.025 + grain, depth) * step(0.001, level);
 	float damp = smoothstep(-0.42, -0.02, depth) * smoothstep(0.03, 0.2, level);
 	col *= mix(1.0, 0.5, damp);
-	col *= mix(vec3(1.0), exp(-max(depth, 0.0) * vec3(2.3, 1.7, 2.1)) * (1.0 + wave.z * 1.6), pool);
+	col *= mix(vec3(1.0), exp(-max(depth, 0.0) * murk) * (1.0 + wave.z * 1.6), pool);
 
 	vec3 m = normal_from_rg(nrg, 1.0 + damp * 0.4);
 	m.xy += vec2(-lean.x, lean.y) * (1.0 - litter);
@@ -181,7 +183,7 @@ void fragment() {
 	float det = dot(px, r1);
 	vec3 rise = sign(det) * (dFdx(depth) * r1 + dFdy(depth) * r2) / max(abs(det), 1e-7);
 	float lip = pool * (1.0 - smoothstep(0.03, 0.1 + grain, depth)) * (1.0 - smoothstep(0.08, 0.3, grain));
-	rise *= lip * 1.5 / max(length(rise), 0.5);
+	rise *= lip * 0.3 / max(length(rise), 0.5);       // more than this and every pool wears a white rim
 	bumped = normalize(mix(bumped, vec3(-wave.x - rise.x, 1.0, -wave.y - rise.z), pool));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 
@@ -194,7 +196,7 @@ void fragment() {
 	if (pool > 0.01 && torch_at.w > 0.0) {
 		vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		float grazing = 1.0 - clamp(dot(eye, bumped), 0.0, 1.0);
-		EMISSION = mirror(wpos, reflect(-eye, bumped)) * (0.13 + 0.87 * grazing * grazing * grazing) * pool;
+		EMISSION = mirror(wpos, reflect(-eye, bumped)) * (0.045 + 0.955 * grazing * grazing * grazing * grazing) * pool;
 	}
 	IRRADIANCE = indoors ? shell_light_at(UV2, n, bumped) : vec4(0.0);
 }

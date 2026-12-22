@@ -193,7 +193,7 @@ func _update_drips(delta: float) -> void:
 			continue
 		d.speed = float(d.speed) + 9.8 * delta
 		drop.position.y -= float(d.speed) * delta
-		drop.scale = Vector3(0.8, 1.0 + float(d.speed) * 0.55, 0.8)
+		drop.scale = Vector3(0.62, 1.0 + minf(float(d.speed), 4.0) * 0.3, 0.62)      # longer, and it is a white needle
 		var land: float = d.land
 		if drop.position.y <= land:
 			drop.visible = false
