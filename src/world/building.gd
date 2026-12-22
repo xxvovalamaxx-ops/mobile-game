@@ -1141,6 +1141,7 @@ func _build_flat() -> void:
 func _build_corridor() -> void:
 	_zone = &"corridor"
 	HeroFloor.build(self)
+	HeroRoots.build(self)       # out of the cracks at the pillars' feet, over the tiles
 	HeroDoors.build(self)     # casings, frames and the doors nobody shuts any more
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)

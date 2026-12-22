@@ -4,7 +4,7 @@
 
 Reads floor.glb and debris.glb (corridor_floor.py makes them; --floor says where, by default assets/models/own/corridor)
 and writes assets/models/own/roots/roots.glb: for each cluster `<name>_near`, `<name>_far`, `<name>_hair` (threads, close by
-only), `<name>_mud` (what has gathered round them) and `<name>_stones`. Run it again whenever the floor has changed.
+only), `<name>_mud` (what has gathered round them), `<name>_stones` and `<name>_leaves` (points). Run it again whenever the floor has changed.
 
 All numbers are metres in GODOT's axes. In the order it happens in the ground: a root pushes out of the crack at the
 pillar's foot and feels its way: it kinks round what it meets, forks (the two halves together as thick as the one
@@ -190,6 +190,7 @@ class Cluster:
         first = 0.05 + r0 * 1.5
         others = self.taken[self.taken[:, 3] != (parent.index if parent else -9)] if len(self.taken) else self.taken
         crossing = rnd.random() < 0.3
+        palm = (int(n * rnd.uniform(0.70, 0.76)), int(n * rnd.uniform(0.78, 0.84)))
         for i in range(n):
             u = i / n
             # It keeps its girth for most of the way, and lets go at the end.
@@ -235,11 +236,11 @@ class Cluster:
             xs.append(nx)
             zs.append(nz)
             since += STEP
-            hand = forks > 0 and r0 > 0.012 and i in (int(n * 0.76), int(n * 0.76) + 3)
+            hand = forks > 0 and r0 > 0.012 and i in palm
             if hand or (forks > 0 and 0.06 < u < 0.70 and i * STEP > first and r > 0.0028 and rnd.random() < STEP / (0.075 + r * 2.6) * smooth(0.03, 0.14, since) * split):
                 # A fork: what goes into the branch is lost to the root. Near the end it opens like a hand.
                 f = rnd.uniform(0.55, 0.8) if hand else (rnd.uniform(0.42, 0.72) if rnd.random() < 0.45 else rnd.uniform(0.16, 0.36))
-                way = rnd.choice([-1, 1]) if not young else (-young[-1][3] if rnd.random() < 0.75 else young[-1][3])
+                way = rnd.choice([-1, 1]) if not young else (-young[-1][3] if hand or rnd.random() < 0.75 else young[-1][3])
                 kid = r * f
                 wide = rnd.uniform(0.45, 1.05) * (1.15 - 0.5 * f)
                 young.append((i, kid, h + way * wide, way, (length * (1 - u)) * rnd.uniform(0.45, 0.95) * (0.55 + 0.6 * f) + 0.05))
@@ -275,7 +276,7 @@ class Cluster:
             root.flat = flat
             tall = r * flat
             under = np.max([g.at(piled, x + a * r * 0.6, z + b * r * 0.6) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))], 0) if r[0] < 0.02 else g.at(piled, x, z)
-            sunk = 0.13 + 0.20 * n3(root.s * 7, 0.3, 0.7, root.seed % 97) + (0.10 + 0.45 * np.maximum(0, n3(root.s * 4, 5.3, 0.7, root.seed % 97))) * smooth(0.018, 0.007, r)
+            sunk = 0.14 + 0.22 * n3(root.s * 7, 0.3, 0.7, root.seed % 97) + (0.10 + 0.45 * np.maximum(0, n3(root.s * 4, 5.3, 0.7, root.seed % 97))) * smooth(0.018, 0.007, r)
             y = under + tall * (1 - 2 * np.clip(sunk, 0.02, 0.95))
             high = float(np.max(r))
             # Stiff wood does not follow the dips.
@@ -304,6 +305,7 @@ class Cluster:
                 k0, k1 = np.searchsorted(gz, (z[k] - w, z[k] + w))
                 piled[i0:i1, k0:k1] = np.maximum(piled[i0:i1, k0:k1], y[k] + tall[k] * 0.5)
             self.frame(root)
+        self.piled = piled
 
     def frame(self, root):
         p = root.path
@@ -409,7 +411,7 @@ class Cluster:
         kin = ([root.parent] if root.parent is not None else []) + root.kids
         mine = np.interp(S, root.s3, root.r)
         alive = np.ones(len(S), bool)
-        other = np.full(len(S), 9.0)
+        other, crease = np.full(len(S), 9.0), np.zeros(len(S))
         p = c + d * R[:, None]
         for turn in range(5):
             total, lead = np.zeros(len(S)), np.ones(len(S))
@@ -431,6 +433,8 @@ class Cluster:
                 m = np.maximum(k_ - np.abs(own - g), 0) / k_
                 total[zone] = np.maximum(total[zone], np.minimum(own, g) * -1 + m * m * k_ * 0.25 + own)
                 lead[zone] = np.minimum(lead[zone], (g - own) / 0.003)
+                if turn == 4:
+                    crease[zone] = np.maximum(crease[zone], np.exp(-((g - own) / (0.0035 + 0.10 * np.minimum(mine[zone], ro))) ** 2))
                 if turn == 4 and o is root.parent:
                     other[zone] = np.minimum(other[zone], g - own)
             # Where the other one is the nearer, dive under its skin, so that one closed line parts the two barks.
@@ -474,7 +478,7 @@ class Cluster:
         P[:, 1] = np.where(over > 0, limit + 0.0045 * np.tanh(over / 0.0045), P[:, 1])
         wall = (P[:, 2] - NORTH) if self.side > 0 else (SOUTH - P[:, 2])
         tri = tri[(wall[tri] > -0.002).any(1)]
-        return P, N, UV, tri, D, np.interp(g(S).reshape(-1), root.s3, root.r)
+        return P, N, UV, tri, g(crease).reshape(-1)
 
     def hairs(self, count, tips=True):
         """Threads: they leave the roots low down and from the tips, and lie about like wet string. Three corners, no underside."""
@@ -487,18 +491,22 @@ class Cluster:
                 d = q.t[-3]
                 for _ in range(int(rnd.integers(0, 3))):
                     jobs.append((q.path[-2] + rnd.normal(0, 0.0006, 3), math.atan2(d[2], d[0]) + rnd.normal(0, 0.5), rnd.uniform(0.0006, 0.0011), rnd.uniform(0.05, 0.17), 1))
+        count += len(jobs)
         while len(jobs) < count:
             q = laid[int(rnd.choice(len(laid), p=weight / weight.sum()))]
             s, way = rnd.uniform(0.06, 0.97) * q.s3[-1], rnd.choice([-1, 1])
-            for k in range(int(rnd.integers(1, 5))):                  # they come in bunches
+            bunch = int(rnd.integers(4, 10))                          # they come in bunches
+            if off_wall(*q.path[int(np.searchsorted(q.s3, s)), [0, 2]]) > 0.25 and bunch > 7:
+                print(self.name, "a bunch of threads at", np.round([np.interp(s, q.s3, q.path[:, i]) for i in range(3)], 2))
+            for k in range(bunch):
                 a = way * rnd.uniform(1.2, 2.3)
-                c, d, r = self.point(q, np.array([s + rnd.normal(0, 0.008)]), np.array([a]))
+                c, d, r = self.point(q, np.array([s + rnd.normal(0, 0.013)]), np.array([a]))
                 t = np.array([np.interp(s, q.s3, q.t[:, i]) for i in range(3)])
                 go = d[0] + t * rnd.uniform(0.0, 1.3)
                 jobs.append((c[0] + d[0] * r[0] * 0.9, math.atan2(go[2], go[0]) + rnd.normal(0, 0.35), rnd.uniform(0.0005, 0.0013), rnd.uniform(0.04, 0.20), 1))
         while jobs:
             (x, y0, z), h, r0, length, again = jobs.pop()
-            n = max(int(length / 0.020), 4)
+            n = max(int(length / 0.024), 4)
             step, turn, pts = length / n, 0.0, [(x, z)]
             goal = h
             for i in range(n):
@@ -554,7 +562,7 @@ class Cluster:
             best = np.minimum(best, d)
         return best, second, size
 
-    def mud(self, cell=0.020):
+    def mud(self, cell=0.029):
         """Soil and rot washed against the roots and caught in their forks. b = how much of it there is."""
         g = self.g
         xs, zs = np.arange(g.x0 + 0.1, g.x0 + g.nx * g.CELL - 0.1, cell), np.arange(max(g.z0, NORTH + 0.004), min(g.z0 + g.nz * g.CELL, SOUTH - 0.004), cell)
@@ -566,7 +574,7 @@ class Cluster:
         far = 0.010 + 0.75 * size + 0.016 * near + 0.010 * rough
         k = np.clip(1 - np.maximum(d, 0) / np.maximum(far, 0.006), 0, 1)
         fork = np.clip(1 - np.maximum(d, 0) / 0.05, 0, 1) * np.clip(1 - np.maximum(e, 0) / 0.05, 0, 1)
-        tall = size * 0.42 * k ** 2 * (0.75 + 0.45 * rough) + 0.012 * fork * near + 0.0012
+        tall = size * 0.48 * k ** 2 * (0.75 + 0.45 * rough) + 0.012 * fork * near + 0.0012
         base = np.max([g.at(g.soft, x + a * cell * 0.5, z + b * cell * 0.5) for a in (-1, 0, 1) for b in (-1, 0, 1)], 0)
         y = np.minimum(base + tall, ceiling(x, z) - 0.002)
         p = np.column_stack([x, y, z])
@@ -581,6 +589,44 @@ class Cluster:
         out = Mesh()
         out.add(p, n, p[:, [0, 2]] / 0.4, c, np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]))
         return out
+
+    def leaves(self, count):
+        """Where dead leaves have caught: in the lee of a root, in a fork, now and then over its back. The same rows as
+        leaves() in corridor_floor.py writes: the floor's code draws them."""
+        rnd, g, rows = self.rnd, self.g, []
+        laid = [q for q in self.roots if q.path is not None and q.r[0] > 0.006]
+        weight = np.array([q.s3[-1] for q in laid])
+        while len(rows) < count:
+            q = laid[int(rnd.choice(len(laid), p=weight / weight.sum()))]
+            i = int(rnd.integers(2, len(q.path) - 1))
+            if rnd.random() > 0.25 + 0.75 * smooth(0.95, 0.25, off_wall(*q.path[i, [0, 2]])):
+                continue
+            side = rnd.choice([-1, 1]) * (q.r[i] + abs(rnd.normal(0, 0.028))) * (0.2 if rnd.random() < 0.13 else 1)
+            x, z = q.path[i, [0, 2]] + q.right[i, [0, 2]] * side
+            kind = int(rnd.choice(8, p=[0.27, 0.20, 0.13, 0.08, 0.09, 0.14, 0.04, 0.05]))
+            size = [0.090, 0.086, 0.066, 0.092, 0.106, 0.088, 0.086, 0.114][kind] * rnd.uniform(0.62, 1.05)
+            if not (NORTH + 0.03 < z < SOUTH - 0.03 and self.window[0] + 0.1 < x < self.window[1] - 0.1):
+                continue
+            yaw = rnd.uniform(0, 6.283)
+            a, b = np.meshgrid(np.linspace(-0.26, 0.26, 7) * size, np.linspace(-0.40, 0.40, 9) * size)
+            a, b = a.ravel(), b.ravel()
+            px, pz = a * math.cos(yaw) + b * math.sin(yaw), -a * math.sin(yaw) + b * math.cos(yaw)
+            t = g.at(self.piled, x + px, z + pz)
+            m = np.column_stack([px, pz, np.ones(len(px))])
+            fit = np.linalg.lstsq(m, t, rcond=None)[0]
+            y = fit[2] + np.quantile(t - m @ fit, 0.80) + 0.001
+            if y + size * 0.1 > ceiling(x, z) + 0.012 or (t - m @ fit).max() + fit[2] - y > 0.003:      # a root would come through it
+                continue
+            slope = np.clip(fit[:2], -0.9, 0.9) + rnd.normal(0, 0.12, 2)
+            nor = unit(np.array([-slope[0], 1.0, -slope[1]]))
+            curl, fold = float(np.clip(rnd.normal(0.3, 0.8), -1.0, 1.9)), min(abs(float(rnd.normal(0.30, 0.25))), 1.2)
+            down = np.hypot(px, pz) < size * 0.3
+            i0, k0 = ((x + px[down] - g.x0) / g.CELL).astype(int), ((z + pz[down] - g.z0) / g.CELL).astype(int)
+            self.piled[i0, k0] = np.maximum(self.piled[i0, k0], np.minimum(y + 0.002, self.piled[i0, k0] + 0.008))
+            wet = 0.35 + 0.4 * rnd.random()
+            rows.append([x, y, z, *nor, round(wet * 7) + 8 * (rnd.random() < 0.38) + yaw / 6.2832, size, kind / 8 + 1 / 16, (curl + 1.5) / 4, fold / 1.2, rnd.uniform(0.45, 1.0)])
+        r = np.array(rows)
+        return r[:, :3], r[:, 3:6], r[:, 6:8], r[:, 8:12], None
 
     def stones(self, count):
         """Stones the roots closed round: broken faces, worn corners, half in the soil, in the crook of a fork."""
@@ -625,12 +671,13 @@ class Cluster:
         for root in self.roots:
             if root.r[0] < least or root.path is None:
                 continue
-            p, n, uv, t, d, r = self.skin(root, density)
+            p, n, uv, t, crease = self.skin(root, density)
             if len(t) == 0:
                 continue
             c = np.zeros((len(p), 4))
             c[:, 0] = (root.seed % 251) / 251
-            c[:, 2] = np.clip((p[:, 1] - self.g.at(self.g.soft, p[:, 0], p[:, 2])) / 0.04, 0, 1)
+            # Soil has lodged in the crook where one root leaves another.
+            c[:, 2] = np.clip((p[:, 1] - self.g.at(self.g.soft, p[:, 0], p[:, 2])) / 0.04, 0, 1) * (1 - 0.92 * crease)
             out.add(p, n, uv, c, t)
         return out
 
@@ -746,7 +793,9 @@ def write_glb(path, meshes):
             mats.append(mat)
         prim = {"attributes": {"POSITION": put(p.astype("<f4"), "VEC3", 5126, 34962, True), "NORMAL": put(n.astype("<f4"), "VEC3", 5126, 34962),
             "TEXCOORD_0": put(uv.astype("<f4"), "VEC2", 5126, 34962), "COLOR_0": put((np.clip(c, 0, 1) * 255 + 0.5).astype(np.uint8), "VEC4", 5121, 34962, False, True)},
-            "material": mats.index(mat), "indices": put(t.astype("<u4").reshape(-1), "SCALAR", 5125, 34963)}
+            "material": mats.index(mat), "mode": 0 if t is None else 4}
+        if t is not None:
+            prim["indices"] = put(t.astype("<u4").reshape(-1), "SCALAR", 5125, 34963)
         out.append({"name": name, "primitives": [prim]})
         nodes.append({"name": name, "mesh": len(out) - 1})
     doc = json.dumps({"asset": {"version": "2.0", "generator": "roots.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes,
@@ -813,7 +862,7 @@ def off(c, q, u, heading, r, length, goal=None, forks=3, **more):
 
 
 def n6(c):
-    crown = c.grow(5.775, 4.715, 1.15, 0.056, 0.30, 0, lift=(0.070, 0.20), end=0.042, kink=0.2)
+    crown = c.grow(5.775, 4.715, 1.15, 0.056, 0.30, 0, lift=(0.052, 0.20), end=0.042, kink=0.2)
     off(c, crown, 0.97, 0.90, 0.044, 1.55, 0.80, end=0.0016)                 # the long one, out over the tiles
     off(c, crown, 0.93, 2.05, 0.034, 1.05, 1.95, end=0.0014)                 # down into the wet hollow
     off(c, crown, 0.55, 2.75, 0.031, 1.00, 2.80, end=0.0014)                 # along the wall
@@ -865,14 +914,14 @@ def s10(c):
 
 
 # what grows, which wall it comes from, the ground it may cover, its chance, triangles for the wood, threads, stones
-PLACES = {"n6": (n6, 1, (4.5, 7.4, 4.62, 6.5), 11, 9000, 70, 6), "s6": (s6, -1, (4.5, 7.4, 6.1, 7.98), 23, 9000, 70, 6),
-    "n1": (n1, 1, (1.0, 2.9, 4.62, 5.9), 31, 1700, 14, 2), "s1": (s1, -1, (1.0, 2.9, 6.8, 7.98), 41, 1300, 12, 1),
-    "n10": (n10, 1, (9.2, 11.3, 4.62, 6.1), 53, 2000, 16, 3), "s10": (s10, -1, (9.0, 11.1, 6.6, 7.98), 61, 1800, 14, 2)}
+PLACES = {"n6": (n6, 1, (4.5, 7.4, 4.62, 6.5), 11, 8300, 34, 6, 70), "s6": (s6, -1, (4.5, 7.4, 6.1, 7.98), 23, 8300, 34, 6, 70),
+    "n1": (n1, 1, (1.0, 2.9, 4.62, 5.9), 31, 1700, 8, 2, 22), "s1": (s1, -1, (1.0, 2.9, 6.8, 7.98), 41, 1300, 7, 1, 18),
+    "n10": (n10, 1, (9.2, 11.3, 4.62, 6.1), 53, 2000, 8, 3, 26), "s10": (s10, -1, (9.0, 11.1, 6.6, 7.98), 61, 1800, 8, 2, 24)}
 
 
 def main():
     out = []
-    for name, (plant, side, window, seed, budget, many, rocks) in PLACES.items():
+    for name, (plant, side, window, seed, budget, many, rocks, litter) in PLACES.items():
         if ONLY and name not in ONLY:
             continue
         c = Cluster(name, side, window, seed)
@@ -887,10 +936,15 @@ def main():
         full = len(a[4])
         a = thin_out(a, budget)
         out += [(name + "_near", "bark", a), (name + "_far", "bark", thin_out(far.arrays(), budget // 5)), (name + "_hair", "bark", hair.arrays()), (name + "_mud", "mud", mud.arrays())]
+        out.append((name + "_leaves", "points", c.leaves(litter)))
         if stones.count:
             out.append((name + "_stones", "stones", stones.arrays()))
-        d = off_wall(a[0][:, 0], a[0][:, 2])
-        print(name, "roots", len(c.roots), "skin", full, {o[0].split("_")[1]: len(o[2][4]) for o in out if o[0].startswith(name)}, "highest %.3f" % a[0][:, 1].max(), "highest where people walk %.4f" % a[0][d > CLEAR][:, 1].max(),
+        for o in out:                                                # whatever it is, it stays under the height people may walk on
+            if o[2][4] is not None:
+                p = o[2][0]
+                p[:, 1] = np.where(off_wall(p[:, 0], p[:, 2]) > CLEAR - 0.006, np.minimum(p[:, 1], LOW + 0.0004), p[:, 1])
+        peak = max(q[:, 1][off_wall(q[:, 0], q[:, 2]) > CLEAR].max(initial=0) for q in (o[2][0] for o in out if o[0].startswith(name + "_") and o[2][4] is not None))
+        print(name, "roots", len(c.roots), "skin", full, {o[0].split("_")[1]: len(o[2][4]) for o in out if o[0].startswith(name + "_") and o[2][4] is not None}, "highest %.3f" % a[0][:, 1].max(), "highest where people walk %.4f" % peak,
             "reach %.2f" % (np.abs(a[0][:, 2] - (NORTH if side > 0 else SOUTH)).max()))
     print("triangles", {k: sum(len(o[2][4]) for o in out if o[0].endswith(k)) for k in ("near", "far", "hair", "mud", "stones")})
     write_glb(os.path.join(OUT, "roots.glb"), out)

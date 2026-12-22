@@ -4,7 +4,7 @@ extends Node
 ##
 ##   godot --rendering-method mobile res://tests/stand_roots.tscn -- --skip-intro [--only=big,fork] [--bare]
 ##
-## `--bare` hides everything but the roots, to see their own outline.
+## `--bare` takes away the leaves, ivy and ferns that lie over them.
 
 const OUT := "res://tests/shots/"
 
@@ -14,8 +14,8 @@ const VIEWS := {
 	"big_near": [Vector3(6.05, 0.05, 5.12), Vector3(-0.10, 0.16, 0.17), Vector3(-0.6, 0.28, 0.05)],
 	"fork": [Vector3(5.66, 0.02, 5.60), Vector3(-0.20, 0.32, 0.33), Vector3(-0.75, 0.35, 0.2)],
 	"fork_near": [Vector3(5.66, 0.02, 5.60), Vector3(-0.09, 0.17, 0.16), Vector3(-0.6, 0.25, 0.2)],
-	"threads": [Vector3(5.45, 0.01, 5.30), Vector3(-0.16, 0.34, 0.33), Vector3(-0.7, 0.35, 0.2)],
-	"threads_near": [Vector3(5.45, 0.01, 5.30), Vector3(-0.08, 0.17, 0.16), Vector3(-0.6, 0.25, 0.2)],
+	"threads": [Vector3(5.71, 0.01, 5.36), Vector3(-0.16, 0.34, 0.33), Vector3(-0.7, 0.45, 0.2)],
+	"threads_near": [Vector3(5.71, 0.01, 5.36), Vector3(-0.08, 0.17, 0.16), Vector3(-0.6, 0.25, 0.2)],
 	"crown": [Vector3(5.85, 0.08, 4.95), Vector3(-0.25, 0.32, 0.55), Vector3(-0.8, 0.5, 0.5)],
 	"cluster": [Vector3(5.75, 0.02, 5.35), Vector3(-0.75, 0.40, 0.75), Vector3(-0.9, 0.75, 0.55)],
 	"pillar": [Vector3(5.85, 0.10, 5.25), Vector3(-1.7, 0.85, 1.35), Vector3(-1.5, 1.2, 1.4)],
@@ -50,9 +50,7 @@ func _ready() -> void:
 	player.visible = false
 	Game.building.water.set_process(false)
 	if OS.get_cmdline_user_args().has("--bare"):
-		for n in main.find_children("*", "GeometryInstance3D", true, false):
-			if n.name.contains("_near") or n.name.contains("_hair"):
-				continue
+		for n in main.find_children("*", "MultiMeshInstance3D", true, false):
 			(n as GeometryInstance3D).visible = false
 	var cam := Camera3D.new()
 	cam.fov = 48.0
