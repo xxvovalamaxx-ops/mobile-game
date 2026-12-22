@@ -669,7 +669,7 @@ func _plant(model: String, _only: String, pos: Vector3, scale: float, _outside: 
 func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int, scale_min: float, scale_max: float, outside: bool = false) -> void:
 	for i in count:
 		var p := Vector3(rect.position.x + _rng.randf() * rect.size.x, y, rect.position.y + _rng.randf() * rect.size.y)
-		_plant(model, variants[_rng.randi() % variants.size()], p, _rng.randf_range(scale_min, scale_max), outside)
+		_plant(model, variants[_rng.randi() % variants.size()], p if outside or model == "fern_02" else Greens.settle(self, p), _rng.randf_range(scale_min, scale_max), outside)
 
 
 func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door") -> Draggable:

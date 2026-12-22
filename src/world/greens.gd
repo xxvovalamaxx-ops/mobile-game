@@ -103,7 +103,30 @@ static func put(b: Building, kind: String, xform: Transform3D) -> void:
 static func stand(b: Building, model: String, pos: Vector3, scale: float, yaw: float) -> void:
 	var swap: Array = INSTEAD.get(model, INSTEAD["weed_plant_02"])
 	var kinds: Array = swap[0]
-	put(b, kinds[_pick(pos, kinds.size())], Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale / float(swap[1])), pos))
+	var kind: String = kinds[_pick(pos, kinds.size())]
+	var size := scale / float(swap[1])
+	put(b, kind, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), pos))
+	# Something always grows at the foot of something else.
+	if _pick(pos * 2.3, 10) < 4 and not kind.begins_with("moss"):
+		var side := Vector3(cos(yaw), 0.0, sin(yaw)) * (0.05 + 0.05 * size)
+		moss(b, pos + side, Vector3.UP, "e" if size < 0.8 else "a", yaw, 0.7)
+
+
+## Seeds and spores come to rest where water leaves them: along the walls, in the
+## corners, seldom out on the open floor where feet and draughts go.
+static func settle(b: Building, pos: Vector3) -> Vector3:
+	if _pick(pos * 0.7, 10) < 2:
+		return pos
+	for id: StringName in b.graph.rooms:
+		for box: AABB in (b.graph.rooms[id] as RoomGraph.Room).boxes:
+			if not box.has_point(pos + Vector3.UP * 0.2) or id == &"outside":
+				continue
+			var gaps := [pos.x - box.position.x, box.end.x - pos.x, pos.z - box.position.z, box.end.z - pos.z]
+			var least: float = gaps.min()
+			var out: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][gaps.find(least)]
+			var moved := pos + out * maxf(least - 0.17 - least * least * 0.12, 0.0)
+			return pos if _by_a_door(b, moved) else moved
+	return pos
 
 
 ## Lay a plant on any surface. `turn` spins it about the normal; for a wall 0 keeps its top up.
@@ -214,7 +237,9 @@ static func dress(b: Building) -> void:
 			if roll > chance or _by_a_door(b, at):
 				continue
 			if which < 0.62:
-				moss(b, at + into * (0.036 + 0.012 * off), Vector3.UP, "b", along + spin + (PI if off > 0.5 else 0.0) + TAU, size)
+				moss(b, at + into * (0.014 + 0.016 * off), Vector3.UP, "b", along + spin + (PI if off > 0.5 else 0.0) + TAU, size)
+				if which < 0.25:
+					moss(b, at + into * (0.05 + 0.06 * off), Vector3.UP, "c", along + (PI if off > 0.5 else 0.0) + TAU, size * 0.8)
 			elif which < 0.80:
 				moss(b, at + into * (0.075 + 0.05 * off), Vector3.UP, "a", off * TAU, size * 0.9)
 			elif which < 0.94:

@@ -209,8 +209,8 @@ def frond(length, half, pairs, dead):
 # ------------------------------------------------------------------ moss
 
 MOSS_ROOT = np.array([0.017, 0.011, 0.006])
-MOSS_MID = np.array([0.030, 0.035, 0.010])
-MOSS_TIP = np.array([0.100, 0.106, 0.025])
+MOSS_MID = np.array([0.038, 0.043, 0.012])
+MOSS_TIP = np.array([0.122, 0.128, 0.030])
 
 
 def moss_colour(t, k):
@@ -443,7 +443,7 @@ def blade(kind):
         c = c * (0.55 + 0.9 * grain)[..., None]
         high = 0.9 * (1 - x[None] ** 2) + 0.8 * grain
         return c, np.ones((h, w)), high, np.full((h, w), 0.1)
-    green, straw = np.array([0.046, 0.056, 0.014]), np.array([0.205, 0.150, 0.075])
+    green, straw = np.array([0.046, 0.056, 0.014]), np.array([0.140, 0.104, 0.052])
     dry = np.clip([t * 1.6 - 1.05, t * 1.5 - 0.35, t * 0.3 + 0.85][kind] + (long_.mean(1) - 0.5) * 1.1, 0, 1)
     foot = np.clip(1 - t / 0.16, 0, 1)
     c = green + (straw - green) * dry[:, None, None]

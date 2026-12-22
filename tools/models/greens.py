@@ -221,7 +221,7 @@ def frond(r, base, azimuth, length, steep, arch, half, pairs, level, dead=0.0, b
     keep_h = h / 2 - 2 if level == 2 else (h / 2 - 2) * 0.62
     uu, vv = np.meshgrid(y + h / 2 + q * keep_h, x + 4 + (frac[0] + (frac[1] - frac[0]) * s) * (w - 10))
     c = np.empty((n + 1, 3, 4))
-    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = [light(k) for k in ss] * np.ones((3, 1)) if False else np.repeat(np.array([light(k) for k in ss])[:, None], 3, 1), 0.0 if dead > 0.6 else dead, np.repeat(np.array([swayed(k) for k in ss])[:, None], 3, 1), 0.4
+    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = np.repeat(np.array([light(k) for k in ss])[:, None], 3, 1) * (0.82 if level == 2 else 1.0), 0.0 if dead > 0.6 else dead, np.repeat(np.array([swayed(k) for k in ss])[:, None], 3, 1), 0.4
     plant.grid(p, np.stack([vv, uu], -1), c, unit(N[:, None] + B[:, None] * (q * 0.3)[None, :, None]))
     return plant
 
@@ -252,6 +252,7 @@ def crozier(r, base, azimuth, height, level):
 
 def pad(plant, r, radius, level):
     """The handful of black humus it stands in: a low, ragged heap."""
+    radius *= [1.0, 1.0, 0.7][level]
     sides, rings = [(22, 3), (11, 2), (6, 1)][level]
     a = np.linspace(0, 2 * math.pi, sides + 1)
     ph = r.uniform(0, 6.28, 4)
@@ -265,7 +266,7 @@ def pad(plant, r, radius, level):
     uv = np.stack([gx + w / 2 + x / 0.16 * w, gy + h / 2 + y / 0.16 * h], -1)
     uv[..., 0], uv[..., 1] = np.clip(uv[..., 0], gx + 3, gx + w - 3), np.clip(uv[..., 1], gy + 3, gy + h - 3)
     c = np.empty(p.shape[:2] + (4,))
-    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = (0.30 + 0.34 * bump) * (1 - 0.45 * t[:, None] ** 3), 0.88, 0.0, 0.0
+    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = (0.52 + 0.40 * bump) * (1 - 0.30 * t[:, None] ** 3), np.clip(0.95 - 0.55 * bump, 0, 1), 0.0, 0.0
     n = unit(np.stack([x / radius * 0.7 + 0.35 * np.cos(x * 330 + ph[0]), y / radius * 0.7 + 0.35 * np.cos(y * 290 + ph[1]), np.ones_like(x)], -1))
     plant.grid(p, uv, c, n)
 
@@ -472,7 +473,7 @@ def moss(kind, level):
             z = -lip * (1 - np.cos(a)) - over
             return np.stack([u, y, z], -1) + n * h[..., None], n
 
-        blobs = [(0, 0.0, 0.055, 0.042, 0, 0.018), (0.065, 0.006, 0.042, 0.030, 0.2, 0.014), (-0.062, -0.006, 0.040, 0.040, -0.1, 0.015), (-0.034, -0.070, 0.019, 0.074, 0.06, 0.012), (-0.020, -0.120, 0.009, 0.040, 0.1, 0.007), (0.030, -0.046, 0.012, 0.050, -0.1, 0.010), (-0.080, -0.050, 0.010, 0.040, 0.0, 0.009), (0.080, -0.034, 0.013, 0.034, 0.1, 0.009), (0.054, -0.030, 0.008, 0.026, 0, 0.007), (0.112, 0.012, 0.016, 0.014, 0, 0.007), (-0.106, 0.010, 0.014, 0.016, 0, 0.007)]
+        blobs = [(0, 0.0, 0.055, 0.042, 0, 0.018), (0.065, 0.006, 0.042, 0.030, 0.2, 0.014), (-0.062, -0.006, 0.040, 0.040, -0.1, 0.015), (-0.034, -0.070, 0.019, 0.074, 0.06, 0.012), (-0.020, -0.120, 0.009, 0.040, 0.1, 0.007), (0.034, -0.060, 0.012, 0.072, -0.12, 0.010), (0.010, -0.050, 0.007, 0.034, 0.1, 0.007), (-0.054, -0.085, 0.006, 0.030, 0.1, 0.006), (-0.080, -0.050, 0.010, 0.040, 0.0, 0.009), (0.080, -0.034, 0.013, 0.034, 0.1, 0.009), (0.054, -0.030, 0.008, 0.026, 0, 0.007), (0.112, 0.012, 0.016, 0.014, 0, 0.007), (-0.106, 0.010, 0.014, 0.016, 0, 0.007)]
         bounds, area, hang = (-0.125, 0.135, -0.165, 0.05), 0.0185, 1.0
     else:                  # crumbs of it, just starting
         blobs = [(r.uniform(-0.07, 0.07), r.uniform(-0.05, 0.05), a, a * r.uniform(0.7, 1.1), r.uniform(0, 3), a * r.uniform(0.40, 0.62)) for a in (0.021, 0.016, 0.013, 0.010, 0.008, 0.007, 0.006, 0.006)]
@@ -508,7 +509,7 @@ def moss(kind, level):
     # Folded back and forth, so the picture of the moss need not repeat within the sheet.
     fold = lambda t, k: np.abs((t / k) % 2.0 - 1.0)
     uv = np.stack([x + 6 + (w - 12) * fold(u - bounds[0], 0.105), y + 6 + (hh - 12) * fold(v - bounds[2], 0.105)], -1)
-    c = np.stack([np.clip(dark * np.where(solid, 0.50 if level == 0 else 0.80, 0.12), 0, 1), np.clip(cushion.age(u, v) + ring * 0.4, 0, 1), np.zeros(u.shape), np.zeros(u.shape)], -1)
+    c = np.stack([np.clip(dark * np.where(solid, [0.62, 0.95, 1.25][level], [0.15, 0.3, 0.6][level]), 0, 1), np.clip(cushion.age(u, v) + ring * 0.4, 0, 1), np.zeros(u.shape), np.zeros(u.shape)], -1)
     idx = np.arange(nu * nv).reshape(nv, nu)
     quads = grown[:-1, :-1] & grown[1:, :-1] & grown[:-1, 1:] & grown[1:, 1:] & (solid[:-1, :-1] | solid[1:, :-1] | solid[:-1, 1:] | solid[1:, 1:])
     a, b, d, e = idx[:-1, :-1][quads], idx[:-1, 1:][quads], idx[1:, 1:][quads], idx[1:, :-1][quads]
@@ -613,7 +614,7 @@ def grass(kind, level):
     r = np.random.default_rng({"a": 31, "b": 32, "c": 33}[kind])
     plant = Plant()
     count, tall, foot, dry = {"a": (64, 0.13, 0.018, 0.35), "b": (74, 0.24, 0.024, 0.5), "c": (66, 0.46, 0.034, 0.72)}[kind]
-    share, steps, fat = [(1, 6, 1.0), (0.45, 3, 1.7), (0.18, 2, 3.4)][level]
+    share, steps, fat = [(1, 6, 1.0), (0.45, 3, 1.7), (0.34, 2, 2.6)][level]
     for i in range(count):
         a, d = r.uniform(0, 6.28), foot * math.sqrt(r.random())
         h = tall * r.uniform(0.45, 1.1) * (1.15 - 0.4 * d / foot)
