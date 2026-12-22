@@ -138,7 +138,7 @@ def surface(rng):
     rust = np.clip(bleed_[:, None], 0, 1) * step(n(5, 13, 4, 0.6) + 0.2 * fine, -0.05, 0.6)
     bloom = bare * step(n(2.2, 14, 3, 0.6), 0.15, 0.6)
 
-    col = tint((0.070, 0.074, 0.082), (0.118, 0.121, 0.127), step(broad + mid * 0.4, -0.6, 0.7))
+    col = tint((0.062, 0.066, 0.070), (0.112, 0.115, 0.118), step(broad + mid * 0.4, -0.6, 0.7))
     # the coat has gone brownish-grey and thin next to where it is lost
     rim = step(wear, -0.16, 0.0) * (1 - bare) * (1 - Z)
     col = tint(col, (0.100, 0.088, 0.074), rim * 0.7)

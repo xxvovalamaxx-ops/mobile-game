@@ -9,6 +9,7 @@ render_mode cull_back;
 uniform sampler2D albedo_tex : source_color, hint_default_white, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D orm_tex : hint_default_white, repeat_disable, filter_linear_mipmap;     // shade, roughness, how thin
+uniform vec3 tone = vec3(1.0, 0.92, 0.80);         // what the cool air of the place takes out of skin
 uniform float shade_amount = 1.0;       // the shade is baked for the grip on the torch
 uniform vec3 around : source_color = vec3(0.30, 0.12, 0.07);
 uniform vec3 through : source_color = vec3(0.80, 0.22, 0.09);
@@ -24,7 +25,7 @@ void fragment() {
 	vec3 orm = texture(orm_tex, UV).rgb;
 	vec2 rg = texture(normal_tex, UV).rg * 2.0 - 1.0;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL * sqrt(max(1.0 - dot(rg, rg), 0.04)));
-	ALBEDO = texture(albedo_tex, UV).rgb;
+	ALBEDO = texture(albedo_tex, UV).rgb * tone;
 	ROUGHNESS = orm.g;
 	METALLIC = 0.0;
 	SPECULAR = 0.36;
@@ -45,10 +46,10 @@ void light() {
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
 	float lh = clamp(dot(LIGHT, h), 0.05, 1.0);
 	float a = ROUGHNESS * ROUGHNESS;
-	float b = max(a * 0.42, 0.09);
+	float b = max(a * 0.42, 0.13);
 	float da = (nh * a * a - nh) * nh + 1.0;
 	float db = (nh * b * b - nh) * nh + 1.0;
-	float d = 0.72 * a * a / (da * da) + 0.28 * b * b / (db * db);
+	float d = 0.80 * a * a / (da * da) + 0.20 * b * b / (db * db);
 	float fresnel = 0.029 + 0.971 * exp2(-9.0 * lh);
 	SPECULAR_LIGHT += LIGHT_COLOR * (ATTENUATION * clamp(nl, 0.0, 1.0) * d * 0.3183 * fresnel * 0.25 / (lh * lh));
 }

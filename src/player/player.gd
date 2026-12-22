@@ -134,6 +134,8 @@ func _ready() -> void:
 	_spill.light_color = Color(1.0, 0.97, 0.9)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
+	for lamp: Light3D in [_light, _spill]:      # what is held has a lamp of its own
+		lamp.light_cull_mask &= ~HeldTorch.LAYER
 	# Light the walls throw back: a soft lamp that sits wherever the beam lands,
 	# so the torch fills a room the way a real one does.
 	_bounce = OmniLight3D.new()

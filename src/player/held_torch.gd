@@ -65,6 +65,7 @@ func build(flare: Mesh) -> void:
 			"Left":
 				_left_hand = mi
 				mi.material_override = skin(0.0)
+				mi.layers = LAYER       # not in the beam: held up to the lens it would burn white
 				left.visible = false
 			"Torch":
 				mi.material_override = metal(1.0)
@@ -79,11 +80,11 @@ func build(flare: Mesh) -> void:
 	_add_glare(flare)
 	# What the lit room gives back to the hand. The real bounce lamp sits out at
 	# the wall, too far to pick knuckles and knurling out of the dark.
-	_fill.position = Vector3(-0.22, 0.3, -0.25)
-	_fill.omni_range = 1.2
+	_fill.position = Vector3(-0.28, 0.42, -0.16)
+	_fill.omni_range = 1.5
 	_fill.omni_attenuation = 1.0
-	_fill.light_energy = 0.42
-	_fill.light_color = Color(1.0, 0.93, 0.80)
+	_fill.light_energy = 0.30
+	_fill.light_color = Color(1.0, 0.94, 0.85)
 	_fill.light_cull_mask = LAYER
 	_fill.shadow_enabled = false
 	add_child(_fill)
@@ -132,11 +133,11 @@ func move(delta: float, speed: float, phase: float, side: float, crouched: float
 	var busy := _free_hand(delta)
 	shift = Vector3(tremor.x * 0.0008, tremor.y * 0.0009, 0.0) * (1.0 + fear)
 	shift += Vector3(-step * lerpf(0.0055, 0.015, _run), -fall * lerpf(0.0035, 0.011, _run), step * _run * 0.012) * _going * sway
-	shift += Vector3(-0.010, -0.020, 0.040) * _run + Vector3(-0.006, 0.010, 0.018) * _low * (1.0 - _run)
+	shift += Vector3(-0.012, 0.002, 0.026) * _run + Vector3(-0.006, 0.010, 0.018) * _low * (1.0 - _run)
 	shift += Vector3(0.026, -0.020, 0.030) * _push + Vector3(0.016, -0.012, 0.022) * busy
 	turn = Vector3(tremor.y * 0.0016, tremor.x * 0.0018, tremor.x * 0.002) * (1.0 + fear)
 	turn += Vector3(fall * lerpf(0.004, 0.026, _run), step * lerpf(0.005, 0.022, _run), -step * lerpf(0.010, 0.035, _run)) * _going * sway
-	turn += Vector3(-0.075, 0.045, 0.02) * _run + Vector3(0.02, 0.0, 0.035) * _low
+	turn += Vector3(-0.055, 0.045, 0.02) * _run + Vector3(0.02, 0.0, 0.035) * _low
 	turn += Vector3(-0.015, -0.055, -0.05) * _push + Vector3(-0.02, 0.03, -0.03) * busy
 	# It turns about the wrist, not about the lens.
 	var about := Vector3(0.075, -0.015, 0.165)
@@ -167,13 +168,13 @@ func _free_hand(delta: float) -> float:
 			busy = smoothstep(0.0, 0.32, t) * smoothstep(1.0, 0.48, t)
 			var goal := Vector3(clampf(_task_at.x * 0.35 - 0.07, -0.16, 0.0), clampf(_task_at.y * 0.35 - 0.10, -0.21, -0.13), -0.42)
 			at = AWAY.lerp(goal, busy)
-			way = Vector3(0.5, -0.15, 0.0).lerp(Vector3(0.22, -0.16, -0.45), busy)
+			way = Vector3(0.5, -0.15, 0.0).lerp(Vector3(0.36, -0.16, -0.45), busy)
 			grab = lerpf(0.05, 1.0, smoothstep(0.24, 0.42, t))
 		else:
 			busy = smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.62, t)
 			var swing := smoothstep(0.10, 0.42, t)
-			at = AWAY.lerp(Vector3(-0.24, -0.08, -0.24).lerp(Vector3(-0.06, -0.19, -0.44), swing), busy)
-			way = Vector3(1.35, -0.1, 0.25).lerp(Vector3(-0.05, -0.35, -0.2), swing)
+			at = AWAY.lerp(Vector3(-0.22, -0.10, -0.26).lerp(Vector3(-0.07, -0.205, -0.42), swing), busy)
+			way = Vector3(1.30, -0.1, 0.2).lerp(Vector3(0.38, -0.22, -0.25), swing)
 			grab = 1.0 - smoothstep(0.24, 0.36, t)
 			open = smoothstep(0.24, 0.40, t)
 	if _push > 0.01 and _push > busy:

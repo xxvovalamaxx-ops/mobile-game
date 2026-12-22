@@ -125,7 +125,7 @@ def hold(hand):
         return push(hand, (p - at["lens"]) @ turn.T * k, lean)
     same = {n: (0, 3, 4, 4) for n in ("index", "middle", "ring", "pinky")}
     open_ = {"index": (0, -10, -14, -9), "middle": (0, -5, -9, -7), "ring": (0, -3, -6, -5), "pinky": (0, -2, -7, -8)}
-    poses = {"Basis": pose({}), "press": pose({}, (0, 0, 0, 4, 13)), "squeeze": pose(same, (0, 0, 0, 2, 5)), "loose": pose(open_, (0, -5, -4, -4, -10))}
+    poses = {"Basis": pose({}), "press": pose({}, (0, 0, 0, 4, 13)), "squeeze": pose(same, (0, 0, 0, 2, 5)), "loose": pose(open_, (0, -1, -1, 0, -4))}
     bends = {n: tuple(np.degrees(x[n])[1:]) for n in FINGERS if n != "thumb"}
     bends["thumb"] = (0, *np.degrees(x["thumb"])[3:])
     return poses, bends, lean, turn
@@ -222,6 +222,23 @@ def shape(ob, hand, take, poses, high, flip=False):
             if k != "Basis":
                 ob.shape_key_add(name=k).data.foreach_set("co", c.astype(F).ravel())
     return ob
+
+
+def longer(ob, more):
+    """Draw the cut end of the forearm further back, so that a reaching hand never shows where it stops."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    rim = [e for e in bm.edges if e.is_boundary]
+    at = sum((v.co for e in rim for v in e.verts), Vector()) / (2 * len(rim))
+    way = at.normalized() * more            # the wrist is the origin
+    new = [g for g in bmesh.ops.extrude_edge_only(bm, edges=rim)["geom"] if isinstance(g, bmesh.types.BMVert)]
+    for v in new:
+        v.co += way
+        for key in bm.verts.layers.shape.values():
+            v[key] += way
+    bm.to_mesh(ob.data)
+    bm.free()
 
 
 def tangent_page(me, size):
@@ -430,6 +447,7 @@ shape(ob, hand, take, poses, high)
 left_poses, mirrored = free_hand(hand)
 left, take_left = thin(hand, high, pg["uv"], LEFT_TRIS, np.maximum(0.3 + 0.7 * tips, seam * 0.8), "Left")
 shape(left, hand, take_left, left_poses, high, mirrored)
+longer(left, 0.13)
 
 torch, bowl, glass = build_torch(lean)
 

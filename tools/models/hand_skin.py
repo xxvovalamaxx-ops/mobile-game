@@ -265,30 +265,30 @@ def paint(hand, pg, bends, say=print):
 
     # ---- colour
     say("marks")
-    blood = 0.36 + 0.42 * n2 + 0.40 * n1
+    blood = 0.38 + 0.52 * n2 + 0.50 * n1
     tipred = finger * step(s, 20, 4) * 0.45
     knuckle = np.zeros(len(P), F)
     for i, n in enumerate(NAMES):
         for j, at in enumerate(chain[n][1:]):
             knuckle = np.maximum(knuckle, np.where(who == i, np.exp(-((s - at) / (5.0 + 2 * j)) ** 2) * step(np.abs(turn), 95, 40) * (0.8 if j < 2 else 0.5), 0))
     blood = np.clip(blood + tipred + knuckle * 0.45 + palmar * 0.18, 0, 1.3)
-    col = tint((0.392, 0.262, 0.165), (0.350, 0.168, 0.106), blood)
-    col = tint(col, (0.262, 0.168, 0.115), back * 0.40 * (1 - finger * 0.4))               # weather
-    col = tint(col, (0.215, 0.180, 0.150), np.clip(vein * 0.40, 0, 0.4) * skin)
-    col = tint(col, (0.400, 0.290, 0.215), step(-hollow, 0.10, 0.75) * 0.35 * skin)              # skin drawn over bone is paler
+    col = tint((0.335, 0.200, 0.117), (0.300, 0.130, 0.077), blood)
+    col = tint(col, (0.225, 0.132, 0.081), back * 0.40 * (1 - finger * 0.4))               # weather
+    col = tint(col, (0.180, 0.135, 0.100), np.clip(vein * 0.40, 0, 0.4) * skin)
+    col = tint(col, (0.345, 0.225, 0.150), step(-hollow, 0.10, 0.75) * 0.35 * skin)              # skin drawn over bone is paler
     spot = cells(P, 7.5, 12)
     col = tint(col, (0.17, 0.085, 0.05), step(spot["near"], 0.105, 0.05) * (spot["id"] > 0.62) * 0.55 * back * skin)
     col = col * (1 + 0.13 * n3 + 0.09 * n4 + 0.10 * n2)[:, None]
-    deep = np.clip(fold / 0.30, 0, 1)
-    col = tint(col, (0.165, 0.074, 0.052), np.clip(deep * 0.70 + step(dent, 0.04, 0.22) * 0.35 * skin, 0, 0.85))
+    deep = np.clip(fold / 0.19, 0, 1)
+    col = tint(col, (0.135, 0.058, 0.038), np.clip(deep * 0.70 + step(dent, 0.04, 0.22) * 0.35 * skin, 0, 0.85))
     col = tint(col, (0.27, 0.11, 0.07), pit * back * 0.35)
     col = tint(col, col * 0.80, lines * 0.75)
-    col = tint(col, (0.42, 0.290, 0.235), scar * 0.75)
+    col = tint(col, (0.35, 0.215, 0.155), scar * 0.75)
     col = tint(col, (0.30, 0.135, 0.10), np.clip(stitch * 0.65 + (scar > 0) * np.exp(-((scar - 0.45) / 0.25) ** 2) * 0.35, 0, 1))
     # nails: pink bed, pale moon, yellowed free edge
-    bed = tint((0.385, 0.268, 0.200), (0.290, 0.180, 0.132), np.clip(0.5 + 0.5 * n2 + 0.2 * ridge, 0, 1))
-    bed = tint(bed, (0.43, 0.335, 0.275), moon * 0.6)
-    bed = tint(bed, (0.40, 0.335, 0.245), edge * 0.85)
+    bed = tint((0.290, 0.182, 0.120), (0.215, 0.125, 0.081), np.clip(0.5 + 0.5 * n2 + 0.2 * ridge, 0, 1))
+    bed = tint(bed, (0.34, 0.240, 0.175), moon * 0.6)
+    bed = tint(bed, (0.30, 0.230, 0.150), edge * 0.85)
     grey = (col * np.array([0.35, 0.50, 0.15], F)).sum(1, keepdims=True)
     col = tint(grey + (col - grey) * 0.94, bed, nail)
 
@@ -298,7 +298,7 @@ def paint(hand, pg, bends, say=print):
     smear = step(noise(P * np.array([1, 1, 0.45], F), 8, 32, 5, 0.6) + 0.25 * n3, 0.05, 0.75)
     crust = step(noise(P, 2.2, 33, 3, 0.6) + 0.3 * n4, 0.25, 0.75)
     dirt = np.maximum.reduce([
-        smear * where * 0.62 * (1 - 0.4 * worn),
+        smear * np.clip(where * 0.75 + 0.12, 0, 1) * 0.80 * (1 - 0.4 * worn),
         crust * where * 0.40,
         lines * where * 0.75,
         np.clip(deep * 1.05 + crease * 0.8 + step(dent, 0.03, 0.20) * 0.6, 0, 1) * (0.35 + 0.60 * where),
@@ -310,12 +310,12 @@ def paint(hand, pg, bends, say=print):
         d = s - fr + 0.10 - 0.12 * n3
         front = np.maximum(front, np.where((who == i) & (np.abs(turn - mid) < half * 1.02), np.exp(-(d / 0.62) ** 2), 0))
     dirt = np.maximum.reduce([dirt, step(rim + 0.45 * n3 + 0.30 * n4 + 0.25 * n2, 0.55, 1.35) * (rim > 0.05) * 0.80, under, front * 0.97,
-                              nail * step(noise(P, 3.5, 35, 4, 0.6), -0.1, 0.8) * 0.42])
+                              nail * step(noise(P, 3.5, 35, 4, 0.6), -0.4, 0.8) * 0.55])
     col = tint(col, tint((0.070, 0.048, 0.032), (0.030, 0.023, 0.018), step(n2, -0.3, 0.6)), np.clip(dirt, 0, 0.97))
 
     # ---- feel
     rough = 0.56 + 0.05 * n2 + 0.03 * n3 + lines * 0.07 - palmar * 0.04 - tipred * 0.06 - scar * 0.12
-    rough = rough + (0.37 + 0.05 * n3 + 0.03 * ridge - rough) * nail
+    rough = rough + (0.50 + 0.05 * n3 + 0.03 * ridge - rough) * nail
     rough = rough + (0.78 - rough) * np.clip(dirt * 0.85, 0, 1)
     thin = np.clip(0.16 + finger * 0.34 + finger * step(s, 26, 2) * 0.5 + nail * 0.1, 0, 1) * (1 - 0.8 * dirt)
     high = (vein * back * 0.9 - fold + grain - scar * 0.05 + scar * n4 * 0.02 - stitch * 0.10) * skin
@@ -367,8 +367,8 @@ def hairs(hand, pg, back, finger, arm, s, who):
         pos = pos + np.where(alive[:, None], move * np.minimum(1, 14 / np.maximum(big, 1e-6)), 0)
         path.append(pos.copy())
     path = np.stack(path, 1)
-    wide = np.linspace(1.0, 0.25, path.shape[1]) * 0.80
-    ink = strokes((size, size), [(p, wide, 0.45 + 0.5 * rng.random()) for p in path]) * seen
+    wide = np.linspace(1.0, 0.25, path.shape[1]) * 0.95
+    ink = strokes((size, size), [(p, wide, 0.6 + 0.4 * rng.random()) for p in path]) * seen
     pg["colour"] = tint(pg["colour"], (0.060, 0.036, 0.022), ink * 0.85)
     pg["high"] = pg["high"] + ink * 0.05
     pg["hair"] = ink
