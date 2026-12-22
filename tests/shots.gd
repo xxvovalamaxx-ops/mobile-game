@@ -210,6 +210,38 @@ func _ready() -> void:
 		main.overlays.show_summary({"time": 312.0, "loudest_label": "the fridge door", "catches": 1,
 			"items": [&"tin_antibiotics", &"jar_peaches", &"jar_peaches", &"bandage"], "notes": 2})
 		await snap("22_summary")
+	# The hunter, state by state, then its face at an arm's length.
+	for v: Array in [["x_creature_face", Vector3(5.72, 0.02, 6.28), Hunter.State.LISTEN, 0.10], ["x_creature_face3", Vector3(5.72, 0.02, 6.28), Hunter.State.CATCHING, 0.02],
+			["x_creature_wander", Vector3(7.2, 0.02, 7.0), Hunter.State.WANDER, 0.0], ["x_creature_search", Vector3(6.9, 0.02, 6.3), Hunter.State.SEARCH, 0.0],
+			["x_creature_stunned", Vector3(6.8, 0.02, 6.3), Hunter.State.STUNNED, 0.0]]:
+		if wants(v[0]):
+			place_hunter(v[1], PI * 0.5, v[2])
+			await view(v[0], Vector3(4.9, 0.05, 6.3), -PI * 0.5, v[3], true, 1.0)
+	# The turnaround: front, his side, back.
+	var turn := 0
+	for yaw: float in [PI * 0.5, PI, -PI * 0.5]:
+		var shot: String = "x_creature_turn%d" % turn
+		turn += 1
+		if wants(shot):
+			place_hunter(Vector3(7.3, 0.02, 6.3), yaw, Hunter.State.LISTEN)
+			await view(shot, Vector3(4.9, 0.05, 6.3), -PI * 0.5, -0.24, true, 1.0)
+	if wants("x_creature_run"):
+		place_hunter(Vector3(6.9, 0.02, 5.9), PI, Hunter.State.HUNT)
+		await view("x_creature_run", Vector3(4.9, 0.05, 6.3), -PI * 0.5, -0.1, true, 1.0)
+	if wants("x_creature_asleep"):
+		place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+		await view("x_creature_asleep", Vector3(2.7, Building.UP + 0.05, 2.7), 0.83, -0.42, true, 1.0)
+	# Its parts, each alone, with a lamp raking from the side: name, joint, offset
+	# from it, where the lens stands from there (direction, metres), jaw or not.
+	if wants("obj_creature"):
+		place_hunter(Vector3(7.3, 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+		for o: Array in [["frill", "head", Vector3(-0.10, 0.09, -0.14), Vector3(-0.15, 0.25, -1.0), 0.34], ["skull", "head", Vector3(0.0, 0.11, -0.15), Vector3(0.0, 0.35, -1.0), 0.36],
+				["mouth", "head", Vector3(0.0, -0.05, -0.14), Vector3(0.0, 0.02, -1.0), 0.28], ["chest", "chest", Vector3(0.0, 0.06, -0.12), Vector3(0.10, 0.05, -1.0), 0.52],
+				["hand", "hand_R", Vector3(0.0, -0.09, -0.03), Vector3(0.75, 0.10, -0.75), 0.36], ["foot", "foot_R", Vector3(0.0, -0.04, -0.09), Vector3(0.45, 0.75, -0.8), 0.40],
+				["tendril", "arm_L", Vector3(0.0, 0.14, 0.0), Vector3(-0.35, 0.25, -1.0), 0.42], ["shoulder", "arm_R", Vector3(0.03, 0.03, 0.0), Vector3(0.95, 0.22, -0.55), 0.42],
+				["jeans", "hips", Vector3(0.0, -0.18, -0.12), Vector3(0.12, 0.05, -1.0), 0.72], ["jeansback", "hips", Vector3(0.0, -0.12, 0.12), Vector3(0.0, 0.05, 1.0), 0.60],
+				["face", "head", Vector3(0.0, 0.03, -0.12), Vector3(0.0, 0.05, -1.0), 0.70]]:
+			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4], -0.12 if o[1] == "head" else 0.55)     # the torch is held lower than its face
 	get_tree().paused = false
 	print("all shots done")
 	get_tree().quit()
@@ -359,6 +391,13 @@ func place_hunter(pos: Vector3, yaw: float, state: int) -> void:
 	hunter.rotation.y = yaw
 	hunter.state = state
 	hunter.state_time = 1.3
+	# Stopped in the middle of a stride, facing whatever it last heard ahead of it.
+	var pace: float = {Hunter.State.WANDER: Hunter.SPEED_WANDER, Hunter.State.INVESTIGATE: Hunter.SPEED_INVESTIGATE,
+			Hunter.State.HUNT: Hunter.SPEED_HUNT, Hunter.State.SEARCH: Hunter.SPEED_SEARCH}.get(state, 0.0)
+	hunter.velocity = -hunter.global_basis.z * pace
+	hunter.last_heard_time = Game.now()
+	hunter.last_heard_pos = pos - hunter.global_basis.z * 3.0
+	hunter._gait = 0.62
 	for i in 40:
 		hunter._animate(0.05)
 
@@ -398,6 +437,34 @@ func low_view(shot: String, pos: Vector3, yaw: float, pitch: float) -> void:
 	Game.building.ripple_at(ahead - Vector3(0.25, 0.0, 0.18), 1.2)
 	await view(shot, pos, yaw, pitch, true, 1.0)
 	player.crouching = false
+
+
+## One thing seen from close by, lit from the side by a lamp like the torch.
+func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -> void:
+	player.place(Vector3(4.0, 0.05, 6.3), -PI * 0.5)
+	player._set_flashlight(false, true)
+	main._inside_mix = 1.0
+	var cam := Camera3D.new()
+	cam.fov = 46.0
+	cam.near = 0.03
+	add_child(cam)
+	cam.global_position = at + from * far
+	cam.look_at(at)
+	cam.current = true
+	var lamp := SpotLight3D.new()
+	lamp.light_energy = 2.2
+	lamp.light_color = Color(1.0, 0.94, 0.84)
+	lamp.spot_range = 4.0
+	lamp.spot_angle = 40.0
+	lamp.shadow_enabled = true
+	add_child(lamp)
+	lamp.global_position = at + from * 0.75 + cam.global_basis.x * 0.65 + Vector3.UP * up
+	lamp.look_at(at)
+	await wait(4)
+	await snap(shot)
+	lamp.queue_free()
+	cam.queue_free()
+	player.cam.current = true
 
 
 func snap(shot: String) -> void:
