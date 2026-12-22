@@ -610,7 +610,7 @@ func _run() -> void:
 		if is_instance_valid(l) and l.material == &"glass" and g.room_at(l.global_position) == &"kitchen":
 			bottles.append(l)
 	check(bottles.size() == 2, "two bottles stand behind the kitchen door", str(bottles.size()))
-	var stand := [Vector3(11.9, 0.149, 8.56), Vector3(11.78, 0.149, 8.9)]
+	var stand := [Vector3(11.2, 0.149, 8.56), Vector3(11.32, 0.149, 8.9)]
 	kd.force_closed()
 	for i in bottles.size():
 		bottles[i].linear_velocity = Vector3.ZERO

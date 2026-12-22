@@ -41,6 +41,11 @@ func _ready() -> void:
 	hunter.set_physics_process(false)
 	Game.director.set_physics_process(false)
 
+	if OS.get_cmdline_user_args().has("--no-lamps"):
+		# Without a bake for this layout live lamps stand in, and each redraws the room for its
+		# shadows. This leaves only what a baked build would draw, so the counts mean something.
+		for lamp: Array in Game.building._day_lights:
+			(lamp[0] as Light3D).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
 	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, false, 0.0)
@@ -120,17 +125,21 @@ func _ready() -> void:
 	await view("x_street_up", Vector3(4.5, 0.05, 17.2), 0.35, 0.42, false, 0.0)
 
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
-	await view("x_kitchen_table", Vector3(12.3, 0.05, 12.95), 0.05, -0.42, true, 1.0)
-	await view("x_kitchen_counter", Vector3(12.2, 0.05, 11.95), PI, -0.12, true, 1.0)
-	await view("x_kitchen_dresser", Vector3(12.9, 0.05, 10.4), -0.25, -0.05, true, 1.0)
-	await view("x_kitchen_stove", Vector3(11.2, 0.05, 10.2), PI * 0.5 + 0.25, -0.1, true, 1.0)
-	await view("x_store_shelves", Vector3(13.0, 0.05, 2.0), 0.3, -0.02, true, 1.0)
-	await view("x_store_corner", Vector3(12.8, 0.05, 3.4), 1.25, -0.25, true, 1.0)
+	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
+	kitchen_door.value = -1.72
+	kitchen_door._apply()
+	await view("x_kitchen_door", Vector3(11.0, 0.05, 6.6), PI + 0.34, -0.07, true, 1.0)      # the owner's picture 3
+	kitchen_door.force_closed()
+	await view("x_kitchen_units", Vector3(11.55, 0.05, 8.75), PI + 0.62, -0.14, true, 1.0)
+	await view("x_kitchen_tap", Vector3(12.55, 0.05, 9.42), -1.92, -0.72, true, 1.0)
+	await view("x_kitchen_far", Vector3(11.7, 0.05, 11.3), PI + 0.2, -0.05, true, 1.0)
+	await view("x_kitchen_table", Vector3(11.3, 0.05, 12.3), 0.95, -0.3, true, 1.0)
+	await view("x_kitchen_pantry", Vector3(13.8, 0.05, 12.9), -0.35, -0.08, true, 1.0)
 	for d in Game.building.draggables:
 		if d.name == "FridgeDoor":
 			d.value = -1.75
 			d._apply()
-			await view("x_kitchen_fridge_open", Vector3(13.7, 0.05, 9.95), -1.35, -0.18, true, 1.0)
+			await view("x_kitchen_fridge_open", Vector3(14.0, 0.05, 9.95), -1.35, -0.18, true, 1.0)
 			d.force_closed()
 
 	if wants("23_hud"):
@@ -232,6 +241,41 @@ func _stats() -> void:
 		print(line)
 
 
+## `--who`: what the camera's frustum holds in this view, dearest first (before levels of detail).
+func _who() -> void:
+	var frustum := get_viewport().get_camera_3d().get_frustum()
+	var rows: Dictionary = {}
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var box := g.global_transform * g.get_aabb()
+		var out := false
+		for p: Plane in frustum:
+			var near := box.position + Vector3(0.0 if p.normal.x > 0.0 else box.size.x, 0.0 if p.normal.y > 0.0 else box.size.y, 0.0 if p.normal.z > 0.0 else box.size.z)
+			out = out or p.distance_to(near) > 0.0
+		if out:
+			continue
+		var tris := 0
+		var surfaces := 1
+		if g is MeshInstance3D and (g as MeshInstance3D).mesh != null:
+			tris = _faces((g as MeshInstance3D).mesh)
+			surfaces = (g as MeshInstance3D).mesh.get_surface_count()
+		elif g is MultiMeshInstance3D:
+			tris = _faces((g as MultiMeshInstance3D).multimesh.mesh) * (g as MultiMeshInstance3D).multimesh.instance_count
+			surfaces = (g as MultiMeshInstance3D).multimesh.mesh.get_surface_count()
+		var top: Node = g
+		while top.get_parent() != null and not String(top.get_parent().name).begins_with("Zone_") and top.get_parent().get_parent() != null and top.get_parent() != Game.building:
+			top = top.get_parent()
+		var key := "%s/%s" % [top.get_parent().name if top.get_parent() else &"", top.name if not String(top.name).begins_with("@") else StringName(String(top.name).get_slice("@", 1))]
+		var row: Array = rows.get(key, [0, 0, 0])
+		rows[key] = [row[0] + tris, row[1] + surfaces, row[2] + (surfaces if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 0)]
+	var keys := rows.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return rows[a][0] + rows[a][1] * 800 > rows[b][0] + rows[b][1] * 800)
+	for k: String in keys.slice(0, 60):
+		print("   who %-46s tris %6d  draws %3d  cast %3d" % [k, rows[k][0], rows[k][1], rows[k][2]])
+
+
 func _faces(mesh: Mesh) -> int:
 	var n := 0
 	for i in mesh.get_surface_count():
@@ -300,6 +344,8 @@ func snap(shot: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(OUT + shot + ".png")
+	if OS.get_cmdline_user_args().has("--who"):
+		_who()
 	if OS.get_cmdline_user_args().has("--count"):
 		var line := " "
 		for z: StringName in Game.building._zones:

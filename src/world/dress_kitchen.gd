@@ -1,19 +1,30 @@
 class_name DressKitchen
 extends RefCounted
-## The staff kitchen and the locked storeroom behind it.
+## The staff kitchen, and the pantry behind its partition.
 ##
-## Somebody left in the middle of a meal and nobody came back. Everything that
-## has gone wrong since has a cause: the boards over the windows leak, so moss,
-## ivy and rot stay on the window wall; the rest of the room only gathers dust.
+## Somebody left in the middle of a meal and nobody came back. Everything that has gone
+## wrong since has a cause: the tap dripped until the sink rusted, the steam and the wet
+## took the veneer off the cupboards, damp behind the tiles pushed them off the wall, the
+## roof over the far corner let the plaster down, and ivy came in where the window broke.
 ##
-## The furniture is our own (tools/models/build_kitchenware.py and
-## build_fridge.py). Each set shares one atlas, so a room of it is one draw call.
+## The room itself is built from KitchenSet (tools/models/kitchen_*.py); the crockery, table,
+## chairs, dresser and fridge are older sets of our own (build_kitchenware.py, build_fridge.py).
 
 const OWN := "res://assets/models/own/"
 const BACK_WALL := 13.9        # the window wall's face
 const TOP := 0.92              # worktop
-const WINDOWS := [11.35, 14.35]
-const SINK := Vector3(13.0, TOP, 13.57)
+## The units' own frame: x along the partition from its near end, y up, z out into the room.
+const UNITS := Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0)), Vector3(13.35, 0, 8.2))
+const NOZZLE := Vector3(1.5063, 1.073, 0.231)      # where the tap lets go (printed by kitchen_sink.py)
+const WATER_Y := 0.803
+## Cupboard doors: [set, hinge x, foot y, width, height, hinged on the (1 left, -1 right), how far it hangs open].
+const DOORS := {
+	"door_1": ["base", 0.012, 0.105, 0.436, 0.575, 1, 0.0], "door_2": ["base", 0.474, 0.105, 0.535, 0.575, 1, 0.33],
+	"door_3": ["base", 1.972, 0.105, 0.44, 0.575, -1, 1.12], "door_4": ["base", 1.992, 0.105, 0.456, 0.575, 1, 0.0],
+	"door_5": ["base", 2.948, 0.105, 0.476, 0.575, -1, 0.26], "wall_1": ["uppers", 0.612, 1.775, 0.60, 0.42, -1, 0.0],
+	"wall_2": ["uppers", 0.628, 1.665, 0.575, 0.53, 1, 1.72], "wall_3": ["uppers", 1.228, 1.505, 0.43, 0.69, 1, 0.0],
+	"wall_4": ["uppers", 2.094, 1.505, 0.428, 0.69, -1, 0.10],
+}
 
 static var _pieces: Dictionary = {}     # "set/piece" -> Mesh
 static var _skin: Shader
@@ -62,6 +73,10 @@ static func _materials() -> void:
 	Mats._cache[&"kit_tile_green"] = Mats._prop("grey_plaster_02", {"tint": Color(0.7, 0.71, 0.5), "tex_size": 0.5, "roughness_scale": 0.55, "grime": 1.0, "normal_strength": 0.7})
 	Mats._cache[&"kit_paper"] = Mats._prop("grey_plaster_02", {"tint": Color(0.86, 0.8, 0.64), "tex_size": 1.2, "normal_strength": 0.15, "grime": 0.85})
 	Mats._cache[&"kit_grout"] = Mats._prop("grey_plaster_02", {"tint": Color(0.5, 0.48, 0.4), "tex_size": 0.7})
+	Mats._cache[&"kit_door"] = Mats._prop("wood_peeling_paint_weathered", {"tint": Color(0.72, 0.7, 0.62), "tex_size": 0.9, "grime": 0.7, "upright_grain": true, "fade": 0.75})
+	Mats._cache[&"kit_rust"] = Mats._prop("rusty_metal_sheet", {"tint": Color(0.5, 0.4, 0.33), "tex_size": 0.5, "grime": 0.8, "normal_strength": 1.4})
+	Mats._cache[&"ks_tiles"] = KitchenSet.material("tiles")
+	Mats._cache[&"ks_ceiling"] = KitchenSet.material("ceiling")
 	Mats._cache[&"kit_dust"] = Mats._prop("grey_plaster_02", {"tint": Color(0.6, 0.53, 0.42), "tex_size": 0.7, "grime": 0.9, "normal_strength": 0.4, "roughness_scale": 1.3})
 	Mats._cache[&"kit_moss"] = Mats._organic("bark_brown_02", {"tint": Color(0.26, 0.26, 0.15), "tex_size": 0.22, "moss_amount": 1.0, "moss_tint": Color(0.42, 0.5, 0.25), "roughness": 1.0})
 
@@ -145,14 +160,24 @@ static func fridge_door(d: Draggable) -> void:
 		d.add_child(jar)
 
 
-## The drawer keeps its box and its feel; only its face changes.
-static func drawer_front(d: Draggable) -> void:
+## The drawer keeps its box and its feel; only what you see of it changes.
+static func drawer_front(d: Draggable, face_id: String) -> void:
 	_materials()
 	for c in d.get_children():
-		if c is MeshInstance3D and (c as Node3D).position.z > -0.001:
-			(c as MeshInstance3D).visible = false      # the plain front and its knob
-	var face := _show(piece("kitchenware/units", "drawer"), &"kit_units")
-	face.position = Vector3(-0.425, 0.0, -0.002)
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).visible = false
+	var w := d.leaf_size.x
+	var h := d.leaf_size.y
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: Array in [[Vector3(w - 0.02, 0.008, 0.44), Vector3(0, 0.012, -0.22)], [Vector3(0.011, h * 0.72, 0.44), Vector3(-w * 0.5 + 0.012, h * 0.38, -0.22)],
+			[Vector3(0.011, h * 0.72, 0.44), Vector3(w * 0.5 - 0.012, h * 0.38, -0.22)], [Vector3(w - 0.02, h * 0.66, 0.011), Vector3(0, h * 0.35, -0.435)]]:
+		var bm := BoxMesh.new()
+		bm.size = part[0]
+		st.append_from(bm, 0, Transform3D(Basis.IDENTITY, part[1]))
+	d.add_child(_show(st.commit(), &"kit_inside"))
+	var face := KitchenSet.piece("base", face_id)
+	face.position = Vector3(-(0.436 if face_id == "drawer_1" else 0.535) * 0.5, 0.0, 0.0)
 	d.add_child(face)
 
 
@@ -163,127 +188,160 @@ static func dress(b: Building) -> void:
 	var kept := b._rng.state
 	b._rng.seed = 1963
 	_materials()
-	_counter(b)
-	_splashback(b)
+	_shell(b)
+	_units(b)
+	_cupboards(b)
 	_meal(b)
-	_dry_side(b)
+	_pantry(b)
+	_fallen(b)
 	_growth(b)
 	b._rng.state = kept
 
 
-## Base units along the window wall. Doors are 0.56 m; a door's origin is on
-## its hinge, and turned to face the room its width runs towards -X.
-static func _counter(b: Building) -> void:
-	_solid(b, Vector3(9.6, 0.0, 13.3), Vector3(10.95, 0.86, 13.9))
-	_solid(b, Vector3(11.85, 0.0, 13.3), Vector3(14.0, 0.86, 13.9))
-	_solid(b, Vector3(10.95, 0.0, 13.3), Vector3(11.85, 0.5, 13.9))
-	_solid(b, Vector3(9.6, 0.86, 13.25), Vector3(14.0, TOP, 13.9))
-	# Worktop, in strips round the hole for the sink.
-	for s: Array in [[9.6, SINK.x - 0.28, 13.25, 13.9], [SINK.x + 0.28, 14.02, 13.25, 13.9], [SINK.x - 0.28, SINK.x + 0.28, 13.25, 13.36], [SINK.x - 0.28, SINK.x + 0.28, 13.78, 13.9]]:
-		b._trim(Vector3(s[0], 0.875, s[2]), Vector3(s[1], TOP, s[3]), &"kit_top")
-	# Carcass: hollow, so an open door shows an inside.
-	for x: float in [9.6, 10.93, 11.85, 12.485, 13.115, 13.98]:
-		b._trim(Vector3(x, 0.08, 13.32), Vector3(x + 0.02, 0.875, 13.9), &"kit_inside" if x > 9.7 and x < 13.9 else &"kit_paint")
-	b._trim(Vector3(9.6, 0.08, 13.32), Vector3(14.0, 0.1, 13.9), &"kit_inside")
-	b._trim(Vector3(9.6, 0.1, 13.88), Vector3(14.0, 0.86, 13.9), &"kit_inside")
-	b._trim(Vector3(9.62, 0.44, 13.45), Vector3(10.94, 0.458, 13.88), &"kit_inside")
-	b._trim(Vector3(13.13, 0.44, 13.45), Vector3(13.98, 0.458, 13.88), &"kit_inside")
-	b._trim_at(Transform3D(Basis(Vector3.BACK, 0.16), Vector3(12.17, 0.39, 13.66)), Vector3(0.62, 0.018, 0.42), &"kit_inside")   # a shelf that dropped
-	b._trim(Vector3(9.64, 0.0, 13.37), Vector3(13.96, 0.08, 13.39), &"black")
-	# Face frame.
-	for s: Vector2 in [Vector2(9.6, 9.655), Vector2(10.22, 10.3), Vector2(10.865, 10.97), Vector2(11.835, 11.895), Vector2(12.46, 12.525), Vector2(13.09, 13.155), Vector2(13.72, 14.0)]:
-		b._trim(Vector3(s.x, 0.08, 13.3), Vector3(s.y, 0.875, 13.32), &"kit_paint")
-	b._trim(Vector3(9.6, 0.8, 13.301), Vector3(10.95, 0.875, 13.321), &"kit_paint")
-	b._trim(Vector3(11.85, 0.8, 13.301), Vector3(14.0, 0.875, 13.321), &"kit_paint")
-	b._trim(Vector3(10.95, 0.83, 13.301), Vector3(11.85, 0.875, 13.321), &"kit_paint")
-	b._trim(Vector3(9.6, 0.08, 13.301), Vector3(14.0, 0.108, 13.321), &"kit_paint")
-	b._trim(Vector3(10.95, 0.488, 13.301), Vector3(11.85, 0.515, 13.321), &"kit_paint")
-	var faces := Basis(Vector3.UP, PI)
-	_unit(b, "door_a", Transform3D(faces, Vector3(10.22, 0.113, 13.3)))
-	# Its top hinge tore out: it hangs from the lower one and drags on the floor.
-	var pin := Vector3(10.86, 0.24, 13.296)
-	_unit(b, "door_c", Transform3D(Basis(Vector3.UP, PI - 0.62) * Basis(Vector3.BACK, -0.24), pin) * _at(0.0, -0.13, 0.0))
-	_unit(b, "door_b", Transform3D(faces, Vector3(13.09, 0.113, 13.3)))
-	_unit(b, "door_a", Transform3D(Basis(Vector3.UP, PI - 0.42), Vector3(13.72, 0.113, 13.3)))     # left ajar
-	# The one that came off altogether, propped where it was put to be mended.
-	_unit(b, "door_b", Transform3D(Basis(Vector3.UP, PI + 0.12) * Basis(Vector3.RIGHT, -0.2), Vector3(14.66, 0.0, 13.72)))
-	for x: float in [11.835, 11.4]:       # the small pair under the drawer
-		_unit(b, "door_c", Transform3D(faces.scaled_local(Vector3(0.765, 0.54, 1.0)), Vector3(x, 0.112, 13.3)))
-	# What is still in the open cupboards.
-	_ware(b, "carton_low", _at(12.2, 0.1, 13.66, 0.1, 0.9))
-	_ware(b, "tin_tea", _at(13.5, 0.458, 13.62, PI + 0.4))
-	_ware(b, "jar_dark", _at(13.33, 0.458, 13.7, 2.0))
-	_ware(b, "plates", _at(13.42, 0.1, 13.62))
-	_ware(b, "jar_green", _at(10.66, 0.458, 13.6))
-	_ware(b, "bowl", _at(10.5, 0.1, 13.58, 0.7))
-	# Sink, wall tap, and the washing-up that was left to dry.
-	var sink := _show(piece("kitchenware/units", "sink"), &"kit_units")
-	sink.transform = Transform3D(faces, SINK)
-	sink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF    # one skin thick: its own shadow stripes it
-	b._put(sink)
-	_unit(b, "tap", Transform3D(faces, Vector3(SINK.x, 1.085, BACK_WALL - 0.014)))
-	_unit(b, "rack", Transform3D(faces, Vector3(12.33, TOP + 0.004, 13.57)))
-	for i in 3:
-		_ware(b, "plate", Transform3D(Basis(Vector3.BACK, PI * 0.5 - 0.16 + i * 0.05), Vector3(12.29 + i * 0.068, TOP + 0.128, 13.57 - i * 0.012)))
-	_ware(b, "bowl", Transform3D(Basis(Vector3.RIGHT, PI), Vector3(12.21, TOP + 0.09, 13.52)))
-	_ware(b, "shard", _at(12.94, TOP - 0.16, 13.6, 1.0))
-	_ware(b, "bowl", _at(13.07, TOP - 0.165, 13.53, 0.2))
-	# The rest of the worktop.
-	_ware(b, "tin_tea", _at(9.78, TOP, 13.72, PI + 0.3))
-	_ware(b, "jar_amber", _at(9.95, TOP, 13.76, 0.2))
-	_ware(b, "jar_dark", _at(10.34, TOP, 13.77, 1.2))
+static func _stand(b: Building, set_name: String, id: String, xf: Transform3D = UNITS) -> MeshInstance3D:
+	var mi := KitchenSet.piece(set_name, id)
+	mi.transform = xf * mi.transform
+	mi.lod_bias = {"sink": 1.0, "walls": 0.45, "ceiling": 0.45, "tiles": 0.6}.get(set_name, 0.55)
+	# What lies flat on a wall or a floor: the box behind it already throws that shadow.
+	if id.begins_with("bed") or set_name == "walls" or set_name == "floor" or id in ["far", "wall", "litter", "water"]:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b._put(mi)
+	return mi
 
 
-## White tiles, each its own, where they have held. Under the windows the wet
-## has turned them green and lifted some off.
-static func _splashback(b: Building) -> void:
-	var rng := b._rng
-	b._trim(Vector3(9.6, TOP, BACK_WALL - 0.004), Vector3(14.0, 1.25, BACK_WALL + 0.01), &"kit_grout")
-	b._trim(Vector3(12.19, 1.2, BACK_WALL - 0.004), Vector3(13.51, 1.47, BACK_WALL + 0.01), &"kit_grout")
-	var pitch := 0.11
-	for row in 5:
-		var y := TOP + 0.002 + row * pitch
-		for i in 40:
-			var x := 9.602 + i * pitch
-			var wet := 0.0
-			for w: float in WINDOWS:
-				wet = maxf(wet, 1.0 - smoothstep(0.55, 0.95, absf(x + 0.055 - w)))
-			if (row > 1 and wet > 0.35) or (row > 2 and (x < 12.18 or x > 13.42)):
-				continue
-			if rng.randf() < 0.04 + wet * 0.13 + (0.1 if row > 3 else 0.0):
-				if rng.randf() < 0.3:      # it is lying where it fell
-					b._trim_at(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(x, TOP + 0.005, 13.78 - rng.randf() * 0.2)), Vector3(0.106, 0.008, 0.106), &"kit_tile")
-				continue
-			# The wet comes down in a few places, and spreads as it goes.
-			var seep := wet * (0.42 + 0.34 * sin(x * 5.3 + 0.7) + 0.24 * sin(x * 13.1)) + (0.06 if row == 0 else 0.0) + rng.randf_range(-0.06, 0.06)
-			var tilt := Basis(Vector3.BACK, rng.randf_range(-0.012, 0.012)) * Basis(Vector3.RIGHT, rng.randf_range(-0.012, 0.012))
-			b._trim_at(Transform3D(tilt, Vector3(x + 0.054, y + 0.054, BACK_WALL - 0.008)), Vector3(0.106, 0.106, 0.012),
-				&"kit_tile_green" if seep > 0.62 else (&"kit_tile_damp" if seep > 0.3 else &"kit_tile"))
+## Plaster, paint, laths and ceiling, over the building's flat boxes.
+static func _shell(b: Building) -> void:
+	for id: String in KitchenSet.parts("walls"):
+		_stand(b, "walls", id, Transform3D.IDENTITY)
+	_stand(b, "ceiling", "flakes", Transform3D.IDENTITY)
+	_floor(b)
+	# One twin-tube fitting, hanging on at one end.
+	b._deco(Props.build("mounted_fluorescent_lights", "lights_c"), Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.06) * Basis(Vector3.BACK, 0.05), Vector3(11.7, Building.H - 0.055, 9.9)))
+	# The opening to the pantry: a plain lining, its paint long gone.
+	for bit: Array in [[Vector3(13.33, 0, 12.29), Vector3(13.47, 2.1, 12.312)], [Vector3(13.33, 0, 13.388), Vector3(13.47, 2.1, 13.41)], [Vector3(13.33, 2.088, 12.29), Vector3(13.47, 2.11, 13.41)]]:
+		b._trim(bit[0], bit[1], &"casing")
+	# The pipe that sweats on to the cupboards, and its collars.
+	var pipe := CylinderMesh.new()
+	pipe.top_radius = 0.034
+	pipe.bottom_radius = 0.034
+	pipe.height = 5.8
+	pipe.radial_segments = 12
+	pipe.rings = 1
+	b._batch(pipe, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(13.24, 2.72, 11.0)), &"kit_rust")
+	for z: float in [8.5, 10.05, 11.7, 13.3]:
+		var collar := CylinderMesh.new()
+		collar.top_radius = 0.047
+		collar.bottom_radius = 0.047
+		collar.height = 0.055
+		collar.radial_segments = 12
+		collar.rings = 1
+		b._batch(collar, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(13.24, 2.72, z)), &"kit_rust")
+		b._trim(Vector3(13.232, 2.755, z + 0.06), Vector3(13.248, 3.0, z + 0.085), &"kit_rust")
 
 
-## The table as it was left. The south chair was pushed back; the one across
-## from it went over.
+## Stone tiles as they lie now, mud where some have gone, and water over the ones that sank.
+## The flat floor under it keeps its collisions and its sound, and is no longer drawn.
+static func _floor(b: Building) -> void:
+	b.hero_kinds.append([&"kitchen", &"floor"])
+	for s: Dictionary in b.shell:
+		if (s.mesh as MeshInstance3D).material_override == b.floors[&"kitchen"]:
+			(s.mesh as MeshInstance3D).visible = false      # as long as there is no bake to swap the shell
+	_stand(b, "floor", "floor_pantry", Transform3D.IDENTITY)
+	_stand(b, "floor", "floor_tiles", Transform3D.IDENTITY)
+	_stand(b, "floor", "floor_mud", Transform3D.IDENTITY)
+	_stand(b, "floor", "floor_water", Transform3D.IDENTITY)
+
+
+## What stands against the partition: sink, worktop, tiles, base units, cooker.
+static func _units(b: Building) -> void:
+	for part: Array in [["sink", "sink"], ["sink", "tap"], ["sink", "litter"], ["worktop", "worktop"], ["worktop", "kerb"], ["tiles", "wall"], ["tiles", "bed"], ["base", "carcass"], ["base", "drawer_4"], ["base", "drawer_5"],
+			["uppers", "carcass"], ["cooker", "cooker"]]:
+		var mi := _stand(b, part[0], part[1])
+		match part[1]:
+			"drawer_4":
+				mi.transform = UNITS * Transform3D(Basis.IDENTITY, Vector3(1.992, 0.703, 0.56))
+			"drawer_5":      # swollen into its hole, crooked
+				mi.transform = UNITS * Transform3D(Basis(Vector3.BACK, 0.02) * Basis(Vector3.UP, 0.05), Vector3(2.472, 0.70, 0.575))
+	# The end wall's tiles start at the corner.
+	var corner := Transform3D(Basis(Vector3.UP, PI), Vector3(13.35, 0, BACK_WALL))
+	_stand(b, "tiles", "far", corner)
+	_stand(b, "tiles", "bed_far", corner)
+	var water := _stand(b, "sink", "water")
+	var drip := SinkDrip.new()
+	drip.transform = Transform3D(Basis.IDENTITY, UNITS * NOZZLE)
+	drip.fall = NOZZLE.y - WATER_Y
+	drip.water = water.material_override
+	drip.ring_at = Vector2(NOZZLE.x, NOZZLE.z)
+	b._put(drip)
+	_solid(b, UNITS * Vector3(0.0, 0.0, 0.0), UNITS * Vector3(2.97, 0.915, 0.59))
+	_solid(b, UNITS * Vector3(3.08, 0.0, 0.0), UNITS * Vector3(3.66, 0.9, 0.6))
+	_solid(b, UNITS * Vector3(0.0, 1.5, 0.0), UNITS * Vector3(2.1, 2.2, 0.29))
+
+
+## Every cupboard door swings, by thumb or by itself, and creaks doing it.
+static func _cupboards(b: Building) -> void:
+	for id: String in DOORS:
+		var o: Array = DOORS[id]
+		var side: int = o[5]
+		var d := Draggable.new()
+		d.name = "Cupboard_" + id
+		d.mode = Draggable.Mode.HINGE
+		d.display_name = "Cupboard"
+		d.position = UNITS * Vector3(o[1], o[2], 0.56 if o[0] == "base" else 0.30)
+		d.base_yaw = -PI * 0.5 * side
+		d.leaf_size = Vector3(o[3], o[4], 0.018)
+		d.min_value = -1.9 if side > 0 else 0.0
+		d.max_value = 0.0 if side > 0 else 1.9
+		d.value = -float(o[6]) * side
+		d.solid = false
+		d.resistance = 1.1
+		d.quiet_speed = 0.6
+		d.loud_speed = 3.4
+		d.min_loudness = 5.0
+		d.max_loudness = 34.0
+		d.friction = 4.5
+		d.pitch = 1.35
+		b._prop(d, &"wood", [&"container"], &"rotten")
+		var leaf := KitchenSet.piece(o[0], id)
+		if side < 0:
+			leaf.rotation.y = PI       # modelled to the left of its hinge
+		leaf.lod_bias = 0.55
+		d.add_child(leaf)
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = d.leaf_size
+		cs.shape = shape
+		cs.position = Vector3(d.leaf_size.x * 0.5, d.leaf_size.y * 0.5, 0.008 * side)
+		d.add_child(cs)
+		b._put(d)
+		b.draggables.append(d)
+	# What was left in them.
+	for s: Array in [["cup", 0.86, 1.945, 0.16, 0.4], ["bowl", 1.08, 1.945, 0.15, 0.0], ["tin_tea", 0.95, 1.671, 0.14, 2.6], ["jar_dark", 1.07, 1.671, 0.17, 0.0], ["jar_green", 0.83, 1.671, 0.12, 1.0],
+			["plates", 0.25, 1.516, 0.15, 0.2], ["shard", 0.44, 1.516, 0.18, 2.0], ["jar_amber", 1.62, 1.864, 0.14, 0.0], ["jar_dark", 1.75, 1.864, 0.15, 0.7], ["tin_sugar", 1.9, 1.864, 0.14, 3.0],
+			["bowl", 0.7, 0.385, 0.25, 0.3], ["plates", 0.84, 0.102, 0.27, 0.0], ["jar_green", 1.2, 0.36, 0.3, 0.0], ["tin_salt", 1.36, 0.102, 0.25, 2.8], ["jar_dark", 2.62, 0.385, 0.22, 0.5], ["carton_low", 2.7, 0.103, 0.26, 0.1]]:
+		_ware(b, s[0], UNITS * _at(s[1], s[2], s[3], s[4]))
+	# And by the sink: a jar that held brushes, a cup, a plate in the water.
+	_ware(b, "jar_green", UNITS * _at(2.02, TOP + 0.002, 0.10, 0.4, 0.95))
+	_ware(b, "cup", UNITS * _at(2.16, TOP + 0.002, 0.13, 2.2))
+	_ware(b, "plate", UNITS * Transform3D(Basis(Vector3.BACK, 0.9) * Basis(Vector3.UP, 0.4), Vector3(1.70, WATER_Y - 0.035, 0.42)))
+
+
+## The table as it was left, out of the way against the west wall. One chair was pushed
+## back; the one across from it went over.
 static func _meal(b: Building) -> void:
-	_solid(b, Vector3(11.5, 0.7, 10.7), Vector3(13.0, 0.76, 11.6))
-	b._blocker(Vector3(11.5, 0.0, 10.7), Vector3(13.0, 0.7, 11.6))
-	b._batch(piece("kitchenware/furniture", "table"), _at(12.25, 0.0, 11.15), &"kit_furniture")
-	_ware(b, "plate", _at(12.13, 0.76, 11.4, 0.3))
-	_batch_lump(b, Vector3(12.11, 0.772, 11.39), Vector3(0.034, 0.008, 0.026), &"mound")
-	_ware(b, "fork", _at(12.27, 0.76, 11.38, 0.12))
-	_ware(b, "knife", _at(12.245, 0.7605, 11.47, 1.9))
-	_ware(b, "cup", _at(12.38, 0.76, 11.28, 0.6))
-	_ware(b, "bowl", _at(12.72, 0.76, 10.98, 0.0))
-	_batch_lump(b, Vector3(12.72, 0.79, 10.98), Vector3(0.055, 0.014, 0.055), &"mound")
-	_ware(b, "fork", _at(12.56, 0.76, 10.95, 2.7))
-	_ware(b, "cup", Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.BACK, PI * 0.5), Vector3(12.86, 0.8, 11.2)))     # knocked over
-	_ware(b, "tin_salt", _at(11.86, 0.76, 11.08, 0.5, 0.8))
-	chair(b, Vector3(12.05, 0, 12.25), PI + 0.35)
-	chair(b, Vector3(13.7, 0, 10.5), 0.9, true)
-	chair(b, Vector3(11.05, 0, 10.75), PI * 0.5 + 0.3)
-	# The lamp over it, on its flex.
-	_unit(b, "pendant", Transform3D(Basis(Vector3.BACK, 0.07), Vector3(12.3, 2.2, 11.12)))
-	b._trim_at(Transform3D(Basis(Vector3.BACK, 0.035), Vector3(12.285, 2.6, 11.12)), Vector3(0.009, 0.82, 0.009), &"black")
-	b._trim(Vector3(12.22, 2.97, 11.07), Vector3(12.32, 3.0, 11.17), &"kit_paint")
+	var table := _at(9.98, 0.0, 11.05, PI * 0.5)
+	_solid(b, Vector3(9.53, 0.7, 10.3), Vector3(10.43, 0.76, 11.8))
+	b._blocker(Vector3(9.53, 0.0, 10.3), Vector3(10.43, 0.7, 11.8))
+	b._batch(piece("kitchenware/furniture", "table"), table, &"kit_furniture")
+	for s: Array in [["plate", -0.12, 0.25, 0.3], ["fork", 0.02, 0.23, 0.12], ["knife", -0.005, 0.32, 1.9], ["cup", 0.13, 0.13, 0.6], ["bowl", 0.47, -0.17, 0.0], ["fork", 0.31, -0.2, 2.7], ["tin_salt", -0.39, -0.07, 0.5], ["candles", -0.1, -0.1, 0.0]]:
+		_ware(b, s[0], table * _at(s[1], 0.76, s[2], s[3]))
+	_ware(b, "cup", table * Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.61, 0.8, 0.05)))     # knocked over
+	_batch_lump(b, table * Vector3(-0.14, 0.772, 0.24), Vector3(0.034, 0.008, 0.026), &"mound")
+	_batch_lump(b, table * Vector3(0.47, 0.79, -0.17), Vector3(0.055, 0.014, 0.055), &"mound")
+	_leaves(b, Rect2(9.58, 10.35, 0.8, 1.4), 12, 0.0, Vector3.ZERO, 0.762)
+	chair(b, Vector3(10.95, 0, 11.2), -PI * 0.5 - 0.35)
+	chair(b, Vector3(10.7, 0, 9.55), 2.4, true)
+	chair(b, Vector3(9.95, 0, 12.45), PI + 0.3)
 
 
 ## A tube-steel chair that can be shoved and knocked down like any other.
@@ -294,140 +352,104 @@ static func chair(b: Building, pos: Vector3, yaw: float, lying: bool = false) ->
 	return b._add_loose(vis, Vector3(0.42, 0.86, 0.47), pos, yaw, &"plastic", 4.0, false, false, lying)
 
 
-## The door wall and the stove corner never got wet: they are only grey.
-static func _dry_side(b: Building) -> void:
-	var dx := 13.55
+## The pantry never got wet: it is only grey.
+static func _pantry(b: Building) -> void:
+	var dx := 14.2
 	var dz := 8.11
 	b._batch(piece("kitchenware/furniture", "dresser"), _at(dx, 0.0, dz), &"kit_furniture")
 	_solid(b, Vector3(dx - 0.6, 0.0, 8.1), Vector3(dx + 0.6, 0.9, dz + 0.46))
 	_solid(b, Vector3(dx - 0.6, 0.9, 8.1), Vector3(dx + 0.6, 2.0, dz + 0.3))
-	for s: Array in [["plates", -0.36, 0.9, 0.2], ["tin_sugar", 0.02, 0.9, 0.17], ["tin_tea", 0.17, 0.9, 0.14], ["candles", -0.1, 0.9, 0.33], ["cup", 0.36, 0.9, 0.24],
+	for s: Array in [["plates", -0.36, 0.9, 0.2], ["tin_sugar", 0.02, 0.9, 0.17], ["tin_tea", 0.17, 0.9, 0.14], ["cup", 0.5, 0.9, 0.24],
 			["jar_amber", 0.46, 0.9, 0.13], ["bowl", 0.14, 1.222, 0.15], ["cup", 0.3, 1.222, 0.16], ["cup", 0.42, 1.222, 0.13], ["plates", 0.28, 1.594, 0.14], ["plates", -0.3, 1.594, 0.14]]:
 		_ware(b, s[0], _at(dx + float(s[1]), s[2], dz + float(s[3]), b._rng.randf_range(-0.5, 0.5)))
-	# Stove: a kettle that boiled dry, and a shelf over it.
-	_ware(b, "kettle", _at(9.4, 0.865, 9.6, 0.5))
-	b._trim(Vector3(9.1, 1.5, 9.0), Vector3(9.3, 1.525, 10.25), &"kit_paint")
-	for z: float in [9.12, 10.12]:
-		b._trim(Vector3(9.1, 1.34, z), Vector3(9.125, 1.5, z + 0.025), &"kit_paint")
-		b._trim_at(Transform3D(Basis(Vector3.BACK, 0.72), Vector3(9.18, 1.42, z + 0.0125)), Vector3(0.018, 0.21, 0.018), &"kit_paint")
-	for s: Array in [["tin_sugar", 9.1], ["tin_salt", 9.25], ["jar_amber", 9.42], ["jar_dark", 9.53], ["jar_green", 9.7], ["cup", 9.95], ["bowl", 10.12]]:
-		_ware(b, s[0], _at(9.2, 1.525, s[1], PI * 0.5 + b._rng.randf_range(-0.3, 0.3)))
+	_ware(b, "kettle", _at(14.02, 0.905, 8.42, 0.5))
 	# East wall, past the fridge: the calendar somebody was crossing off.
 	var out := Basis(Vector3.UP, -PI * 0.5)
 	_ware(b, "calendar", Transform3D(out, Vector3(15.896, 1.68, 10.75)))
 	_unit(b, "hooks", Transform3D(out, Vector3(15.9, 1.6, 11.65)))
 	_ware(b, "towel", Transform3D(out, Vector3(15.875, 1.6, 11.57)))
-	# Pipes in the corner, boxed in by nobody.
-	for p: Array in [[Vector2(15.8, 13.77), 0.036], [Vector2(15.69, 13.82), 0.024]]:
-		var c := CylinderMesh.new()
-		c.top_radius = p[1]
-		c.bottom_radius = p[1]
-		c.height = 3.0
-		c.radial_segments = 9
-		c.rings = 1
-		b._batch(c, Transform3D(Basis.IDENTITY, Vector3((p[0] as Vector2).x, 1.5, (p[0] as Vector2).y)), &"kit_paint")
-		for y: float in [0.35, 1.55, 2.7]:
-			b._trim(Vector3(p[0].x - p[1] * 1.3, y, p[0].y - p[1] * 1.3), Vector3(p[0].x + p[1] * 1.3, y + 0.03, BACK_WALL), &"metal")
+	_ware(b, "carton_shut", _at(13.72, 0.0, 9.3, 1.5))
+	_ware(b, "carton_open", _at(13.74, 0.0, 9.85, 1.4))
+	_ware(b, "carton_low", _at(13.7, 0.31, 9.3, 1.62))
+	_solid(b, Vector3(13.5, 0.0, 9.05), Vector3(13.95, 0.4, 10.05))
 
 
 static func _batch_lump(b: Building, pos: Vector3, size: Vector3, mat: StringName) -> void:
 	b._batch(b._lump(), Transform3D(Basis(Vector3.UP, b._rng.randf() * TAU).scaled_local(size), pos), mat)
 
 
-## Only the windows let anything in, so everything alive starts at a sill.
+## What came down: pieces of wall tile under the wall they left, plaster under the ceiling
+## that dropped it, a leaning door and the boards it was pulled out with.
+static func _fallen(b: Building) -> void:
+	var rng := b._rng
+	for i in 74:
+		# Thick along the units, thinning out into the room.
+		var out := 0.62 + absf(rng.randfn(0.0, 0.5))
+		var p := UNITS * Vector3(rng.randf_range(-0.1, 4.0), 0.0, minf(out, 2.4))
+		var flat := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.16, 0.16)) * Basis(Vector3.BACK, rng.randf_range(-0.16, 0.16))
+		if rng.randf() < 0.35:
+			flat = flat * Basis(Vector3.RIGHT, PI)       # face down
+		b._batch(KitchenSet.parts("tiles")["piece_%d" % (rng.randi() % 12)][0], Transform3D(flat, p + Vector3(0, 0.006 + rng.randf() * 0.006, 0)), &"ks_tiles")
+	for i in 7:
+		b._batch(KitchenSet.parts("tiles")["piece_%d" % (rng.randi() % 12)][0], UNITS * Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.1)),
+			Vector3([0.2, 0.45, 0.75, 0.95, 2.3, 2.55, 2.8][i], TOP + 0.006, rng.randf_range(0.08, 0.3))), &"ks_tiles")
+	for i in 46:
+		var id := "slab_%d" % (rng.randi() % 10)
+		var p := Vector3(rng.randf_range(9.6, 13.0), 0.006 + i * 0.0002, rng.randf_range(8.7, 13.7))
+		if rng.randf() < 0.55:
+			p = UNITS * Vector3(rng.randf_range(0.3, 5.4), p.y, rng.randf_range(0.7, 1.7))
+		b._batch(KitchenSet.parts("ceiling")[id][0], Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.09, 0.09)), p), &"ks_ceiling")
+	for s: Array in [[Vector3(12.05, 0.02, 9.0), 1.25, 1.2, 0.045], [Vector3(12.25, 0.045, 9.15), 0.5, 0.8, 0.035], [Vector3(11.7, 0.018, 9.35), 2.2, 0.55, 0.05], [Vector3(12.3, 0.02, 12.4), 0.3, 0.7, 0.06], [Vector3(11.6, 0.018, 12.9), 1.9, 0.9, 0.05]]:
+		b._trim_at(Transform3D(Basis(Vector3.UP, s[1]) * Basis(Vector3.BACK, rng.randf_range(-0.03, 0.03)), s[0]), Vector3(s[2], 0.018, s[3]), &"kit_inside")
+	# A door from somewhere else, leaned here out of the way, and a plank beside it.
+	var lean := Transform3D(Basis(Vector3.UP, PI - 0.12) * Basis(Vector3.RIGHT, -0.17), Vector3(12.93, 0.0, 13.55))
+	for part: Array in [[Vector3(0.62, 1.05, 0.02), Vector3(0, 0.525, 0.0)], [Vector3(0.085, 1.05, 0.034), Vector3(-0.268, 0.525, 0.0)], [Vector3(0.085, 1.05, 0.034), Vector3(0.268, 0.525, 0.0)],
+			[Vector3(0.46, 0.10, 0.034), Vector3(0, 0.05, 0.0)], [Vector3(0.46, 0.09, 0.034), Vector3(0, 1.005, 0.0)], [Vector3(0.46, 0.075, 0.034), Vector3(0, 0.55, 0.0)]]:
+		b._trim_at(lean * Transform3D(Basis.IDENTITY, part[1]), part[0], &"kit_door")
+	b._trim_at(Transform3D(Basis(Vector3.BACK, 0.16) * Basis(Vector3.RIGHT, 0.2), Vector3(12.38, 0.42, 13.72)), Vector3(0.14, 0.88, 0.03), &"kit_inside")
+
+
+## Leaves that came in years ago: brown, thin, banked against `wall` if there is one.
+static func _leaves(b: Building, rect: Rect2, count: int, height: float = 0.0, wall: Vector3 = Vector3.ZERO, y: float = 0.0) -> void:
+	var rng := b._rng
+	for i in count:
+		var f := Vector2(rng.randf(), rng.randf())
+		if absf(wall.x) > 0.5:
+			f.x = pow(f.x, 0.55) if wall.x > 0.0 else 1.0 - pow(f.x, 0.55)
+		elif absf(wall.z) > 0.5:
+			f.y = pow(f.y, 0.55) if wall.z > 0.0 else 1.0 - pow(f.y, 0.55)
+		var near := (f.x if wall.x > 0.0 else 1.0 - f.x) if absf(wall.x) > 0.5 else (f.y if wall.z > 0.0 else 1.0 - f.y)
+		var s := rng.randf_range(0.045, 0.10)
+		var turn := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, -PI * 0.5 + rng.randf_range(-0.45, 0.45))
+		var age := rng.randf()
+		var tone := Color(0.115, 0.078, 0.042).lerp(Color(0.042, 0.031, 0.021), age) * rng.randf_range(0.8, 1.15)
+		tone.a = 1.0
+		b._push_leaf(turn.scaled_local(Vector3(s, s, 1.0)), Vector3(rect.position.x + f.x * rect.size.x, y + 0.006 + rng.randf() * maxf(height * near * near, 0.01), rect.position.y + f.y * rect.size.y), tone, b._cell(Building.DEAD_CELLS))
+
+
+## Everything alive came in by the window and by the hole over the far corner.
 static func _growth(b: Building) -> void:
 	var rng := b._rng
-	for w: float in WINDOWS:
+	for w: float in [11.35, 14.35]:
 		b._trim(Vector3(w - 0.88, 1.145, 13.77), Vector3(w + 0.88, 1.172, BACK_WALL), &"kit_top")
 		for i in 9:           # soil and moss along the sill
 			var s := rng.randf_range(0.05, 0.12)
 			_batch_lump(b, Vector3(w + rng.randf_range(-0.76, 0.76), 1.176, rng.randf_range(13.8, 13.87)), Vector3(s, s * 0.22, 0.045), &"kit_moss")
-		b._litter(Rect2(w - 0.82, 13.78, 1.64, 0.1), 16, false, 1.18)
-		b._ivy(Vector3(w - 0.78, 1.18, 13.852), Vector3(1.56, 0, 0), Vector3(0, 1.2, 0), Vector3.FORWARD, 34, false)
-		b._ivy(Vector3(w + 0.62, 1.18, 13.885), Vector3(0.5, 0, 0), Vector3(0, 1.45, 0), Vector3.FORWARD, 12, false)
-		b._drape(Vector3(w - 0.75, 2.36, 13.84), Vector3(w + 0.75, 2.36, 13.84), 6, 0.9)
-		for i in 5:           # and over the edge, after the light
-			b._strand(Vector3(w + rng.randf_range(-0.7, 0.7), 1.18, 13.77), rng.randf_range(0.12, 0.34), false)
-		b._plant("weed_plant_02", Building.WEEDS[1], Vector3(w - 0.45, 1.17, 13.83), 0.55)
-		b._plant("weed_plant_02", Building.WEEDS[3], Vector3(w + 0.32, 1.17, 13.83), 0.7)
-	# What drips off the sill feeds the worktop under it, and the floor beside it.
-	for i in 13:
-		var s := rng.randf_range(0.05, 0.15)
-		_batch_lump(b, Vector3(11.35 + rng.randfn(0.0, 0.34), TOP, rng.randf_range(13.72, 13.87)), Vector3(s, s * 0.16, s * 0.6), &"kit_moss")
-	for i in 5:
-		var s := rng.randf_range(0.05, 0.12)
-		_batch_lump(b, Vector3(rng.randf_range(13.66, 13.97), TOP, rng.randf_range(13.6, 13.87)), Vector3(s, s * 0.2, s * 0.7), &"kit_moss")
-	b._litter(Rect2(10.6, 13.45, 1.5, 0.42), 26, false, TOP)
-	b._litter(Rect2(13.4, 13.4, 0.6, 0.45), 10, false, TOP)
-	b._litter(Rect2(11.55, 10.75, 1.4, 0.8), 12, false, 0.762)
-	b._drift(Rect2(14.0, 12.9, 1.7, 0.95), 110, 0.12, Vector3(0, 0, 1))
-	b._drift(Rect2(9.7, 12.7, 4.2, 0.6), 60, 0.05, Vector3(0, 0, 1))
-	b._litter(Rect2(9.2, 11.6, 6.6, 1.6), 34, false)
-	b._scatter("fern_02", Building.FERNS, Rect2(14.15, 13.35, 0.5, 0.4), 0.0, 1, 0.45, 0.6)
-	b._scatter("shrub_sorrel_01", Building.SORRELS, Rect2(14.1, 13.1, 1.4, 0.7), 0.0, 4, 1.0, 1.7)
-
-
-# ---------------------------------------------------------------- storeroom
-
-## Searched in a hurry, once; then locked, and nobody ever came back with the
-## key. No window, so no growth: cardboard gone soft, dust, and rows of jars.
-static func dress_store(b: Building) -> void:
-	var kept := b._rng.state
-	b._rng.seed = 1971
-	_materials()
-	var rng := b._rng
-	var levels := [0.137, 0.647, 1.147, 1.657]
-	# Dust lies on every board, thickest at the back where nobody ever wiped.
-	for y: float in [0.135, 0.645, 1.145, 1.655]:
-		for i in 5:
-			var x := 10.75 + i * 1.1
-			b._trim_at(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.015, 0.015)), Vector3(x, y + 0.002, 0.355)), Vector3(1.0, 0.003, rng.randf_range(0.27, 0.32)), &"kit_dust")
-		for i in 4:
-			b._trim_at(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.015, 0.015)), Vector3(15.645, y + 0.002, 1.3 + i * 1.1)), Vector3(rng.randf_range(0.27, 0.32), 0.003, 1.0), &"kit_dust")
-	# Along the back wall: [piece, x, level, yaw, scale].
-	for s: Array in [["carton_shut", 10.52, 2, 0.06, 1.0], ["carton_low", 10.62, 3, -0.1, 1.0], ["carton_open", 11.55, 0, 0.12, 0.92], ["carton_low", 13.05, 0, 0.05, 1.0],
-			["carton_shut", 14.72, 0, -0.08, 0.95], ["carton_open", 12.05, 3, -0.05, 0.95], ["carton_shut", 14.35, 3, 0.1, 0.95], ["carton_low", 15.05, 1, 0.14, 0.95],
-			["papers", 13.55, 3, 0.2, 1.0], ["papers", 13.52, 3.085, -0.1, 0.95], ["plates", 12.55, 1, 0.0, 1.0], ["plates", 12.8, 1, 0.0, 0.92], ["kettle", 14.2, 1, 2.2, 1.0]]:
-		var level: float = s[2]
-		var y: float = levels[int(level)] + (0.14 if level > 3.01 else 0.0)
-		_ware(b, s[0], _at(s[1], y, 0.38, s[3], s[4]))
-	# And up the side wall: [piece, z, level].
-	for s: Array in [["carton_shut", 1.2, 1, 0.0], ["carton_open", 1.75, 0, 0.1], ["carton_low", 1.2, 3, -0.1], ["carton_shut", 3.55, 2, 0.12], ["carton_low", 4.45, 0, 0.0],
-			["carton_open", 4.5, 3, 0.05], ["papers", 2.95, 1, 0.1], ["carton_shut", 2.6, 0, 0.1]]:
-		_ware(b, s[0], _at(15.62, levels[s[2]], s[1], -PI * 0.5 + float(s[3]), 0.95))
-	# The treasure: a whole harvest, put up in jars and never opened.
-	for i in 13:
-		var kind: String = ["jar_amber", "jar_amber", "jar_dark"][i % 3]
-		_ware(b, kind, _at(11.4 + (i / 2) * 0.115 + rng.randf_range(-0.008, 0.008), levels[2], 0.3 + (i % 2) * 0.13, rng.randf() * TAU))
-	for i in 9:
-		if i == 4:
-			continue
-		_ware(b, "jar_green" if i % 4 else "jar_dark", _at(13.25 + (i / 2) * 0.1, levels[2], 0.31 + (i % 2) * 0.11, rng.randf() * TAU))
-	for i in 4:
-		_ware(b, ["tin_sugar", "tin_salt", "tin_tea", "tin_sugar"][i], _at(13.95 + i * 0.135, levels[2], 0.4 + 0.02 * (i % 2), rng.randf_range(-0.4, 0.4)))
-	for i in 7:
-		_ware(b, ["jar_amber", "jar_green"][i % 2], _at(15.58 + (i % 2) * 0.1, levels[2], 1.0 + i * 0.1, rng.randf() * TAU))
-	for i in 5:
-		_ware(b, "jar_dark", _at(12.95 + i * 0.11 + 0.02 * (i % 2), levels[1], 0.33 + 0.05 * (i % 2), rng.randf() * TAU))
-	# One shelf was swept clear with an arm.
-	for s: Array in [["jar_dark", Vector3(12.0, levels[1] + 0.046, 0.42), 0.6], ["jar_green", Vector3(12.25, levels[1] + 0.038, 0.33), 2.1], ["jar_amber", Vector3(14.05, 0.046, 1.2), 1.1],
-			["jar_dark", Vector3(13.72, 0.046, 0.98), 2.6], ["cup", Vector3(14.35, 0.04, 0.95), 0.4]]:
-		_ware(b, s[0], Transform3D(Basis(Vector3.UP, s[2]) * Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.UP, rng.randf() * TAU), s[1]))
-	_ware(b, "shard", _at(13.95, 0.003, 0.95, 0.7))
-	_ware(b, "shard", _at(14.12, 0.003, 1.02, 3.1))
-	_ware(b, "carton_open", Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(14.75, 0.17, 1.55)))
-	b._shards(Rect2(13.6, 0.8, 0.9, 0.55), 26)
-	# Dust sheets: over a stack on the floor, and over whatever is on that shelf.
-	_ware(b, "sheet_stack", _at(10.72, 0.0, 2.55, 0.3))
-	b._trim(Vector3(10.46, 0.0, 2.34), Vector3(10.98, 0.48, 2.74), &"kit_inside")
-	_solid(b, Vector3(10.4, 0.0, 2.3), Vector3(11.05, 0.74, 2.8))
-	_ware(b, "sheet_shelf", _at(15.58, levels[3] + 0.004, 2.75, -PI * 0.5))
-	# Newspapers against the wall, and what fell off the pile.
-	for i in 4:
-		_ware(b, "papers", _at(10.32 + rng.randf_range(-0.02, 0.02), i * 0.137, 1.35 + rng.randf_range(-0.02, 0.02), PI * 0.5 + rng.randf_range(-0.12, 0.12)))
-	_ware(b, "papers", Transform3D(Basis(Vector3.UP, 0.8) * Basis(Vector3.BACK, 0.14), Vector3(10.72, 0.02, 1.62)))
-	for i in 11:
-		var p := Vector3(rng.randf_range(10.9, 14.6), 0.004 + i * 0.0004, rng.randf_range(0.9, 3.4))
-		b._trim_at(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.03, 0.03)), p), Vector3(0.21, 0.001, 0.29), &"kit_paper")
-	_ware(b, "candles", _at(10.62, 0.72, 4.7, 0.4))
-	b._rng.state = kept
+		_leaves(b, Rect2(w - 0.82, 13.78, 1.64, 0.1), 16, 0.0, Vector3.ZERO, 1.18)
+	# TODO: the corridor's new ivy (HeroIvy) takes the place of these cards once it is merged.
+	b._ivy(Vector3(10.6, 1.18, 13.84), Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), Vector3.FORWARD, 40, false)
+	b._drape(Vector3(10.5, 2.44, 13.84), Vector3(12.2, 2.44, 13.84), 12, 1.1)
+	b._ivy(Vector3(12.0, 1.7, 13.87), Vector3(1.3, 0, 0), Vector3(0, 1.28, 0), Vector3.FORWARD, 60, false)
+	b._drape(Vector3(11.6, 2.96, 13.8), Vector3(13.3, 2.96, 13.8), 26, 1.5)
+	b._ivy(Vector3(13.33, 1.9, 10.6), Vector3(0, 0, 3.2), Vector3(0, 1.05, 0), Vector3.LEFT, 90, false)
+	b._drape(Vector3(13.22, 2.94, 10.3), Vector3(13.22, 2.94, 13.8), 34, 1.35)
+	b._drape(Vector3(13.27, 1.5, 10.35), Vector3(13.27, 1.5, 11.2), 9, 0.7)
+	b._drape(Vector3(12.74, 0.93, 10.75), Vector3(12.74, 0.93, 11.15), 7, 0.75)
+	b._ivy(Vector3(13.31, 1.04, 10.4), Vector3(0, 0, 0.9), Vector3(0, 0.45, 0), Vector3.LEFT, 22, false)
+	_leaves(b, Rect2(12.0, 10.9, 0.75, 1.3), 90, 0.09, Vector3(1, 0, 0))
+	_leaves(b, Rect2(9.4, 13.1, 3.9, 0.75), 150, 0.1, Vector3(0, 0, 1))
+	_leaves(b, Rect2(12.05, 8.3, 0.7, 2.6), 60, 0.05, Vector3(1, 0, 0))
+	_leaves(b, Rect2(9.6, 9.4, 3.2, 3.8), 34)
+	_leaves(b, Rect2(13.9, 12.6, 1.8, 1.1), 20)
+	b._scatter("fern_02", Building.FERNS, Rect2(12.4, 11.95, 0.5, 0.3), 0.0, 2, 0.4, 0.6)
+	b._scatter("shrub_sorrel_01", Building.SORRELS, Rect2(10.8, 13.2, 2.2, 0.5), 0.0, 5, 1.0, 1.6)

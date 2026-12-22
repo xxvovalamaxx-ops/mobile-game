@@ -13,6 +13,9 @@ import bpy
 from mathutils import Vector
 
 
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+
 def V(x, y, z):
     return Vector((x, -z, y))
 
@@ -201,6 +204,72 @@ class Graph:
         self.t.links.new(self.node('ShaderNodeTexCoord').outputs['Normal'], sepn.inputs[0])
         self.up = Val(self, sepn.outputs[2])      # 1 on whatever faces the sky
 
+    def flow(self):
+        """Metres along (u) and down (v) the surface, from kitchen_form.Body."""
+        if not hasattr(self, "u"):
+            n = self.node('ShaderNodeUVMap', uv_map="flow")
+            s = self.node('ShaderNodeSeparateXYZ')
+            self.t.links.new(n.outputs[0], s.inputs[0])
+            self._flow = n.outputs[0]
+            self.u, self.v = Val(self, s.outputs[0]), Val(self, s.outputs[1])
+        return self.u, self.v
+
+    def mask(self):
+        """What the shape knows: near a torn edge, how far lifted, a number of its own, on the broken side."""
+        if not hasattr(self, "_mask"):
+            n = self.node('ShaderNodeAttribute', attribute_name="mask")
+            s = self.node('ShaderNodeSeparateColor')
+            self.t.links.new(n.outputs['Color'], s.inputs[0])
+            self._mask = [Val(self, s.outputs[i]) for i in range(3)] + [Val(self, n.outputs['Alpha'])]
+        return self._mask
+
+    def fnoise(self, su, sv, detail=5, rough=0.55, offset=0.0, distort=0.0):
+        """Noise in the flow's own metres: `su`, `sv` blotches to the metre along and down."""
+        self.flow()
+        n = self.node('ShaderNodeVectorMath', operation='MULTIPLY_ADD')
+        self.t.links.new(self._flow, n.inputs[0])
+        n.inputs[1].default_value = (su, sv, 0)
+        n.inputs[2].default_value = (offset, offset * 1.7, offset * 0.6)
+        t = self.node('ShaderNodeTexNoise')
+        self.t.links.new(n.outputs[0], t.inputs['Vector'])
+        t.inputs['Scale'].default_value = 1.0
+        t.inputs['Detail'].default_value = detail
+        t.inputs['Roughness'].default_value = rough
+        t.inputs['Distortion'].default_value = distort
+        return Val(self, t.outputs[0])
+
+    def scan(self, name, kind, size, offset=0.0, turn=False, path=None):
+        """One of the Poly Haven scans already in the game, `size` metres to the repeat."""
+        self.flow()
+        img = bpy.data.images.load(path or os.path.join(ROOT, "assets", "textures", name, "%s_%s.jpg" % (name, kind)), check_existing=True)
+        if kind != "diff":
+            img.colorspace_settings.name = 'Non-Color'
+        n = self.node('ShaderNodeMapping')
+        self.t.links.new(self._flow, n.inputs[0])
+        n.inputs['Scale'].default_value = (1.0 / size, 1.0 / size, 1.0)
+        n.inputs['Location'].default_value = (offset, offset * 1.37, 0.0)
+        n.inputs['Rotation'].default_value = (0, 0, math.pi / 2 if turn else 0.0)
+        t = self.node('ShaderNodeTexImage', image=img, extension='REPEAT', interpolation='Cubic')
+        self.t.links.new(n.outputs[0], t.inputs[0])
+        return Val(self, t.outputs[0])
+
+    def grey(self, color):
+        n = self.node('ShaderNodeRGBToBW')
+        self.t.links.new(color.sock, n.inputs[0])
+        return Val(self, n.outputs[0])
+
+    def times(self, a, b):
+        n = self.node('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY', clamp_result=False)
+        n.inputs[0].default_value = 1.0
+        self.put(n.inputs[6], a)
+        self.put(n.inputs[7], b)
+        return Val(self, n.outputs[2])
+
+    def sat(self, v):
+        n = self.node('ShaderNodeClamp')
+        self.put(n.inputs[0], v)
+        return Val(self, n.outputs[0])
+
     def node(self, kind, **props):
         n = self.t.nodes.new(kind)
         for k, v in props.items():
@@ -257,9 +326,22 @@ class Graph:
         n.inputs['Distortion'].default_value = distort
         return Val(self, n.outputs[0])
 
-    def cells(self, scale, feature='F1', offset=0.0):
+    def cells(self, scale, feature='F1', offset=0.0, warp=0.0):
+        """`warp`: metres the pattern is pulled about, so that cracks wander as cracks do."""
         n = self.node('ShaderNodeTexVoronoi', feature=feature)
-        self.t.links.new(self.vec((1, 1, 1), offset), n.inputs['Vector'])
+        at = self.vec((1, 1, 1), offset)
+        if warp:
+            for k, share in ((0.55, 1.0), (2.6, 0.32)):
+                w = self.node('ShaderNodeTexNoise')
+                self.t.links.new(self.vec((1, 1, 1), offset + 7), w.inputs['Vector'])
+                w.inputs['Scale'].default_value = scale * k
+                w.inputs['Detail'].default_value = 4
+                m = self.node('ShaderNodeVectorMath', operation='MULTIPLY_ADD')
+                self.t.links.new(w.outputs[1], m.inputs[0])
+                m.inputs[1].default_value = (warp * 2 * share,) * 3
+                self.t.links.new(at, m.inputs[2])
+                at = m.outputs[0]
+        self.t.links.new(at, n.inputs['Vector'])
         n.inputs['Scale'].default_value = scale
         return Val(self, n.outputs[0])
 
@@ -366,15 +448,17 @@ def unwrap(obs, weight=None, margin=0.004, angle=55):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def bake(obs, prefix, size=1024, samples=24):
-    """Bakes colour, normal and AO/roughness/metal maps, 1k jpgs named like the scans."""
+def bake(obs, prefix, size=1024, samples=24, arm=None, tag="_1k"):
+    """Bakes colour, normal and AO/roughness/metal maps, jpgs named like the scans.
+    `arm`: a smaller size for the last one, which nobody looks at."""
     sc = bpy.context.scene
     mats = {m for o in obs for m in o.data.materials}
     hidden = [o for o in sc.objects if o.type == 'MESH' and o not in obs]
     for o in hidden:
         o.hide_render = True
     for index, (kind, space, spp) in enumerate([('diff', 'sRGB', samples), ('arm', 'Non-Color', samples * 2), ('nor_gl', 'Non-Color', 8)]):
-        img = bpy.data.images.new(os.path.basename(prefix) + kind, size, size, float_buffer=False)
+        side = arm if arm and kind == 'arm' else size
+        img = bpy.data.images.new(os.path.basename(prefix) + kind, side, side, float_buffer=False)
         img.colorspace_settings.name = space
         for m in mats:
             t = m.node_tree
@@ -384,8 +468,8 @@ def bake(obs, prefix, size=1024, samples=24):
             t.nodes.active = t.nodes[names[3]]
         sc.cycles.samples = spp
         pick(obs)
-        bpy.ops.object.bake(type='NORMAL' if kind == 'nor_gl' else 'EMIT', margin=6, margin_type='EXTEND', use_clear=True)
-        img.filepath_raw = os.path.abspath("%s_%s_1k.jpg" % (prefix, kind))
+        bpy.ops.object.bake(type='NORMAL' if kind == 'nor_gl' else 'EMIT', margin=max(4, side // 170), margin_type='EXTEND', use_clear=True)
+        img.filepath_raw = os.path.abspath("%s_%s%s.jpg" % (prefix, kind, tag))
         img.file_format = 'JPEG'
         img.save(quality=92)
         print("baked", img.filepath_raw)
@@ -396,13 +480,13 @@ def bake(obs, prefix, size=1024, samples=24):
 def export(obs, path):
     pick(obs)
     bpy.ops.export_scene.gltf(filepath=os.path.abspath(path), export_format='GLB', use_selection=True,
-                              export_materials='NONE', export_yup=True, export_apply=True)
+                              export_materials='NONE', export_vertex_color='NONE', export_yup=True, export_apply=True)
     for o in obs:
         print("%-16s %5d tris" % (o.name, len(o.data.polygons)))
     print("total", sum(len(o.data.polygons) for o in obs), "tris ->", path)
 
 
-def baked_look(obs, prefix):
+def baked_look(obs, prefix, tag="_1k"):
     """Swap the recipes for the baked maps, to see what the game will see."""
     m = bpy.data.materials.new("baked")
     m.use_nodes = True
@@ -411,7 +495,7 @@ def baked_look(obs, prefix):
 
     def tex(kind, space):
         n = t.nodes.new('ShaderNodeTexImage')
-        n.image = bpy.data.images.load(os.path.abspath("%s_%s_1k.jpg" % (prefix, kind)))
+        n.image = bpy.data.images.load(os.path.abspath("%s_%s%s.jpg" % (prefix, kind, tag)))
         n.image.colorspace_settings.name = space
         return n
     t.links.new(tex('diff', 'sRGB').outputs[0], b.inputs['Base Color'])

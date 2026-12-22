@@ -876,7 +876,7 @@ func _build_shell() -> void:
 	_floor_piece(&"exam", -0.1, -1.0, 6.0, 4.6, &"floor")
 	_floor_piece(&"stairs", 6.0, -1.0, 10.0, 4.6, &"floor")
 	_floor_piece(&"store", 10.0, -1.0, 16.1, 4.6, &"floor")
-	_floor_piece(&"kitchen", 9.0, 8.0, 16.1, 14.1, &"floor_kitchen")
+	_floor_piece(&"kitchen", 9.0, 8.0, 16.1, 14.1, &"floor")
 
 	# Outer walls: facade outside, plaster inside.
 	var entry := [Vector3(3.95, 5.05, 2.1)]
@@ -916,6 +916,7 @@ func _build_shell() -> void:
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
 	_wall_z(9.0, 8.1, 13.9, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, 0.05)
 	_wall_z(9.0, 8.1, 13.9, 3.1, 6.4, &"wall_living", [], 1, 0.1, 0.05)
+	_wall_z(13.4, 8.1, 13.9, 0.0, H, &"wall_kitchen", [Vector3(12.3, 13.4, 2.1)], 1, 0.1)      # kitchen | pantry
 	_wall_z(6.0, -0.8, 4.5, 0.0, UP, &"wall")
 	_wall_z(6.0, -0.8, 4.5, UP, TOP, &"wall_ward", [], 1, 0.1, -0.05)
 	_wall_z(6.0, -0.8, 4.5, UP, TOP, &"wall", [], 1, 0.1, 0.05)
@@ -1016,7 +1017,10 @@ func _build_doors() -> void:
 	flat._apply()
 	_door(&"flat_living", Vector3(12.1, UP, 8.0), PI, 1.1, &"flat_living", &"door_pale").display_name = "Living room door"
 	_door(&"flat_bed", Vector3(11.5, UP, 4.6), 0.0, 1.1, &"flat_bed", &"door_pale").display_name = "Bedroom door"
-	var kitchen := _door(&"kitchen", Vector3(12.1, 0.0, 8.0), PI, 1.1, &"corridor_kitchen", &"door_pale")
+	# Hung on its west jamb: open, it stands clear of the units (owner picture 3).
+	var kitchen := _door(&"kitchen", Vector3(11.0, 0.0, 8.0), 0.0, 1.1, &"corridor_kitchen", &"door_pale")
+	kitchen.min_value = -1.75
+	kitchen.max_value = 0.0
 	kitchen.display_name = "Kitchen door"
 	var store := _door(&"store", Vector3(12.5, 0.0, 4.6), 0.0, 1.1, &"corridor_store")
 	store.display_name = "Storeroom door"
@@ -1307,16 +1311,16 @@ func _build_kitchen() -> void:
 	_item(&"jar_peaches", Vector3(15.4, 0.532, 9.5), 0.0)
 	_item(&"jar_peaches", Vector3(15.5, 0.532, 9.75), 1.0)
 
-	# Counter, table, chairs, dresser, everything that is only there to be seen.
+	# Units, sink, tiles, cooker, plaster; the table and the pantry's dresser.
 	DressKitchen.dress(self)
-	DressKitchen.drawer_front(_drawer(Vector3(11.4, 0.52, 13.3), PI, 0.82, 0.5, 0.3, [&"can_beans"]))
-	_item(&"bottle", Vector3(10.1, 0.92, 13.6), 0.0)
-	_item(&"bottle", Vector3(12.6, 0.92, 13.55), 0.8)
-	_item(&"can_beans", Vector3(13.4, 0.92, 13.6), 0.0)
-	_deco(Props.build("russian_food_cans_01"), Transform3D(Basis(Vector3.UP, 0.3), Vector3(10.6, 0.92, 13.62)))
-	DressKitchen.grime(_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 0.8), Vector3(9.45, 0.86, 9.25))), Color(0.5, 0.46, 0.4))
-	DressKitchen.grime(_model("electric_stove", Vector3(9.43, 0, 9.4), PI * 0.5), Color(0.53, 0.48, 0.37))
-	_item(&"can_beans", Vector3(12.2, 0.76, 11.1), 0.0)
+	DressKitchen.drawer_front(_drawer(Vector3(12.79, 0.703, 8.43), -PI * 0.5, 0.41, 0.46, 0.14, [&"can_beans"]), "drawer_1")
+	DressKitchen.drawer_front(_drawer(Vector3(12.79, 0.703, 8.942), -PI * 0.5, 0.51, 0.46, 0.14, []), "drawer_2")
+	_item(&"bottle", Vector3(13.06, 0.925, 8.42), 0.0)
+	_item(&"bottle", Vector3(14.55, 0.905, 8.4), 0.8)
+	_item(&"can_beans", Vector3(13.12, 0.925, 10.86), 0.0)
+	_item(&"can_beans", Vector3(10.05, 0.76, 11.0), 0.0)
+	_deco(Props.build("russian_food_cans_01"), Transform3D(Basis(Vector3.UP, 0.3), Vector3(13.8, 1.225, 8.3)))
+	DressKitchen.grime(_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 2.3), Vector3(12.93, 0.9, 11.44))), Color(0.3, 0.27, 0.24))
 	# What nobody carried away.
 	_loose("can_rusted", Vector3(10.2, 0, 10.6), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(14.3, 0, 12.4), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
@@ -1327,8 +1331,8 @@ func _build_kitchen() -> void:
 	_model("trashbag", Vector3(15.4, 0, 13.35), 0.0)
 	_model("trashbag", Vector3(14.75, 0, 13.5), 1.9)
 	# Two bottles stood behind the door: open it wide and they go over.
-	_alarm_bottle(Vector3(11.9, 0, 8.56))
-	_alarm_bottle(Vector3(11.78, 0, 8.9))
+	_alarm_bottle(Vector3(11.2, 0, 8.56))
+	_alarm_bottle(Vector3(11.32, 0, 8.9))
 	_window(Vector3(14.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1, 2.0)
 	_window(Vector3(11.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1)
 

@@ -74,12 +74,14 @@ using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships wit
 
 ## Our own models
 
-Modelled, painted and baked by scripts in this repository, with nothing scanned or downloaded in them.
+Modelled, painted and baked by scripts in this repository, with nothing scanned or downloaded in them unless a line says so.
 
 | Files | Made by |
 | --- | --- |
 | `models/own/fridge` | `tools/models/build_fridge.py` |
 | `models/own/kitchenware` | `tools/models/build_kitchenware.py` |
+| `models/own/kitchen` (sink, tap, worktop, tiles, units, cooker, floor, walls, ceiling) | `tools/models/kitchen_*.py`; two of the Poly Haven scans above, `cracked_concrete_wall` and `grey_plaster_02`, are baked into the worktop and the floor |
+
 ## Made for this game
 
 Modelled, posed and baked in Blender by the scripts in `tools/models`.
