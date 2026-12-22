@@ -353,7 +353,7 @@ func _build_marks() -> void:
 	mmi.multimesh = _marks
 	mmi.material_override = Mats._shader_mat(PRINT, {})
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.custom_aabb = AABB(Vector3(0, 0, 0), Vector3(16, 6.5, 20))
+	mmi.custom_aabb = AABB(Vector3(0, 0, -1), Vector3(16, 6.5, 21))
 	add_child(mmi)
 	for i in PRINTS:
 		_marks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -1, 0)))

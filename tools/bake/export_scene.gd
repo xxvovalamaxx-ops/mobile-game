@@ -10,7 +10,9 @@ extends Node
 ## plus scene.json: windows, skylight, chart sizes, light grid and its cells.
 
 const TEXELS := 20.0        # lightmap texels per metre
-const ATLAS := 1024
+const ATLAS := 2048
+## Rooms that are looked at closest get light traced at photo density.
+const FINE := {"corridor": 90.0}
 const CELL := 0.25          # light grid spacing
 const PAD := 2
 
@@ -38,6 +40,8 @@ func _ready() -> void:
 	_grid(b, info)
 	info["windows"] = b.window_spots.map(func(w: Dictionary) -> Dictionary:
 		return {"center": _v(w.center), "normal": _v(w.normal), "size": [w.size.x, w.size.y], "dir": _v(w.dir), "power": w.power, "boards": w.boards, "color": [w.color.r, w.color.g, w.color.b]})
+	info["lights"] = b.bake_lights.map(func(l: Dictionary) -> Dictionary:
+		return {"at": _v(l.at), "facing": _v(l.facing), "size": [l.size.x, l.size.y], "level": l.level, "color": [l.color.r, l.color.g, l.color.b]})
 	var door := b.entry_door
 	info["door"] = {"hinge": _v(door.global_position), "yaw": door.base_yaw, "open": door.max_value}
 	var f := FileAccess.open(out.path_join("scene.json"), FileAccess.WRITE)
@@ -68,8 +72,9 @@ func _shell(b: Building, info: Dictionary) -> void:
 		var w := 0
 		var h := 0
 		if zones[i] != "":
-			w = maxi(2, ceili((f.u as Vector3).length() * TEXELS) + 1)
-			h = maxi(2, ceili((f.v as Vector3).length() * TEXELS) + 1)
+			var density: float = FINE.get(zones[i], TEXELS)
+			w = maxi(2, ceili((f.u as Vector3).length() * density) + 1)
+			h = maxi(2, ceili((f.v as Vector3).length() * density) + 1)
 		charts.append([i, w, h, 0, 0])
 	# Shelf packing, tallest first: plain, and always the same answer.
 	var order := charts.filter(func(c: Array) -> bool: return c[1] > 0)
@@ -97,8 +102,36 @@ func _shell(b: Building, info: Dictionary) -> void:
 			data.append_array([p.x, p.y, p.z])
 		data.append_array([charts[i][3], charts[i][4], charts[i][1], charts[i][2], col.r, col.g, col.b])
 	_store("shell.f32", data)
+	_hero(b, faces, charts, zones, info)
 	info["faces"] = faces.size()
 	info["zones"] = Array(zones)
+
+
+## Sculpted walls and floors: give each its place in the lightmap, keep that copy
+## for the game, and hand its triangles to the tracer instead of the flat faces.
+func _hero(b: Building, faces: Array[Dictionary], charts: Array, zones: PackedStringArray, info: Dictionary) -> void:
+	var data := PackedFloat32Array()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/baked/hero"))
+	for mi in b.hero_meshes:
+		var lit := Hero.with_light_uv(b, mi, faces, charts, zones, ATLAS)
+		ResourceSaver.save(lit, Hero.LIT % mi.get_meta(&"hero"), ResourceSaver.FLAG_COMPRESS)
+		for s in lit.get_surface_count():
+			var arrays := lit.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var col := _albedo(mi.get_active_material(s))
+			for i in index.size() / 3:
+				for k in 3:
+					var p := mi.global_transform * verts[index[i * 3 + k]]
+					data.append_array([p.x, p.y, p.z])
+				for k in 3:
+					data.append_array([uv2[index[i * 3 + k]].x, uv2[index[i * 3 + k]].y])
+				data.append_array([col.r, col.g, col.b])
+	_store("hero.f32", data)
+	info["hero_tris"] = data.size() / 18
+	info["hero"] = range(faces.size()).filter(func(i: int) -> bool: return b.hero_covers(zones[i], faces[i].normal))
+	print("sculpted: %d triangles stand in for %d flat faces" % [data.size() / 18, (info["hero"] as Array).size()])
 
 
 ## The room a face looks into, or "" if it is buried or looks outdoors.
@@ -106,7 +139,7 @@ func _faces_room(b: Building, boxes: Array[AABB], f: Dictionary) -> String:
 	for i in 7:
 		for k in 7:
 			var p: Vector3 = f.corner + f.u * ((i + 0.5) / 7.0) + f.v * ((k + 0.5) / 7.0) + f.normal * 0.02
-			if p.x < 0.0 or p.x > 16.0 or p.z < 0.0 or p.z > 14.0 or p.y < -0.01 or p.y > Building.TOP + 0.21:
+			if p.x < 0.0 or p.x > 16.0 or p.z < -0.9 or p.z > 14.0 or p.y < -0.01 or p.y > Building.TOP + 0.21:
 				continue
 			var buried := false
 			for box in boxes:
@@ -132,7 +165,7 @@ func _solids(b: Building, info: Dictionary) -> void:
 		shell_meshes[s.mesh] = true
 	for n in b.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.mesh == null or shell_meshes.has(mi) or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		if mi.mesh == null or mi.has_meta(&"hero") or shell_meshes.has(mi) or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			continue
 		if _under(mi, "Loose") or _under(mi, "Pickup"):
 			continue
@@ -178,8 +211,8 @@ func _under(n: Node, kind: String) -> bool:
 
 ## Cells of air between the floors and the roof; 1 = open air, 0 = inside a wall.
 func _grid(b: Building, info: Dictionary) -> void:
-	var origin := Vector3(-0.05, -0.1, -0.05)
-	var cells := Vector3i(ceili(16.1 / CELL), ceili(6.4 / CELL), ceili(14.4 / CELL))
+	var origin := Vector3(-0.05, -0.1, -0.95)
+	var cells := Vector3i(ceili(16.1 / CELL), ceili(6.4 / CELL), ceili(15.3 / CELL))
 	var open := PackedByteArray()
 	open.resize(cells.x * cells.y * cells.z)
 	open.fill(1)

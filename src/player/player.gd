@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
+const AIM_DOWN := -0.13
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
 const REACH := 2.4
@@ -39,9 +40,9 @@ var _capsule: CapsuleShape3D
 var _pitch := 0.0
 var _eye := EYE_STAND
 var _step_dist := 0.0
-var _bob := 0.0
 var _focus_timer := 0.0
 var _breath_cd := 0.0
+var _looked_at := -10.0            # when the view was last swiped
 var _motion := 0.0
 var _mouse_travel := 0.0
 var _mouse_grab := false
@@ -49,6 +50,12 @@ var _mouse_tap := false
 var _shake := 0.0
 var _feet: Area3D
 var _want_velocity := Vector3.ZERO
+var _sway := CameraMotion.new()
+var _stride := 0.7                   # metres this step will take
+var _last_yaw := 0.0
+var _last_speed := 0.0
+var _fall := 0.0                     # how fast it was dropping while off the floor
+var _shake_clock := 0.0
 
 
 func _ready() -> void:
@@ -81,7 +88,7 @@ func _ready() -> void:
 	_head.position.y = EYE_STAND
 	add_child(_head)
 	cam = Camera3D.new()
-	cam.fov = 72.0
+	cam.fov = 62.0
 	cam.near = 0.05
 	cam.far = 90.0
 	_head.add_child(cam)
@@ -102,11 +109,12 @@ func _ready() -> void:
 	_light = SpotLight3D.new()
 	_light.position.z = -0.012
 	_light.spot_range = 19.0
+	_light.rotation.x = AIM_DOWN     # nobody holds a torch dead level: it falls on the floor ahead
 	_light.spot_angle = 40.0
 	_light.spot_angle_attenuation = 0.9
 	_light.spot_attenuation = 0.85
-	_light.light_energy = 13.0
-	_light.light_color = Color(1.0, 0.94, 0.82)
+	_light.light_energy = 15.0
+	_light.light_color = Color(1.0, 0.97, 0.9)
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.06
 	_light.shadow_blur = 1.2
@@ -115,11 +123,12 @@ func _ready() -> void:
 	_spill = SpotLight3D.new()
 	_spill.position.z = -0.012
 	_spill.spot_range = 9.0
+	_spill.rotation.x = AIM_DOWN
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
 	_spill.light_energy = 2.6
-	_spill.light_color = Color(1.0, 0.94, 0.82)
+	_spill.light_color = Color(1.0, 0.97, 0.9)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
 	# Light the walls throw back: a soft lamp that sits wherever the beam lands,
@@ -129,15 +138,16 @@ func _ready() -> void:
 	_bounce.omni_range = 6.0
 	_bounce.omni_attenuation = 1.1
 	_bounce.light_specular = 0.0
-	_bounce.light_color = Color(1.0, 0.93, 0.8)
+	_bounce.light_color = Color(0.97, 0.98, 0.9)
 	_bounce.shadow_enabled = false
 	add_child(_bounce)
 	# The beam itself, hanging in the damp air.
 	_beam = MeshInstance3D.new()
-	_beam.mesh = _beam_mesh(0.023, 0.95, 5.0)
+	_beam.mesh = _beam_mesh(0.023, 1.05, 5.6)
 	_beam.material_override = Mats.get_mat(&"beam")
 	_beam.position.z = -0.002
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.rotation.x = AIM_DOWN
 	_rig.add_child(_beam)
 	# Eyes used to the dark: just enough to make out what is within arm's reach
 	# when the torch is off.
@@ -181,6 +191,7 @@ func place(pos: Vector3, yaw: float) -> void:
 func look(delta_px: Vector2, gain: float = 1.0) -> void:
 	if input_locked:
 		return
+	_looked_at = Game.now()
 	var k := 0.0042 * Game.look_sensitivity * gain
 	rotation.y -= delta_px.x * k
 	_pitch = clampf(_pitch - delta_px.y * k, -1.45, 1.45)
@@ -305,6 +316,7 @@ func _physics_process(delta: float) -> void:
 	var before := global_position
 	_want_velocity = Vector3(velocity.x, 0.0, velocity.z)
 	move_and_slide()
+	_land()
 	_touch_loose()
 	var moved := global_position - before
 	moved.y = 0.0
@@ -335,16 +347,28 @@ func _touch_loose() -> void:
 			l.shove(_want_velocity * 1.15, true)
 
 
+## Coming off a ledge: the knees take it, and it is heard.
+func _land() -> void:
+	if not is_on_floor():
+		_fall = maxf(_fall, -velocity.y)
+		return
+	if _fall > 2.4:
+		_sway.land(_fall)
+		Sfx.play(&"step_tile", lerpf(-12.0, 0.0, clampf(_fall / 7.0, 0.0, 1.0)), Sfx.rpitch(0.8))
+		NoiseBus.emit_noise(global_position + Vector3.UP * 0.1, clampf(_fall * 7.0, 12.0, 45.0), &"step", self, true)
+	_fall = 0.0
+
+
 func _footsteps(distance: float) -> void:
 	if distance <= 0.0001 or not is_on_floor():
 		return
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	_step_dist += distance
-	_bob += distance
-	var stride := lerpf(0.5, 0.95, clampf(hspeed / 3.9, 0.0, 1.0))
-	if _step_dist < stride:
+	_stride = lerpf(0.5, 0.95, clampf(hspeed / 3.9, 0.0, 1.0))
+	if _step_dist < _stride:
 		return
 	_step_dist = 0.0
+	_sway.step()
 	var loud := 0.0
 	if hspeed < 1.4:
 		loud = remap(hspeed, 0.0, 1.4, 5.0, 12.0)
@@ -353,7 +377,9 @@ func _footsteps(distance: float) -> void:
 	else:
 		loud = remap(hspeed, 2.6, 3.9, 21.0, 38.0)
 	if crouching:
-		loud *= 0.55
+		loud *= 0.8
+	else:
+		loud += glass_carried()
 	var surface: StringName = &"tile"
 	if Game.building != null:
 		surface = Game.building.surface_at(global_position)
@@ -374,12 +400,18 @@ func _footsteps(distance: float) -> void:
 	NoiseBus.emit_noise(global_position + Vector3.UP * 0.1, loud, &"step", self, true)
 
 
+## Bottles and jars knock together in the pack, unless you go carefully.
+func glass_carried() -> float:
+	var n := 0
+	for id in inventory:
+		if Items.def(id).get("material", &"") == &"glass":
+			n += 1
+	return minf(n * 1.5, 6.0)
+
+
 func _process(delta: float) -> void:
-	# Head height, bob and catch shake.
-	var bob := sin(_bob * 6.5) * 0.018 * clampf(Vector2(velocity.x, velocity.z).length() / 2.5, 0.0, 1.0)
-	_head.position.y = _eye + bob
-	_shake = maxf(0.0, _shake - delta * 1.4)
-	cam.rotation = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.05 * _shake
+	_head.position.y = _eye
+	_move_camera(delta)
 	# Flashlight lag.
 	_rig_basis = _rig_basis.orthonormalized().slerp(cam.global_basis.orthonormalized(), clampf(delta * 13.0, 0.0, 1.0))
 	_rig.global_basis = _rig_basis
@@ -391,6 +423,41 @@ func _process(delta: float) -> void:
 	_sense_stillness(delta)
 
 
+## Steps, turns, stops and breath, on the camera only: the neck above carries
+## the height and the aim, so none of this ever changes where you look.
+func _move_camera(delta: float) -> void:
+	var flat := global_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	var turned := angle_difference(_last_yaw, rotation.y)
+	_last_yaw = rotation.y
+	var ahead := -flat.z
+	var push := (ahead - _last_speed) / maxf(delta, 0.001)
+	_last_speed = ahead
+	if absf(turned) > 0.7:      # put somewhere else, not turned
+		turned = 0.0
+		push = 0.0
+	if _sway.breathe(delta, Vector2(flat.x, flat.z).length(), Game.tension) and not input_locked:
+		_breathe_out()
+	if Game.camera_motion:
+		var crouched := clampf(inverse_lerp(EYE_STAND, EYE_CROUCH, _eye), 0.0, 1.0)
+		_sway.update(delta, clampf(_step_dist / _stride, 0.0, 1.0), Vector2(flat.x, flat.z).length(), crouched,
+				turned / maxf(delta, 0.001), push, flat.x, Game.tension)
+	else:
+		_sway.still()
+	# Thrown about, not buzzed: a few slow swings that die away.
+	_shake = maxf(0.0, _shake - delta * 1.4)
+	_shake_clock += delta
+	var jolt := Vector3(sin(_shake_clock * 31.0), sin(_shake_clock * 23.0 + 1.0), sin(_shake_clock * 27.0 + 2.2)) * 0.045 * _shake * _shake
+	cam.position = _sway.move
+	cam.rotation = _sway.tilt + (jolt if Game.camera_motion else Vector3.ZERO)
+
+
+## Nobody can stop breathing. At rest it carries less than a metre, and only to
+## something that is already listening; out of breath it carries across a room.
+func _breathe_out() -> void:
+	var loud := lerpf(lerpf(5.0, 7.0, Game.tension), 16.0, _sway.winded)
+	NoiseBus.emit_noise(head_position(), loud, &"breath", self, loud >= 10.0)
+
+
 func shake(amount: float) -> void:
 	_shake = amount
 
@@ -398,7 +465,8 @@ func shake(amount: float) -> void:
 # ------------------------------------------------------------ hold still
 
 ## Moving the phone is moving your body: a flinch is a breath it can hear.
-## The events are quiet, so they only matter when something is close.
+## It counts only while it is close by and listening: a bus going over a bump is
+## nobody's fault. A swipe to look round does not count either.
 func _sense_stillness(delta: float) -> void:
 	_breath_cd -= delta
 	var raw := 0.0
@@ -408,12 +476,21 @@ func _sense_stillness(delta: float) -> void:
 		raw = (_mouse_travel / maxf(delta, 0.001)) * 0.0004
 	_mouse_travel = 0.0
 	_motion = lerpf(_motion, raw, clampf(delta * 12.0, 0.0, 1.0))
-	if not Game.hold_still_enabled or input_locked:
+	if not Game.hold_still_enabled or input_locked or not must_hold_still() or Game.now() - _looked_at < 0.35:
 		return
 	var flinch := _motion - FLINCH_THRESHOLD
 	if flinch > 0.0 and _breath_cd <= 0.0:
 		_breath_cd = 0.3
-		NoiseBus.emit_noise(head_position(), clampf(9.0 + flinch * 16.0, 9.0, 30.0), &"breath", self, true)
+		NoiseBus.emit_noise(head_position(), clampf(9.0 + flinch * 16.0, 9.0, 16.0), &"breath", self, true)
+
+
+## Something near on this floor has stopped to listen, or is feeling about for you.
+func must_hold_still() -> bool:
+	var h := Game.hunter
+	if h == null or not is_instance_valid(h) or not (h.state == Hunter.State.LISTEN or h.state == Hunter.State.SEARCH):
+		return false
+	var to := h.global_position - global_position
+	return absf(to.y) < 1.5 and Vector2(to.x, to.z).length() < 6.0
 
 
 # ------------------------------------------------------------ interaction

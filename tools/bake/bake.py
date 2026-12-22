@@ -24,7 +24,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 SKY = (0.72, 0.86, 0.88)
-AIR_W, AIR_H = 1024, 512
+AIR_W, AIR_H = 1024, 640
 
 
 def main():
@@ -67,27 +67,33 @@ def main():
     shell_img = image("shell", info["atlas"], info["atlas"])
     air_img = image("air", AIR_W, AIR_H)
     windows = info["windows"]
-    shell = build_shell(args.scene, windows, shell_img)
+    shell = build_shell(args.scene, windows, shell_img, set(info.get("hero", [])))
+    hero = build_hero(args.scene, shell_img)
     build_solids(args.scene, day)
     build_door(args.scene, info["door"], 0.0 if day else info["door"]["open"] * 0.92)
     if day:
         light_day(windows)
+        for hole in info.get("lights", []):
+            sky_hole(hole)
     else:
         plug(windows)
     air = build_air(args.scene, info["grid"], air_img)
 
-    for name, ob, img, margin in (("shell", shell, shell_img, 0), ("air", air, air_img, 0)):
-        if args.only and args.only != name:
+    for name, ob, img, margin in (("shell", shell, shell_img, 0), ("hero", hero, shell_img, 0), ("air", air, air_img, 0)):
+        if ob is None:
+            continue
+        if args.only and args.only != ("shell" if name == "hero" else name):
             continue
         t = time.time()
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=margin, use_clear=True)
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=margin, use_clear=name != "hero")
         px = np.empty(img.size[0] * img.size[1] * 4, np.float32)
         img.pixels.foreach_get(px)
         px = px.reshape(img.size[1], img.size[0], 4)[:, :, :3]
-        np.save(os.path.join(args.scene, f"{name}_{args.layer}.npy"), px)
+        # The sculpted parts share the walls' picture: saving again adds them to it.
+        np.save(os.path.join(args.scene, f"{'shell' if name == 'hero' else name}_{args.layer}.npy"), px)
         print(f"{name} {args.layer}: {time.time() - t:.0f} s, mean {px.mean():.4f}, max {px.max():.2f}", flush=True)
 
 
@@ -184,13 +190,26 @@ def window_axes(w):
 
 # ------------------------------------------------------------------- geometry
 
-def build_shell(folder, windows, img):
+def build_hero(folder, img):
+    """Sculpted walls and floors, already carrying their place in the lightmap."""
+    path = os.path.join(folder, "hero.f32")
+    t = np.fromfile(path, np.float32).reshape(-1, 18) if os.path.exists(path) else np.empty((0, 18), np.float32)
+    if len(t) == 0:
+        return None
+    # Godot winds the other way round.
+    t = t[:, [0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 13, 14, 11, 12, 15, 16, 17]]
+    return mesh_object("hero", t[:, :9].reshape(-1, 3), 3, t[:, 15:18], t[:, 9:15].reshape(-1, 2), surface("hero", img))
+
+
+def build_shell(folder, windows, img, covered=frozenset()):
     """Every face of the shell, with real holes cut where the windows are."""
     f = np.fromfile(os.path.join(folder, "shell.f32"), np.float32).reshape(-1, 19).astype(np.float64)
     size = img.size[0]
     seen = ([], [], [])
     buried = ([], [])
-    for row in f:
+    for number, row in enumerate(f):
+        if number in covered:
+            continue
         corner, u, v, n = row[0:3], row[3:6], row[6:9], row[9:12]
         x, y, w, h = row[12:16]
         col = row[16:19]
@@ -309,6 +328,19 @@ def spot(at, towards, level, distance, half_angle, radius, color, blend=0.25):
     bpy.context.scene.collection.objects.link(ob)
 
 
+def sky_hole(hole):
+    """A patch of open sky seen through a hole: `level` is its brightness."""
+    lamp = bpy.data.lights.new("hole", "AREA")
+    lamp.shape = "RECTANGLE"
+    lamp.size, lamp.size_y = hole["size"]
+    lamp.energy = hole["level"] * math.pi * hole["size"][0] * hole["size"][1]
+    lamp.color = hole["color"]
+    ob = bpy.data.objects.new("hole", lamp)
+    d = Vector(hole["facing"]).normalized()
+    ob.matrix_world = Matrix.Translation(Vector(hole["at"])) @ d.to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    bpy.context.scene.collection.objects.link(ob)
+
+
 def light_day(windows):
     boarded, bare = glow("pane", (0.8, 0.93, 0.86), 1.25), glow("bare", (0.9, 0.96, 0.92), 9.0)
     for w in windows:
@@ -327,7 +359,7 @@ def light_day(windows):
     sky.visible_shadow = False
     spot((4.1, 16.0, 11.6), (0.045, -1.0, -0.04), 3.2, 16.0, math.atan(2.1 / 9.6), 0.45, SKY, 0.2)
     # A crack in the ward roof and the hole at the end of the upper hall.
-    for at, level in (((3.4, 5.95, 3.4), 0.3), ((14.4, 5.95, 6.8), 0.55)):
+    for at, level in (((3.4, 5.95, 2.5), 0.3), ((14.4, 5.95, 6.8), 0.55)):
         spot(at, (0.0, -1.0, 0.0), level, 1.5, math.radians(75), 0.12, (0.72, 0.86, 0.9), 0.6)
 
 
@@ -338,7 +370,8 @@ def plug(windows):
     for w in windows:
         n, right, up = window_axes(w)
         mesh_object("plug", quad(np.array(w["center"]) - n * 0.1, right, up, w["size"][0] + 0.1, w["size"][1] + 0.1), 4, mat=black)
-    mesh_object("plug", [(2.9, 6.41, 9.9), (6.1, 6.41, 9.9), (6.1, 6.41, 12.6), (2.9, 6.41, 12.6)], 4, mat=black)
+    for x0, z0, x1, z1 in ((2.9, 9.9, 6.1, 12.6), (6.8, 5.2, 9.0, 7.4)):      # the skylight, the hole in the roof
+        mesh_object("plug", [(x0, 6.41, z0), (x1, 6.41, z0), (x1, 6.41, z1), (x0, 6.41, z1)], 4, mat=black)
 
 
 if __name__ == "__main__":
