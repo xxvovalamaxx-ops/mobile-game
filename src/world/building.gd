@@ -903,13 +903,6 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, -0.05)
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall_kitchen", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 0.1, 15.9, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1), Vector3(6.6, 7.7, 2.1), Vector3(8.5, 9.6, 2.1), Vector3(12.5, 13.6, 2.1)])
-	_zone = &"corridor"
-	_frame_x(8.0, 3.5, 4.6, 2.1)
-	_frame_x(8.0, 11.0, 12.1, 2.1)
-	_frame_x(4.6, 3.5, 4.6, 2.1)
-	_frame_x(4.6, 6.6, 7.7, 2.1)
-	_frame_x(4.6, 8.5, 9.6, 2.1)
-	_frame_x(4.6, 12.5, 13.6, 2.1)
 	_zone = &"entry"
 	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
 	# Room dividers.
@@ -1146,6 +1139,7 @@ func _build_flat() -> void:
 
 func _build_corridor() -> void:
 	_zone = &"corridor"
+	HeroDoors.build(self)     # casings, frames and the doors nobody shuts any more
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
 	chair.display_name = "Wheelchair"

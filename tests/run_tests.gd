@@ -300,6 +300,24 @@ func _run() -> void:
 			var ok := Vector2(last.x - wp.x, last.z - wp.z).length() < 0.6 and absf(last.y - wp.y) < 0.6
 			check(ok, "path from the nest to %s %s" % [id, wp], "%d points, %.1f m, ends %s" % [path.size(), length, last])
 
+	# The corridor's old doors stand where they stopped (src/world/hero_doors.gd):
+	# solid, and out of the way.
+	var room_for := SphereShape3D.new()
+	room_for.radius = 0.45
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = room_for
+	ask.collision_mask = 1 | (1 << 6)
+	var clear := true
+	for at: Vector3 in [Vector3(3.99, 1.0, 5.1), Vector3(3.99, 1.0, 4.6), Vector3(3.95, 1.0, 4.3), Vector3(3.86, 1.0, 4.0), Vector3(3.7, 1.0, 3.6)]:
+		ask.transform = Transform3D(Basis.IDENTITY, at)
+		clear = clear and b.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
+	check(clear, "ninety centimetres to walk past the open exam room door")
+	for leaf: Array in HeroDoors.LEAVES:
+		var mid: Vector3 = leaf[1]
+		var across := (leaf[4] as Vector3) * 0.3
+		var hit := b.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(mid - across, mid + across, 1))
+		check(not hit.is_empty(), "an old door is solid", str(mid))
+
 	print("\n== front door: slow is silent, fast is loud")
 	var door := b.entry_door
 	deafen(true)   # the fast push below would (rightly) wake it and derail the later checks

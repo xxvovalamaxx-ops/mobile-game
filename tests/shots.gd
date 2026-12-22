@@ -112,6 +112,7 @@ func _ready() -> void:
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
 	await _physics_views()
+	await _door_views()
 
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
 	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)
@@ -192,6 +193,20 @@ func _physics_views() -> void:
 				d.value = d.max_value * 0.7
 				d._apply()
 	await view("x_physics_drawer", Vector3(11.4, 0.05, 11.9), PI, -0.72, true, 1.0)
+
+
+## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
+func _door_views() -> void:
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await view("x_doors_casing", Vector3(3.02, 0.05, 5.2), -0.75, -0.1, true, 1.0)
+	await view("x_doors_foot", Vector3(2.9, 0.05, 5.4), -0.72, -0.95, true, 1.0)
+	await view("x_doors_hinge", Vector3(4.0, 0.05, 5.0), -0.84, 0.06, true, 1.0)
+	await view("x_doors_leaf", Vector3(3.55, 0.05, 5.2), -0.78, -0.16, true, 1.0)
+	await view("x_doors_near", Vector3(1.9, 0.05, 6.3), -PI * 0.5 + 0.68, -0.08, true, 1.0)
+	await view("x_doors_blind", Vector3(6.3, 0.05, 6.0), -PI * 0.5 - 0.95, -0.1, true, 1.0)
+	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
+	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
+	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
 
 
 ## Where the triangles are: per room, the heaviest things in it.

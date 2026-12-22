@@ -1,26 +1,33 @@
 class_name HeroDoors
 extends RefCounted
 ## The corridor's joinery (tools/models/corridor_doors.py): casings and frames of
-## all five openings, an old door standing open into the exam room, and one that
-## has come off its top hinge in the stairs. Neither has moved for fifty years:
-## they are furniture. The two doors that work keep their leaf (door_leaf.gd)
-## and only borrow the paint.
+## all seven openings, an old door standing open into the exam room, one that has
+## come off its top hinge in the passage under the walkway, and one that was shut
+## for good. None has moved for fifty years: they are furniture. The two doors
+## that work keep their leaf (door_leaf.gd) and only borrow the paint.
 
 const WOOD := preload("res://src/shaders/hero_wood.gdshader")
+const IRON := preload("res://src/shaders/hero_iron.gdshader")
 const DIR := "res://assets/models/own/corridor/wood_%s.png"
 
 ## [size, middle, x axis, y axis, z axis] of the standing leaves, as the model
 ## script prints them.
 const LEAVES := [
-	[Vector3(1.128, 2.045, 0.045), Vector3(3.3972, 1.0392, 4.8507), Vector3(0.25881, 0.0075, 0.9659), Vector3(-0.00194, 0.99997, -0.00724), Vector3(-0.96593, 0.0, 0.25882)],
-	[Vector3(0.835, 2.5, 0.045), Vector3(9.6319, 1.2651, 4.9585), Vector3(0.3255, 0.021, 0.94531), Vector3(0.0272, 0.99913, -0.03156), Vector3(-0.94515, 0.03598, 0.32464)],
+	[Vector3(1.042, 2.045, 0.045), Vector3(4.4084, 1.0385, 3.9924), Vector3(0.25881, 0.0075, 0.9659), Vector3(-0.00194, 0.99997, -0.00724), Vector3(-0.96593, 0.0, 0.25882)],
+	[Vector3(1.042, 2.045, 0.045), Vector3(9.5887, 1.0324, 3.9493), Vector3(0.12185, 0.017, 0.9924), Vector3(0.12464, 0.99168, -0.03229), Vector3(-0.98469, 0.12763, 0.11872)],
 ]
+
+## The project swaps to a coarser copy at three pixels of error; a chipped edge
+## beside your cheek must hold out longer than that.
+const NEAR_LOD := 4.0
+const FAR_LOD := 2.0
 
 static var _mats: Dictionary = {}
 
 
 static func build(b: Building) -> void:
-	Hero.place(b, "corridor", "doors", {"wood": paint(false), "iron": iron()}, &"corridor")
+	for mi in Hero.place(b, "corridor", "doors", {"wood": paint(false), "iron": iron()}, &"corridor"):
+		mi.lod_bias = NEAR_LOD if mi.name.begins_with("exam") or mi.name == &"lobby" else FAR_LOD
 	for leaf: Array in LEAVES:
 		_stand(b, leaf)
 	# The kitchen's and the storeroom's doors were painted out of the same tin.
@@ -36,10 +43,9 @@ static func paint(planar: bool) -> ShaderMaterial:
 	return _mats[planar]
 
 
-## Hinges, locks, nails: brown all through, a little polish left where they were handled.
 static func iron() -> ShaderMaterial:
 	if not _mats.has(&"iron"):
-		_mats[&"iron"] = Mats._prop("rusty_metal_sheet", {"tint": Color(0.36, 0.3, 0.26), "tex_size": 0.3, "metallic": 0.55, "roughness_scale": 0.8, "grime": 0.7, "fade": 0.35})
+		_mats[&"iron"] = Mats._shader_mat(IRON, {"albedo_tex": Mats.tex("rusty_metal_sheet", "diff"), "normal_tex": Mats.tex("rusty_metal_sheet", "nor_gl")})
 	return _mats[&"iron"]
 
 
