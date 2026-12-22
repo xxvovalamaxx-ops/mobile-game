@@ -9,6 +9,8 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 core : source_color = vec3(0.5, 0.45, 0.36);      // what it is made of inside, seen along a break
 uniform float core_from = 0.7;
 uniform float relief = 1.0;
+uniform sampler2D soil_tex : repeat_enable, filter_linear_mipmap;
+uniform float soil = 0.0;               // mud and water that got to it on the floor
 uniform vec3 dust_color : source_color = vec3(0.47, 0.43, 0.37);
 
 varying vec3 wpos;
@@ -25,6 +27,10 @@ void fragment() {
 	col = mix(col, core * (0.5 + lum * 1.6), broken);
 	float up = smoothstep(0.5, 0.95, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * COLOR.b;
 	col = mix(col, dust_color * (0.6 + lum), up * smoothstep(0.35, 0.05, abs(rg.x) + lum * 0.4) * 0.5);
+	if (soil > 0.0) {
+		float mud = texture(soil_tex, wpos.xz * 0.83).r * 0.55 + texture(soil_tex, wpos.zx * 3.7 + 0.3).r * 0.45;
+		col *= mix(vec3(1.0), vec3(0.3, 0.26, 0.2), smoothstep(0.42, 0.6, mud) * soil);
+	}
 	ALBEDO = col * mix(0.32, 1.0, smoothstep(0.08, 0.85, COLOR.r));
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL);
 	ROUGHNESS = mix(texture(arm_tex, UV).g, 0.95, max(up * 0.7, broken));

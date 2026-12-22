@@ -37,7 +37,7 @@ def crumb(s, at, size, r, dust=0.6):
     """A bit of plaster or grit: a chip with eight worn corners, no two edges alike."""
     k = [size * r.uniform(0.35, 0.75), size * r.uniform(0.22, 0.5), size * r.uniform(0.3, 0.7)]
     m = Matrix.Rotation(r.uniform(0, 6.28), 3, 'Y') @ Matrix.Rotation(r.uniform(-0.4, 0.4), 3, 'X') @ Matrix.Rotation(r.uniform(-0.4, 0.4), 3, 'Z')
-    pts = [m @ Vector((x * k[0] * r.uniform(0.45, 1.0), y * k[1] * r.uniform(0.5, 1.0), z * k[2] * r.uniform(0.45, 1.0))) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+    pts = [m @ Vector((x * k[0] * r.uniform(0.15, 1.0), y * k[1] * r.uniform(0.3, 1.0), z * k[2] * r.uniform(0.15, 1.0))) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
     low = min(q.y for q in pts)
     tone = r.random()
     ids = [s.p(Vector(at) + q - Vector((0, low + size * 0.05, 0)), (q.x + at[0], q.z + q.y + at[2]), tone, dust) for q in pts]
@@ -60,6 +60,8 @@ def plate_of(s, at, size, r, thick, curl=0.0, sides=(5, 9), wear=0.3, edge=1.0, 
         rad = size * (r.uniform(0.35, 1.0) if sharp else r.uniform(0.62, 1.0))
         ring.append((math.cos(a) * rad * 1.15, math.sin(a) * rad * 0.8))
     lean = Matrix.Rotation(r.uniform(-tilt, tilt), 3, 'X') @ Matrix.Rotation(r.uniform(-tilt, tilt), 3, 'Z')
+    if tilt > 0.28:                     # propped on something: it shows you its face
+        lean = Matrix.Rotation(tilt * r.uniform(0.8, 1.0), 3, 'X') @ Matrix.Rotation(tilt * r.uniform(-0.5, 0.5), 3, 'Z')
     ax = r.uniform(0, 3.14)
 
     def co(x, z, d):
@@ -115,7 +117,7 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
             def wear(u, v, sx=sx, sz=sz):
                 edge = 0.28 * smooth(0.03, 0.04, abs(u)) + 0.2 * smooth(0.006, 0.0, abs(u))
                 patch = 0.24 * wobble((sx * 3 + u * 9, v * 2.6, sz * 3), 1.0, seed)
-                return 0.43 + edge + patch + 0.45 * smooth(0.28, 0.0, v)
+                return 0.48 + edge + patch + 0.45 * smooth(0.28, 0.0, v)
             off = r.random()
             steel.punched(us, rows, slots, place, STEEL, wear, lambda u, v, off=off: (u + off, v + off * 3), (0.0047, 0.0092, 0.0047), segs=segs)
 
@@ -146,7 +148,7 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
                 return on(max(-hw + 0.0, min(hw, u * sz)), sz * (hd - a), b)
 
             def fw(u, v, sz=sz, i=i):
-                return 0.38 + 0.3 * wobble((u * sz, i * 5.0 + v, sz), 4.0, seed + 2) + 0.3 * smooth(-0.008, 0.0, v) + 0.25 * smooth(-FACE + 0.006, -FACE, v)
+                return 0.5 + 0.3 * wobble((u * sz, i * 5.0 + v, sz), 4.0, seed + 2) + 0.3 * smooth(-0.008, 0.0, v) + 0.25 * smooth(-FACE + 0.006, -FACE, v)
             steel.punched(xs, prof, slots, face, 0.0016, fw, lambda u, v, off=off, sz=sz: (u + off + sz, v + off), (0.0088, 0.0046, 0.0046), dust=0.4)
         for sx in (1, -1):
             slots = {(k, 1) for k in (1, len(zs) - 3)}
@@ -179,9 +181,9 @@ def unit(name, seed, lean=(0.0, 0.0), sag=(0.004,) * 5, tilt=(0.0,) * 5, dents=0
             plate_of(crumbs, on(x, z, 0), r.uniform(0.005, 0.016), r, r.uniform(0.0006, 0.002), r.uniform(0.0, 0.25), (6, 10), wear=r.uniform(0.1, 0.7), edge=0.3, tilt=0.12, dust=0.8)
         for q in range(glass[i]):
             # A pane broke here: two or three big pieces near where it stood, splinters further off.
-            x, z = [(-0.33, 0.135), (-0.245, 0.17), (0.0, 0.0)][q] if q < 3 else (r.uniform(-hw + 0.04, hw - 0.04), r.uniform(-hd + 0.03, hd - 0.025))
-            size = [0.075, 0.045, 0.06][q] if q < 3 else r.uniform(0.01, 0.026)
-            plate_of(shards, on(x, z, -0.0004), size, r, 0.0032, 0.0, (4, 7) if q < 3 else (3, 5), 0.0, 0.0, [0.12, 0.3, 0.22][q] if q < 3 else 0.06, 0.0, 1.0, True)
+            x, z = [(-0.33, 0.135), (-0.235, 0.165), (0.02, 0.01)][q] if q < 3 else (r.uniform(-hw + 0.04, hw - 0.04), r.uniform(-hd + 0.03, hd - 0.025))
+            size = [0.072, 0.05, 0.062][q] if q < 3 else r.uniform(0.01, 0.026)
+            plate_of(shards, on(x, z, -0.0004), size, r, 0.0032, 0.0, (4, 7) if q < 3 else (3, 5), 0.0, 0.0, [0.1, 0.42, 0.55][q] if q < 3 else 0.06, 0.0, 1.0, True)
     if brace:
         for a, b in (((-W, 0.1), (W, 1.9)), ((W, 0.1), (-W, 1.9))):
             q = Shape("q").use("steel")
@@ -228,7 +230,7 @@ UNITS = {
     "c": dict(seed=3, segs=2, lean=(0.012, -0.006), sag=(0.006, 0.009, 0.006, 0.005, 0.004), dents=0.0022, litter=(40, 60, 520, 60, 20), glass=(0, 3, 13, 0, 0), brace=True,
               bent=((0.45, 0.7, 0.22, 0.012, 0.16),),
               goods=(("tin_round", 2, -0.325, 0.03, 2.2), ("tin_text", 2, -0.215, 0.105, 0.35), ("tin_oval", 2, -0.165, -0.055, 1.2), ("tin_band", 2, -0.075, 0.085, 0.5),
-                     ("box_shut", 2, 0.16, -0.045, -0.66), ("torch", 2, 0.2, 0.15, 3.62),
+                     ("box_shut", 2, 0.17, -0.05, -1.02), ("torch", 2, 0.2, 0.155, 3.3),
                      ("box_open", 1, 0.12, -0.02, 0.1), ("tin_open", 1, -0.27, 0.06, 0.4), ("item_battery", 1, -0.12, 0.13, 0.9),
                      ("item_water_bottle", 3, -0.3, 0.02, 0.0), ("box_shut", 3, 0.13, -0.03, 0.12), ("item_rope", 0, -0.18, 0.05, 0.0), ("box_low", 0, 0.2, -0.02, 0.15))),
     # Two along the west wall, racked over by the same leak.

@@ -1,17 +1,23 @@
 shader_type spatial;
-// The storeroom's walls (tools/models/store_room.py): old oil paint, sage gone grey, over
-// plaster. Green in the mesh's colour is how much paint is gone, blue how damp it is there.
-// Stands in for the flat walls, so it takes their patch of the light bake when there is one.
+render_mode cull_disabled;
+// The storeroom's walls (tools/models/store_room.py), made and coloured the way the corridor's
+// are (hero_walls.gdshader) with the same scans, at half its texture reads. Every sheet is real
+// geometry. Vertex colour: r open to the air, g broken edge, b damp, a 1 paint / 0 plaster.
 #include "res://src/shaders/hero_light.gdshaderinc"
 
-uniform sampler2D plaster_tex : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D plaster_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D plaster_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D stone_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;          // old paint close by: cracks, order of falling, chips
+uniform sampler2D craze_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D moss_tex : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D order_tex : hint_default_white, repeat_enable, filter_linear_mipmap;   // store_steel_data: which bit lets go first
-uniform vec3 paint : source_color = vec3(0.455, 0.46, 0.425);
-uniform vec3 dado : source_color = vec3(0.33, 0.34, 0.305);
-uniform float dado_height = 1.22;
-uniform vec3 stain : source_color = vec3(0.24, 0.19, 0.13);
+
+const vec3 PAINT_MEAN = vec3(0.242, 0.371, 0.357);
+const vec3 PLASTER_MEAN = vec3(0.423, 0.402, 0.319);
+const vec3 STONE_MEAN = vec3(0.060, 0.050, 0.042);
+const float DADO = 1.25;
 
 varying vec3 wpos;
 
@@ -19,42 +25,68 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+vec3 pattern(vec3 scan, vec3 mean, float colour) {
+	vec3 p = scan / mean;
+	return mix(vec3(dot(p, vec3(0.3, 0.59, 0.11))), p, colour);
+}
+
 void fragment() {
-	vec2 uv = UV / 1.35;
-	vec3 order = texture(order_tex, uv).rgb;
-	vec3 broad = texture(order_tex, UV / vec2(1.9, 7.0) + vec2(0.31, 0.12)).rgb;      // stretched tall: what water did on its way down
-	vec3 raw = texture(plaster_tex, UV / 1.1).rgb;
-	vec2 rough_n = texture(plaster_normal, UV / 1.1).rg * 2.0 - 1.0;
-	float gone = clamp(COLOR.g, 0.0, 1.0) * 1.1 - 0.05;
-	// Paint comes away in continents with a coast of their own, not in speckles.
-	float far = texture(order_tex, UV / 4.6 + vec2(0.17, 0.63)).r;
-	float field = far * 0.6 + order.r * 0.27 + broad.r * 0.13;
-	gone = (gone - 0.5) * 0.72 + 0.5;
-	float hold = smoothstep(gone - 0.004, gone + 0.006, field);
-	float e = 1.5 / 1024.0;
-	vec2 slope = vec2(texture(order_tex, uv + vec2(e, 0.0)).r, texture(order_tex, uv + vec2(0.0, e)).r) - order.r;
-	float lip = smoothstep(gone - 0.02, gone, field) * (1.0 - smoothstep(gone + 0.004, gone + 0.025, field));
-	float line = smoothstep(dado_height - 0.004, dado_height + 0.004, UV.y + (order.b - 0.5) * 0.01);
-	vec3 skin = mix(dado, paint, line) * (0.62 + 0.62 * order.b);
-	// A second coat under the first shows where only the top one went.
-	float under = smoothstep(gone + 0.05, gone + 0.042, field);
-	skin = mix(skin, vec3(0.2, 0.195, 0.165) * (0.6 + 0.6 * order.b), under * 0.6);
-	vec3 col = mix(raw * vec3(0.8, 0.79, 0.76) * (0.75 + 0.45 * order.b), skin, hold);
-	// Water runs, dirt, and growth where it stays wet.
-	float run = smoothstep(0.52, 0.95, broad.r) * 0.7 + smoothstep(0.6, 0.2, broad.b) * 0.35;
-	col = mix(col, col * stain * 2.2, clamp(run * (0.45 + COLOR.b * 0.7), 0.0, 0.85));
-	float wet = COLOR.b;
-	float green = smoothstep(0.42, 0.85, wet + (order.b - 0.5) * 0.7 + (0.5 - hold) * 0.12);
-	vec3 moss = texture(moss_tex, UV / 0.7).rgb;
-	col = mix(col, moss * vec3(0.42, 0.42, 0.32), green * 0.7);
-	col *= mix(0.4, 1.0, smoothstep(0.1, 0.8, COLOR.r));
-	ALBEDO = col;
-	vec3 n = vec3(mix(rough_n * 1.1, rough_n * 0.3, hold) + vec2(-slope.x, slope.y) * lip * 14.0, 1.0);
+	vec2 p = vec2(UV.x, -UV.y);
+	vec3 noise = vec3(texture(noise_tex, p * 0.09 + 0.31).r, texture(noise_tex, p * 0.43 + 0.17).r, texture(noise_tex, p * 2.3).r);
+	float streak = texture(noise_tex, vec2(p.x * 1.1, p.y * 0.07)).r;
+	float wet = clamp(COLOR.b * (0.35 + 1.1 * streak) + smoothstep(0.56, 0.8, streak) * 0.5, 0.0, 1.0);
+	float edge = COLOR.g;
+	vec3 cz = texture(craze_tex, p / 0.8).rgb;
+	vec2 cn = texture(craze_normal, p / 0.8).rg * 2.0 - 1.0;
+	vec3 col;
+	vec2 m;
+	float rough;
+	if (COLOR.a > 0.5) {
+		// Oil paint, sage once, bleached and chalky; darker to shoulder height.
+		vec3 scan = pattern(texture(paint_albedo, p / 2.1).rgb, PAINT_MEAN, 0.1);
+		float band = smoothstep(DADO + 0.006, DADO - 0.006, wpos.y + (noise.z - 0.5) * 0.02);
+		vec3 upper = mix(vec3(0.2, 0.207, 0.172), vec3(0.335, 0.337, 0.288), smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5));
+		vec3 lower = mix(vec3(0.13, 0.14, 0.11), vec3(0.228, 0.23, 0.185), smoothstep(0.36, 0.66, noise.y * 0.6 + noise.x * 0.4));
+		col = mix(upper, lower, band) * mix(vec3(1.0), scan * scan, 0.75);
+		float loose = 0.03 + 0.5 * smoothstep(0.56, 0.76, noise.y * 0.7 + noise.z * 0.3) + 0.12 * wet;
+		float gone = smoothstep(-0.03, 0.03, loose - cz.g);
+		vec3 older = mix(vec3(0.225, 0.192, 0.128), vec3(0.32, 0.302, 0.24), smoothstep(0.4, 0.6, noise.x + (cz.b - 0.5) * 0.3));
+		col = mix(col * (0.88 + 0.24 * cz.b), older, gone * 0.85);
+		col *= 1.0 - 0.6 * cz.r * (1.0 - gone);
+		col = mix(col, vec3(0.12, 0.11, 0.088) + older * 0.3 * noise.z, 0.75 * edge);
+		// From behind, a tongue of paint shows the plaster dust it took with it.
+		col = FRONT_FACING ? col : vec3(0.24, 0.215, 0.17) * (0.7 + 0.5 * noise.z);
+		m = cn * 1.5 * (1.0 - 0.6 * gone);
+		rough = 0.58 + 0.3 * (noise.z - 0.5) + 0.25 * gone;
+	} else {
+		// Lime plaster, thin coat over coarse: cream here, grey there, sand along a break.
+		vec3 scan = pattern(texture(plaster_albedo, p / 1.35).rgb, PLASTER_MEAN, 0.4);
+		vec3 dirt = pattern(texture(stone_albedo, p / 0.71).rgb, STONE_MEAN, 0.3);
+		m = (texture(stone_normal, p / 0.71).rg * 2.0 - 1.0) * (0.55 + 0.5 * edge) + cn * 0.8 * (1.0 - edge);
+		col = mix(vec3(0.17, 0.152, 0.112), vec3(0.235, 0.215, 0.165), noise.z);
+		col = mix(col, vec3(0.36, 0.35, 0.31), smoothstep(0.48, 0.64, noise.y * 0.6 + noise.x * 0.4));
+		col *= scan * mix(vec3(1.0), dirt, 0.6) * (1.0 - 0.45 * cz.r);
+		float grit = texture(noise_tex, p * 11.0).r;
+		col = mix(col, mix(vec3(0.075, 0.066, 0.052), vec3(0.21, 0.19, 0.152), smoothstep(0.35, 0.68, grit)), 0.85 * edge);
+		m += (vec2(grit, noise.z) - 0.5) * 2.4 * edge;
+		rough = 0.93;
+	}
+	// Water carried dirt and rust down the wall and left them at its edges; where it stays, growth.
+	float tide = smoothstep(0.08, 0.3, wet) * smoothstep(0.75, 0.4, wet);
+	col *= mix(vec3(1.0), vec3(0.9, 0.77, 0.56), tide * (0.3 + 0.6 * noise.y));
+	col *= mix(vec3(1.0), vec3(0.42, 0.42, 0.35), wet * 0.85);
+	rough = mix(rough, 0.45, wet * 0.5 * (1.0 - edge));
+	float green = smoothstep(0.62, 1.0, wet * 0.8 + (noise.z - 0.5) * 0.7 + noise.y * 0.35);
+	float tuft = dot(texture(moss_tex, p / 0.31).rgb, vec3(0.33));
+	col = mix(col, mix(vec3(0.03, 0.034, 0.014), vec3(0.1, 0.105, 0.042), smoothstep(0.05, 0.42, tuft)), green * 0.8);
+	float shut = COLOR.r;
+	ALBEDO = col * mix(0.35, 1.0, smoothstep(0.1, 0.85, shut));
+	m *= min(1.0, 0.8 / max(length(m), 0.001));
 	vec3 flat_n = NORMAL;
-	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
-	ROUGHNESS = mix(0.93, 0.6 + 0.25 * order.g - 0.2 * run, hold * (1.0 - green));
+	NORMAL = normalize(TANGENT * m.x + BINORMAL * m.y + NORMAL);
+	ROUGHNESS = rough;
 	SPECULAR = 0.35;
-	AO = COLOR.r;
-	AO_LIGHT_AFFECT = 0.4;
+	AO = shut;
+	AO_LIGHT_AFFECT = 0.5;
 	IRRADIANCE = hero_light(UV2, wpos, (INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

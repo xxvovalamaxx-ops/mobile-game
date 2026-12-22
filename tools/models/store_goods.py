@@ -261,7 +261,7 @@ def torch():
     tip = Matrix.Rotation(-math.asin((0.0292 - 0.0192) / 0.21), 4, 'Z')
     s.v = [Vector((0.12, 0.0292, 0)) + tip @ v for v in s.v]
     low = min(v.y for v in s.v)
-    s.v = [v - Vector((0, low, 0)) for v in s.v]
+    s.v = [(v - Vector((0, low, 0))) * 1.15 for v in s.v]
     s.finish(angle=38, shade=0.06, rays=32, ground=-0.0005)
     kit.export("torch")
 

@@ -13,8 +13,10 @@ import random
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import delaunay_2d_cdt
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "models", "own", "store"))
 
@@ -38,6 +40,85 @@ def lerp(a, b, t):
 def smooth(a, b, x):
     t = min(max((x - a) / (b - a), 0.0), 1.0)
     return t * t * (3 - 2 * t)
+
+
+# The corridor's way of cutting a torn sheet (tools/models/corridor_walls.py): outlines of a field, thinned, then filled.
+
+def contours(a, G):
+    """Closed outlines of a > 0, positive on the left. Points in metres (s, y)."""
+    ny, ns = a.shape
+    pos = a > 0
+    code = (pos[:-1, :-1] * 1 + pos[:-1, 1:] * 2 + pos[1:, 1:] * 4 + pos[1:, :-1] * 8).astype(np.int8)
+    jj, ii = np.nonzero((code > 0) & (code < 15))
+    c = code[jj, ii]
+    # Edges of a cell: 0 bottom, 1 right, 2 top, 3 left; each has one id in the grid.
+    ids = np.stack([jj * ns + ii, ny * ns + jj * ns + ii + 1, (jj + 1) * ns + ii, ny * ns + jj * ns + ii], 1)
+    table = {1: [(0, 3)], 2: [(1, 0)], 3: [(1, 3)], 4: [(2, 1)], 5: [(0, 1), (2, 3)], 6: [(2, 0)], 7: [(2, 3)], 8: [(3, 2)], 9: [(0, 2)], 10: [(1, 2), (3, 0)], 11: [(1, 2)], 12: [(3, 1)], 13: [(0, 1)], 14: [(3, 0)]}
+    fr, to = [], []
+    for k, segs in table.items():
+        m = c == k
+        for p, q in segs:
+            fr.append(ids[m, p])
+            to.append(ids[m, q])
+    fr, to = np.concatenate(fr), np.concatenate(to)
+    nxt = dict(zip(fr.tolist(), to.tolist()))
+    loops = []
+    while nxt:
+        start, cur = nxt.popitem()
+        loop = [start]
+        while cur != start:
+            loop.append(cur)
+            cur = nxt.pop(cur, start)
+        e = np.array(loop)
+        vert = e >= ny * ns
+        e = np.where(vert, e - ny * ns, e)
+        j, i = e // ns, e % ns
+        v0 = a[j, i]
+        v1 = np.where(vert, a[np.minimum(j + 1, ny - 1), i], a[j, np.minimum(i + 1, ns - 1)])
+        t = v0 / (v0 - v1)
+        loops.append(np.stack([(i + np.where(vert, 0, t)) * G, (j + np.where(vert, t, 0)) * G], 1))
+    return loops
+
+
+def simplify(p, tol):
+    """Douglas-Peucker on a closed outline, with a tolerance for every point."""
+    n = len(p)
+    if n < 8:
+        return p
+    b = int(np.argmax(np.hypot(*(p - p[0]).T)))
+    keep = np.zeros(n + 1, bool)
+    keep[[0, b, n]] = True
+    q = np.concatenate([p, p[:1]])
+    todo = [(0, b), (b, n)]
+    while todo:
+        i, j = todo.pop()
+        if j - i < 2:
+            continue
+        d = q[j] - q[i]
+        ln = math.hypot(*d) or 1e-9
+        m = q[i + 1:j] - q[i]
+        off = np.abs(m[:, 0] * d[1] - m[:, 1] * d[0]) / ln
+        off = off / tol[i + 1:j]
+        k = int(np.argmax(off))
+        if off[k] > 1.0:
+            keep[i + 1 + k] = True
+            todo += [(i, i + 1 + k), (i + 1 + k, j)]
+    return q[:-1][keep[:-1]]
+
+
+class Field:
+    """Numbers on a grid over a wall, `g` metres apart: a[j, i] is at (i * g, j * g)."""
+
+    def __init__(self, a, g):
+        self.a, self.g = a, g
+
+    def __call__(self, s, y):
+        h, w = self.a.shape
+        u, v = min(max(s / self.g, 0.0), w - 1.001), min(max(y / self.g, 0.0), h - 1.001)
+        i, j = int(u), int(v)
+        f, k = u - i, v - j
+        a = self.a
+        return float((a[j, i] * (1 - f) + a[j, i + 1] * f) * (1 - k) + (a[j + 1, i] * (1 - f) + a[j + 1, i + 1] * f) * k)
 
 
 class Shape:
@@ -109,12 +190,18 @@ class Shape:
         self.strip(rows)
         return rows
 
-    def sheet(self, nu, nv, inside, place, thick, uv, paint=None, back=True, rim_wear=1.0, edge_kind=None, jitter=0.0, seed=0):
+    def sheet(self, nu, nv, inside, place, thick, uv, paint=None, back=True, rim_wear=1.0, edge_kind=None, jitter=0.0, seed=0, rims=0.0):
         """A sheet with a torn outline. `inside(u, v)` > 0 is where there is any; `place(u, v)` puts a point in the room;
         `uv(u, v)` and `paint(u, v)` -> (wear, dust, kind) colour it. The far side is `thick` behind along the surface."""
         r = random.Random(seed)
         gu = [[i / nu + (r.uniform(-jitter, jitter) / nu if 0 < i < nu else 0) for i in range(nu + 1)] for _ in range(nv + 1)]
         gv = [[j / nv + (r.uniform(-jitter, jitter) / nv if 0 < j < nv else 0) for i in range(nu + 1)] for j in range(nv + 1)]
+        if rims:                 # a line close to each edge, so shade there stays there
+            def lines(n):
+                return [0.0, rims] + [i / n for i in range(1, n)] + [1 - rims, 1.0]
+            row, col = lines(nu), lines(nv)
+            nu, nv = len(row) - 1, len(col) - 1
+            gu, gv = [row] * (nv + 1), [[v] * (nu + 1) for v in col]
         val = [[inside(gu[j][i], gv[j][i]) for i in range(nu + 1)] for j in range(nv + 1)]
         at, ids = {}, {}
 
@@ -170,6 +257,68 @@ class Shape:
                     q.append(self.p(self.v[src], self.uv[i], rim_wear, 0.0, k))
                 self.face(*q)
         return faces
+
+    def torn(self, field, tol, least, place, thick, uv, paint, net=0.3, rings=(), rim_wear=1.0, seed=0):
+        """What is left of a sheet: cut along the outline of `field` > 0, dense at the tears and loose elsewhere,
+        with a broken edge `thick` deep. `place(s, y)` is a point on it; `paint(s, y)` gives (wear, dust, kind)."""
+        a = field.a.copy()
+        a[[0, -1], :] = -np.abs(a[[0, -1], :]) - 0.01
+        a[:, [0, -1]] = -np.abs(a[:, [0, -1]]) - 0.01
+        r = random.Random(seed)
+        pts, edges = [], []
+        for loop in contours(a, field.g):
+            x, y = loop[:, 0], loop[:, 1]
+            if abs(0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))) < least:
+                continue
+            q = simplify(loop, np.full(len(loop), tol))
+            if len(q) < 3:
+                continue
+            n, m = len(pts), len(q)
+            pts += [tuple(k) for k in q.tolist()]
+            edges += [(n + i, n + (i + 1) % m) for i in range(m)]
+            t = np.roll(q, -1, 0) - np.roll(q, 1, 0)
+            inn = np.stack([-t[:, 1], t[:, 0]], 1) / np.maximum(np.hypot(*t.T), 1e-9)[:, None]
+            for d, every in rings:
+                pts += [tuple(k) for k in (q[::every] + inn[::every] * d).tolist() if field(k[0], k[1]) > 0.0]
+        rim = len(pts)
+        w, h = (a.shape[1] - 1) * field.g, (a.shape[0] - 1) * field.g
+        for j in range(int(h / net) + 1):
+            for i in range(int(w / net) + 1):
+                q = ((i + 0.5 * (j % 2) + r.uniform(-0.25, 0.25)) * net, (j + 0.5 + r.uniform(-0.25, 0.25)) * net)
+                if field(*q) > 0.02:
+                    pts.append(q)
+        v, _e, f, _ov, _oe, _of = delaunay_2d_cdt([Vector(p) for p in pts], edges, [], 0, 1e-6, True)
+        ids, used = {}, {}
+
+        def at(i):
+            if i not in ids:
+                ids[i] = self.p(place(v[i].x, v[i].y), uv(v[i].x, v[i].y), *paint(v[i].x, v[i].y))
+            return ids[i]
+        for tri in f:
+            c = [v[i] for i in tri]
+            mid = (sum(k.x for k in c) / 3, sum(k.y for k in c) / 3)
+            some = [field(*mid)] + [field(c[k].x * 0.6 + mid[0] * 0.4, c[k].y * 0.6 + mid[1] * 0.4) for k in range(3)]
+            if sum(max(-0.3, min(0.3, k)) for k in some) <= 0:
+                continue
+            if (c[1].x - c[0].x) * (c[2].y - c[0].y) - (c[1].y - c[0].y) * (c[2].x - c[0].x) < 0:
+                tri = tri[::-1]
+            self.face(*[at(i) for i in tri])
+            for k in range(3):
+                used[(tri[k], tri[(k + 1) % 3])] = 1
+        normal = {}
+        for a0, b0 in used:
+            if (b0, a0) in used:
+                continue
+            for i in (a0, b0):
+                if i not in normal:
+                    e = 0.004
+                    p0 = Vector(place(v[i].x, v[i].y))
+                    normal[i] = (Vector(place(v[i].x + e, v[i].y)) - p0).cross(Vector(place(v[i].x, v[i].y + e)) - p0).normalized()
+            quad = []
+            for i, d in ((b0, 0.0), (a0, 0.0), (a0, thick), (b0, thick)):
+                p0 = self.v[ids[i]] - normal[i] * d
+                quad.append(self.p(p0, (self.uv[ids[i]][0], self.uv[ids[i]][1] + d), rim_wear, self.c[ids[i]][1], self.c[ids[i]][2]))
+            self.face(*quad)
 
     def punched(self, us, vs, slots, place, thick, wear, uv=None, slot=(0.0045, 0.0085, 0.0045), dust=0.0, segs=2, ends=True):
         """Steel strip on the grid `us` x `vs` (metres). `slots`: {(i, j)} cells with a slot through them, tall in v

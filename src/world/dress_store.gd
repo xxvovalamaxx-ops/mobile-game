@@ -44,11 +44,11 @@ static func mat(id: String) -> Material:
 			m = _goods({"coat": Color(0.36, 0.34, 0.3), "coat_metal": 0.45, "coat_rough": 0.42, "tile": 0.32, "settle": 0.5, "rust_relief": 0.5})
 		"crumb":
 			m = _steel("store_solid", {"grain_tex": Mats.tex("grey_plaster_02", "diff"), "grain_normal": Mats.tex("grey_plaster_02", "nor_gl"), "tile": 0.12, "grain_mean": 0.2,
-				"low": Color(0.25, 0.22, 0.18), "mid": Color(0.42, 0.385, 0.33), "high": Color(0.56, 0.52, 0.45)})
+				"low": Color(0.23, 0.215, 0.195), "mid": Color(0.34, 0.327, 0.305), "high": Color(0.44, 0.425, 0.395)})
 		"glass":
 			m = _steel("store_glass", {"film_tex": _tex("store_steel_data.png")})
 		"cabinet":
-			m = _steel("store_steel", {"coat": Color(0.3, 0.31, 0.275), "tile": 0.85, "settle": 0.8, "rusted": -0.12})
+			m = _steel("store_steel", {"coat": Color(0.2, 0.21, 0.185), "tile": 1.3, "settle": 0.8, "rusted": -0.26})
 		"tee":
 			m = _steel("store_steel", {"coat": Color(0.45, 0.45, 0.42), "tile": 0.4})
 		"bar":
@@ -56,14 +56,18 @@ static func mat(id: String) -> Material:
 		"plaster":
 			m = ShaderMaterial.new()
 			m.shader = load("res://src/shaders/store_wall.gdshader")
-			m.set_shader_parameter(&"plaster_tex", Mats.tex("grey_plaster_02", "diff"))
-			m.set_shader_parameter(&"plaster_normal", Mats.tex("grey_plaster_02", "nor_gl"))
+			m.set_shader_parameter(&"noise_tex", Mats.noise())
+			m.set_shader_parameter(&"paint_albedo", Mats.tex("blue_plaster_weathered_2k", "diff"))
+			m.set_shader_parameter(&"plaster_albedo", Mats.tex("plastered_wall_2k", "diff"))
+			m.set_shader_parameter(&"stone_albedo", Mats.tex("plastered_stone_wall_2k", "diff"))
+			m.set_shader_parameter(&"stone_normal", Mats.tex("plastered_stone_wall_2k", "nor_gl"))
+			m.set_shader_parameter(&"craze_tex", load(HeroWalls.DIR + "walls_craze.png"))
+			m.set_shader_parameter(&"craze_normal", load(HeroWalls.DIR + "walls_craze_nrm.png"))
 			m.set_shader_parameter(&"moss_tex", Mats.tex("concrete_moss", "diff"))
-			m.set_shader_parameter(&"order_tex", _tex("store_steel_data.png"))
 		"board":
 			m = _sheet({"core": Color(0.5, 0.45, 0.36), "core_from": 0.62})
 		"fallen":
-			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.72, 0.7, 0.67)})
+			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.68, 0.66, 0.62), "soil": 0.9, "soil_tex": Mats.noise()})
 		"page":
 			m = _solid({"low": Color(0.3, 0.26, 0.19), "mid": Color(0.5, 0.46, 0.37), "high": Color(0.6, 0.56, 0.47), "tile": 0.9, "relief": 0.5})
 			(m as ShaderMaterial).shader = _both_sides((m as ShaderMaterial).shader)
@@ -75,19 +79,19 @@ static func mat(id: String) -> Material:
 			m = Mats.flat(Color(0.12, 0.12, 0.12), 0.85)
 		"mirror":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color(0.62, 0.6, 0.52)
-			m.metallic = 0.6
-			m.roughness = 0.34
+			m.albedo_color = Color(0.36, 0.34, 0.29)
+			m.metallic = 0.7
+			m.roughness = 0.45
 		"pane":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color(0.5, 0.48, 0.42, 0.3)
+			m.albedo_color = Color(0.3, 0.28, 0.23, 0.42)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.roughness = 0.12
 		"paper":
 			m = _sheet({"core": Color(0.55, 0.5, 0.4), "core_from": 1.2})
 			m.shader = _both_sides(m.shader)
 		"veneer":
-			m = _sheet({"core": Color(0.42, 0.33, 0.23), "core_from": 0.95, "relief": 1.2})
+			m = _sheet({"core": Color(0.33, 0.27, 0.2), "core_from": 0.95, "relief": 1.2, "tint": Color(0.7, 0.68, 0.66)})
 		"lath":
 			m = _solid({"low": Color(0.16, 0.12, 0.09), "mid": Color(0.27, 0.22, 0.17), "high": Color(0.36, 0.31, 0.25)})
 		"brick":
@@ -95,7 +99,7 @@ static func mat(id: String) -> Material:
 		"mortar":
 			m = _solid({"low": Color(0.24, 0.225, 0.2), "mid": Color(0.33, 0.315, 0.285), "tile": 0.6, "relief": 1.5})
 		"wool":
-			m = _solid({"low": Color(0.2, 0.175, 0.13), "mid": Color(0.35, 0.31, 0.235), "high": Color(0.46, 0.42, 0.34), "tile": 0.2, "relief": 2.0})
+			m = _solid({"low": Color(0.17, 0.155, 0.13), "mid": Color(0.29, 0.265, 0.22), "high": Color(0.38, 0.355, 0.31), "tile": 0.2, "relief": 2.0})
 		"void":
 			m = _solid({"low": Color(0.1, 0.09, 0.08), "mid": Color(0.19, 0.16, 0.13), "high": Color(0.25, 0.2, 0.16), "tile": 0.9})
 		"cable":
@@ -168,7 +172,7 @@ static func piece(file: String, only: String = "") -> Node3D:
 		if key == "spots" or (only != "" and key != only):
 			continue
 		var mi := MeshInstance3D.new()
-		mi.lod_bias = 0.55 if file.begins_with("shelf_") else 0.7
+		mi.lod_bias = 0.5 if file.begins_with("shelf_") or file == "debris" else 0.7
 		mi.name = key
 		mi.mesh = got[key][0]
 		mi.transform = got[key][1]
@@ -203,13 +207,13 @@ static func dress(b: Building) -> void:
 	for mi: MeshInstance3D in Hero.place(b, "store", "walls", mats, &"store", [&"wall"]):
 		if not mi.name.begins_with("pier"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # there is nothing behind a wall
+			mi.lod_bias = 0.55
 	for file: String in ["paper", "ceiling", "debris"]:
 		var n := Node3D.new()
 		for key: String in _open(file):
 			if key != "spots" and not key.begins_with("slab_"):
 				var part := piece(file, key)
-				if file == "ceiling":
-					(part.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				(part.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # their shade is in the mesh
 				n.add_child(part)
 		b._put(n)
 	# Two racked over along the west wall, one down on its corner at the back, the loaded one by the door.
@@ -228,13 +232,12 @@ static func dress(b: Building) -> void:
 		var size := _size("debris", s[0])
 		_lay(b, piece("debris", s[0]), size, Transform3D(Basis(Vector3.UP, s[2]), s[1]), &"wood", 0.9, false)
 	# Rain has been finding the hole for years.
+	var wet := b.floors[&"store"] as ShaderMaterial
+	wet.set_shader_parameter(&"wall_tone", Vector3(0.17, 0.165, 0.145))      # what the water mirrors: these walls, not the clinic's green
+	wet.set_shader_parameter(&"wet_amount", 0.42)
 	b._puddle(&"store", Vector2(13.55, 1.5), Vector2(0.62, 0.42))
 	b._drip(Vector3(HOLE.x - 0.1, 2.86, HOLE.z + 0.2), &"store")
-	for i in 9:
-		var a := b._rng.randf() * TAU
-		b._strand(HOLE + Vector3(cos(a) * 0.42, -0.02, sin(a) * 0.32), b._rng.randf_range(0.25, 1.05), false)
-	b._ivy(Vector3(13.9, 1.5, -0.755), Vector3(1.7, 0, 0), Vector3(0, 1.1, 0), Vector3.BACK, 60, false)
-	b._drape(Vector3(13.6, 2.6, -0.6), Vector3(15.6, 2.6, -0.7), 9, 0.6)
+	_ivy(b)
 	b._litter(Rect2(10.3, -0.6, 5.4, 4.9), 26, false)
 	_grey_light(b)
 	b._rng.state = kept
@@ -246,6 +249,7 @@ static func _shelf(b: Building, file: String, pos: Vector3, yaw: float) -> void:
 	var vis := piece(file)
 	vis.transform = xf
 	b._put(vis)
+	_shade(vis, _unit_shade(spots(file)))
 	var body := StaticBody3D.new()
 	body.collision_layer = 1 << 6          # feet and bodies, not fingers: you reach between the shelves
 	body.collision_mask = 0
@@ -277,10 +281,57 @@ static func _stand(b: Building, kind: String, at: Transform3D) -> Loose:
 		return _lay(b, dead_torch(), _size("torch", "torch"), at, &"metal", 0.5, true)
 	var box := kind.begins_with("box_")
 	var size := _size("boxes" if box else "tins", kind)
-	var l := _lay(b, piece("boxes" if box else "tins", kind), size, at, &"cloth" if box else &"metal", BOX_KG[kind] if box else TIN_KG[kind], not box, not box)
+	var vis := piece("boxes" if box else "tins", kind)
+	if box:
+		var crate := BoxMesh.new()
+		crate.size = size * Vector3(0.9, 0.8, 0.9) if kind == "box_shut" else size * Vector3(0.74, 0.62, 0.74)
+		_shade(vis, crate, Transform3D(Basis.IDENTITY, Vector3(0, crate.size.y * 0.5, 0)))
+	else:
+		var can := CylinderMesh.new()
+		can.height = size.y - 0.004
+		can.top_radius = size.z * 0.46
+		can.bottom_radius = can.top_radius
+		can.radial_segments = 14
+		can.rings = 0
+		_shade(vis, can, Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.5, 0)))
+	var l := _lay(b, vis, size, at, &"cloth" if box else &"metal", BOX_KG[kind] if box else TIN_KG[kind], not box, not box)
 	if box:
 		l.display_name = "Box"
 	return l
+
+
+## Only `coarse` throws the shadow of what is under `vis`: slots and torn edges are too fine for the torch's map.
+static func _shade(vis: Node3D, coarse: Mesh, at: Transform3D = Transform3D.IDENTITY) -> void:
+	for n: Node in vis.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi := MeshInstance3D.new()
+	mi.name = "Shade"
+	mi.mesh = coarse
+	mi.transform = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	vis.add_child(mi)
+
+
+## A unit as ten plain boxes: five shelves, four posts.
+static func _unit_shade(at: Dictionary) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var plate := BoxMesh.new()
+	plate.size = Vector3(0.89, 0.03, 0.44)
+	for i in 5:
+		if at.has("plate_%d" % i):
+			st.append_from(plate, 0, (at["plate_%d" % i] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, -0.018, 0)))
+	var low: Transform3D = at.plate_0
+	var top: Transform3D = at.plate_4
+	for x: float in [-0.43, 0.43]:
+		for z: float in [-0.205, 0.205]:
+			var a := low * Vector3(x, 0, z)
+			var c := top * Vector3(x, 0, z)
+			a -= (c - a) * (a.y / (c.y - a.y))
+			var post := BoxMesh.new()
+			post.size = Vector3(0.036, a.distance_to(c), 0.036)
+			st.append_from(post, 0, Transform3D(Basis(Quaternion(Vector3.UP, (c - a).normalized())), (a + c) * 0.5))
+	return st.commit()
 
 
 static func _size(file: String, only: String) -> Vector3:
@@ -314,19 +365,12 @@ static func _desk(b: Building, pos: Vector3) -> void:
 
 ## Four drawers of steel, over on its corner with its shoulder on the desk.
 static func _cabinet(b: Building, pos: Vector3) -> void:
-	var xf := Transform3D(Basis(Vector3.BACK, 0.62), pos) * Transform3D(Basis.IDENTITY, Vector3(0.23, 0, 0))
-	var root := Node3D.new()
-	root.transform = xf
-	root.add_child(piece("cabinet", "cabinet"))
-	for d: Array in [[0, 0.3, 0], [1, 0.0, 0], [2, 0.16, 1], [3, 0.36, 0]]:       # [which, how far out, which model]
-		var front := piece("cabinet", "file_%d" % d[2])
-		front.position = Vector3(0, 0.05 + 0.311 * int(d[0]), 0.312 + float(d[1]))
-		root.add_child(front)
+	var root := fallen_cabinet(pos)
 	b._put(root)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
-	body.transform = xf
+	body.transform = root.transform
 	body.add_to_group(&"nav")
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -335,6 +379,17 @@ static func _cabinet(b: Building, pos: Vector3) -> void:
 	cs.position = Vector3(0, 0.66, 0.0)
 	body.add_child(cs)
 	b.add_child(body)
+
+
+static func fallen_cabinet(pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.transform = Transform3D(Basis(Vector3.BACK, 0.62), pos) * Transform3D(Basis.IDENTITY, Vector3(0.23, 0, 0))
+	root.add_child(piece("cabinet", "cabinet"))
+	for d: Array in [[0, 0.3, 0], [1, 0.0, 0], [2, 0.16, 1], [3, 0.36, 0]]:       # [which, how far out, which model]
+		var front := piece("cabinet", "file_%d" % d[2])
+		front.position = Vector3(0, 0.05 + 0.311 * int(d[0]), 0.312 + float(d[1]))
+		root.add_child(front)
+	return root
 
 
 ## Daylight has found its way down through the floor above. The path tracer gets a patch
@@ -352,6 +407,7 @@ static func _grey_light(b: Building) -> void:
 	lamp.spot_attenuation = 0.6
 	lamp.light_color = Color(0.76, 0.87, 0.92)
 	lamp.light_energy = 1.3
+	lamp.light_specular = 0.12              # or every wet joint in the floor becomes a wire of light
 	lamp.shadow_enabled = false
 	b._put(lamp)
 	b._day_lights.append([lamp, lamp.light_energy])
@@ -368,3 +424,64 @@ static func _grey_light(b: Building) -> void:
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shaft.transform = Transform3D(Basis(Vector3.UP, roll), HOLE - Vector3(0.05, 1.3, -0.04))
 		b._put(shaft)
+
+
+## Ivy that came down through the hole and along the back wall: the corridor's own leaves, hung here.
+static func _ivy(b: Building) -> void:
+	if b.for_baking:
+		return
+	var rng := b._rng
+	var floats := PackedFloat32Array()
+	for i in 11:
+		var a := rng.randf() * TAU
+		_creeper(b, floats, HOLE + Vector3(cos(a) * 0.42, 0.0, sin(a) * 0.3), Vector3(cos(a), 0.0, sin(a)), rng.randf_range(0.2, 1.15), 0.05)
+	for i in 34:
+		var x := 15.8 - 2.6 * pow(rng.randf(), 1.5)
+		_creeper(b, floats, Vector3(x, 2.68, -0.715 + rng.randf() * 0.03), Vector3.BACK, rng.randf_range(0.2, 0.5 + 1.1 * clampf((x - 13.2) / 2.6, 0.0, 1.0)), 0.0)
+	var plant := load(HeroIvy.DATA) as HeroIvy
+	if plant == null or floats.is_empty():
+		return
+	var table := plant.table()
+	var blade := HeroIvy._blade(table)
+	blade.set_shader_parameter(&"sway", HeroIvy.SWAY)
+	Mats._plants.append([blade, HeroIvy.SWAY])
+	var middle := Vector3(14.3, 1.9, 0.0)
+	var count := floats.size() / HeroIvy.FLOATS
+	for i in count:
+		for axis in 3:
+			floats[i * HeroIvy.FLOATS + 3 + axis * 4] -= middle[axis]
+	var room := AABB(Vector3(-1.9, -1.9, -0.9), Vector3(3.6, 3.0, 3.0))
+	HeroIvy._show(b, HeroIvy._near_mesh(table), floats, blade, middle, room, 0.0, 2.6)
+	HeroIvy._show(b, HeroIvy._far_mesh(table), floats, blade, middle, room, 2.6, 0.0)
+
+
+## One runner hanging from `top`, leaning on `out`: leaves in twos and threes, tips down, youngest at the end.
+static func _creeper(b: Building, floats: PackedFloat32Array, top: Vector3, out: Vector3, length: float, swing: float) -> void:
+	var rng := b._rng
+	var phase := rng.randf() * TAU
+	var p := top
+	var drift := Vector3.ZERO
+	var depth := 0.0
+	var side := out.cross(Vector3.UP).normalized()
+	while depth < length:
+		var seg := rng.randf_range(0.035, 0.07)
+		drift = drift * 0.75 + side * rng.randf_range(-0.22, 0.22) + out * rng.randf_range(-0.08, 0.08) * (1.0 if swing > 0.0 else 0.2)
+		var next := p + (Vector3.DOWN + drift).normalized() * seg
+		var along := (next - p).normalized()
+		var flat := along.cross(out).normalized()
+		b._push_leaf(Basis(flat * 0.0045, along * seg, flat.cross(along)), p, Color(0.05, 0.045, 0.03), -1.0, (depth + seg) * swing, phase, depth * swing)
+		var young := depth / length
+		for k in rng.randi_range(1, 3):
+			var size := rng.randf_range(0.03, 0.062) * (1.0 - 0.55 * young)
+			var face := (out + side * rng.randf_range(-1.1, 1.1) + Vector3.UP * rng.randf_range(-0.1, 0.7)).normalized()
+			var tip := (Vector3.DOWN + side * rng.randf_range(-0.8, 0.8) + out * rng.randf_range(0.0, 0.5))
+			tip = (tip - face * tip.dot(face)).normalized()
+			var hold := p.lerp(next, rng.randf())
+			var at := hold + face * rng.randf_range(0.008, 0.03) + tip * size * 0.25 + side * rng.randf_range(-0.02, 0.02)
+			var turn := Basis(tip.cross(face), tip, face) * size
+			var stalk := turn.inverse() * (hold - at)
+			for axis in 3:
+				floats.append_array([turn.x[axis], turn.y[axis], turn.z[axis], at[axis]])
+			floats.append_array([stalk.x, stalk.y, stalk.z, rng.randf_range(0.55, 1.0), float(rng.randi() % 5) + clampf(young * young, 0.0, 0.95), (depth + seg) * (1.0 if swing > 0.0 else 0.25), phase, rng.randf()])
+		p = next
+		depth += seg

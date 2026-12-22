@@ -249,7 +249,7 @@ func _physics_views() -> void:
 
 ## The storeroom, as in the owner's pictures: from its door, just inside, and with a face to the loaded shelf.
 func _store_views() -> void:
-	if not wants("x_store"):
+	if not only.is_empty() and not Array(only).any(func(o: String) -> bool: return o.begins_with("x_store") or "x_store".contains(o)):
 		return
 	var door: Draggable = Game.building.doors[&"store"]
 	door.value = door.max_value
