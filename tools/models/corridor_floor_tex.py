@@ -1,9 +1,9 @@
 """Paint the corridor floor's own textures: the stone of its tiles and eight dead leaves.
 
-    blender -b --factory-startup -P tools/models/corridor_floor_tex.py -- [stone] [leaves]
+    blender -b --factory-startup -P tools/models/corridor_floor_tex.py -- [stone] [bark] [leaves]
 
 Writes assets/textures/corridor_floor/: stone_{diff,nor,hra} (1.2 m of floor, seamless; hra = height, roughness,
-occlusion) and leaves_{diff,nor} (4 x 2 cells, stalk at the bottom). Everything is worked out from noise and the
+occlusion), root_{diff,nor} and leaves_{diff,nor} (4 x 2 cells, stalk at the bottom). Everything is worked out from noise and the
 rules of how stone splits and leaves are veined; the finest colour of the stone is from our plaster scan (CC0).
 """
 import math
@@ -161,6 +161,32 @@ def stone():
     png("stone_hra", hra.reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3)))
 
 
+# ---------------------------------------------------------------- roots
+
+def bark():
+    """The skin of an old root: long strands that part and close again, grey ridges over dark furrows. Grain runs down."""
+    n = 1024
+    strand = noise(n, 1.35, 3, 300, 71, 4.2) + 0.22 * noise(n, 1.0, 20, 400, 72, 3.0)
+    ridge = 1 - np.abs(np.clip(strand, -2, 2)) ** 0.8                     # sharp furrows where the strands meet
+    second = 1 - np.abs(np.clip(noise(n, 1.2, 12, 420, 73, 5.0), -2, 2)) ** 0.8
+    h = ridge * -1.0 + second * -0.35 + noise(n, 1.0, 40, 500, 74, 1.6) * 0.09
+    cracks = np.exp(-(noise(n, 1.4, 6, 120, 75, 0.7) / 0.07) ** 2) * step(0.5, 1.4, noise(n, 1.8, 2, 20, 76))
+    h -= cracks * 0.5
+    h -= blur(h, 90)
+    low = np.clip(h - blur(h, 14), -1, 1)
+    dark, wood_, pale = np.array([0.045, 0.030, 0.019]), np.array([0.190, 0.130, 0.080]), np.array([0.330, 0.262, 0.185])
+    k = step(-0.55, 0.12, low)[..., None]
+    col = dark * (1 - k) + wood_ * k
+    k = (step(0.05, 0.60, low) * (0.55 + 0.45 * step(-1, 1, noise(n, 1.8, 1, 20, 77))))[..., None]
+    col = col * (1 - k) + pale * k
+    col *= (1 + 0.10 * noise(n, 0.8, 30, 500, 78, 2.0))[..., None]
+    print("bark albedo", col.mean((0, 1)))
+    # Two turns of the texture side by side would show; it is squeezed to half the width instead.
+    half = lambda a: a.reshape(n, n // 2, 2, 3).mean(2)
+    png("root_diff", srgb(half(col)))
+    png("root_nor", half(normal(h.astype(np.float32), 2.2)))
+
+
 # ---------------------------------------------------------------- leaves
 
 COPPER, TAN, ROT, OCHRE, GREY, RUST = (np.array(c) for c in
@@ -280,5 +306,7 @@ def leaves():
 
 if not ARGS or "stone" in ARGS:
     stone()
+if not ARGS or "bark" in ARGS:
+    bark()
 if not ARGS or "leaves" in ARGS:
     leaves()

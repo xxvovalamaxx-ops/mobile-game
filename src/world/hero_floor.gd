@@ -16,7 +16,7 @@ const NEAR := 6.5              # metres from which a leaf is only four triangles
 const CRUMBS_TO := 8.0
 ## Low places the player can step in, beside the ones the building already has.
 ## They match BASINS in corridor_floor.py.
-const POOLS := [Rect2(3.95, 7.14, 0.55, 0.30), Rect2(3.75, 6.33, 0.36, 0.22)]   # centre, radii
+const POOLS := [Rect2(4.40, 6.74, 0.72, 0.36), Rect2(4.30, 5.72, 0.46, 0.26)]   # centre, radii
 
 
 static func build(b: Building) -> void:
@@ -28,13 +28,15 @@ static func build(b: Building) -> void:
 		b._surface(p.position.x - p.size.x * 0.8, p.position.y - p.size.y * 0.8, p.position.x + p.size.x * 0.8, p.position.y + p.size.y * 0.8, &"water")
 	var mats := {
 		"soil": Mats._shader_mat(SOIL, {"soil_albedo": Mats.tex("mud_forest", "diff"), "litter_albedo": Mats.tex("leaves_forest_ground", "diff"),
-			"litter_normal": Mats.tex("leaves_forest_ground", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff")}),
-		"bark": Mats._shader_mat(BARK, {"albedo_tex": Mats.tex("bark_brown_02", "diff"), "normal_tex": Mats.tex("bark_brown_02", "nor_gl")}),
+			"litter_normal": Mats.tex("leaves_forest_ground", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl")}),
+		"bark": Mats._shader_mat(BARK, {"albedo_tex": load(TEX % "root_diff"), "normal_tex": load(TEX % "root_nor"), "moss_albedo": Mats.tex("concrete_moss", "diff")}),
+		"stones": Mats._shader_mat(Mats.ORGANIC, {"albedo_tex": load(TEX % "stone_diff"), "normal_tex": load(TEX % "stone_nor"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.82, 0.79, 0.70), "tex_size": 0.5, "moss_amount": 0.12, "moss_tint": Color(0.30, 0.33, 0.15), "roughness": 0.85, "normal_strength": 1.6}),
 	}
 	var leaf := ShaderMaterial.new()
 	leaf.shader = LITTER
 	leaf.set_shader_parameter("albedo_tex", load(TEX % "leaves_diff"))
 	leaf.set_shader_parameter("normal_tex", load(TEX % "leaves_nor"))
+	leaf.set_shader_parameter("map_tex", load(TEX % "floor_map"))
 	var crumb := Mats._shader_mat(CRUMB, {})
 	var close := _leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.05, 0.94, 1.0, 0.72, 0.04])
 	var far := _leaf_mesh([0.0, 0.4, 1.0], [0.1, 1.0, 0.1])
@@ -63,26 +65,55 @@ static func _floor_material(b: Building) -> ShaderMaterial:
 	var old: ShaderMaterial = b.floors[&"corridor"]
 	var mat := Mats._shader_mat(FLOOR, {
 		"albedo_tex": load(TEX % "stone_diff"), "normal_tex": load(TEX % "stone_nor"), "hra_tex": load(TEX % "stone_hra"), "map_tex": load(TEX % "floor_map"),
-		"soil_albedo": Mats.tex("mud_forest", "diff"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.86, 0.85, 0.79),
+		"soil_albedo": Mats.tex("mud_forest", "diff"), "soil_normal": Mats.tex("mud_forest", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"), "tint": Color(0.88, 0.85, 0.75),
 	})
 	for key in ["room_rect", "puddles", "ripples", "spring", "wall_tone", "room_top"]:
 		var was: Variant = old.get_shader_parameter(key)
 		if was != null:
 			mat.set_shader_parameter(key, was)
+	# Until there is a bake for this layout the flat floor would still be drawn, over the top of ours.
+	if not b.for_baking:
+		for s: Dictionary in b.shell:
+			if (s.mesh as MeshInstance3D).material_override == old:
+				(s.mesh as MeshInstance3D).visible = false
 	b.floors[&"corridor"] = mat
 	return mat
 
 
-## What took root in the banks. They stand where the soil is deepest.
+## What took root in the banks: ferns at the heart of the root mounds, weeds and
+## seedlings where the soil thins. Darker than the plants under the skylight.
 static func _grow(b: Building) -> void:
-	for f: Array in [[4.35, 5.80, 0.62, 0], [5.05, 5.84, 0.95, 1], [5.62, 5.92, 0.8, 2], [6.05, 5.76, 0.6, 3], [5.0, 7.70, 0.6, 2], [5.75, 7.66, 0.9, 0], [6.35, 7.72, 0.75, 1],
-			[1.95, 5.80, 0.6, 3], [10.9, 5.78, 0.7, 0], [14.9, 5.80, 0.7, 2], [15.4, 7.66, 0.7, 1]]:
-		b._plant("fern_02", Building.FERNS[f[3]], Vector3(f[0], 0.01, f[1]), f[2])
-	for w: Array in [[4.0, 5.72, 0], [4.7, 5.98, 1], [5.3, 6.06, 2], [5.35, 7.55, 3], [6.1, 7.52, 4], [6.75, 7.74, 1], [2.1, 5.74, 2], [1.5, 7.78, 0], [8.7, 7.76, 3], [9.5, 7.72, 0], [10.6, 5.8, 4],
-			[11.3, 5.74, 1], [13.9, 5.74, 2], [15.0, 7.74, 3]]:
-		b._plant("weed_plant_02", Building.WEEDS[w[2]], Vector3(w[0], 0.012, w[1]), 0.95)
-	for s: Array in [[4.5, 6.12, 0], [5.8, 6.16, 1], [4.95, 7.42, 2], [5.9, 7.38, 3], [3.9, 5.9, 1], [6.6, 7.6, 0], [2.0, 6.0, 2], [9.8, 7.6, 1], [11.0, 6.0, 0], [14.6, 6.0, 3]]:
-		b._plant("shrub_sorrel_01", Building.SORRELS[s[2]], Vector3(s[0], 0.008, s[1]), 1.7)
+	var beds := {}
+	var put := func(model: String, variant: String, x: float, z: float, y: float, scale: float) -> void:
+		var key := model + "|" + variant
+		if not beds.has(key):
+			beds[key] = []
+		var spin := Basis(Vector3.UP, fposmod(x * 37.7 + z * 11.3, TAU)) * Basis(Vector3.RIGHT, sin(x * 91.0) * 0.12)
+		(beds[key] as Array).append(Transform3D(spin.scaled(Vector3.ONE * scale), Vector3(x, y, z)))
+	for f: Array in [[5.70, 4.86, 0.7, 0], [6.24, 5.02, 0.9, 1], [6.44, 4.90, 0.7, 2], [5.36, 4.84, 0.55, 3], [5.72, 7.74, 0.7, 2], [6.24, 7.58, 0.9, 0], [6.46, 7.72, 0.75, 1], [5.34, 7.76, 0.55, 3],
+			[1.95, 4.90, 0.7, 3], [10.3, 4.98, 0.8, 0], [9.75, 7.64, 0.7, 2], [14.5, 4.98, 0.8, 2], [15.4, 7.62, 0.7, 1]]:
+		put.call("fern_02", Building.FERNS[f[3]], f[0], f[1], 0.022, f[2])
+	for w: Array in [[4.9, 4.84, 0], [5.2, 5.10, 1], [6.5, 5.28, 2], [5.5, 7.40, 3], [6.52, 7.44, 4], [8.1, 7.74, 1], [2.3, 4.86, 2], [1.4, 7.78, 0], [8.9, 7.72, 3], [9.6, 7.70, 0], [10.6, 4.88, 4],
+			[11.3, 4.80, 1], [13.9, 4.82, 2], [15.0, 7.74, 3]]:
+		put.call("weed_plant_02", Building.WEEDS[w[2]], w[0], w[1], 0.012, 0.95)
+	for s: Array in [[5.60, 5.24, 0], [6.25, 5.34, 1], [5.88, 5.38, 3], [5.62, 7.30, 2], [6.02, 7.24, 3], [6.38, 7.30, 0], [2.9, 5.1, 1], [7.95, 7.6, 0], [2.0, 5.1, 2], [9.8, 7.3, 1], [11.0, 5.0, 0], [14.6, 5.2, 3]]:
+		put.call("shrub_sorrel_01", Building.SORRELS[s[2]], s[0], s[1], 0.010, 1.5)
+	for key: String in beds:
+		var bits := key.split("|")
+		var piece := Props.plant_piece(bits[0], bits[1], 0.6)
+		if piece.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = piece.mesh
+		mm.instance_count = (beds[key] as Array).size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, (beds[key][i] as Transform3D) * (piece.xform as Transform3D))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = Mats.plant(bits[0], Color(0.60, 0.63, 0.48))
+		mmi.layers = Building.PLANT_LAYER
+		b._put(mmi)
 
 
 static func _show(b: Building, mm: MultiMesh, mat: Material, from: float, to: float, shadow: bool) -> void:
@@ -142,27 +173,32 @@ static func _leaves(points: Mesh, mesh: Mesh) -> MultiMesh:
 		mm.set_instance_transform(i, Transform3D(frame.scaled_local(Vector3.ONE * uv[i].y), pos[i]))
 		# Most have gone dark; now and then one still has its colour.
 		var light := 0.34 + 0.62 * pow(rng.randf(), 1.5)
+		if int(col[i].r * 8.0) in [3, 6]:
+			light *= 0.72      # the grey ones
 		mm.set_instance_color(i, Color(light * rng.randf_range(0.94, 1.08), light, light * rng.randf_range(0.8, 1.05), col[i].a))
 		mm.set_instance_custom_data(i, Color(col[i].r, col[i].g * 4.0 - 1.5, col[i].b * 1.2, float(flags % 8) / 7.01 + (2.0 if flags >= 8 else 0.0)))
 	return mm
 
 
-## A lump with eight corners, none of them square.
+## A crumb: twenty sides pushed in and out, its edges half worn off.
 static func _crumb_mesh() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
+	var g := (1.0 + sqrt(5.0)) * 0.5
 	var c: Array[Vector3] = []
-	for i in 8:
-		c.append(Vector3(0.5 if i & 1 else -0.5, 0.5 if i & 2 else -0.5, 0.5 if i & 4 else -0.5) * Vector3(rng.randf_range(0.55, 1.0), rng.randf_range(0.6, 1.0), rng.randf_range(0.5, 1.0)))
+	for v: Vector3 in [Vector3(-1, g, 0), Vector3(1, g, 0), Vector3(-1, -g, 0), Vector3(1, -g, 0), Vector3(0, -1, g), Vector3(0, 1, g), Vector3(0, -1, -g), Vector3(0, 1, -g),
+			Vector3(g, 0, -1), Vector3(g, 0, 1), Vector3(-g, 0, -1), Vector3(-g, 0, 1)]:
+		c.append(v.normalized() * rng.randf_range(0.30, 0.56) * Vector3(1.0, 0.85, 0.9))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for f: Array in [[0, 1, 3, 2], [5, 4, 6, 7], [4, 0, 2, 6], [1, 5, 7, 3], [2, 3, 7, 6]]:
-		for tri: Array in [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]:
-			var n := (c[tri[1]] - c[tri[0]]).cross(c[tri[2]] - c[tri[0]]).normalized()
-			var out := n.dot(c[tri[0]] + c[tri[1]] + c[tri[2]]) > 0.0
-			for k: int in ([0, 2, 1] if out else [0, 1, 2]):
-				st.set_normal(n if out else -n)
-				st.add_vertex(c[tri[k]])
+	for f: Array in [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+			[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]:
+		var a := c[f[0]]
+		var n := (c[f[1]] - a).cross(c[f[2]] - a).normalized()
+		var out := n.dot(a) > 0.0
+		for k: int in ([0, 2, 1] if out else [0, 1, 2]):
+			st.set_normal(((n if out else -n) * 0.55 + c[f[k]].normalized() * 0.45).normalized())
+			st.add_vertex(c[f[k]])
 	return st.commit()
 
 
@@ -177,7 +213,7 @@ static func _crumbs(points: Mesh, mesh: Mesh) -> MultiMesh:
 	mm.use_colors = true
 	mm.mesh = mesh
 	mm.instance_count = pos.size()
-	var tones := [Color(0.33, 0.31, 0.26), Color(0.17, 0.20, 0.15), Color(0.17, 0.16, 0.13)]     # plaster, paint, stone
+	var tones := [Color(0.27, 0.25, 0.20), Color(0.14, 0.165, 0.12), Color(0.15, 0.14, 0.115)]     # plaster, paint, stone
 	for i in pos.size():
 		var frame := _turned(nor[i].normalized(), uv[i].x * TAU)
 		var size := uv[i].y

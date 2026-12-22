@@ -11,10 +11,13 @@ render_mode cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_disable;
+uniform sampler2D map_tex : hint_default_black, repeat_disable, filter_linear;   // r = water level, as in hero_floor.gdshader
+uniform vec4 map_rect = vec4(0.0, 4.6, 16.0, 3.4);
 
 varying flat vec4 tone;
 varying flat float wet;
 varying vec4 daylight;
+varying vec3 wpos;
 varying vec3 across;
 varying vec3 along;
 
@@ -48,6 +51,7 @@ void vertex() {
 	along = normalize(m * dz);
 	vec3 wn = normalize(m * NORMAL);
 	vec3 wp = (MODEL_MATRIX * vec4(at, 1.0)).xyz;
+	wpos = wp;
 	daylight = mix(air_light_at(wp, wn), air_light_at(wp, -wn), 0.35);
 	float cell = floor(INSTANCE_CUSTOM.x * 8.0);
 	UV = (vec2(mod(cell, 4.0), floor(cell / 4.0)) + UV) * vec2(0.25, 0.5);
@@ -63,17 +67,23 @@ void fragment() {
 	// The underside is paler and duller, with the ribs standing out.
 	bool under = FRONT_FACING == (COLOR.r > 0.5);
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
-	col = under ? mix(col, vec3(lum) * vec3(1.1, 1.0, 0.82), 0.45) * 1.12 : col;
-	col *= tone.rgb * mix(1.0, 0.48, wet);
-	vec3 m = normal_from_rg(texture(normal_tex, UV).rg, 1.2);
+	col = under ? mix(col, vec3(lum) * vec3(1.12, 1.0, 0.78), 0.40) * 0.95 : col;
+	col *= tone.rgb * mix(1.0, 0.55, wet);
+	// The part of it that hangs below the water goes brown, with a bright line where it dips in.
+	float under_by = (texture(map_tex, (wpos.xz - map_rect.xy) / map_rect.zw).r * 0.04 - 0.032 - wpos.y) * 1000.0;
+	float sunk = smoothstep(-0.2, 0.3, under_by);
+	col = mix(col, col * 0.55 * exp(-max(under_by, 0.0) * vec3(0.12, 0.15, 0.2)) + vec3(0.018, 0.0135, 0.008) * (1.0 - exp(-max(under_by, 0.0) * 0.25)), sunk);
+	vec3 m = normal_from_rg(texture(normal_tex, UV).rg, mix(1.2, 0.8, wet));
 	vec3 n = normalize(cross(along, across));
 	vec3 bumped = normalize(across * m.x + along * m.y + n * m.z);
 	vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 	bumped *= dot(n, eye) < 0.0 ? -1.0 : 1.0;
-	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col * mix(0.25, 1.0, tone.a);
 	AO = tone.a;
-	ROUGHNESS = mix(0.68, 0.24, wet);
-	SPECULAR = mix(0.28, 0.6, wet);
+	float slick = max(wet, smoothstep(-3.0, 0.0, under_by));
+	bumped = normalize(mix(bumped, vec3(0.0, 1.0, 0.0), sunk));
+	ROUGHNESS = mix(mix(0.66, 0.36, slick), 0.08, sunk);
+	SPECULAR = mix(0.30, 0.45, slick);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	IRRADIANCE = daylight;
 }

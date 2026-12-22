@@ -6,7 +6,7 @@ shader_type spatial;
 //
 // Vertex colour: r = which tile, g = 1 on its face, 0 down in the joint,
 // b = 1 along a fresh break, a = 1 tile, 0.5 door sill, 0 the dirt below.
-// Texture reads: 9 on dry floor, 10 in the wet.
+// Texture reads: 10 on dry floor, 11 in the wet.
 
 #include "res://src/shaders/planar.gdshaderinc"
 #include "res://src/shaders/hero_light.gdshaderinc"
@@ -16,10 +16,11 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D hra_tex : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;   // height, roughness, occlusion
+uniform sampler2D soil_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D soil_albedo : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D map_tex : hint_default_black, repeat_disable, filter_linear;   // water level, damp, shade, spilled soil
-uniform vec4 map_rect = vec4(0.0, 5.5, 16.0, 2.5);
+uniform vec4 map_rect = vec4(0.0, 4.6, 16.0, 3.4);
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec4 room_rect = vec4(0.0, 5.6, 16.0, 7.9);
 
@@ -86,8 +87,8 @@ void fragment() {
 	// Water over stone, in millimetres.
 	vec2 uv = UV;
 	float grain = texture(hra_tex, uv).r - 0.5;
-	float level = map.r * 0.03 - 0.02;
-	float depth = (level - wpos.y) * 1000.0 - mix((n_fine - 0.5) * 7.0, grain * 1.7, stone);
+	float level = map.r * 0.04 - 0.032;
+	float depth = (level - wpos.y) * 1000.0 - mix((n_fine - 0.5) * 9.0, grain * 1.7, stone);
 
 	vec3 wave = vec3(0.0);
 	if (depth > -1.5) {
@@ -110,8 +111,12 @@ void fragment() {
 	vec3 col = texture(albedo_tex, uv).rgb * tint;
 	vec3 hra = texture(hra_tex, uv).rgb;
 	vec2 nrg = texture(normal_tex, uv).rg;
-	vec3 soil = texture(soil_albedo, p * 0.62).rgb;
+	vec2 q = vec2(p.x * 0.88 - p.y * 0.47, p.x * 0.47 + p.y * 0.88) * 1.45;
+	vec3 soil = texture(soil_albedo, q).rgb;
+	vec3 lumps = normal_from_rg(texture(soil_normal, q).rg, 1.7);
 
+	// Worn even: the scan is blotchier than a floor that has been walked on.
+	col = mix(col, vec3(0.150, 0.138, 0.108) * tint, 0.36);
 	// No two stones came out of the same bed.
 	float tone = fract(COLOR.r * 7.13);
 	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 1.0, 0.9), 0.25 + 0.5 * tone) * mix(0.80, 1.16, COLOR.r);
@@ -120,14 +125,17 @@ void fragment() {
 	float face = COLOR.g;
 	float rim = 1.0 - smoothstep(0.62, 1.0, face);
 	col *= mix(vec3(1.0), vec3(0.62, 0.56, 0.46), rim * (1.0 - COLOR.b) * smoothstep(0.25, 0.6, n_fine + rim * 0.2));
-	col *= 1.0 + 0.35 * COLOR.b * rim;
+	col *= 1.0 - 0.45 * COLOR.b * rim;
 	col *= mix(0.35, 1.0, smoothstep(0.0, 0.5, face));
 
-	// Soil spilled out of the banks and swept into the joints.
+	// Fifty years of dust and seepage dried onto it, in patches.
+	col *= mix(vec3(1.0), vec3(0.62, 0.53, 0.41), smoothstep(0.38, 0.72, n_fine * 0.55 + n_large * 0.35 + (0.5 - hra.r) * 0.35) * 0.75);
+	// Soil spilled out of the banks and swept into the joints, and over their edges.
 	float sill = stone * (1.0 - smoothstep(0.55, 0.8, COLOR.a));
-	float dust = map.a * 0.95 - sill * 0.2 + (n_fine - 0.5) * 0.95 + (0.5 - hra.r) * 0.35 + rim * 0.16;
-	float dirt = max(smoothstep(0.52, 0.72, dust), 1.0 - stone);
-	vec3 mould = (soil * 0.85 + 0.012) * mix(0.7, 1.35, n_fine);
+	float dust = map.a * 0.95 - sill * 0.2 + (n_fine - 0.5) * 0.95 + (0.5 - hra.r) * 0.45 + rim * mix(0.34, 0.12, COLOR.b);
+	float dirt = max(smoothstep(0.50, 0.66, dust), 1.0 - stone);
+	float dusk = dot(soil, vec3(0.3, 0.59, 0.11));
+	vec3 mould = (mix(soil, vec3(dusk) * vec3(1.35, 1.0, 0.68), 0.65) * 1.1 + vec3(0.016, 0.012, 0.008)) * mix(0.7, 1.4, n_fine);
 	col = mix(col, mould, dirt * 0.93);
 	float grow = smoothstep(0.56, 0.72, n_large * 0.62 + map.a * 0.24 + (1.0 - face) * 0.20 + (n_fine - 0.5) * 0.5 - COLOR.b * 0.1);
 	grow *= 1.0 - smoothstep(-1.0, 1.0, depth);
@@ -137,13 +145,16 @@ void fragment() {
 	float soft = fwidth(depth);
 	float pool = smoothstep(0.0, 0.30 + soft, depth);
 	float damp = max(smoothstep(0.30, 0.78, 0.16 + map.g + (tone - 0.5) * 0.28 + (n_fine - 0.5) * 0.85 + (0.5 - hra.r) * 0.45), smoothstep(-2.6, -0.1, depth));
-	damp *= 1.0 - 0.6 * dirt * (1.0 - pool);
+	damp *= 1.0 - 0.25 * dirt * (1.0 - pool);
 	col *= mix(1.0, 0.45, damp);
 	float below = max(depth, 0.0);
-	col *= mix(vec3(1.0), exp(-below * vec3(0.150, 0.165, 0.205)) * vec3(0.74, 0.72, 0.64) * (1.0 + wave.z * 1.4), pool);
+	// Clear at the edge, brown with what is stirred up in it where it is deep.
+	vec3 through = exp(-below * vec3(0.13, 0.155, 0.21)) * vec3(0.80, 0.78, 0.70);
+	col = mix(col, (col * through + vec3(0.021, 0.0155, 0.0095) * (1.0 - exp(-below * 0.22))) * (1.0 + wave.z * 1.2), pool);
 
-	vec3 m = normal_from_rg(mix(nrg, vec2(0.5), dirt * 0.4), 1.0 + damp * 0.25);
+	vec3 m = normal_from_rg(mix(nrg, vec2(0.5), dirt * 0.4), (1.0 + damp * 0.1) * mix(0.45, 1.0, smoothstep(0.3, 0.8, n.y)));
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
+	bumped = normalize(mix(bumped, n + vec3(lumps.x * 0.88 - lumps.y * 0.47, 0.0, -lumps.x * 0.47 - lumps.y * 0.88), dirt));
 	// The water's lip: where it stops it bends down to the stone, and that bend
 	// is what draws its outline.
 	vec3 r1 = cross(py, n);
@@ -161,6 +172,10 @@ void fragment() {
 	AO = mix(hra.b, 1.0, max(pool, damp * 0.5)) * shade;
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(mix(0.4, 0.62, damp), 0.9, pool);
+	// The broken side of a tile is rough all through and takes no polish.
+	float broken = (1.0 - smoothstep(0.25, 0.7, n.y)) * (1.0 - pool);
+	ROUGHNESS = mix(ROUGHNESS, 0.88, broken);
+	SPECULAR = mix(SPECULAR, 0.25, broken);
 	float shine = max(pool, damp * 0.30);
 	if (shine > 0.02 && torch_at.w > 0.0) {
 		vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
