@@ -99,7 +99,7 @@ const GLASS_FAR := preload("res://src/shaders/item_glass_far.gdshader")
 ## screen colour), what a centimetre of its contents does, and how much of the
 ## light they catch they give back.
 const GLASSES := {
-	&"bottle": {"through": Color(0.34, 0.44, 0.16), "body": 0.10},
+	&"bottle": {"through": Color(0.36, 0.48, 0.19), "body": 0.17},
 	&"jar_peaches": {"through": Color(0.82, 0.93, 0.87), "drink": Color(0.86, 0.66, 0.30), "depth": 0.16, "murk": Color(0.11, 0.045, 0.009), "body": 0.10},
 	&"antiseptic": {"through": Color(0.50, 0.17, 0.02), "drink": Color(0.6, 0.35, 0.15), "murk": Color(0.03, 0.012, 0.004), "body": 0.16},
 	&"water_bottle": {"through": Color(0.80, 0.90, 0.92), "drink": Color(0.945, 0.955, 0.91), "murk": Color(0.055, 0.062, 0.034), "body": 0.12},

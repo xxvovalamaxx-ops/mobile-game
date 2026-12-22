@@ -241,12 +241,15 @@ class Chart:
         self.stain(smooth(0.16, 0.5, a) * (1 - m) * 0.75, (0.62, 0.36, 0.2))
         tone = fbm(self.P, 75 * scale, 4, seed + 31)
         fine = fbm(self.P, 700 * scale, 2, seed + 41)
-        col = lerp(rgb(0.036, 0.0165, 0.0105), rgb(0.125, 0.046, 0.0185), smooth(-0.5, 0.45, tone + fine * 0.5)[..., None])
-        col = lerp(col, rgb(0.27, 0.112, 0.036), (smooth(0.3, 0.75, fbm(self.P, 160 * scale, 3, seed + 53) + fine * 0.35) * 0.75)[..., None])
-        d1, d2, who = cells(self.P, 210 * scale, seed)
-        crust = np.clip(d2 - d1, 0, 0.35) / 0.35
+        col = lerp(rgb(0.024, 0.0115, 0.0080), rgb(0.105, 0.037, 0.0145), smooth(-0.45, 0.4, tone + fine * 0.6)[..., None])
+        col = lerp(col, rgb(0.235, 0.090, 0.026), (smooth(0.18, 0.62, fbm(self.P, 160 * scale, 3, seed + 53) + fine * 0.45) * 0.8)[..., None])
+        # It lifts in scales, and where a scale has dropped off the pit under it is nearly black.
+        d1, d2, who = cells(self.P + 0.0012 * np.stack([self.n2, self.n3, self.n1], -1), 170 * scale, seed)
+        crust = np.clip(d2 - d1, 0, 0.30) / 0.30
+        pit = (who > 0.72) * smooth(0.2, 0.7, crust)
+        col = col * (1 - 0.62 * pit - 0.35 * (1 - crust))[..., None]
         self.layer(m, col, 0.93, 0.0)
-        self.h += m * (crust * flakes * (0.4 + who) + fine * flakes * 0.8) - m * flakes * 0.4
+        self.h += m * (crust * flakes * (0.35 + who) * 1.5 + fine * flakes * 1.1 - pit * flakes * 1.6) - m * flakes * 0.4
         return m
 
     def dust(self, amount=1.0, col=(0.235, 0.21, 0.17), seed=0):
