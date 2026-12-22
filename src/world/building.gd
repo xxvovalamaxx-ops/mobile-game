@@ -34,8 +34,8 @@ const DAY_GAIN := 6.0       # how bright the baked daylight is shown
 const DOOR_GAIN := 3.5      # and what comes in through the front door
 
 ## Which rooms each zone's contents can be seen from. Anything else is not
-## drawn: there is no occlusion culling on a phone, and a mesh only takes
-## eight spotlights, so the building is drawn (and lit) a room at a time.
+## drawn: a mesh only takes eight spotlights, so the building is drawn (and lit)
+## a room at a time.
 const SEEN_FROM := {
 	&"lobby": [&"lobby", &"corridor", &"exam", &"stairs", &"upper_hall", &"ward"],
 	&"corridor": [&"corridor", &"lobby", &"exam", &"stairs", &"kitchen", &"store", &"upper_hall"],
@@ -70,7 +70,8 @@ var spawn_yaw := 0.0
 var nest_pos := Vector3(1.5, UP + 0.05, 0.7)
 var exit_line_z := 17.4
 var nav_map: RID
-var gust := 0.0                       # 0..1, a draught moving through right now
+var gust := 0.0                       # 0..1, a draught moving through right now: it moves things, and it covers sound
+var _gust_due := 0.0
 var water: Water                      # puddles, drips, wet footprints
 
 var _nav_region: NavigationRegion3D
@@ -903,13 +904,6 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, -0.05)
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall_kitchen", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 0.1, 15.9, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1), Vector3(6.6, 7.7, 2.1), Vector3(8.5, 9.6, 2.1), Vector3(12.5, 13.6, 2.1)])
-	_zone = &"corridor"
-	_frame_x(8.0, 3.5, 4.6, 2.1)
-	_frame_x(8.0, 11.0, 12.1, 2.1)
-	_frame_x(4.6, 3.5, 4.6, 2.1)
-	_frame_x(4.6, 6.6, 7.7, 2.1)
-	_frame_x(4.6, 8.5, 9.6, 2.1)
-	_frame_x(4.6, 12.5, 13.6, 2.1)
 	_zone = &"entry"
 	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
 	# Room dividers.
@@ -1146,6 +1140,8 @@ func _build_flat() -> void:
 
 func _build_corridor() -> void:
 	_zone = &"corridor"
+	HeroFloor.build(self)
+	HeroDoors.build(self)     # casings, frames and the doors nobody shuts any more
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
 	chair.display_name = "Wheelchair"
@@ -1159,43 +1155,16 @@ func _build_corridor() -> void:
 	ext.loud_scale = 1.3
 	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(14.6, 0, 4.88)))
 	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
-	_loose("can_rusted", Vector3(6.1, 0, 7.5), 0.0, &"metal", 0.15, true, true)
+	_loose("can_rusted", Vector3(5.1, 0, 7.05), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(12.0, 0, 5.1), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
 	# The bones of the building: pillars against the walls carrying beams.
 	for x: float in [1.6, 6.0, 10.0, 14.15]:
 		_box(Vector3(x - 0.16, 0.0, 4.7), Vector3(x + 0.16, H, 4.86), &"wall")
 		_box(Vector3(x - 0.16, 0.0, 7.74), Vector3(x + 0.16, H, 7.9), &"wall")
 		_box(Vector3(x - 0.16, 2.7, 4.86), Vector3(x + 0.16, H, 7.74), &"ceiling", true, 1, false)
-		_drape(Vector3(x - 0.17, 2.72, 4.86), Vector3(x - 0.17, 2.72, 5.7), 9, 1.1)
-		_drape(Vector3(x - 0.17, 2.72, 6.9), Vector3(x - 0.17, 2.72, 7.74), 9, 1.3)
-		_ivy(Vector3(x - 0.16, 0.05, 4.87), Vector3(0.32, 0, 0), Vector3(0, 2.9, 0), Vector3.BACK, 26, false)
-		_ivy(Vector3(x - 0.16, 0.05, 7.73), Vector3(0.32, 0, 0), Vector3(0, 2.9, 0), Vector3.FORWARD, 30, false)
-	for run: Array in [[0.1, 1.44], [1.76, 3.36], [4.74, 5.84], [6.16, 6.46], [7.84, 8.36], [9.74, 9.84], [10.16, 12.36], [13.74, 13.99], [14.31, 15.9]]:
-		_skirting(Vector3(run[0], 0, 4.7), Vector3(run[1], 0, 4.7), Vector3.BACK)
-	for run: Array in [[0.1, 1.44], [1.76, 3.36], [4.74, 5.84], [6.16, 6.46], [7.84, 9.84], [10.16, 10.86], [12.24, 13.99], [14.31, 15.9]]:
-		_skirting(Vector3(run[0], 0, 7.9), Vector3(run[1], 0, 7.9), Vector3.FORWARD)
-	# Over the doorways the ivy has come through from the lobby.
-	_drape(Vector3(3.4, 2.26, 7.86), Vector3(4.7, 2.26, 7.86), 20, 0.8)
-	_drape(Vector3(3.4, 2.26, 4.76), Vector3(4.7, 2.26, 4.76), 14, 0.7)
-	_drift(Rect2(0.15, 7.2, 3.2, 0.68), 300, 0.1, Vector3.BACK)
-	_drift(Rect2(4.8, 7.15, 5.4, 0.73), 420, 0.12, Vector3.BACK)
-	_drift(Rect2(4.7, 4.72, 1.8, 0.6), 200, 0.1, Vector3.FORWARD)
-	_drift(Rect2(9.7, 4.72, 2.7, 0.6), 230, 0.1, Vector3.FORWARD)
-	for d: Array in [[Vector3(5.15, 0.02, 7.45), 0.3], [Vector3(6.9, 0.03, 7.6), 2.0], [Vector3(10.1, 0.02, 5.15), 1.1], [Vector3(1.9, 0.02, 7.5), 2.7]]:
-		_deco(Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][_rng.randi() % 3]), Transform3D(Basis(Vector3.UP, d[1]), d[0]))
-	# What is left of the lighting, and the pipes that fed the radiators.
-	var fittings := ["lights_a", "lights_c", "lights_e", "lights_f"]
-	for i in 4:
-		var fx: float = [3.5, 9.2, 11.6, 15.0][i]
-		var vis := Props.build("mounted_fluorescent_lights", fittings[i])
-		if i == 2:
-			# One end has let go of the ceiling.
-			_deco(vis, Transform3D(Basis(Vector3.UP, 0.15) * Basis(Vector3.BACK, -0.5), Vector3(fx, H - 0.28, 6.3)))
-		else:
-			_deco(vis, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.04, 0.04)), Vector3(fx, H - 0.045, 6.3)))
-	for i in 5:
-		var pipe := Props.build("modular_industrial_pipes_01", "pipe02")
-		_deco(pipe, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(4.7 + i * 1.95, 2.72, 7.77)))
+	HeroWalls.build(self)       # sculpted walls and their skirting, in place of the flat faces
+	HeroCeiling.build(self)     # the ceiling, the beams, both torn slabs, pipes, fittings, the doorway at the far end
+	HeroIvy.build(self)         # up the pillars, over the beams, down through the hole
 
 	# Broken glass in front of the kitchen door; a quiet lane runs along the far wall.
 	_surface(10.2, 5.95, 12.9, 7.9, &"glass")
@@ -1205,34 +1174,11 @@ func _build_corridor() -> void:
 	_surface(13.0, 6.5, 14.5, 7.4, &"water")
 	_puddle(&"corridor", Vector2(13.75, 6.95), Vector2(0.8, 0.5))
 	_surface(0.2, 4.8, 2.4, 6.0, &"leaves")
-	_litter(Rect2(0.2, 4.8, 2.4, 1.2), 150, false)
-	_litter(Rect2(0.2, 4.7, 15.6, 3.2), 230, false)
-	for x in [1.2, 5.0, 9.4, 13.3, 15.2]:
-		_strand(Vector3(x, H, 5.0 + _rng.randf() * 2.7), _rng.randf_range(0.5, 1.5), false)
-	_ivy(Vector3(7.9, 0.1, 7.89), Vector3(2.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 300, false)
-	_ivy(Vector3(4.8, 0.1, 4.71), Vector3(1.0, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 110, false)
-	_ivy(Vector3(14.0, 0.1, 4.71), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 4.75, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 7.45, 15.6, 0.4), 0.0, 9, 0.9, 1.5)
-	_scatter("fern_02", FERNS, Rect2(0.3, 4.9, 1.6, 0.9), 0.0, 2, 0.6, 0.9)
-	_scatter("fern_02", FERNS, Rect2(15.0, 7.2, 0.7, 0.6), 0.0, 1, 0.7, 0.9)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 4.8, 15.4, 3.0), 0.0, 16, 1.5, 2.4)
 	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
 	# Two floors of the building have fallen in here: open sky, and what comes in with it.
 	var middle := COLLAPSE_ROOF.get_center()
 	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": COLLAPSE_ROOF.size, "level": 3.0, "color": Color(0.8, 0.92, 1.0)})
-	for yaw in [0.0, PI * 0.5]:
-		var shaft := MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(1.5, H + 0.2)
-		shaft.mesh = quad
-		shaft.material_override = Mats.get_mat(&"shaft")
-		shaft.position = Vector3(COLLAPSE.get_center().x, quad.size.y * 0.5, COLLAPSE.get_center().y)
-		shaft.rotation.y = yaw
-		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_put(shaft)
 	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
-	_window(Vector3(15.895, 1.7, 6.3), Vector3.LEFT, 1.2, 1.3, 2.6)     # the far end
 	_window(Vector3(0.105, 1.7, 6.3), Vector3.RIGHT, 1.2, 1.3, 1.5)
 
 
@@ -1952,6 +1898,11 @@ func ripple_at(pos: Vector3, strength: float, room: StringName = &"") -> void:
 ## The building is never silent and never still: it settles, the wind finds a
 ## way in and moves everything that hangs, something dry shifts in a corner.
 func _update_ambience(delta: float) -> void:
+	# You hear it coming before it is here: time enough to use it.
+	if _gust_due > 0.0:
+		_gust_due -= delta
+		if _gust_due <= 0.0:
+			gust = 1.0
 	if gust > 0.0:
 		gust = maxf(0.0, gust - delta * 0.22)
 		Mats.set_wind(gust)
@@ -1968,7 +1919,7 @@ func _update_ambience(delta: float) -> void:
 		if spot.distance_to(here) > 5.0:
 			Sfx.play_at(&"settle", spot, _rng.randf_range(-13.0, -6.0), Sfx.rpitch(0.9, 0.25), 7.0)
 	elif roll < 0.78:
-		gust = 1.0
+		_gust_due = 0.8
 		Sfx.play_at(&"gust", Vector3(4.5, TOP, 11.25), -9.0 if graph.is_inside(here) else -4.0, Sfx.rpitch(1.0, 0.15), 14.0)
 		if _leaf_fall != null:
 			_leaf_fall.amount = 9
