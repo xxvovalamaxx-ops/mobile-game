@@ -260,13 +260,13 @@ def pad(plant, r, radius, level):
     t = np.linspace(0, 1, rings + 1)
     x, y = np.cos(a)[None] * ragged[None] * radius * t[:, None], np.sin(a)[None] * ragged[None] * radius * t[:, None]
     bump = 0.5 + 0.5 * np.sin(x * 330 + ph[0]) * np.cos(y * 290 + ph[1])
-    z = radius * 0.20 * (1 - t[:, None] ** 1.6) * (0.65 + 0.6 * bump) - 0.0012 * t[:, None] ** 4
+    z = radius * 0.13 * (1 - t[:, None] ** 1.6) * (0.55 + 0.8 * bump) - 0.0012 * t[:, None] ** 4
     p = np.stack([x, y, z], -1)
     gx, gy, w, h = CELLS["ground"]
     uv = np.stack([gx + w / 2 + x / 0.16 * w, gy + h / 2 + y / 0.16 * h], -1)
     uv[..., 0], uv[..., 1] = np.clip(uv[..., 0], gx + 3, gx + w - 3), np.clip(uv[..., 1], gy + 3, gy + h - 3)
     c = np.empty(p.shape[:2] + (4,))
-    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = (0.52 + 0.40 * bump) * (1 - 0.30 * t[:, None] ** 3), np.clip(0.95 - 0.55 * bump, 0, 1), 0.0, 0.0
+    c[..., 0], c[..., 1], c[..., 2], c[..., 3] = (0.40 + 0.42 * bump) * (1 - 0.35 * t[:, None] ** 3), np.clip(0.95 - 0.55 * bump, 0, 1), 0.0, 0.0
     n = unit(np.stack([x / radius * 0.7 + 0.35 * np.cos(x * 330 + ph[0]), y / radius * 0.7 + 0.35 * np.cos(y * 290 + ph[1]), np.ones_like(x)], -1))
     plant.grid(p, uv, c, n)
 
@@ -277,6 +277,12 @@ def collar(plant, r, radius, level, thick=1.0):
     if level == 2:
         return
     count = [52, 14][level]
+    # Old roots, needles and dead moss fray the edge of the heap: no line where it meets the floor.
+    for i in range([44, 14][level]):
+        a = i / [44, 14][level] * 2 * math.pi + r.uniform(-0.12, 0.12)
+        out = np.array([math.cos(a), math.sin(a), 0.0])
+        d = radius * r.uniform(0.62, 0.92)
+        moss_card(plant, r, out * d - UP * 0.001, unit(out * r.uniform(0.9, 2.2) + UP), min(radius * 0.32, 0.0105) * r.uniform(0.7, 1.25) * [1, 1.6][level], r.uniform(0.45, 0.95), False, dead=r.uniform(0.55, 1.0) if r.random() < 0.7 else 0.1)
     for i in range(int(count * thick)):
         # Most of it breaks up the edge of the heap; some of it is dead.
         a, d = r.uniform(0, 6.28), radius * (r.uniform(0.62, 0.98) if i % 4 else math.sqrt(r.random())) * (1 + 0.6 * r.random() ** 4)
