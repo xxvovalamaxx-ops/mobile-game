@@ -52,6 +52,34 @@ func _check_held_torch() -> void:
 	player._set_flashlight(was, true)
 
 
+## The corridor's ivy (src/world/hero_ivy.gd): cheap, out of the doorways, and alive to a draught.
+func _check_ivy() -> void:
+	var leaves := 0
+	var in_the_way := 0
+	var draws := 0
+	var blade: ShaderMaterial
+	for n in get_tree().get_nodes_in_group(HeroIvy.GROUP):
+		draws += 1
+		var mmi := n as MultiMeshInstance3D
+		if mmi == null or mmi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or mmi.visibility_range_begin != HeroIvy.NEAR:
+			continue
+		blade = mmi.material_override
+		leaves += mmi.multimesh.instance_count
+		for i in mmi.multimesh.instance_count:
+			var p := mmi.position + mmi.multimesh.get_instance_transform(i).origin
+			if g.room_at(Vector3(p.x, 0.1, p.z)) != &"corridor" or p.y > 1.6:
+				continue
+			for side: Array in [[4.7, 3.5], [4.7, 6.6], [4.7, 8.5], [4.7, 12.5], [7.9, 3.5], [7.9, 11.0]]:
+				if absf(p.z - float(side[0])) < 0.3 and p.x > float(side[1]) + 0.1 and p.x < float(side[1]) + 1.0:
+					in_the_way += 1
+	check(leaves > 4000 and draws <= 110, "the ivy is there, a few draws in all", "%d leaves, %d pieces" % [leaves, draws])
+	check(in_the_way == 0, "no ivy hangs across a doorway at head height", "%d leaves" % in_the_way)
+	Mats.set_wind(1.0)
+	var blown: float = blade.get_shader_parameter(&"sway") if blade != null else 0.0
+	Mats.set_wind(0.0)
+	check(blade != null and blown > float(blade.get_shader_parameter(&"sway")) * 2.0, "a draught moves the ivy", "%.3f" % blown)
+
+
 func check(ok: bool, what: String, detail: String = "") -> void:
 	checks += 1
 	if not ok:
@@ -248,6 +276,7 @@ func _run() -> void:
 	check(absf(hunter.global_position.y - Building.UP) < 0.25, "hunter rests on the ward floor", str(hunter.global_position))
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
 	_check_held_torch()
+	_check_ivy()
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 
 	print("\n== rooms")
@@ -299,6 +328,24 @@ func _run() -> void:
 				length += path[i].distance_to(path[i - 1])
 			var ok := Vector2(last.x - wp.x, last.z - wp.z).length() < 0.6 and absf(last.y - wp.y) < 0.6
 			check(ok, "path from the nest to %s %s" % [id, wp], "%d points, %.1f m, ends %s" % [path.size(), length, last])
+
+	# The corridor's old doors stand where they stopped (src/world/hero_doors.gd):
+	# solid, and out of the way.
+	var room_for := SphereShape3D.new()
+	room_for.radius = 0.45
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = room_for
+	ask.collision_mask = 1 | (1 << 6)
+	var door_clear := true
+	for at: Vector3 in [Vector3(3.99, 1.0, 5.1), Vector3(3.99, 1.0, 4.6), Vector3(3.95, 1.0, 4.3), Vector3(3.86, 1.0, 4.0), Vector3(3.7, 1.0, 3.6)]:
+		ask.transform = Transform3D(Basis.IDENTITY, at)
+		door_clear = door_clear and b.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
+	check(door_clear, "ninety centimetres to walk past the open exam room door")
+	for leaf: Array in HeroDoors.LEAVES:
+		var mid: Vector3 = leaf[1]
+		var across := (leaf[4] as Vector3) * 0.3
+		var hit := b.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(mid - across, mid + across, 1))
+		check(not hit.is_empty(), "an old door is solid", str(mid))
 
 	print("\n== front door: slow is silent, fast is loud")
 	var door := b.entry_door
@@ -500,6 +547,36 @@ func _run() -> void:
 		elif d.mode == Draggable.Mode.SLIDE and drawer == null:
 			drawer = d
 	check(fridge_door != null and drawer != null, "fridge door and a drawer exist")
+	# The modelled door must sit exactly where the thumb and the hinge think it is.
+	var leaf := AABB()
+	for c in fridge_door.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh.get_aabb().size.y > 1.0:
+			leaf = (c as MeshInstance3D).transform * (c as MeshInstance3D).mesh.get_aabb()
+	check(absf(leaf.position.x) < 0.02 and absf(leaf.end.x - fridge_door.leaf_size.x) < 0.02 and leaf.end.y < 1.85 and leaf.end.z > 0.05,
+		"the fridge door hangs on its hinge", str(leaf))
+	var loot := 0
+	for c in b.get_children():
+		if c is Pickup and AABB(Vector3(15.1, 0.0, 9.2), Vector3(0.75, 1.8, 0.8)).has_point((c as Pickup).global_position):
+			loot += 1
+	check(loot == 4, "four things to find inside it", str(loot))
+	var seats := 0
+	for l in b.loose:
+		if is_instance_valid(l) and not l.small and AABB(Vector3(9, -1, 8), Vector3(7, 4, 6)).has_point(l.global_position):
+			seats += 1
+	check(seats == 3, "three kitchen chairs to trip over", str(seats))
+	# Whatever is shut under the worktop has to be the first thing a hand meets there.
+	var behind: PackedStringArray = []
+	var closed := 0
+	for d: Draggable in b.draggables:
+		var grip := d.handle_world()
+		if absf(d.value) > 0.15 or not AABB(Vector3(12.6, 0.0, 8.1), Vector3(0.4, 0.88, 3.2)).has_point(grip):
+			continue
+		closed += 1
+		var reach := PhysicsRayQueryParameters3D.create(Vector3(11.9, 1.6, grip.z), Vector3(11.9, 1.6, grip.z).lerp(grip, 1.1), player.INTERACT_MASK)
+		var met := player.get_world_3d().direct_space_state.intersect_ray(reach)
+		if met.is_empty() or met.collider != d:
+			behind.append(String(d.name))
+	check(closed >= 3 and behind.is_empty(), "the kitchen's drawers and doors can be reached", "%d shut, behind something: %s" % [closed, ", ".join(behind)])
 	player.place(Vector3(14.0, 0.05, 9.9), -PI * 0.5)
 	await frames(5)
 	heard.clear()
@@ -593,7 +670,7 @@ func _run() -> void:
 		if is_instance_valid(l) and l.material == &"glass" and g.room_at(l.global_position) == &"kitchen":
 			bottles.append(l)
 	check(bottles.size() == 2, "two bottles stand behind the kitchen door", str(bottles.size()))
-	var stand := [Vector3(11.9, 0.149, 8.56), Vector3(11.78, 0.149, 8.9)]
+	var stand := [Vector3(11.2, 0.149, 8.56), Vector3(11.32, 0.149, 8.9)]
 	kd.force_closed()
 	for i in bottles.size():
 		bottles[i].linear_velocity = Vector3.ZERO
@@ -692,12 +769,21 @@ func _run() -> void:
 	body.height = 1.6
 	lane.shape = body
 	lane.collision_mask = 1 | (1 << 6)
-	var clear := true
+	var passable := true
 	for i in 29:
 		lane.transform.origin = b.spawn_pos.lerp(Vector3(4.5, 0.05, 14.9), i / 28.0) + Vector3(0, 0.95, 0)
-		clear = clear and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
-	check(clear, "nothing in the yard blocks the path from the gate to the door")
+		passable = passable and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
+	check(passable, "nothing in the yard blocks the path from the gate to the door")
 
+	var renamed := 0
+	for mi in b.hero_meshes:
+		renamed += 1 if not String(mi.get_meta(&"hero")).ends_with(String(mi.name)) else 0
+	check(renamed == 0, "every sculpted piece keeps its own name", str(renamed))
+	if b.baked != null:
+		var live := 0
+		for light: Light3D in main.find_children("*", "Light3D", true, false):
+			live += 1 if light.shadow_enabled and light.is_visible_in_tree() and light is SpotLight3D else 0
+		check(live <= 1, "with baked light, only the torch throws a moving shadow", str(live))
 	# The phone renderer lights a surface with at most eight spots.
 	var worst := 0
 	var worst_room := ""
@@ -715,6 +801,7 @@ func _run() -> void:
 			worst_room = String(id)
 	check(worst <= 8, "no room is reached by more than eight spotlights", "%d in %s" % [worst, worst_room])
 
+	await _hunter_body()
 	# The sections above leave the run wherever they finished. Say what was left, then start clean.
 	print("     left behind: state %s, paused %s, locked %s" % [Game.state, get_tree().paused, player.input_locked])
 	get_tree().paused = false
@@ -782,8 +869,91 @@ func _run() -> void:
 
 	await preload("res://tests/test_feel.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
+	preload("res://tests/test_roots.gd").new().run(self)
 
 	await _hud()
+
+
+## The body: feet that do not skate, a head that fits under a door, and a
+## stillness that means it has heard you.
+func _hunter_body() -> void:
+	var body := hunter._body
+	# Leave it exactly as it was found: other checks need it asleep, or still.
+	var was := {"global_position": hunter.global_position, "rotation": hunter.rotation, "state": hunter.state, "state_time": hunter.state_time,
+		"velocity": hunter.velocity, "last_heard_time": hunter.last_heard_time, "last_heard_pos": hunter.last_heard_pos, "_gait": hunter._gait}
+	var ran := hunter.is_physics_processing()
+	hunter.set_physics_process(false)
+	check(body.skeleton.get_bone_count() <= 70, "the hunter's skeleton fits a phone", "%d bones" % body.skeleton.get_bone_count())
+	var tris := 0
+	var by_size := {"near": 0, "mid": 0, "far": 0}
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		for size: String in by_size:
+			if String(node.name).ends_with(size):
+				for i in (node as MeshInstance3D).mesh.get_surface_count():
+					by_size[size] += ((node as MeshInstance3D).mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	tris = by_size["near"]
+	check(tris > 15000 and tris < 36000, "close up it has 36k triangles at most", "%d" % tris)
+	check(by_size["mid"] < 9000 and by_size["far"] < 3000, "and far fewer at a distance", str(by_size))
+	hunter.global_position = Vector3(9.5, 0.02, 7.1)
+	hunter.rotation.y = PI * 0.5
+	for pace: Array in [[Hunter.State.WANDER, Hunter.SPEED_WANDER, "wandering"], [Hunter.State.HUNT, Hunter.SPEED_HUNT, "hunting"]]:
+		hunter.state = pace[0]
+		hunter.velocity = -hunter.global_basis.z * float(pace[1])
+		var skate := 0.0
+		var planted := 0
+		var tallest := 0.0
+		var feet: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+		for i in 240:
+			hunter._gait += float(pace[1]) / 60.0 / HunterBody.STEP * PI
+			body.animate(hunter, 1.0 / 60.0)
+			tallest = maxf(tallest, body.joint("head").y + 0.27)
+			for f in 2:
+				var at := body.joint(["toe_L", "toe_R"][f])
+				# While it is flat on the ground: after the toes have come down, before the heel lifts far.
+				# Two frames are compared, so the earlier one must be past the toes' coming down (0.14) too.
+				var duty := 0.60 if pace[0] == Hunter.State.WANDER else 0.44
+				var phase := fposmod(hunter._gait / TAU + 0.5 * f, 1.0) / duty
+				var before := phase - float(pace[1]) / 60.0 / HunterBody.STEP * 0.5 / duty
+				if i > 90 and before > 0.14 and phase < 0.80:
+					planted += 1
+					skate = maxf(skate, absf((at.z - feet[f].z) * 60.0 - float(pace[1])))
+				feet[f] = at
+		check(planted > 40 and skate < 0.35, "%s, its feet hold the ground" % pace[2], "%d frames, off by %.2f m/s" % [planted, skate])
+		check(tallest < 2.08, "%s, it fits under a door head" % pace[2], "%.2f m" % tallest)
+		if pace[0] == Hunter.State.WANDER:
+			var wall := minf(hunter.to_global(body.joint("hand_L")).distance_to(hunter.global_position), 9.0)
+			var reach := maxf(absf(body.joint("hand_L").x), absf(body.joint("hand_R").x))
+			check(reach > 0.5 and wall < 9.0, "one hand trails along the wall", "%.2f m out" % reach)
+	hunter.state = Hunter.State.WANDER
+	hunter.last_heard_time = -100.0
+	for i in 60:
+		body.animate(hunter, 1.0 / 60.0)
+	# It hears something behind its left shoulder: ears first, then the head, nothing else.
+	hunter.state = Hunter.State.LISTEN
+	hunter.state_time = 0.0
+	hunter.velocity = Vector3.ZERO
+	hunter.last_heard_time = Game.now()
+	hunter.last_heard_pos = hunter.to_global(Vector3(-3.0, 0.0, -1.5))
+	var before := body.now.hand[0]
+	var moved := 0.0
+	var early := 0.0
+	for i in 180:
+		hunter.state_time += 1.0 / 60.0
+		body.animate(hunter, 1.0 / 60.0)
+		if i == 18:
+			early = absf(Basis(body._turn[body._bone["head"]]).get_euler().y)
+			moved = body.now.hand[0].distance_to(before)
+	var yaw := Basis(body._turn[body._bone["head"]]).get_euler().y
+	check(moved < 0.01 and early < 0.4, "hearing something stops it dead", "hand %.3f m" % moved)
+	check(yaw > 0.75, "and then its head turns to the sound", "%.2f rad" % yaw)
+	var fine := true
+	for i in body.skeleton.get_bone_count():
+		fine = fine and body.skeleton.get_bone_global_pose(i).origin.is_finite()
+	check(fine, "no joint is ever nowhere")
+	for key: String in was:
+		hunter.set(key, was[key])
+	hunter.set_physics_process(ran)
+	await frames(1)
 
 
 func _finger(index: int, pos: Vector2, down: bool) -> void:
