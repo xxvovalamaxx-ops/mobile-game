@@ -213,7 +213,7 @@ func _physical() -> void:
 	player.place(Vector3(2.0, 0.05, 6.8), -PI * 0.5)
 	Game.touch_ui = true
 	for i in 200:
-		main.hud._stick_vec = Vector2(0, -1.0) if i < 130 else Vector2.ZERO
+		main.hud._stick_vec = Vector2(0, -1.45) if i < 130 else Vector2.ZERO
 		if i > 60 and i < 90:
 			player.look(Vector2(14.0 if i < 75 else -14.0, 0.0))
 		await frames(1)
@@ -275,7 +275,7 @@ func _run() -> void:
 	kdoor.value = 0.0
 	kdoor._apply()
 	print("     fridge -> nest     door shut %5.1f  door open %5.1f" % [shut, open])
-	check(level_at(lobby, 6, balcony_ear) < 8.0, "crouched steps in the lobby are not heard from the balcony")
+	check(level_at(lobby, 8.6, balcony_ear) < 8.0, "crouched steps in the lobby are not heard from the balcony")
 	check(level_at(lobby, 38, balcony_ear) > 8.0, "running in the lobby is heard from the balcony")
 	check(level_at(lobby, 20, nest_ear) < hunter.threshold(), "walking in does not wake it")
 	check(open > shut + 5.0, "a shut door muffles the fridge", "%.1f vs %.1f" % [shut, open])
@@ -798,6 +798,7 @@ func _run() -> void:
 	await frames(3)
 	check(not get_tree().paused, "and resumes")
 
+	await preload("res://tests/test_feel.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
 
 	await _hud()
