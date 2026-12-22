@@ -414,6 +414,8 @@ static func _skylight(b: Building, st: Stock, rng: RandomNumberGenerator) -> voi
 	# Under the hole: glass, crumbs of ceiling, the bars that came all the way.
 	for i in 210:
 		var p := Vector3(rng.randf_range(3.6, 5.5), 0.024, rng.randf_range(10.1, 11.7)) if i < 160 else Vector3(rng.randfn(4.5, 0.8), 0.024, rng.randfn(11.4, 0.6))
+		if HeroLobby._wet(p) or HeroLobby._high(p) > 0.03:      # under water, or lost in the ferns
+			continue
 		var tilt := Basis(Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), rng.randf_range(0.0, 0.25))
 		var flat := PackedVector3Array()
 		for c in st.shard(0.012 + 0.045 * pow(rng.randf(), 2.5)):

@@ -220,7 +220,7 @@ high = np.zeros((px, px), np.float32)
 for j in range(px):
     for i in range(px):
         p = Vector((x0 + (i + 0.5) * wide / px, -(z0 + (j + 0.5) * wide / px), 1.0))
-        high[j, i] = max([0.012] + [h[0].z for h in (t.ray_cast(p, Vector((0, 0, -1))) for t in trees) if h[0]])
+        high[j, i] = max([0.0] + [h[0].z for h in (t.ray_cast(p, Vector((0, 0, -1))) for t in trees) if h[0]])
 im = bpy.data.images.new("mound", px, px, alpha=False)
 im.colorspace_settings.name = "Non-Color"
 v = np.clip(high / white, 0, 1)[::-1]

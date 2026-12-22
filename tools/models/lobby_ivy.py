@@ -120,6 +120,8 @@ ivy.put_leaves()
 ivy.shade_leaves()
 for l in ivy.leaves:                          # six metres of stem do not swing six times as far
     l["sway"] = min(l["sway"], 1.1)
+    l["tone"] *= 0.60                          # under open sky the corridor's leaves would shine like a hedge
+    l["young"] *= 0.45
 parts = {}
 for s in ivy.strands:
     if len(s.pts) > 2:

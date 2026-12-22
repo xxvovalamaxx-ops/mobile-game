@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 	if cam == null:
 		return
 	var eye := cam.global_position
-	var active := b.graph.room_at(eye) == &"lobby" and eye.z > 8.45
+	var active := b.graph.room_at(eye) == &"lobby" and eye.z > 8.45 and not OS.get_cmdline_user_args().has("--no-cull")
 	_turn = (_turn + 1) % EVERY
 	for i in range(_turn, _things.size(), EVERY):
 		var entry: Array = _things[i]

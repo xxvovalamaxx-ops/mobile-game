@@ -82,11 +82,20 @@ static func _floor(b: Building) -> void:
 	slab.set_shader_parameter(&"detail_colour", 0.3)
 	slab.set_shader_parameter(&"detail_bump", 0.45)
 	var soil := Mats._organic("mud_forest", {"tint": Color(0.36, 0.32, 0.27), "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
-	var silt := Mats._organic("mud_forest", {"tint": Color(0.27, 0.235, 0.19), "tex_size": 1.1, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
+	var silt := Mats._organic("mud_forest", {"tint": Color(0.40, 0.41, 0.38), "tex_size": 1.6, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
 	for id: String in parts:
 		_stand(b, parts[id], soil if id == "soil" else silt if id == "silt" else slab).lod_bias = 0.26
-	# Rain water over silt is brown and thin, not a hole in the floor.
-	(b.floors[&"lobby"] as ShaderMaterial).set_shader_parameter(&"murk", Vector3(0.75, 0.80, 1.05))
+	# Rain water over silt: brown, and the bottom just to be seen.
+	var under := b.floors[&"lobby"] as ShaderMaterial
+	under.set_shader_parameter(&"murk", Vector3(2.5, 2.9, 3.9))
+	under.set_shader_parameter(&"tint", Color(0.52, 0.50, 0.44))
+	under.set_shader_parameter(&"moss_amount", 0.0)       # it grows on the slabs now
+	# The flat floor lies in the shadow of its own slabs, and so would its baked light: read the air above it instead.
+	var lit := under.shader.code.replace("shell_light_at(UV2, n, bumped)", "air_light_at(wpos, n)")
+	if lit != under.shader.code:
+		var by_air := Shader.new()
+		by_air.code = lit
+		under.shader = by_air
 
 
 # ---------------------------------------------------------------- what grows
@@ -146,7 +155,7 @@ static func _undergrowth(b: Building) -> void:
 			var r := lerpf(row[2], row[3], sqrt((i + rng.randf()) / float(row[1])))
 			var x := BIRCH.x + cos(a) * r * 1.1
 			var z := BIRCH.z + sin(a) * r
-			if x > 5.68 and z < 10.24:      # the counter
+			if (x > 5.68 and z < 10.24) or _wet(Vector3(x, 0.0, z)):      # the counter; the water
 				continue
 			plant.call(row[0], x, z, float(row[4]) * rng.randf_range(0.75, 1.25), 1.0, 0.006)
 	for kind: String in beds:
@@ -173,6 +182,15 @@ static func _undergrowth(b: Building) -> void:
 
 ## How high the mound stands at `at` (mound.png: 3.6 m from x 3.5, z 9.2; white is 48 cm).
 static func _high(at: Vector3) -> float:
+	return maxf(_map(at), 0.012)
+
+
+## Water, not floor.
+static func _wet(at: Vector3) -> bool:
+	return _map(at) < 0.0045
+
+
+static func _map(at: Vector3) -> float:
 	if _mound == null:
 		_mound = (load(DIR + "mound.png") as Texture2D).get_image()
 		if _mound.is_compressed():
