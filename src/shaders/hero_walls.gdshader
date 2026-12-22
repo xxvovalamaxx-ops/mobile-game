@@ -5,8 +5,9 @@ render_mode cull_disabled;
 // over the wall in metres, at sizes that never line up, and two small maps made
 // with the mesh say where the edges, moss, water and hollows are.
 //
-// Vertex colour: r material (0..7, + 8 on faces that run along z), g broken edge,
-// b chance, a how far the sheet has lifted off the wall.
+// Vertex colour: r material (0..8, + 16 on faces that run along z), g broken edge,
+// b chance, a how far the sheet has lifted off the wall. On bars UV runs along
+// (metres) and round them instead.
 
 #include "res://src/shaders/hero_light.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
@@ -37,9 +38,9 @@ varying flat int side;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	int code = int(COLOR.r * 255.0 / 16.0 + 0.5);
-	side = code / 8;
-	kind = code - side * 8;
+	int code = int(COLOR.r * 255.0 / 8.0 + 0.5);
+	side = code / 16;
+	kind = code - side * 16;
 }
 
 // The pattern of a scan around 1, with some of its colour kept.
@@ -58,7 +59,12 @@ void fragment() {
 	t = normalize(t - n * dot(t, n) + n * 0.0001);
 	vec3 b = normalize(vec3(0.0, 1.0, 0.0) - n * n.y + t * 0.0001);
 
-	vec4 mask = texture(mask_tex, UV);
+	bool bar = kind == 5 || kind == 6;
+	vec2 at = bar ? vec2(0.0) : UV;
+	vec4 mask = texture(mask_tex, at);
+	// A loose sheet hangs clear of the dirt and shade of the wall behind it.
+	mask.r = mix(mask.r, COLOR.g, kind == 0 ? COLOR.a : 0.0);
+	mask.a = mix(mask.a, 1.0, kind == 0 ? COLOR.a * 0.8 : 0.0);
 	vec3 noise = vec3(texture(noise_tex, p * 0.09 + 0.31).r, texture(noise_tex, p * 0.43 + 0.17).r, texture(noise_tex, p * 2.3).r);
 	vec4 age = hero_age(UV2);
 	float wet = clamp(mask.b * (0.55 + 0.9 * noise.y) + age.x * 0.4, 0.0, 1.0);
@@ -107,12 +113,42 @@ void fragment() {
 		col = mix(col, vec3(0.36, 0.34, 0.29), 0.45 * COLOR.g);
 		rough = 0.95;
 	} else if (kind == 5) {
-		// Reinforcing steel, all rust.
-		float r = texture(noise_tex, p * 9.0 + COLOR.b).r;
-		col = mix(vec3(0.05, 0.026, 0.016), vec3(0.15, 0.07, 0.035), smoothstep(0.35, 0.7, r));
-		m = vec3((r - 0.5) * 0.6, (noise.z - 0.5) * 0.6, 1.0);
-		rough = 0.85;
+		// Ribbed reinforcing bars, all rust: slanted ribs every 11 mm and a seam along each side.
+		float r = texture(noise_tex, vec2(UV.x * 5.0, UV.y * 0.6) + COLOR.b).r;
+		float r2 = texture(noise_tex, vec2(UV.x * 17.0, UV.y * 2.0) + COLOR.b).r;
+		float half_turn = fract(UV.y * 2.0);
+		float turn = UV.x / 0.0115 + half_turn * 1.3 + step(0.5, UV.y) * 0.5;
+		float blur = clamp(1.0 - fwidth(UV.x) / 0.006, 0.0, 1.0);
+		float rib = smoothstep(0.55, 0.95, cos(turn * 6.2832) * 0.5 + 0.5) * smoothstep(0.0, 0.12, half_turn) * smoothstep(1.0, 0.88, half_turn);
+		float slope = -sin(turn * 6.2832) * smoothstep(0.1, 0.8, cos(turn * 6.2832) * 0.5 + 0.7) * smoothstep(0.0, 0.12, half_turn) * smoothstep(1.0, 0.88, half_turn);
+		col = mix(vec3(0.045, 0.021, 0.013), vec3(0.17, 0.066, 0.026), smoothstep(0.36, 0.68, r * 0.6 + r2 * 0.4));
+		col = mix(col, vec3(0.27, 0.11, 0.03), smoothstep(0.62, 0.8, r2) * 0.6);
+		col *= 1.0 + (rib - 0.4) * 0.7 * blur;
+		vec3 along = dFdx(wpos) * dFdy(UV).y - dFdy(wpos) * dFdx(UV).y;
+		along *= sign(dFdx(UV).x * dFdy(UV).y - dFdy(UV).x * dFdx(UV).y);
+		t = normalize(along - n * dot(along, n) + vec3(1e-6));
+		b = cross(n, t);
+		m = vec3(-slope * 0.75 * blur + (r2 - 0.5) * 0.7, (r - 0.5) * 0.7, 1.0);
+		rough = 0.62 + 0.3 * r;
 		shade = 1.0;
+	} else if (kind == 6) {
+		// Laths: grey split wood.
+		float g = texture(noise_tex, vec2(p.x * 0.8, p.y * 30.0) + COLOR.b).r;
+		col = mix(vec3(0.07, 0.055, 0.042), vec3(0.2, 0.17, 0.135), smoothstep(0.3, 0.7, g)) * mix(1.0, 0.35, step(COLOR.a, -1.0));
+		m = vec3(0.0, (g - 0.5) * 0.8, 1.0);
+		rough = 0.9;
+	} else if (kind == 7) {
+		// Crushed stones out of the concrete, each its own rock.
+		vec2 q = p / 0.35 + COLOR.b * 7.0;
+		vec3 scan = pattern(textureGrad(stone_albedo, q, dx / 0.35, dy / 0.35).rgb, STONE_MEAN, 0.4);
+		vec3 rock = COLOR.b < 0.45 ? vec3(0.2, 0.2, 0.19) : (COLOR.b < 0.7 ? vec3(0.13, 0.135, 0.14) : (COLOR.b < 0.86 ? vec3(0.24, 0.17, 0.115) : vec3(0.3, 0.28, 0.24)));
+		col = rock * mix(vec3(1.0), scan, 0.6);
+		m = vec3((noise.z - 0.5) * 0.5, (noise.y - 0.5) * 0.5, 1.0);
+		rough = 0.75;
+	} else if (kind == 8) {
+		col = mix(vec3(0.02, 0.027, 0.008), vec3(0.13, 0.15, 0.035), COLOR.g);
+		m = vec3(0.0, 0.0, 1.0);
+		rough = 0.95;
 	} else {
 		vec2 q = p / 0.9 + 0.37;
 		vec3 scan = pattern(textureGrad(stone_albedo, q, dx / 0.9, dy / 0.9).rgb, STONE_MEAN, 0.6);
@@ -124,7 +160,7 @@ void fragment() {
 		col = base * mix(vec3(1.0), scan, 0.8);
 		rough = 0.95;
 	}
-	m.xy += (texture(relief_tex, UV).rg * 2.0 - 1.0) * vec2(sign(dot(t, cross(vec3(0.0, 1.0, 0.0), n))), 1.0) * 1.15;
+	m.xy += (texture(relief_tex, at).rg * 2.0 - 1.0) * vec2(sign(dot(t, cross(vec3(0.0, 1.0, 0.0), n))), 1.0) * (bar || kind >= 7 ? 0.0 : 1.15);
 
 	// Water carried dirt, lime and rust down the wall and left them at its edges.
 	float tide = smoothstep(0.08, 0.3, wet) * smoothstep(0.7, 0.35, wet);
@@ -134,7 +170,7 @@ void fragment() {
 	// Green film first, then moss.
 	float green = smoothstep(0.3, 0.8, wet * 0.75 + noise.z * 0.3 + noise.x * 0.25);
 	col = mix(col, col * vec3(0.62, 0.72, 0.3), green * 0.7);
-	float moss = smoothstep(0.12, 0.42, mask.g * (0.7 + 0.6 * noise.z)) * (kind == 5 ? 0.0 : 1.0);
+	float moss = smoothstep(0.12, 0.42, mask.g * (0.7 + 0.6 * noise.z)) * (bar || kind == 8 ? 0.0 : (kind == 7 ? 0.6 : 1.0));
 	vec2 mq = p / 0.31;
 	vec3 fur = texture(moss_albedo, mq).rgb;
 	float fl = dot(fur, vec3(0.33));
@@ -145,7 +181,8 @@ void fragment() {
 
 	// Dust and dirt where a sheet ends, and the dry pale underside of a loose one.
 	col *= 1.0 - 0.35 * mask.r * (1.0 - COLOR.g) * (kind == 0 ? 0.35 : 1.0);
-	col = mix(col, vec3(0.3, 0.285, 0.24) * (0.7 + 0.5 * noise.z), back * 0.85);
+	// Seen from behind, a tongue of paint shows the plaster dust it took with it.
+	col = mix(col, vec3(0.3, 0.27, 0.215) * (0.7 + 0.5 * noise.z), kind == 0 ? back * 0.85 : 0.0);
 	col = mix(col, vec3(dot(col, vec3(0.333))) * vec3(1.05, 1.0, 0.9), age.w * 0.25);
 
 	vec3 bumped = normalize(t * m.x + b * m.y + n * max(m.z, 0.25));
