@@ -200,6 +200,15 @@ func _ready() -> void:
 		Game.tension = 0.7
 		main.hud.wake()
 		await view("23_hud", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	# The hands at work: walking, running, low down, at a door, picking up, throwing.
+	await hands("x_hand_idle", 0.0, 0.0, 0.0, false, &"", 0.0)
+	await hands("x_hand_walk", 2.2, 0.5, 0.0, false, &"", 0.0)
+	await hands("x_hand_run", 3.9, 0.55, 0.0, false, &"", 0.0)
+	await hands("x_hand_crouch", 0.6, 0.3, 1.0, false, &"", 0.0)
+	await hands("x_hand_door", 0.0, 0.0, 0.0, true, &"", 0.0)
+	await hands("x_hand_pick", 0.0, 0.0, 0.0, false, &"pick", 0.24)
+	await hands("x_hand_throw", 0.0, 0.0, 0.0, false, &"throw", 0.20)
+
 	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
 	if wants("x_hud_pressed"):
 		player.inventory.append(&"bottle")
@@ -480,6 +489,32 @@ func ladder_view(shot: String, eye: Vector3, yaw: float, pitch: float) -> void:
 	player.set_physics_process(false)
 	await view(shot, eye - Vector3(0.0, player._eye, 0.0), yaw, pitch, true, 1.0)
 	player.set_physics_process(true)
+
+
+## One moment of the hands, held still. The player is stopped so that nothing moves them on.
+func hands(shot: String, speed: float, phase: float, crouched: float, pushing: bool, task: StringName, after: float) -> void:
+	if not wants(shot):
+		return
+	player.place(Vector3(0.7, 0.05, 6.3), -PI * 0.5)
+	player._pitch = -0.05
+	player._head.rotation.x = -0.05
+	player._set_flashlight(true, true)
+	main._inside_mix = 1.0
+	await wait(3)
+	player.set_process(false)
+	var held := player._held
+	for i in 60:
+		held.move(1.0 / 60.0, speed, phase, 1.0, crouched, pushing, 0.0, 1.0)
+	if task == &"pick":
+		held.reach(Vector3(0.05, -0.35, -1.1))
+	elif task == &"throw":
+		held.fling()
+	for i in int(after * 60.0):
+		held.move(1.0 / 60.0, speed, phase, 1.0, crouched, pushing, 0.0, 1.0)
+	player._rig.position = Player.HAND_REST + held.shift
+	player._rig.global_basis = player.cam.global_basis * Basis.from_euler(held.turn)
+	await snap(shot)
+	player.set_process(true)
 
 
 ## Down by the floor with the torch on, two rings already spreading in front.
