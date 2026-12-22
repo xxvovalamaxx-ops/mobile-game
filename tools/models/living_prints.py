@@ -1,6 +1,7 @@
 """Everything flat in the family's living room: the two pictures still hanging,
 the photographs, the drawing on the fridge, the road map, the newspaper round
-the plates, the coffee label, the radio's dial, and the lace.
+the plates, the coffee label, the radio's dial, the lace, and two small
+tiling details (paper grain, weave) that src/shaders/home.gdshader lays over the atlases.
 
   blender -b --factory-startup -P tools/models/living_prints.py
 
@@ -22,7 +23,7 @@ SS = 2      # drawn at twice the size, then averaged down
 CELLS = {
     "landscape": (0, 0, 512, 384), "ancestor": (512, 0, 256, 320), "family": (768, 0, 256, 192), "children": (768, 192, 192, 192),
     "drawing": (0, 384, 320, 256), "map": (320, 384, 448, 320), "news": (768, 384, 256, 320),
-    "label": (0, 704, 512, 128), "dial": (512, 704, 256, 96), "wedding": (0, 832, 160, 192), "baby": (160, 832, 144, 176), "spines": (320, 832, 256, 160),
+    "label": (0, 704, 512, 128), "dial": (512, 704, 256, 96), "wedding": (0, 832, 160, 192), "house": (160, 832, 144, 176), "spines": (320, 832, 256, 160),
 }
 
 
@@ -145,7 +146,7 @@ GLYPH = {
     "E": "4,0 0,0 0,6 4,6|0,3 3,3", "F": "4,0 0,0 0,6|0,3 3,3", "G": "4,1 3,0 1,0 0,1 0,5 1,6 3,6 4,5 4,3 2.5,3", "H": "0,0 0,6|4,0 4,6|0,3 4,3", "I": "2,0 2,6",
     "K": "0,0 0,6|4,0 0,3.5|1.3,2.6 4,6", "L": "0,0 0,6 4,6", "M": "0,6 0,0 2,3 4,0 4,6", "N": "0,6 0,0 4,6 4,0", "O": "1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0",
     "P": "0,6 0,0 3,0 4,1.5 3,3 0,3", "R": "0,6 0,0 3,0 4,1.5 3,3 0,3|2,3 4,6", "S": "4,1 3,0 1,0 0,1 1,2.7 3,3.3 4,5 3,6 1,6 0,5", "T": "0,0 4,0|2,0 2,6",
-    "U": "0,0 0,5 1,6 3,6 4,5 4,0", "V": "0,0 2,6 4,0", "W": "0,0 1,6 2,2 3,6 4,0", "Z": "0,0 4,0 0,6 4,6", "1": "1,1 2,0 2,6", "0": "1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0",
+    "U": "0,0 0,5 1,6 3,6 4,5 4,0", "V": "0,0 2,6 4,0", "W": "0,0 1,6 2,2 3,6 4,0", "Y": "0,0 2,3 4,0|2,3 2,6", "Z": "0,0 4,0 0,6 4,6", "1": "1,1 2,0 2,6", "0": "1,0 0,1 0,5 1,6 3,6 4,5 4,1 3,0 1,0",
     "2": "0,1 1,0 3,0 4,1.5 0,6 4,6", "5": "4,0 0,0 0,2.5 3,2.5 4,4 3,6 0,6", "6": "3,0 1,1 0,4 1,6 3,6 4,4.5 3,3 0,4", "8": "2,0 0,1.5 4,4.5 2,6 0,4.5 4,1.5 2,0", "4": "3,6 3,0 0,4 4,4",
 }
 
@@ -246,7 +247,7 @@ def family():
     person(s, 88, 180, 146, 0.22, 1.1, hair=0.14)
     person(s, 132, 180, 134, 0.5, 0.95, skirt=True, hair=0.24)
     person(s, 172, 180, 104, 0.36, 0.95, hair=0.4)
-    person(s, 110, 182, 62, 0.8, 1.15, hair=0.5)       # the small one, in front, in white
+    person(s, 110, 182, 74, 0.78, 1.1, skin=0.8, hair=0.1)       # the small one, in front, in white
     develop(s)
     return s
 
@@ -271,16 +272,21 @@ def wedding():
     return s
 
 
-def baby():
-    s = Sheet("baby", (0.5,) * 3)
-    scene(s, 200)
-    s.lay(s.oval(72, 130, 58, 52, 6), (0.84,) * 3)
-    s.lay(s.oval(72, 84, 27, 30, 3), (0.74,) * 3)
-    s.lay(s.oval(72, 62, 24, 13, 6) * 0.6, (0.45,) * 3)
-    for x in (62, 82):
-        s.lay(s.oval(x, 84, 4.4, 3, 1.5), (0.16,) * 3)
-    s.lay(s.oval(72, 100, 7, 2, 1.5) * 0.7, (0.3,) * 3)
-    s.lay(s.oval(88, 92, 12, 20, 9) * 0.3, (0.4,) * 3)
+def house():
+    """Where they came from, or where they meant to go."""
+    s = Sheet("house", (0.66,) * 3)
+    scene(s, 122)
+    s.lay(s.poly([(30, 134), (30, 84), (102, 80), (102, 136)], 1), (0.74,) * 3)
+    s.lay(s.poly([(102, 136), (102, 80), (122, 92), (122, 130)], 1), (0.46,) * 3)
+    s.lay(s.poly([(22, 86), (46, 48), (92, 45), (110, 82)], 1), (0.24,) * 3)
+    s.lay(s.poly([(78, 48), (78, 32), (88, 32), (88, 48)], 1), (0.4,) * 3)
+    for x in (40, 84):
+        s.lay(s.poly([(x, 98), (x + 11, 98), (x + 11, 113), (x, 113)], 1), (0.16,) * 3)
+    s.lay(s.poly([(61, 134), (61, 101), (74, 101), (74, 134)], 1), (0.2,) * 3)
+    for x in range(4, 144, 9):
+        s.lay(s.line([(x, 146), (x + 1, 128)], 2.2), (0.8,) * 3)
+    s.lay(s.line([(0, 136), (144, 133)], 1.8), (0.8,) * 3)
+    s.lay(s.oval(16, 74, 26, 40, 12), (0.22,) * 3)
     develop(s, border=0)
     return s
 
@@ -384,9 +390,9 @@ def road_map():
 
 def news():
     s = Sheet("news", (0.7, 0.66, 0.54))
-    write(s, "THE COURIER", 26, 12, 19, 2.6, (0.12, 0.11, 0.1), space=1.7)
+    write(s, "THE COURIER", 22, 13, 18, 2.6, (0.12, 0.11, 0.1), space=1.62)
     s.lay(s.line([(12, 38), (244, 38)], 1.4), (0.15, 0.13, 0.12))
-    write(s, "STAY INDOORS", 16, 48, 24, 4.4, (0.1, 0.09, 0.08), space=1.27)
+    write(s, "STAY INDOORS", 13, 48, 23, 4.2, (0.1, 0.09, 0.08), space=1.24)
     s.lay(s.poly([(94, 84), (244, 84), (244, 176), (94, 176)]), (0.42, 0.4, 0.34))
     m = np.clip((fbm(*s.x.shape, 20 * SS, 4) - 0.45) * 4, 0, 1) * s.poly([(94, 84), (244, 84), (244, 176), (94, 176)])
     s.lay(m, (0.2, 0.19, 0.17))
@@ -545,10 +551,42 @@ def lace():
     save(c, "lace_edge", "PNG", a)
 
 
+# ---------------------------------------------------------------- what the atlases are too coarse for
+
+def ring_noise(n, lo, hi):
+    """Noise that repeats without a seam, with detail between `lo` and `hi` waves per tile."""
+    f = np.fft.fft2(R.normal(size=(n, n)))
+    k = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n))
+    f *= np.exp(-((np.log(np.maximum(k, 0.5)) - np.log(np.sqrt(lo * hi))) / np.log(np.sqrt(hi / lo))) ** 2)
+    a = np.fft.ifft2(f).real
+    return (a / a.std()).astype(np.float32)
+
+
+def detail(h, name, slope):
+    """Red and green lean, blue the height: one read gives all three."""
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * slope
+    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * slope
+    save(np.stack([0.5 - gx * 0.5, 0.5 + gy * 0.5, np.clip(0.5 + h * 0.16, 0, 1)], -1), name, "PNG")
+
+
+def details():
+    n = 512
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    grain = ring_noise(n, 30, 160) * 0.7 + ring_noise(n, 5, 24) * 0.45
+    pits = np.minimum(ring_noise(n, 40, 90) + 1.3, 0) * 1.4
+    detail(grain + pits, "detail_grain", 0.22)
+    t = n / 64.0
+    drift = ring_noise(n, 2, 9) * 0.9
+    warp_, weft = np.cos((x + drift) / t * 2 * np.pi), np.cos((y + np.roll(drift, 90, 0)) / t * 2 * np.pi)
+    over = np.sign(np.sin((x + drift) / t * np.pi) * np.sin((y + drift) / t * np.pi))
+    detail((np.where(over > 0, warp_, weft) * 1.1 + ring_noise(n, 20, 120) * 0.55), "detail_weave", 0.2)
+
+
 atlas = np.full((1024, 1024, 3), 0.3, np.float32)
 for name, draw in (("landscape", landscape), ("ancestor", ancestor), ("family", family), ("children", children), ("drawing", drawing), ("map", road_map),
-                   ("news", news), ("label", label), ("dial", dial), ("wedding", wedding), ("baby", baby), ("spines", spines)):
+                   ("news", news), ("label", label), ("dial", dial), ("wedding", wedding), ("house", house), ("spines", spines)):
     x_, y_, w_, h_ = CELLS[name]
     atlas[y_:y_ + h_, x_:x_ + w_] = np.clip(down(draw().a), 0, 1)
 save(atlas, "prints_diff_1k")
 lace()
+details()
