@@ -184,7 +184,7 @@ void fragment() {
 	float halo = smoothstep(0.50, 0.92, min(map.g * 2.0, 1.0) + (n_fine - 0.5) * 0.45);
 	damp *= 1.0 - 0.25 * dirt * (1.0 - pool);
 	col *= mix(1.0, 0.45, damp);
-	col *= mix(vec3(1.0), vec3(0.74, 0.69, 0.60), halo);
+	col *= mix(vec3(1.0), vec3(0.74, 0.70, 0.63), halo);
 	col = mix(col, pool_colour(col, depth, wave.z), pool);
 
 	vec3 m = normal_from_rg(mix(nrg, vec2(0.5), dirt * 0.4), (1.0 + damp * 0.1) * mix(0.45, 1.0, smoothstep(0.3, 0.8, n.y)));

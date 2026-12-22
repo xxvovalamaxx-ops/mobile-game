@@ -152,6 +152,7 @@ void fragment() {
 	// Leaf litter: the scan's own brightness breaks up the edge of each drift.
 	vec3 lit_col = texture(litter_albedo, tuv * 1.25).rgb;
 	float lum = dot(lit_col, vec3(0.33));
+	lit_col = mix(lit_col, lum * vec3(1.10, 1.0, 0.84), kept * 0.72);      // years under a roof: dull
 	float drift = n_drift * 0.62 + n_fine * 0.2 + near_wall * mix(0.26, 0.34, kept) + (lum - 0.2) * 0.5;
 	float bank = 0.66 - litter_amount * 0.34 + kept * 0.09;
 	float litter = smoothstep(bank, bank + 0.08, drift);
@@ -165,9 +166,9 @@ void fragment() {
 	float mm = depth * 7.5;
 	float pool = pool_cover(mm, fwidth(mm)) * step(0.001, level);
 	float damp = smoothstep(-0.46, -0.10, depth + (n_fine - 0.5) * 0.25) * smoothstep(0.02, 0.16, level);
-	col *= mix(vec3(1.0), vec3(0.52, 0.48, 0.42), damp);
+	col *= mix(vec3(1.0), vec3(0.50, 0.475, 0.44), damp);
 	// Leaves that lie in it or by it have lost their colour.
-	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.16, 0.98, 0.74), max(pool, damp) * 0.7);
+	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.10, 0.99, 0.81), max(pool, damp) * 0.88);
 	col = mix(col, pool_colour(col, mm, wave.z), pool);
 
 	vec3 m = normal_from_rg(nrg, 1.0 + damp * 0.4);

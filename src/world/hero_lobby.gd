@@ -87,8 +87,8 @@ static func _floor(b: Building) -> void:
 	slab.set_shader_parameter(&"detail_mean", 0.25)
 	slab.set_shader_parameter(&"detail_colour", 0.3)
 	slab.set_shader_parameter(&"detail_bump", 0.45)
-	var soil := Mats._organic("mud_forest", {"tint": Color(0.52, 0.47, 0.40), "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
-	var silt := Mats._organic("mud_forest", {"tint": Color(0.60, 0.60, 0.55), "tex_size": 1.6, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
+	var soil := Mats._organic("mud_forest", {"tint": Color(0.52, 0.49, 0.44), "dull": 0.55, "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
+	var silt := Mats._organic("mud_forest", {"tint": Color(0.76, 0.74, 0.69), "dull": 0.80, "tex_size": 1.1, "moss_amount": 0.0, "roughness": 0.36, "normal_strength": 0.8})
 	for id: String in parts:
 		_stand(b, parts[id], soil if id == "soil" else silt if id == "silt" else slab).lod_bias = 0.26
 	slab.set_shader_parameter(&"pools", _pools())

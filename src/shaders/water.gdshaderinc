@@ -36,13 +36,13 @@ vec3 drip_rings(vec2 d, float t, float strength) {
 
 // How far the film has closed over the grain.
 float pool_cover(float mm, float soft) {
-	return smoothstep(0.0, 1.5 + soft, mm);
+	return smoothstep(0.0, 1.0 + soft, mm);
 }
 
 // `bottom` is the wet stone under it, `churn` the height of a passing wave.
 vec3 pool_colour(vec3 bottom, float mm, float churn) {
 	mm = clamp(mm, 0.0, 14.0);
-	return (bottom * exp(-mm * vec3(0.105, 0.150, 0.230)) + vec3(0.0165, 0.0122, 0.0075) * (1.0 - exp(-mm * 0.13))) * (1.0 + churn);
+	return (bottom * 0.74 * exp(-mm * vec3(0.125, 0.150, 0.190)) + vec3(0.0140, 0.0112, 0.0078) * (1.0 - exp(-mm * 0.13))) * (1.0 + churn);
 }
 
 // Dust and pollen lie on most of it and dull the mirror, in patches.
@@ -54,7 +54,7 @@ float pool_rough(float dust) {
 float pool_mirror(float cosine) {
 	float g = 1.0 - clamp(cosine, 0.0, 1.0);
 	float g2 = g * g;
-	return 0.02 + 0.98 * g2 * g2 * g;
+	return 0.02 + 0.98 * g2 * g2;      // a little early: the walls it shows are kept dim
 }
 
 const float POOL_SPECULAR = 0.25;     // the engine's way of saying the same 0.02
