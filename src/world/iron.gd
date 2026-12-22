@@ -494,7 +494,7 @@ static func commit(heap: Heap) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	if near.is_empty():
 		return mesh
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {} if far.is_empty() else {FAR_ERROR: far})
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {FAR_ERROR: far} if not far.is_empty() and far.size() < near.size() else {})
 	return mesh
 
 

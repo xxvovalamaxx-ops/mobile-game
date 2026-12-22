@@ -484,8 +484,8 @@ def screw_chart(n, density, seed, clean=0.0):
     c.col[:] = mix(c.col, BLACKIRON * 0.55, slot * 0.92)
     side = step(SCREW - 0.28, SCREW + 0.05, q)
     c.H -= side * 0.6
-    c.col[:] = mix(c.col, BLACKIRON, side * 0.7)
-    c.col[:] = mix(c.col, ORANGE, 0.45 * step(0.7, 0.2, np.abs(q - SCREW + 0.75)) * step(-0.3, 0.5, noise(x, y, 3.0, seed + 6)))
+    c.col[:] = mix(c.col, BLACKIRON, side * 0.7 * (1 - slot))
+    c.col[:] = mix(c.col, ORANGE, 0.45 * (1 - slot) * step(0.7, 0.2, np.abs(q - SCREW + 0.75)) * step(-0.3, 0.5, noise(x, y, 3.0, seed + 6)))
     c.order[:] = c.order * (1 - slot) * (1 - side)
     return c.finish()
 

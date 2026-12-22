@@ -53,6 +53,6 @@ void fragment() {
 	if (metal > 0.15) {
 		// Brass by day is what it mirrors: the light that comes from over there, darker the duller it is.
 		vec4 there = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
-		RADIANCE = vec4(there.rgb * mix(1.5, 0.8, rough), there.a);
+		RADIANCE = vec4(there.rgb * vec3(0.46, 0.36, 0.22) * (1.15 - rough), there.a);      // little of it, and yellow: the skin is brown
 	}
 }
