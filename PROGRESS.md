@@ -29,6 +29,9 @@ Goal: the first corridor at the level of the owner's 15 pictures (`look_targets/
   (every object judged alone, makers do not pass their own work), `CREATURE.md` (look decided by the owner: exactly the picture), `ROOMS.md` (kitchen, storeroom).
 - Specialists at work in `.claude/worktrees/agent-*`, one branch each (`worktree-agent-<id>`): walls a62537e74ab3c558a, floor a63ca1c305e1c061a, ceiling a913fb7a9d7e881c8, doors a3013eeeaee7b5667, ivy a4ca966fdb5295359,
   creature a75f544d6143c7a42, kitchen a9300ecc5535b8fd0, store afcdcc62caadde001. Merge as each reports: read its renders and diff first, expect clashes in `_build_corridor()`.
+- Third wave (13:35, briefs in `docs/swarm/WAVE3.md`), same naming: iron aea2a17d29bf811c4, roots a25dc0388690df417, green af813ab28f4c08905, hand ad50eb68e354633eb, items a3d150414095888fc, exam ab2b681d0fa97a9e2,
+  upper hall and stairs ac24cc235060c746f, save a6452909ff902982d, matter a099a26aee5ada2e3, comfort a33c255a1feb3748e, light size and shaders a9317d34c29d067ba. Resumed: lobby afcbbd639a1e6f924, ward a3c6287961b06e9a6,
+  living room a2ec7fe589e8263d9, bedroom a7d80fd622733f92d, speed a3563362493f99b94.
 - After merging parts: `python tools/bake/run.py --samples 256`, full tests, `tests/shots` 07_ 08_ 24_, compare with owner_04, fresh critic, repeat.
 - Researched: `docs/research/mechanics.md` (first-person horror) and `docs/research/phone_rendering.md`. Done from them: deliberate running, no crouch immunity, wind cover, glass in the pack, breath, a ceiling on
   menace, hold still only when it listens near, no sharper hearing after a catch; debanding, equal torch shadows on PC and phone, 30 fps and 720 lines on phones, detail levels for sculpted meshes.
@@ -36,7 +39,6 @@ Goal: the first corridor at the level of the owner's 15 pictures (`look_targets/
   GPU, a changed building each run, comfort sliders and left hand, door ticks in the thumb, picture and count limits that fail the tests, heat governor, shader baker and AAB at export.
 - The bake file is 31 MB and not in LFS: commit it only at milestones.
 - Known: one test ("no room is reached by more than eight spotlights") fails while the baked light does not match the layout, because the live lamps stand in.
-- Paused, unreviewed, on the OLD layout (rooms north of the corridor have moved 0.9 m north since): lobby afcbbd639a1e6f924, ward a3c6287961b06e9a6, speed test and quality settings a3563362493f99b94, living room a2ec7fe589e8263d9, bedroom a7d80fd622733f92d.
 - Light bake on this busy PC: run it in steps (`tools/bake/run.py --dir D --step export|day|door|air|finish`), each a queue job under 9 minutes. The all-in-one run gets cut off by the queue and loses everything.
 - Older materials are darker than real paint (the apartment's walls about five times): use the brightness list in CORRIDOR.md everywhere. The bake file is 27 MB: compress it for the phone.
 - Never yet done: run on a phone, played by a person, listened to.
