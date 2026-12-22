@@ -22,6 +22,12 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=").split(",")
+	# --debug=paint shows surfaces without light, --debug=light shows light without surfaces.
+	for a in OS.get_cmdline_user_args():
+		if a == "--debug=paint":
+			get_viewport().debug_draw = Viewport.DEBUG_DRAW_UNSHADED
+		elif a == "--debug=light":
+			get_viewport().debug_draw = Viewport.DEBUG_DRAW_LIGHTING
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	# Keep the editor from importing the screenshots as game textures.
 	var ignore := FileAccess.open(OUT + ".gdignore", FileAccess.WRITE)
