@@ -41,28 +41,29 @@ def jawed(p, a=JAW_OPEN):
 # stand up and curl forward, so what you see of them is gills. Last: its bone.
 SHELVES = [
     # his right (left of the picture), front to back
-    ("r1", -0.012, 0.026, 0.000, 178, 0.132, 36, 4, 0.10, 0.20, 0.9, 0, 0),
-    ("r2", -0.012, 0.040, 0.016, 160, 0.100, 28, 3, 0.10, 0.18, 0.8, 0, 1),
-    ("r3", -0.013, 0.064, 0.006, 144, 0.146, 36, 4, 0.18, 0.22, 1.1, 0, 2),
-    ("r4", -0.012, 0.092, 0.010, 122, 0.126, 25, 3, 0.16, 0.26, 1.0, 0, 3),
-    ("r5", -0.050, 0.060, -0.022, 176, 0.128, 36, 4, 0.12, 0.22, 1.0, 0, 4),
-    ("r6", -0.054, 0.094, -0.034, 158, 0.122, 28, 3, 0.12, 0.24, 1.0, 0, 4),
-    ("r7", -0.054, 0.122, -0.040, 140, 0.122, 34, 4, 0.06, 0.42, 1.0, 1, 5),
-    ("r8", -0.034, 0.148, -0.066, 101, 0.112, 50, 5, 0.04, 0.46, 1.1, 1, 6),
-    ("r9", -0.050, 0.140, -0.048, 122, 0.082, 30, 3, 0.06, 0.34, 0.9, 1, 6),
+    ("r1", -0.019, 0.022, 0.004, 184, 0.118, 40, 4, 0.10, 0.20, 1.0, 0, 0),
+    ("r2", -0.018, 0.046, 0.026, 164, 0.092, 38, 3, 0.10, 0.18, 0.9, 0, 1),
+    ("r3", -0.020, 0.074, 0.018, 146, 0.122, 40, 4, 0.18, 0.22, 1.2, 0, 2),
+    ("r4", -0.022, 0.104, 0.012, 124, 0.104, 34, 4, 0.16, 0.26, 1.1, 0, 3),
+    ("r5", -0.062, 0.044, -0.020, 180, 0.124, 40, 5, 0.12, 0.22, 1.1, 0, 4),
+    ("r6", -0.066, 0.086, -0.028, 162, 0.118, 38, 4, 0.12, 0.24, 1.1, 0, 4),
+    ("r7", -0.062, 0.122, -0.036, 140, 0.112, 40, 5, 0.06, 0.42, 1.0, 1, 5),
+    ("r8", -0.036, 0.150, -0.064, 102, 0.108, 56, 6, 0.04, 0.46, 1.1, 1, 6),
+    ("r9", -0.056, 0.142, -0.046, 122, 0.078, 40, 4, 0.06, 0.34, 0.9, 1, 6),
     # his left
-    ("l1", 0.012, 0.026, 0.000, 1, 0.106, 30, 3, 0.10, 0.20, 0.9, 0, 7),
-    ("l2", 0.013, 0.042, 0.011, 22, 0.150, 33, 5, 0.14, 0.20, 1.2, 0, 8),
-    ("l3", 0.013, 0.076, 0.020, 44, 0.098, 16, 2, 0.10, 0.36, 0.6, 1, 9),
-    ("l4", 0.022, 0.098, 0.002, 47, 0.152, 29, 4, 0.18, 0.24, 1.0, 0, 9),
-    ("l5", 0.056, 0.090, -0.028, 24, 0.130, 36, 4, 0.12, 0.22, 1.1, 0, 10),
-    ("l6", 0.050, 0.056, -0.024, 4, 0.126, 34, 4, 0.12, 0.20, 0.9, 0, 11),
-    ("l7", 0.036, 0.156, -0.062, 72, 0.098, 42, 4, 0.05, 0.40, 1.0, 1, 6),
+    ("l1", 0.019, 0.022, 0.002, -4, 0.098, 40, 4, 0.10, 0.20, 1.0, 0, 7),
+    ("l2", 0.020, 0.048, 0.022, 20, 0.126, 38, 5, 0.14, 0.20, 1.3, 0, 8),
+    ("l3", 0.018, 0.084, 0.030, 40, 0.088, 22, 3, 0.10, 0.36, 0.7, 1, 9),
+    ("l4", 0.030, 0.104, 0.004, 48, 0.128, 38, 5, 0.18, 0.24, 1.2, 0, 9),
+    ("l5", 0.068, 0.082, -0.024, 24, 0.120, 40, 5, 0.12, 0.22, 1.1, 0, 10),
+    ("l6", 0.062, 0.042, -0.022, 0, 0.120, 38, 4, 0.12, 0.20, 1.0, 0, 11),
+    ("l7", 0.038, 0.156, -0.060, 72, 0.094, 48, 5, 0.05, 0.40, 1.0, 1, 6),
 ]
 KEYS = "name x z fore dir length fan lobes cup roll ruffle over bone".split()
 SHELVES = [dict(zip(KEYS, s), seed=i * 17 + 3) for i, s in enumerate(SHELVES)]
 BONES = 12
-ROWS = [0, 0.34, 0.66, 0.85, 0.95, 1.0]        # rings of points from root to rim
+ROWS = [0, 0.40, 0.72, 0.88, 0.955, 0.985, 1.0]       # rings of points from root to rim
+STEP = [4, 4, 2, 1, 1, 1, 1]                          # and how many rim points one point there stands for
 
 
 def wave(x, seed, n=5):
@@ -78,8 +79,8 @@ def place(s):
     root = CLEFT + v3(s["x"], 0.050 * t ** 1.5, s["z"])
     a = math.radians(s["dir"])
     A = unit(v3(math.cos(a), 0, 0) + up * math.sin(a))
-    N = unit(v3(0, -1.0, 0.42))
-    N = unit(N - A * (N @ A) + v3(0, 0, 0.26))
+    N = unit(v3(0, -1.0, 0.80 if not s["over"] else 0.30))
+    N = unit(N - A * (N @ A) + v3(0, 0, 0.34 if not s["over"] else 0.20))
     N = unit(N - A * (N @ A))
     if s["over"]:
         N = -N
@@ -95,25 +96,28 @@ def shelf(s, nu, vs, frame=None):
     u = np.linspace(-1, 1, nu) if np.ndim(nu) == 0 else np.asarray(nu, float)
     U, V = np.meshgrid(u, np.asarray(vs, float), indexing="ij")
     k, seed, R0 = s["lobes"], s["seed"], s["length"]
-    R, warp = rim_shape(s, U)
+    R, warp, scallop = rim_shape(s, U)
     fan = np.radians(s["fan"]) * 1.32 * U + 0.05 * V * wave(U, seed + 3)
     rho = R * V
-    foot = 0.012 + 0.10 * R0
+    foot = s.get("foot", 0.012 + 0.10 * R0)
     P = root + (A[None, None] * np.cos(fan)[..., None] + B[None, None] * np.sin(fan)[..., None]) * rho[..., None] + B * (U * foot * (1 - 0.6 * V))[..., None]
     side = 1.0 - 2.0 * s["over"]
     lift = s["cup"] * rho ** 2 / R0 * 2.0
     # broad swells across the sheet, a quicker wave only at the rim, and a rim
     # that lips up on the front ones, curls over on the ones that stand behind
-    ruffle = s["ruffle"] * R0 * (0.085 * V ** 1.6 * wave(U * 1.9, seed + 4) + 0.030 * V ** 3 * np.sin(np.pi * k * (U + warp) + seed))
+    ruffle = s["ruffle"] * R0 * (0.105 * V ** 1.6 * wave(U * 1.7, seed + 4) + 0.034 * V ** 3 * np.sin(np.pi * 0.5 * k * (U + warp) + seed))
     roll = (0.055 if not s["over"] else -s["roll"]) * R0 * smooth(0.60, 1.0, V) ** 1.6 * (0.6 + 0.5 * wave(U * 3.1, seed + 6))
-    P = P + N * (lift + ruffle + roll)[..., None]
-    P[..., 1] += 2.7 * (P[..., 0] ** 2) * smooth(0.02, 0.10, np.abs(P[..., 0])) * (0.55 if side > 0 else 0.35)       # wraps round the skull
+    # flesh swells between the folds, and the folds run in to the root
+    puff = 0.060 * R0 * (scallop - 0.80) * V ** 3.2
+    P = P + N * (lift + ruffle + roll + puff)[..., None]
+    if frame is None:                                   # on the head: wrapped round the skull
+        P[..., 1] += 2.7 * (P[..., 0] ** 2) * smooth(0.02, 0.10, np.abs(P[..., 0])) * (0.55 if side > 0 else 0.35)       # wraps round the skull
     du, dv = np.gradient(P, axis=0), np.gradient(P, np.asarray(vs, float), axis=1)
     n = np.cross(du, dv)
     n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
     if (n.reshape(-1, 3) @ N).mean() < 0:
         n = -n
-    thick = 0.0140 + (0.0088 - 0.0140) * smooth(0.0, 0.7, V) + 0.0076 * smooth(0.68, 0.92, V) + 0.0010 * wave(U * 5 + V * 3, seed + 5)
+    thick = 0.0160 + (0.0108 - 0.0160) * smooth(0.0, 0.6, V) + 0.0050 * smooth(0.60, 0.92, V) + 0.0010 * wave(U * 5 + V * 3, seed + 5)
     thick *= 0.75 + 0.25 * min(R0 / 0.14, 1.1)
     half = thick * 0.5
     gap = (1 - V) * R
@@ -133,18 +137,18 @@ def rim_shape(s, U):
     k, seed, R0 = s["lobes"], s["seed"], s["length"]
     warp = 0.16 * wave(U * 1.7, seed)
     turn = k * (U + warp) / 2 + 0.3 + seed * 0.37
-    scallop = (np.sin(np.pi * turn) ** 2 + 0.02) ** 0.21       # broad lobes, narrow notches
-    deep = 0.185 + 0.06 * wave(U * 2.1, seed + 1)
+    scallop = (np.sin(np.pi * turn) ** 2 + 0.006) ** 0.34      # round lobes, soft notches
+    deep = 0.092 + 0.040 * wave(U * 2.1, seed + 1)
     outline = np.maximum(1 - np.abs(U) ** 2.8, 0) ** 0.45
-    R = R0 * np.maximum(outline, 0.16) * (1 + deep * (scallop - 0.86) + 0.09 * wave(U * 2.6, seed + 2))
-    return R, warp
+    R = R0 * np.maximum(outline, 0.16) * (1 + deep * (scallop - 0.76) + 0.11 * wave(U * 1.9, seed + 2))
+    return R, warp, scallop
 
 
 def lobe_samples(s, n=None):
     """Places across the fan, even along the rim and closer where it bends."""
-    n = n or int(round(32 * (0.45 + 0.55 * s["length"] / 0.146)))
+    n = n or (41 if s["length"] > 0.100 else 33)       # 4 k + 1, see shelf_low
     U = np.linspace(-1, 1, 4001)
-    R, _ = rim_shape(s, U)
+    R, _, _ = rim_shape(s, U)
     fan = np.radians(s["fan"]) * 1.32 * U
     c = np.stack([np.cos(fan) * R, np.sin(fan) * R], 1)
     d = np.diff(c, axis=0)
@@ -198,48 +202,66 @@ def shelf_high(s, nu=210, nv=88, frame=None):
         co = P + n * (face * (half + h * smooth(0.0, 0.0022, half) + drops))[..., None]
         # colour: raw at the root, cream across, burnt orange on the rim
         X = co.reshape(-1, 3)
-        cream = mix(np.tile(v3(0.560, 0.425, 0.265), (U.size, 1)), (0.420, 0.285, 0.165), smooth(-0.2, 0.6, broad.ravel()))
+        cream = mix(np.tile(v3(0.590, 0.470, 0.315), (U.size, 1)), (0.470, 0.335, 0.205), smooth(-0.1, 0.6, broad.ravel()))
         if face < 0:
-            cream = mix(cream, (0.460, 0.215, 0.075), np.full(U.size, 0.55))
-        orange = mix(np.tile(v3(0.560, 0.185, 0.042), (U.size, 1)), (0.360, 0.080, 0.018), smooth(0.05, 0.55, mid.ravel()))
+            cream = mix(cream, (0.500, 0.250, 0.095), np.full(U.size, 0.50))
+        orange = mix(np.tile(v3(0.560, 0.215, 0.062), (U.size, 1)), (0.390, 0.105, 0.028), smooth(0.05, 0.55, mid.ravel()))
         orange = mix(orange, (0.600, 0.330, 0.140), smooth(0.15, 0.55, fine.ravel()) * 0.6)
-        reach = 0.70 + 0.12 * broad + 0.05 * mid - (0.10 if face < 0 else 0.0)
-        col = mix(cream, orange, (smooth(reach, reach + 0.20, V) * 0.94).ravel())
+        gap = (1 - V) * R + 0.0075 * broad + 0.0030 * mid                 # metres in from the rim
+        col = mix(cream, orange, (smooth(0.026 if face > 0 else 0.040, 0.006, gap) * 0.92).ravel())
         flesh = 1 - smooth(0.10, 0.46, V + 0.12 * broad + 0.05 * mid)
-        col = mix(col, (0.115, 0.016, 0.024), (flesh * 0.95).ravel())
+        col = mix(col, (0.190, 0.026, 0.034), (flesh * 0.93).ravel())
         col = mix(col, (0.250, 0.060, 0.050), (np.exp(-((V - 0.42 - 0.10 * broad) / 0.13) ** 2) * 0.55).ravel())
-        col = mix(col, (0.060, 0.016, 0.010), np.clip(dark.ravel() * (0.80 if face < 0 else 0.9), 0, 1))
+        blush = np.abs(np.sin(U.ravel() * count * 0.21 + 2.0 * mid.ravel()))
+        col = mix(col, (0.520, 0.270, 0.150), smooth(0.35, 0.0, blush) * smooth(0.25, 0.6, V.ravel()) * smooth(-0.3, 0.3, broad.ravel()) * 0.42)
+        col = mix(col, (0.150, 0.045, 0.022) if face < 0 else (0.150, 0.040, 0.028), np.clip(dark.ravel() * 0.80, 0, 1))
         spots = smooth(0.42, 0.60, nz(X, 0.0065, s["seed"] + 9, 2))
         col = mix(col, (0.170, 0.050, 0.018), spots * rim.ravel() * 0.6)
-        wet = 0.30 + 0.10 * mid + 0.12 * fine + 0.16 * rim - 0.12 * flesh
+        wet = 0.52 + 0.08 * mid + 0.08 * fine - 0.26 * smooth(0.05, 0.40, nz(q, 0.040, s["seed"] + 11, 2).reshape(U.shape)) - 0.16 * flesh
         wet = np.where(drops > 1e-5, 0.07, wet)
-        thin = np.clip(0.35 + 0.65 * smooth(0.25, 0.9, V), 0, 1) * (1 - 0.6 * flesh) * (1 - 0.35 * dark)
+        thin = np.clip(0.30 + 0.70 * smooth(0.35, 0.92, V), 0, 1) * (1 - 0.6 * flesh) * (1 - 0.35 * dark)
         out.append((co, col, np.clip(wet, 0.06, 1).ravel(), thin.ravel()))
     return out
 
 
-def shelf_low(s, nu, vs, frame=None):
-    """Both faces joined at the rim: points, quads, and flat petal coordinates."""
-    P, n, half, U, V, R = shelf(s, nu, vs, frame)
-    nu = len(U)
-    top, bot = P + n * half[..., None], P - n * half[..., None]
-    nv = len(vs)
-    co = np.concatenate([top.reshape(-1, 3), bot[:, :-1].reshape(-1, 3)])
-    a = np.arange(nu * nv).reshape(nu, nv)
-    b = np.concatenate([nu * nv + np.arange(nu * (nv - 1)).reshape(nu, nv - 1), a[:, -1:]], 1)
+def shelf_low(s, nu, frame=None, stride=1):
+    """The phone version: many points round the rim, few at the root.
+
+    Returns points, faces, flat petal coordinates, and for every corner its
+    place (upper or under, column, row) so baked coordinates can be looked up."""
+    P, n, half, U, V, R = shelf(s, nu, ROWS, frame)
+    nu, nv = len(U), len(ROWS)
+    up = winds_up(P, n)
     fan = np.radians(s["fan"]) * 1.32 * U
-    foot = 0.012 + 0.10 * s["length"]
+    foot = s.get("foot", 0.012 + 0.10 * s["length"])
     flat = np.stack([np.cos(fan) * R * V, np.sin(fan) * R * V + U * foot * (1 - 0.6 * V)], -1)
-    faces, uvs = [], []
-    ccw = winds_up(P, n)
-    for i in range(nu - 1):
-        for j in range(nv - 1):
-            q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-            for grid, flipd, off in ((a, not ccw, 0.0), (b, ccw, 1.0)):
-                r = q[::-1] if flipd else q
-                faces.append(tuple(int(grid[x]) for x in r))
-                uvs.append([(flat[x][0], flat[x][1] * (1 if off == 0 else -1) + off) for x in r])
-    return co, faces, uvs
+    co, index, faces, uvs, keys = [], {}, [], [], []
+    def point(under, i, j):
+        k = (0 if j == nv - 1 else under, i, j)
+        if k not in index:
+            index[k] = len(co)
+            co.append(P[i, j] + n[i, j] * half[i, j] * (-1 if under and j < nv - 1 else 1))
+        return index[k]
+    def face(under, *at):
+        at = at if up != bool(under) else at[::-1]
+        faces.append(tuple(point(under, *a) for a in at))
+        uvs.append([(flat[a][0], flat[a][1] * (-1 if under else 1) + under) for a in at])
+        keys.append([(under, a[0], a[1]) for a in at])
+    for under in (0, 1):
+        rows = [0, 1, 2, 3, 4, 5, 6] if not under and stride == 1 else [0, 2, 3, 5, 6] if stride == 1 else [0, 2, 5, 6]      # every row used here has baked corners
+        for a, b in zip(rows, rows[1:]):
+            sa, sb = min(STEP[a] * stride, 4), min(STEP[b] * stride, 4)
+            for i in range(0, nu - 1, sa):
+                if sa == sb:
+                    face(under, (i, a), (i + sa, a), (i + sa, b), (i, b))
+                else:                                  # one step inside, sa / sb outside
+                    m = i + sa // 2
+                    k = i
+                    while k < i + sa:
+                        face(under, ((i if k < m else i + sa), a), (k + sb, b), (k, b))
+                        k += sb
+                    face(under, (i, a), (i + sa, a), (m, b))
+    return np.array(co), faces, uvs, keys
 
 
 # ------------------------------------------------------------------ skull, cleft, mouth
@@ -296,7 +318,7 @@ def cleft(ns, nt, fine):
     """The split from the skull down between the brows to the lip."""
     s, t = np.meshgrid(np.linspace(0, 1, ns), np.linspace(-1, 1, nt), indexing="ij")
     mid = curve([CLEFT + v3(0, 0.002, -0.012), CLEFT + v3(-0.001, -0.004, 0.008), CLEFT + v3(0.001, 0.006, 0.045), CLEFT + v3(0.003, 0.020, 0.090), CLEFT + v3(0.010, 0.050, 0.142)], ns)
-    wide = 0.021 + 0.034 * smooth(0.0, 0.5, s)
+    wide = 0.030 + 0.030 * smooth(0.0, 0.5, s)
     sway = 0.0035 * np.sin(s * 11 + 1)
     N = unit(v3(0, -1, 0.35))
     vee = np.abs(t)
@@ -309,10 +331,10 @@ def cleft(ns, nt, fine):
     folds = np.sin((s * 26 + vee * 5.5 * (0.8 + 0.4 * np.sign(t))) + 2.4 * a + 0.9 * np.sign(t))
     h = 0.0036 * folds * smooth(0.10, 0.5, vee) + 0.0024 * b + 0.0004 * c
     P = P + N * h[..., None] + v3(1, 0, 0) * (0.0025 * b * (1 - vee))[..., None]
-    col = mix(np.tile(v3(0.150, 0.020, 0.028), (len(q), 1)), (0.070, 0.008, 0.022), smooth(-0.3, 0.4, a.ravel()))
-    col = mix(col, (0.260, 0.055, 0.050), (smooth(0.3, 1.0, folds) * smooth(0.3, 0.8, vee) * 0.6).ravel())
-    col = mix(col, (0.016, 0.0015, 0.003), ((1 - smooth(0.0, 0.42, vee)) * 0.96).ravel())
-    col = mix(col, (0.030, 0.004, 0.008), smooth(-0.2, -0.9, folds).ravel() * 0.6)
+    col = mix(np.tile(v3(0.300, 0.036, 0.040), (len(q), 1)), (0.160, 0.016, 0.034), smooth(-0.3, 0.4, a.ravel()))
+    col = mix(col, (0.420, 0.105, 0.085), (smooth(0.3, 1.0, folds) * smooth(0.3, 0.8, vee) * 0.6).ravel())
+    col = mix(col, (0.016, 0.0015, 0.003), ((1 - smooth(0.0, 0.24, vee)) * 0.92).ravel())
+    col = mix(col, (0.070, 0.008, 0.012), smooth(-0.2, -0.9, folds).ravel() * 0.6)
     rough = 0.17 + 0.10 * b.ravel() + 0.06 * c.ravel()
     return P, s, t, (col, np.clip(rough, 0.07, 1), np.full(len(q), 0.12))
 
@@ -320,7 +342,7 @@ def cleft(ns, nt, fine):
 def arch(k, lower):
     """A place along a row of teeth, k from -1 to 1: point, outward, along."""
     a = k * 1.28
-    c = v3(0, -0.150, 1.6560) if not lower else v3(0, -0.143, 1.640)
+    c = v3(0, -0.150, 1.6545) if not lower else v3(0, -0.144, 1.6455)
     r = v3(0.0345, 0.040, 0) if not lower else v3(0.0320, 0.036, 0)
     p = c + v3(math.sin(a) * r[0], -math.cos(a) * r[1], 0)
     out = unit(v3(math.sin(a) / r[0], -math.cos(a) / r[1], 0))
@@ -366,7 +388,7 @@ def tooth(t, ns, nr, fine):
     n1, n2 = nz(q, 0.005, seed, 3), nz(q, 0.0014, seed + 1, 2)
     chip = smooth(0.80, 1.0, v.ravel()) * nz(q, 0.0035, seed + 2, 2)
     P = (q + (o * np.sin(a).ravel()[:, None] + along * np.cos(a).ravel()[:, None]) * (0.00035 * n1 + 0.00012 * n2)[:, None] + down * (0.0022 * chip)[:, None]).reshape(P.shape)
-    col = mix(np.tile(v3(0.330, 0.225, 0.100), (len(q), 1)), (0.190, 0.100, 0.038), smooth(-0.2, 0.5, n1))
+    col = mix(np.tile(v3(0.430, 0.315, 0.165), (len(q), 1)), (0.255, 0.145, 0.060), smooth(-0.1, 0.6, n1))
     col = mix(col, (0.095, 0.040, 0.016), smooth(0.55, 0.12, v.ravel() + 0.2 * n1) * 0.9)
     col = mix(col, (0.050, 0.022, 0.010), smooth(0.35, 0.6, nz(q * v3(1, 1, 0.3), 0.0022, seed + 3, 2)) * 0.8)
     return P, (col, np.clip(0.26 + 0.12 * n1 + 0.1 * n2, 0.1, 1), np.full(len(q), 0.05))
@@ -385,7 +407,7 @@ def gum(lower, n, m, fine):
     b, c = nz(q, 0.009, 501 + lower, 3), nz(q, 0.0025, 503, 2)
     out = P - P.mean(1, keepdims=True)
     P = P + out * (0.16 * b + 0.05 * c).reshape(s.shape)[..., None]
-    col = mix(np.tile(v3(0.190, 0.028, 0.030), (len(q), 1)), (0.075, 0.010, 0.014), smooth(-0.2, 0.4, b))
+    col = mix(np.tile(v3(0.300, 0.050, 0.050), (len(q), 1)), (0.150, 0.020, 0.024), smooth(-0.2, 0.4, b))
     return P, (col, np.clip(0.16 + 0.08 * c, 0.08, 1), np.full(len(q), 0.2))
 
 
@@ -399,7 +421,7 @@ def tongue(n, m, fine):
     q = P.reshape(-1, 3)
     b, c = nz(q, 0.010, 511, 3), nz(q, 0.0016, 512, 2)
     P = P + v3(0, 0, 1) * (0.0012 * b + 0.0006 * c).reshape(t.shape)[..., None]
-    col = mix(np.tile(v3(0.230, 0.045, 0.045), (len(q), 1)), (0.110, 0.018, 0.024), smooth(-0.2, 0.5, b))
+    col = mix(np.tile(v3(0.340, 0.075, 0.070), (len(q), 1)), (0.190, 0.034, 0.038), smooth(-0.2, 0.5, b))
     return P, (col, np.clip(0.15 + 0.10 * c, 0.08, 1), np.full(len(q), 0.3))
 
 
@@ -415,10 +437,10 @@ def tendril(n, m, fine, length=0.20, rad=0.0055):
     rings = np.abs(np.sin(t.ravel() * length * 640 + 2.2 * b))
     h = 0.00070 * b + 0.00018 * c - 0.00045 * smooth(0.35, 0.0, rings) * smooth(-0.2, 0.3, d)
     P = P + (np.stack([np.cos(a), np.sin(a), np.zeros_like(a)], -1)) * h.reshape(t.shape)[..., None]
-    col = mix(np.tile(v3(0.420, 0.245, 0.140), (len(q), 1)), (0.300, 0.120, 0.070), smooth(-0.3, 0.4, d))
+    col = mix(np.tile(v3(0.480, 0.330, 0.220), (len(q), 1)), (0.380, 0.190, 0.120), smooth(-0.3, 0.4, d))
     col = mix(col, (0.500, 0.360, 0.220), smooth(0.1, 0.6, b) * 0.6)
     col = mix(col, (0.150, 0.045, 0.030), np.clip(smooth(0.30, 0.0, rings) * 0.5 + smooth(0.16, 0.0, t.ravel()) * 0.8, 0, 1))
-    return P, (col, np.clip(0.30 + 0.14 * c, 0.1, 1), np.full(len(q), 0.45) + 0.4 * t.ravel())
+    return P, (col, np.clip(0.42 + 0.16 * c, 0.1, 1), np.full(len(q), 0.45) + 0.4 * t.ravel())
 
 
 # ------------------------------------------------------------------ meshes
@@ -427,7 +449,7 @@ def object_from(name, co, faces, uvs=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata(np.asarray(co, float).reshape(-1, 3).tolist(), [], faces)
     if uvs is not None:
-        me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array(uvs, np.float32).ravel())
+        me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array([x for f in uvs for x in f], np.float32).ravel())
     ob = show(me, name)
     return ob
 
@@ -454,7 +476,6 @@ def parts():
     out = []
     for s in SHELVES:
         nu = lobe_samples(s)
-        vs = ROWS
         def high(s=s):
             sheets = shelf_high(s)
             n = sheets[0][0].shape[0] * sheets[0][0].shape[1]
@@ -464,7 +485,7 @@ def parts():
             ob = object_from("high", np.concatenate([x[0].reshape(-1, 3) for x in sheets]), faces)
             skin_attrs(ob, *(np.concatenate([x[k] for x in sheets]) for k in (1, 2, 3)))
             return ob
-        out.append((s["name"], high, lambda s=s, nu=nu, vs=vs: shelf_low(s, nu, vs), "frill_%d" % s["bone"]))
+        out.append((s["name"], high, lambda s=s, nu=nu: shelf_low(s, nu)[:3], "frill_%d" % s["bone"]))
     def simple(name, fn, hi, lo, bone, jaw=False):
         def high():
             r = fn(*hi, True)
@@ -748,7 +769,7 @@ def spit(uv):
     for n, u, v in (("r1", 11, 5), ("r1", 16, 5), ("l1", 8, 5), ("r5", 14, 5), ("l6", 9, 5), ("l2", 6, 5)):
         s = next(x for x in SHELVES if x["name"] == n)
         P = shelf(s, lobe_samples(s), ROWS)[0]
-        p = P[min(u, len(P) - 2), v]
+        p = P[min(u * 2, len(P) - 2), -1]
         string(p, p + v3(0, 0, -r.uniform(0.018, 0.060)), 0.0, 0.0, 0.0, 0.0010)
     ob = object_from("spit", co, faces, uvs)
     outward(ob)
@@ -777,13 +798,18 @@ if __name__ == "__main__":
     if STAGE == "bake":
         lows = low_parts()
         pack(lows)
-        saved = {}
+        saved, corners = {}, {}
         for n, _, o in lows:
             uv = np.empty(len(o.data.loops) * 2)
             o.data.uv_layers[0].data.foreach_get("uv", uv)
             saved[n] = uv.reshape(-1, 2)
-        pickle.dump(dict(uv=saved, shelves=SHELVES, nu={s["name"]: lobe_samples(s) for s in SHELVES}), open(os.path.join(WORK, "growth.pkl"), "wb"))
+        for s in SHELVES:
+            keys = shelf_low(s, lobe_samples(s))[3]
+            flat = [k for f in keys for k in f]
+            corners[s["name"]] = {k: tuple(u) for k, u in zip(flat, saved[s["name"]])}
         bake_growth(lows)
+        # last, so that a bake that dies leaves the old maps with their old coordinates
+        pickle.dump(dict(uv=saved, corners=corners, shelves=SHELVES, nu={s["name"]: lobe_samples(s) for s in SHELVES}), open(os.path.join(WORK, "growth.pkl"), "wb"))
         ctx = context_body()
         mat = dressed("growth", "growth")
         for n, _, o in lows:

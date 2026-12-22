@@ -238,10 +238,10 @@ func _ready() -> void:
 		for o: Array in [["frill", "head", Vector3(-0.10, 0.09, -0.14), Vector3(-0.15, 0.25, -1.0), 0.34], ["skull", "head", Vector3(0.0, 0.11, -0.15), Vector3(0.0, 0.35, -1.0), 0.36],
 				["mouth", "head", Vector3(0.0, -0.05, -0.14), Vector3(0.0, 0.02, -1.0), 0.28], ["chest", "chest", Vector3(0.0, 0.06, -0.12), Vector3(0.10, 0.05, -1.0), 0.52],
 				["hand", "hand_R", Vector3(0.0, -0.09, -0.03), Vector3(0.75, 0.10, -0.75), 0.36], ["foot", "foot_R", Vector3(0.0, -0.04, -0.09), Vector3(0.45, 0.75, -0.8), 0.40],
-				["tendril", "arm_L", Vector3(0.0, 0.14, 0.0), Vector3(-0.35, 0.25, -1.0), 0.42], ["shoulder", "arm_R", Vector3(0.03, 0.03, 0.0), Vector3(0.75, 0.30, -0.75), 0.42],
+				["tendril", "arm_L", Vector3(0.0, 0.14, 0.0), Vector3(-0.35, 0.25, -1.0), 0.42], ["shoulder", "arm_R", Vector3(0.03, 0.03, 0.0), Vector3(0.95, 0.22, -0.55), 0.42],
 				["jeans", "hips", Vector3(0.0, -0.18, -0.12), Vector3(0.12, 0.05, -1.0), 0.72], ["jeansback", "hips", Vector3(0.0, -0.12, 0.12), Vector3(0.0, 0.05, 1.0), 0.60],
 				["face", "head", Vector3(0.0, 0.03, -0.12), Vector3(0.0, 0.05, -1.0), 0.70]]:
-			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4])
+			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4], -0.12 if o[1] == "head" else 0.55)     # the torch is held lower than its face
 	get_tree().paused = false
 	print("all shots done")
 	get_tree().quit()
@@ -396,7 +396,7 @@ func low_view(shot: String, pos: Vector3, yaw: float, pitch: float) -> void:
 
 
 ## One thing seen from close by, lit from the side by a lamp like the torch.
-func closeup(shot: String, at: Vector3, from: Vector3, far: float) -> void:
+func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -> void:
 	player.place(Vector3(4.0, 0.05, 6.3), -PI * 0.5)
 	player._set_flashlight(false, true)
 	main._inside_mix = 1.0
@@ -414,7 +414,7 @@ func closeup(shot: String, at: Vector3, from: Vector3, far: float) -> void:
 	lamp.spot_angle = 40.0
 	lamp.shadow_enabled = true
 	add_child(lamp)
-	lamp.global_position = at + from * 0.75 + cam.global_basis.x * 0.65 + Vector3.UP * 0.55
+	lamp.global_position = at + from * 0.75 + cam.global_basis.x * 0.65 + Vector3.UP * up
 	lamp.look_at(at)
 	await wait(4)
 	await snap(shot)

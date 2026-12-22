@@ -828,13 +828,21 @@ func _run() -> void:
 	await frames(3)
 	check(not get_tree().paused, "and resumes")
 
+	await preload("res://tests/test_feel.gd").new().run(self)
+	await preload("res://tests/test_sound.gd").new().run(self)
+
+	await _hud()
+
 
 ## The body: feet that do not skate, a head that fits under a door, and a
 ## stillness that means it has heard you.
 func _hunter_body() -> void:
 	var body := hunter._body
+	# Leave it exactly as it was found: other checks need it asleep, or still.
+	var was := {"global_position": hunter.global_position, "rotation": hunter.rotation, "state": hunter.state, "state_time": hunter.state_time,
+		"velocity": hunter.velocity, "last_heard_time": hunter.last_heard_time, "last_heard_pos": hunter.last_heard_pos, "_gait": hunter._gait}
+	var ran := hunter.is_physics_processing()
 	hunter.set_physics_process(false)
-	var was := hunter.global_position
 	check(body.skeleton.get_bone_count() <= 70, "the hunter's skeleton fits a phone", "%d bones" % body.skeleton.get_bone_count())
 	var tris := 0
 	var by_size := {"near": 0, "mid": 0, "far": 0}
@@ -861,7 +869,9 @@ func _hunter_body() -> void:
 			tallest = maxf(tallest, body.joint("head").y + 0.27)
 			for f in 2:
 				var at := body.joint(["toe_L", "toe_R"][f])
-				if i > 90 and at.y < 0.024 and feet[f].y < 0.024:
+				# While its share of the stride has it on the ground, and not yet on its toes.
+				var phase := fposmod(hunter._gait / TAU + 0.5 * f, 1.0) / (0.60 if pace[0] == Hunter.State.WANDER else 0.44)
+				if i > 90 and phase > 0.10 and phase < 0.80:
 					planted += 1
 					skate = maxf(skate, absf((at.z - feet[f].z) * 60.0 - float(pace[1])))
 				feet[f] = at
@@ -871,6 +881,10 @@ func _hunter_body() -> void:
 			var wall := minf(hunter.to_global(body.joint("hand_L")).distance_to(hunter.global_position), 9.0)
 			var reach := maxf(absf(body.joint("hand_L").x), absf(body.joint("hand_R").x))
 			check(reach > 0.5 and wall < 9.0, "one hand trails along the wall", "%.2f m out" % reach)
+	hunter.state = Hunter.State.WANDER
+	hunter.last_heard_time = -100.0
+	for i in 60:
+		body.animate(hunter, 1.0 / 60.0)
 	# It hears something behind its left shoulder: ears first, then the head, nothing else.
 	hunter.state = Hunter.State.LISTEN
 	hunter.state_time = 0.0
@@ -893,13 +907,10 @@ func _hunter_body() -> void:
 	for i in body.skeleton.get_bone_count():
 		fine = fine and body.skeleton.get_bone_global_pose(i).origin.is_finite()
 	check(fine, "no joint is ever nowhere")
-	hunter.global_position = was
-	hunter.set_physics_process(true)
+	for key: String in was:
+		hunter.set(key, was[key])
+	hunter.set_physics_process(ran)
 	await frames(1)
-	await preload("res://tests/test_feel.gd").new().run(self)
-	await preload("res://tests/test_sound.gd").new().run(self)
-
-	await _hud()
 
 
 func _finger(index: int, pos: Vector2, down: bool) -> void:

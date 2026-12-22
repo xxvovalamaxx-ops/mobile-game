@@ -295,7 +295,7 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 			p.spine = Vector3(-0.12, 0.0, 0.0)
 			p.head = Vector3(0.20, 0.0, 0.16 * smoothstep(1.0, 1.7, t))
 			p.aim = smoothstep(0.6, 1.4, t)
-			p.jaw = 0.55
+			p.jaw = 0.60
 			p.knee_out = 0.30
 			for s in 2:
 				var x := SIDE[s]
@@ -696,9 +696,13 @@ func _solve_legs(h: Hunter, cycle: float, fast: float) -> void:
 		tip *= _walk
 		var foot := now.foot[s] + Vector3(0.0, lift, z) * _walk
 		foot.x = lerpf(foot.x, x * 0.085, _walk * 0.7)
-		# Rolling over the ball of the foot raises the heel.
-		foot.y += maxf(-tip, 0.0) * 0.125 + maxf(tip, 0.0) * 0.03
-		foot.z -= maxf(-tip, 0.0) * 0.035
+		# Rolling over the ball of the foot raises the heel; the ball itself stays
+		# exactly where it was put down.
+		if tip < 0.0:
+			var ball := _at[_b("toe", s)] - _at[_b("foot", s)]
+			foot += ball - Quaternion(Vector3.RIGHT, tip) * ball
+		else:
+			foot.y += tip * 0.03
 		foot.y -= (slope.x * foot.x + slope.z * foot.z) / maxf(slope.y, 0.5)
 		var leg := _b("leg", s)
 		var ankle := _b("foot", s)

@@ -9,7 +9,7 @@ render_mode cull_back;
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.45, 0.415, 0.36);
+uniform vec3 tint = vec3(0.38, 0.37, 0.345);
 uniform float relief = 1.15;
 
 varying vec3 wpos;
@@ -39,7 +39,7 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	// An arm's length from the torch it must still have a face: roll the lamp off.
 	vec3 lamp = LIGHT_COLOR * ATTENUATION;
-	lamp /= 1.0 + 0.055 * max(lamp.r, max(lamp.g, lamp.b));
+	lamp /= 1.0 + 0.12 * max(lamp.r, max(lamp.g, lamp.b));
 	vec3 soft = vec3(0.30, 0.11, 0.07) * damp;
 	vec3 lit = max((vec3(d) + soft) / (1.0 + soft), vec3(0.0));
 	// Where it is as thin as an ear, a lamp behind it glows through.

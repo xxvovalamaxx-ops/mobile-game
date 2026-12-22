@@ -9,7 +9,7 @@ render_mode cull_disabled;
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.70, 0.68, 0.64);
+uniform vec3 tint = vec3(0.60, 0.585, 0.55);
 uniform float relief = 1.2;
 uniform float quiver = 1.0;
 
@@ -37,7 +37,7 @@ void fragment() {
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	vec3 lamp = LIGHT_COLOR * ATTENUATION;
-	lamp /= 1.0 + 0.055 * max(lamp.r, max(lamp.g, lamp.b));
+	lamp /= 1.0 + 0.12 * max(lamp.r, max(lamp.g, lamp.b));
 	// Flesh this thin is lit all through: softly past the shadow edge, and
 	// orange from behind.
 	vec3 soft = vec3(0.45, 0.22, 0.10) * thin;
@@ -49,5 +49,5 @@ void light() {
 	float nh = max(dot(NORMAL, h), 0.0);
 	float q = nh * nh * (a * a - 1.0) + 1.0;
 	float vh = max(dot(VIEW, h), 0.1);
-	SPECULAR_LIGHT += lamp * max(d, 0.0) * min(0.045 * a * a / (PI * q * q * 4.0 * vh * vh * (ROUGHNESS + 0.5)), 1.8);
+	SPECULAR_LIGHT += lamp * max(d, 0.0) * min(0.040 * a * a / (PI * q * q * 4.0 * vh * vh * (ROUGHNESS + 0.5)), 1.2);
 }
