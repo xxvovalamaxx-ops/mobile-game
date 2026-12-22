@@ -39,11 +39,12 @@ float grey(vec3 c) {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(wnrm);
-	float own = COLOR.r;
-	float raw = COLOR.g;
-	float open = COLOR.b;
-	float kind = COLOR.a;
+	float own = vcol.r;
+	float raw = vcol.g;
+	float open = vcol.b;
+	float kind = vcol.a;
 	bool painted = kind > 0.2 && kind < 0.5;
 	bool concrete = kind > 0.5;
 	vec2 uv;

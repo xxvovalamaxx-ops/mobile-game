@@ -30,12 +30,13 @@ float grey(vec3 c) {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(wnrm);
-	float own = COLOR.r;
-	float torn = COLOR.g;
-	float open = COLOR.b;
-	bool painted = COLOR.a > 0.2 && COLOR.a < 0.5;
-	bool rail = COLOR.a > 0.5;
+	float own = vcol.r;
+	float torn = vcol.g;
+	float open = vcol.b;
+	bool painted = vcol.a > 0.2 && vcol.a < 0.5;
+	bool rail = vcol.a > 0.5;
 	if (rail) {
 		torn = 0.0;
 	}
@@ -81,14 +82,14 @@ void fragment() {
 	float up = smoothstep(0.5, 0.95, n.y);
 	if (rail) {
 		// Dark with the grease of hands where they ran, dull varnish below.
-		float polish = COLOR.g * smoothstep(0.22, 0.52, n_mid * 0.5 + n_fine * 0.5 + 0.22 * COLOR.g);
+		float polish = vcol.g * smoothstep(0.22, 0.52, n_mid * 0.5 + n_fine * 0.5 + 0.22 * vcol.g);
 		vec3 oiled = mix(vec3(0.075, 0.042, 0.022), vec3(0.150, 0.088, 0.046), smoothstep(0.30, 0.70, grain * 0.7 + g_scan)) * (0.7 + 0.8 * g_scan);
 		vec3 crazed = mix(vec3(0.052, 0.036, 0.025), col * 0.75, smoothstep(0.52, 0.68, n_fine * 0.5 + grain * 0.5));
 		col = mix(crazed, oiled, polish);
 		rough = mix(0.72, 0.27, polish);
 		nrg = mix(nrg, vec2(0.5), polish * 0.65);
 		// Dust has settled on it since, and lies thickest where nobody ever held on.
-		float dust = up * (0.20 + 0.55 * smoothstep(0.38, 0.66, n_mid) * (1.0 - 0.5 * COLOR.g));
+		float dust = up * (0.20 + 0.55 * smoothstep(0.38, 0.66, n_mid) * (1.0 - 0.5 * vcol.g));
 		col = mix(col, vec3(0.150, 0.140, 0.118), dust * 0.55);
 		rough = mix(rough, 0.90, dust * 0.60);
 	} else {

@@ -22,6 +22,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(wnrm);
 	bool bar = UV.x > 5.0;
 	vec2 uv;
@@ -37,11 +38,11 @@ void fragment() {
 	// a painted pipe goes in great scabs.
 	float grit = texture(noise_tex, uv * 13.0 + 0.37).r;
 	bool enamel = abs(UV.x - 0.5) < 0.02;
-	float eaten = enamel ? COLOR.a + (n_mid - 0.5) * 0.30 + (n_fine - 0.5) * 0.50 + (grit - 0.5) * 0.75 - 0.5
-			: COLOR.a + (n_mid - 0.5) * 0.9 + (n_fine - 0.5) * 0.55 + max(-n.y, 0.0) * 0.12 - 0.5;
+	float eaten = enamel ? vcol.a + (n_mid - 0.5) * 0.30 + (n_fine - 0.5) * 0.50 + (grit - 0.5) * 0.75 - 0.5
+			: vcol.a + (n_mid - 0.5) * 0.9 + (n_fine - 0.5) * 0.55 + max(-n.y, 0.0) * 0.12 - 0.5;
 	float soft = clamp(length(fwidth(wpos)) * 9.0, 0.02, 0.2);
-	float rust = COLOR.a > 0.02 ? smoothstep(-soft, soft, eaten) : 0.0;
-	float fringe = COLOR.a > 0.02 ? smoothstep(-0.16, 0.0, eaten) * (1.0 - rust) : 0.0;
+	float rust = vcol.a > 0.02 ? smoothstep(-soft, soft, eaten) : 0.0;
+	float fringe = vcol.a > 0.02 ? smoothstep(-0.16, 0.0, eaten) * (1.0 - rust) : 0.0;
 	float worn = dot(scan, vec3(0.3, 0.59, 0.11));
 	vec3 scab = mix(vec3(0.026, 0.017, 0.012), vec3(0.088, 0.045, 0.025), smoothstep(0.30, 0.75, n_mid * 0.35 + n_fine * 0.35 + worn * 0.7));
 	scab = mix(scab, vec3(0.128, 0.060, 0.027), smoothstep(0.56, 0.78, grit * 0.6 + n_fine * 0.4) * 0.6);
@@ -50,9 +51,9 @@ void fragment() {
 		float rib = abs(fract((UV.x - 10.0) / 0.0150 - 0.41) - 0.5) * 2.0;
 		scab = mix(scab * 0.75, vec3(0.022, 0.015, 0.012), smoothstep(0.35, 0.65, n_fine) * 0.7) * mix(1.45, 0.42, smoothstep(0.30, 0.62, rib) * (0.45 + n_fine)) * (0.45 + 0.6 * n_mid + 0.9 * grit * worn);
 	}
-	vec3 paint = COLOR.rgb * (0.72 + 0.5 * n_mid) * mix(1.0, 0.7 + 0.6 * n_fine, step(0.02, COLOR.a));
+	vec3 paint = vcol.rgb * (0.72 + 0.5 * n_mid) * mix(1.0, 0.7 + 0.6 * n_fine, step(0.02, vcol.a));
 	paint = mix(paint, paint * vec3(0.72, 0.46, 0.28), fringe * 0.85);
-	if (COLOR.a <= 0.02) {
+	if (vcol.a <= 0.02) {
 		// Glass, rubber, roots: grime in cloudy patches.
 		paint *= 0.62 + 0.75 * smoothstep(0.30, 0.70, n_fine * 0.55 + grit * 0.45);
 	}
