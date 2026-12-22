@@ -745,6 +745,10 @@ func _run() -> void:
 		passable = passable and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
 	check(passable, "nothing in the yard blocks the path from the gate to the door")
 
+	var renamed := 0
+	for mi in b.hero_meshes:
+		renamed += 1 if not String(mi.get_meta(&"hero")).ends_with(String(mi.name)) else 0
+	check(renamed == 0, "every sculpted piece keeps its own name", str(renamed))
 	if b.baked != null:
 		var live := 0
 		for light: Light3D in main.find_children("*", "Light3D", true, false):
