@@ -36,7 +36,8 @@ void vertex() {
 	vec4 air = air_light_at(wp, normalize(wn + vec3(0.0, 0.55, 0.0)));
 	day = air.rgb;
 	inside = air.a;
-	COLOR.r *= INSTANCE_CUSTOM.x;
+	// A plot drawn as one mesh has no custom data: nothing but noughts.
+	COLOR.r *= INSTANCE_CUSTOM.x > 0.0 ? INSTANCE_CUSTOM.x : 0.94;
 	COLOR.g = min(COLOR.g + INSTANCE_CUSTOM.y, 1.0);
 	float ph = INSTANCE_CUSTOM.z + wp.x * 2.3 + wp.z * 2.9;
 	float gust = 0.55 + 0.45 * sin(TIME * 0.23 + INSTANCE_CUSTOM.z);

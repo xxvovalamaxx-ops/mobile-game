@@ -78,7 +78,7 @@ var _nav_region: NavigationRegion3D
 var _zone: StringName = &"lobby"      # which draw zone the builders are filling
 var _zones: Dictionary = {}           # zone -> Node3D holding what is only drawn when it can be seen
 var _leaves: Dictionary = {}          # zone -> Array of [Transform3D, Color tint, Color custom]
-var _plants: Dictionary = {}          # zone -> { [kind, cell] -> Array of Transform3D }, kept by greens.gd
+var _plants: Dictionary = {}          # zone -> { plot -> { kind -> Array of Transform3D } }, kept by greens.gd
 var _trims: Dictionary = {}           # [zone, material, layers] -> Array of [Transform3D, size]
 var _batches: Dictionary = {}         # [zone, material, layers] -> SurfaceTool
 var _lumps: Array[ArrayMesh] = []
