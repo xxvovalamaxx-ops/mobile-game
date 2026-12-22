@@ -39,9 +39,9 @@ SHELVES = [
     ("r9", -0.086, 0.160, -0.030, 100, 0.066, 0.019, 0.018, 0.70, 0.009, 0.20, 0, 0.12, 0.20, 0.040, 0.20, 0.0150, 0.75, 5),
     # his left
     ("l1", 0.012, 0.015, 0.004, 0, 0.110, 0.026, 0.036, 0.64, 0.010, 0.95, 0, 0.28, 0.13, 0.031, 0.32, 0.0125, 0.95, 7),
-    ("l2", 0.014, 0.040, 0.024, 27, 0.194, 0.039, 0.038, 0.55, 0.021, 0.84, 0, 0.24, 0.13, 0.038, 0.32, 0.0140, 0.80, 8),
+    ("l2", 0.014, 0.040, 0.024, 27, 0.194, 0.039, 0.030, 0.55, 0.021, 0.84, 0, 0.24, 0.13, 0.038, 0.32, 0.0140, 0.80, 8),
     ("l3", 0.016, 0.072, 0.054, 37, 0.098, 0.010, 0.011, 0.60, 0.008, 0.60, 0, 0.20, 0.16, 0.055, 0.12, 0.0105, 0.18, 9),
-    ("l4", 0.034, 0.106, 0.024, 41, 0.150, 0.022, 0.040, 0.74, 0.018, 0.40, 0, 0.20, 0.12, 0.039, 0.32, 0.0135, 0.80, 10),
+    ("l4", 0.034, 0.110, 0.034, 41, 0.150, 0.022, 0.040, 0.74, 0.018, 0.40, 0, 0.20, 0.12, 0.039, 0.32, 0.0135, 0.80, 10),
     ("l5", 0.050, 0.096, -0.050, 20, 0.158, 0.036, 0.036, 0.68, 0.018, 0.60, 0, 0.08, 0.14, 0.038, 0.32, 0.0150, 1.00, 11),
     ("l6", 0.050, 0.050, -0.046, 6, 0.146, 0.038, 0.034, 0.66, 0.018, 0.85, 0, 0.10, 0.14, 0.037, 0.32, 0.0145, 1.00, 11),
 ]
@@ -281,10 +281,10 @@ def skin(s, u, w, fine):
     from_root = R * V                                          # metres from the cleft
     root = 1 - smooth(0.020, 0.075, from_root + 0.012 * broad)
     patch = smooth(-0.10, 0.50, broad + 0.6 * mid)                # smooth in places, wrinkled in others
-    h_top = root * 0.0056 * (fold ** 1.0 - 0.5) + (1 - 0.72 * swell) * smooth(0.030, 0.062, from_root) * (0.10 + 0.90 * patch) * (1 - 0.45 * smooth(0.06, 0.12, from_root)) * 0.0016 * (wrinkle ** 0.8 - 0.55) + 0.0010 * mid * (1 - root)
+    h_top = root * 0.0042 * (fold ** 0.8 - 0.5) + (1 - 0.72 * swell) * smooth(0.030, 0.062, from_root) * (0.10 + 0.90 * patch) * (1 - 0.45 * smooth(0.06, 0.12, from_root)) * 0.0016 * (wrinkle ** 0.8 - 0.55) + 0.0010 * mid * (1 - root)
     n2 = max(round(2 * s["foot"] / 0.0030), 6)
     blade = ridges(turns * n2 + 0.15, None, np.log2(np.maximum(arc / (n2 * 0.0034), 1.0)))
-    gilled = under * smooth(0.3 * s["fat"], 1.0 * s["fat"], gap)
+    gilled = under * smooth(0.8 * s["fat"], 1.9 * s["fat"], gap)
     h_low = -0.0036 * (1 - smooth(0.0, 0.75, blade)) * gilled
     lump = swell * (0.0010 * mid + 0.0006 * nz(q, 0.0075, seed + 4, 1).reshape(U.shape))
     cross = swell * (1 - under) * free[:, None] * 0.0005 * (np.abs(np.sin(np.pi * turns * n1 * 2 ** np.round(np.log2(np.maximum(arc / (n1 * 0.0046), 1.0))) + 1.7 * mid)) - 0.5)
@@ -304,11 +304,11 @@ def skin(s, u, w, fine):
     # ---- colour: wine at the cleft, mauve, cream, then burnt orange at the rim
     F = lambda x: np.asarray(x).ravel()
     o = s["orange"] * smooth(0.030, 0.090, from_root)          # orange only out at the rim, never down in the cleft
-    cream = mix(np.tile(v3(0.670, 0.550, 0.375), (U.size, 1)), (0.470, 0.380, 0.235), F(smooth(-0.1, 0.55, broad + 0.3 * mid)))
-    cream = mix(cream, (0.740, 0.665, 0.520), F(smooth(0.55, 1.0, wrinkle) * patch * 0.55))
+    cream = mix(np.tile(v3(0.740, 0.610, 0.430), (U.size, 1)), (0.560, 0.450, 0.285), F(smooth(-0.1, 0.55, broad + 0.3 * mid)))
+    cream = mix(cream, (0.800, 0.710, 0.560), F(smooth(0.55, 1.0, wrinkle) * patch * 0.55))
     cream = mix(cream, (0.300, 0.165, 0.090), F(smooth(0.42, 0.0, wrinkle) * (0.35 + 0.65 * patch) * (1 - 0.6 * swell) * 0.62))
-    rust = mix(np.tile(v3(0.580, 0.140, 0.030), (U.size, 1)), (0.320, 0.050, 0.013), F(smooth(0.0, 0.55, mid + 0.4 * grain)))
-    rust = mix(rust, (0.760, 0.400, 0.190), F(smooth(0.02, 0.50, grain - 0.4 * mid) * 0.70))
+    rust = mix(np.tile(v3(0.640, 0.170, 0.045), (U.size, 1)), (0.430, 0.080, 0.022), F(smooth(0.0, 0.55, mid + 0.4 * grain)))
+    rust = mix(rust, (0.800, 0.430, 0.230), F(smooth(0.02, 0.50, grain - 0.4 * mid) * 0.70))
     far = gap + 0.012 * broad * size + 0.006 * mid + 0.004 * (wrinkle - 0.5)
     edge = smooth((0.026 + 0.032 * o) * size, 0.005 * size, far) * (0.20 + 0.80 * o ** 0.8) * smooth(-0.55 - 0.6 * o, 0.05, broad + 0.35 * mid + 0.35 * wave(U * 3.0, seed + 21))
     blush = smooth(0.45, 1.0, V + 0.15 * mid) * o * 0.30
@@ -320,12 +320,12 @@ def skin(s, u, w, fine):
     col = mix(col, (0.255, 0.130, 0.135), F(bruise * 0.80 * (0.5 + 0.5 * (1 - wrinkle))))
     col = mix(col, (0.140, 0.020, 0.034), F(raw * 0.96))
     col = mix(col, (0.310, 0.100, 0.120), F(raw * smooth(0.55, 1.0, fold + 0.3 * mid) * smooth(0.012, 0.035, from_root) * 0.75))
-    col = mix(col, (0.034, 0.004, 0.008), F(np.maximum(raw, root * 0.6) * smooth(0.45, 0.05, fold) * 0.85))
+    col = mix(col, (0.050, 0.006, 0.012), F(np.maximum(raw, root * 0.6) * smooth(0.45, 0.05, fold) * 0.85))
     # underneath: pale blades, brown between them
     belly = mix(np.tile(v3(0.620, 0.400, 0.235), (U.size, 1)), (0.230, 0.075, 0.026), F(1 - smooth(0.05, 0.60, blade)))
     belly = mix(belly, (0.300, 0.060, 0.040), F(smooth(0.55, 0.15, V)))
     col = col + (belly - col) * F(gilled)[:, None]
-    spots = smooth(0.40, 0.62, nz(q, 0.0060, seed + 10, 2)) * (0.15 + 0.85 * F(swell)) * 0.5
+    spots = smooth(0.40, 0.62, nz(q, 0.0060, seed + 10, 2)) * (0.15 + 0.85 * F(swell)) * 0.28
     col = mix(col, (0.260, 0.070, 0.022), spots)
     # wet in small broken patches, dry between them
     film = nz(q * v3(1, 1, 0.7), 0.011, seed + 11, 3).reshape(U.shape) + 0.30 * grain
@@ -374,7 +374,9 @@ def low(s, n):
     u, w = columns(s, n), np.array(rows)
     P = skin(s, u, w, False)
     wide = np.linalg.norm(np.diff(P, axis=0), axis=-1).sum(0)
-    wide = np.maximum(wide, 0.35 * wide.max())
+    # as wide as the rim from the outer half of the face to well underneath: laid out at its
+    # true width there the lip would be sheared and its map combed into streaks
+    wide = np.maximum(wide, wide.max() * np.interp(w, [0, 0.30, 0.70, 2.10, 2.50, 3.0], [0.42, 0.70, 1, 1, 0.80, 0.55]))
     tall = np.linalg.norm(np.diff(P, axis=1), axis=-1).mean(0) * np.where(w[1:] > 2, 0.62, 1.0)
     y = np.concatenate([[0], np.cumsum(tall)])
     flat = np.stack([u[:, None] * 0.5 * wide[None], np.broadcast_to(y[None], (n, len(w)))], -1)

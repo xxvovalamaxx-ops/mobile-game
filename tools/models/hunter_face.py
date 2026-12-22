@@ -174,7 +174,7 @@ def mask(u, w, fine):
     h = h + lip * (0.0018 * mid + 0.0003 * small - 0.0009 * smooth(0.35, 0.0, crease)) + 0.0004 * small + 0.0002 * tiny + inside * 0.0022 * mid
     P = P + n * h[..., None]
     col = mix(np.tile(v3(0.250, 0.145, 0.098), (len(q), 1)), (0.150, 0.066, 0.046), F(smooth(-0.3, 0.45, big + 0.4 * mid)))
-    col = mix(col, (0.390, 0.225, 0.155), F(cheek * smooth(0.40, 0.95, cord) * (0.45 + 0.4 * fibre)))
+    col = mix(col, (0.355, 0.192, 0.136), F(cheek * smooth(0.40, 0.95, cord) * (0.45 + 0.4 * fibre)))
     col = mix(col, (0.190, 0.040, 0.034), F(cheek * smooth(0.60, 0.10, cord) * 0.75))
     col = mix(col, (0.036, 0.004, 0.005), F(cheek * hole * 0.96))
     col = mix(col, (0.110, 0.035, 0.025), F(cheek * smooth(0.45, 0.10, fibre) * 0.40))
@@ -310,8 +310,8 @@ def cord(u, w, fine, sinew=False, length=0.20, rad=0.0060):
     P = P + (np.stack([np.cos(a), np.sin(a), np.zeros_like(a)], -1)) * h.reshape(t.shape)[..., None]
     ends = smooth(0.16, 0.0, t.ravel()) + (smooth(0.84, 1.0, t.ravel()) if sinew else 0)
     if sinew:
-        col = mix(np.tile(v3(0.330, 0.205, 0.140), (len(q), 1)), (0.200, 0.085, 0.062), smooth(-0.25, 0.4, d + 0.4 * b))
-        col = mix(col, (0.460, 0.325, 0.225), smooth(0.05, 0.5, b) * 0.55)
+        col = mix(np.tile(v3(0.305, 0.172, 0.120), (len(q), 1)), (0.190, 0.072, 0.056), smooth(-0.25, 0.4, d + 0.4 * b))
+        col = mix(col, (0.420, 0.275, 0.195), smooth(0.05, 0.5, b) * 0.55)
         col = mix(col, (0.100, 0.018, 0.018), np.clip(smooth(0.08, 0.0, fibre) * 0.28 + ends * 0.75 + smooth(0.15, 0.5, nz(q, 0.012, 606, 3)) * 0.45, 0, 1))
     else:
         col = mix(np.tile(v3(0.500, 0.325, 0.215), (len(q), 1)), (0.350, 0.165, 0.110), smooth(-0.3, 0.4, d))
@@ -399,7 +399,7 @@ def threads(rims):
         q = np.asarray(p) + v3(0, 0, -1) * (t * long)[:, None] + v3(r.normal(0, 0.002), r.normal(0, 0.002), 0) * (t ** 2)[:, None]
         rr = rad * np.array([1.6, 0.8, 0.55, 0.5, 0.5, 0.7, 2.1, 0.3])
         out.append((q, rr, np.full(n, float(w))))
-    for i, j, sag, sx, rad in ((1, 1, 0.003, 0.002, 0.00038), (3, 1, 0.002, -0.003, 0.00055), (4, 7, 0.001, 0.002, 0.00075), (6, 8, 0.002, 0.002, 0.00042), (3, 2, 0.004, 0.002, 0.00030)):
+    for i, j, sag, sx, rad in ((1, 1, 0.003, 0.003, 0.00040), (3, 3, 0.001, -0.004, 0.00058), (4, 6, 0.001, 0.004, 0.00078), (5, 7, 0.003, -0.002, 0.00034), (6, 8, 0.002, 0.003, 0.00046), (3, 2, 0.005, 0.002, 0.00028)):
         up, lo = teeth()[i], teeth()[len(UPPER) + j]
         string(up[0] + up[3] * (up[6] - 0.003) + up[1] * 0.002, jawed(lo[0] + lo[3] * (lo[6] - 0.004) + lo[1] * 0.003), sag, (sx, -0.002, 0), rad, 0.0, 1.0)
     for k, long, rad in ((-0.55, 0.045, 0.0008), (0.62, 0.060, 0.0009), (0.10, 0.020, 0.0006)):

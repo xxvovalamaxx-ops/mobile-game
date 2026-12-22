@@ -36,7 +36,7 @@ SHELVES, SMALL = frills.SHELVES, frills.SMALL
 jawed = face.jawed
 BONES = 12
 ASIDE = ["cord", "sinew", "lock"] + [s["name"] for s in SMALL]        # baked here, worn elsewhere
-NEAR = dict(r1=45, r2=33, r3=47, r4=39, r5=39, r6=29, r7=39, r8=45, r9=19, l1=41, l2=53, l3=25, l4=43, l5=37, l6=39, s0=13, s1=13, s2=11)     # points along each rim
+NEAR = dict(r1=53, r2=35, r3=57, r4=41, r5=35, r6=25, r7=35, r8=43, r9=13, l1=47, l2=65, l3=25, l4=51, l5=33, l6=35, s0=13, s1=13, s2=11)     # points along each rim
 line = lambda n: np.linspace(0, 1, n)
 
 
@@ -67,7 +67,7 @@ def pieces():
         plain("gum%d" % lower, lambda u, w, f, l=lower: face.gum(l, u, w, f), (240, 60), (15, 7), "jaw" if lower else "head", 0.9)
     plain("tongue", face.tongue, (170, 130), (9, 10), "jaw", 0.8)
     for i, t in enumerate(face.teeth()):
-        plain("tooth%d" % i, lambda u, w, f, t=t: face.tooth(t, u, w, f), (56, 44), (7, [0, 0.35, 0.72, 0.90, 1.0]), "jaw" if t[8] else "head", 1.35)
+        plain("tooth%d" % i, lambda u, w, f, t=t: face.tooth(t, u, w, f), (56, 44), (7, [0, 0.62, 0.88, 1.0]), "jaw" if t[8] else "head", 1.35)
     plain("cord", face.cord, (420, 90), (13, 8), "head", 0.95)
     plain("sinew", lambda u, w, f: face.cord(u, w, f, True), (420, 90), (13, 8), "head", 1.25)
     plain("lock", face.lock, (90, 160), (2, 5), "head", 0.5, (0, -1, 0))
@@ -199,7 +199,7 @@ def paint_mat(what, im):
                 nt.links.new(A(n), c.inputs[i])
         else:
             ao = _node(nt, "ShaderNodeAmbientOcclusion", {"samples": 16})
-            ao.inputs["Distance"].default_value = 0.060
+            ao.inputs["Distance"].default_value = 0.045
             nt.links.new(ao.outputs["AO"], c.inputs[0])
             nt.links.new(A("c_rough"), c.inputs[1])
             nt.links.new(A("c_thin"), c.inputs[2])
@@ -270,7 +270,7 @@ def bake_growth(parts, table, size=2048):
     for axis in (0, 1, 0, 1):                           # a few rays a point leave hard edges where shelves cross
         ao = sum(np.roll(ao, k, axis) for k in range(-3, 4)) / 7
     surface[..., 0] = ao
-    color = color * (v3(0.30, 0.17, 0.16) + v3(0.70, 0.83, 0.84) * smooth(0.0, 0.92, ao)[..., None])
+    color = color * (v3(0.36, 0.22, 0.20) + v3(0.64, 0.78, 0.80) * smooth(0.0, 0.72, ao)[..., None])
     os.makedirs(OUT, exist_ok=True)
     save_png(os.path.join(OUT, "growth_color.png"), color, True)
     save_png(os.path.join(OUT, "growth_normal.png"), normal, False)
@@ -377,7 +377,7 @@ def scalp_hair(uv, body):
     for _ in range(34):
         az, el = r.normal(0, 0.95), r.uniform(-0.05, 1.15)                  # 0 = straight back
         d = v3(math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el))
-        for _ in range(int(r.integers(2, 4))):
+        for _ in range(2):
             hit = tree.ray_cast(Vector(heart + unit(d + r.normal(0, 0.05, 3)) * 0.4), Vector(-d))
             if hit[0] is None or hit[0][1] < -0.055:
                 continue

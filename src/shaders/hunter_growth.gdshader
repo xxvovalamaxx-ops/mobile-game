@@ -28,7 +28,7 @@ void fragment() {
 	vec2 rg = (texture(normal_tex, UV).rg * 2.0 - 1.0) * relief;
 	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + face * sqrt(max(1.0 - dot(rg, rg), 0.04)));
-	ALBEDO = texture(color_tex, UV).rgb * tint * mix(0.55, 1.0, surf.r);
+	ALBEDO = texture(color_tex, UV).rgb * tint * mix(0.70, 1.0, surf.r);
 	ROUGHNESS = clamp(surf.g, 0.07, 1.0);
 	thin = surf.b * mix(0.5, 1.0, surf.r);
 	vec4 air = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
