@@ -13,10 +13,10 @@ shader_type spatial;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D wood_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D rust_tex : source_color, repeat_enable, filter_linear_mipmap;
-uniform vec4 coat[17];       // colour in linear light; a: 1 lets the grain show through (varnish)
-uniform vec4 under[17];      // a: how much sooner an edge loses its coat
-uniform vec4 bare[17];       // a: how far gone it is overall
-uniform vec4 matter[17];     // roughness of the coat, of the bare stuff; metal; 1 = rusts, 0 = wood or the like
+uniform vec4 coat[18];       // colour in linear light; a: 1 lets the grain show through (varnish)
+uniform vec4 under[18];      // a: how much sooner an edge loses its coat
+uniform vec4 bare[18];       // a: how far gone it is overall
+uniform vec4 matter[18];     // roughness of the coat, of the bare stuff; metal; 1 = rusts, 0 = wood or the like
 uniform vec3 wood_mean = vec3(0.42, 0.26, 0.14);
 uniform vec3 rust_mean = vec3(0.12, 0.07, 0.045);
 uniform vec3 dust_colour = vec3(0.17, 0.155, 0.125);
@@ -33,7 +33,7 @@ void vertex() {
 }
 
 void fragment() {
-	int slot = clamp(int(COLOR.b * 31.0 + 0.5), 0, 16);
+	int slot = clamp(int(COLOR.b * 31.0 + 0.5), 0, 17);
 	vec4 a = coat[slot];
 	vec4 u = under[slot];
 	vec4 c = bare[slot];
@@ -60,6 +60,23 @@ void fragment() {
 	vec3 skin = a.rgb * mix(vec3(1.0), grain, a.a) * (0.78 + 0.44 * tone) * (0.86 + 0.28 * broad);
 	if (slot == 10) {       // bookcloth: every binder its own colour
 		skin = mix(mix(vec3(0.05, 0.062, 0.075), vec3(0.095, 0.034, 0.026), step(0.45, tone)), vec3(0.085, 0.075, 0.045), step(0.72, tone)) * (0.7 + 0.6 * fine);
+	}
+	float ring = 0.0;
+	if (slot == 17) {       // polished stone: grains of three sorts, a vein, and what was spilt on it in twenty years
+		float a1 = texture(noise_tex, UV * 6.7 + 0.13).r;
+		float a2 = texture(noise_tex, UV * 11.3 + 0.57).r;
+		skin *= 0.72 + 0.5 * broad;
+		skin = mix(skin, vec3(0.170, 0.160, 0.135), smoothstep(0.60, 0.66, a1) * 0.65);
+		skin = mix(skin, vec3(0.030, 0.029, 0.026), smoothstep(0.60, 0.65, a2) * 0.75);
+		skin *= 1.0 - 0.45 * smoothstep(0.016, 0.0, abs(texture(noise_tex, UV * 0.55 + 0.41).r - 0.5));
+		float spilt = smoothstep(0.50, 0.66, texture(noise_tex, UV * 0.62 + 0.83).r + (fine - 0.5) * 0.12);
+		skin = mix(skin, vec3(0.044, 0.034, 0.022), spilt * 0.62);
+		for (int i = 0; i < 4; i++) {      // cups stood here
+			vec2 at = vec2[](vec2(0.92, -0.18), vec2(1.02, -0.27), vec2(2.18, -0.22), vec2(1.76, -0.44))[i];
+			float r = length(UV - at) + (broad - 0.5) * 0.006;
+			ring = max(ring, smoothstep(0.0045, 0.001, abs(r - 0.039)) * smoothstep(0.3, 0.6, fine + 0.12));
+		}
+		skin = mix(skin, vec3(0.030, 0.021, 0.013), ring * 0.7);
 	}
 	vec3 col = mix(skin, u.rgb * (0.7 + 0.6 * fine), to_under);
 	col = mix(col, c.rgb * mix(vec3(1.0), grain, 0.85) * (0.65 + 0.7 * grit), to_bare);

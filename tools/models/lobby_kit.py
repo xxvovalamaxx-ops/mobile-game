@@ -26,7 +26,7 @@ from mathutils.bvhtree import BVHTree
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "models", "own", "lobby")
 # The same order as in DressLobby.KIT_MATTER.
-SLOTS = ["steel", "ply", "core", "varnish", "laminate", "bakelite", "brass", "rubber", "iron", "enamel", "cloth", "page", "glass", "dark", "card", "cork", "rail"]
+SLOTS = ["steel", "ply", "core", "varnish", "laminate", "bakelite", "brass", "rubber", "iron", "enamel", "cloth", "page", "glass", "dark", "card", "cork", "rail", "stone"]
 
 
 def V(x, y, z):
@@ -605,26 +605,84 @@ def counter():
     # Plinth, set back, scuffed by fifty years of shoes.
     c.box((0.02, 0.0, -0.045), (L, 0.1, -0.022), "dark", 0.002)
     c.box((0.02, 0.0, -D + 0.02), (0.043, 0.1, -0.045), "dark", 0.002, "z")
-    # The top: chipboard, a sheet of laminate glued on it, a steel edge screwed round.
-    c.box((-0.055, TOP, -D - 0.02), (L, TOP + 0.031, 0.056), "core", 0.0012)
-    lift = 0.034
+    # The top: two lengths of polished stone on a board, meeting over a post. The edge people leaned on is worn
+    # round and bitten; the free corner has been knocked off.
+    c.box((-0.03, TOP - 0.028, -D), (L, TOP - 0.0045, 0.03), "core", 0.0012)
 
-    def skin(s, t):
-        x = lerp(-0.056, L, s)
-        z = lerp(-D - 0.021, 0.057, t)
-        # Damp got under the corner nearest the hole in the roof.
-        far = max(1.0 - math.hypot((x + 0.056) / 0.5, (z - 0.057) / 0.42), 0.0)
-        y = TOP + 0.0325 + lift * far ** 1.7 + 0.0012 * noise.noise(Vector((x * 2.2, z * 3.0, 0.3)))
-        return (x + 0.02 * far * far, y, z - 0.02 * far * far)
-    c.plate(skin, 64, 16, 0.0013, "laminate", (L + 0.056, D + 0.078), "core", 1)
-    c.box((0.31, TOP - 0.003, 0.0565), (L, TOP + 0.0325, 0.0585), "steel", 0.0006)
-    m = Matrix.Rotation(-0.085, 3, "Y") @ Matrix.Rotation(-0.03, 3, "Z")
-    c.box((-0.052, TOP - 0.003, 0.0575), (0.3, TOP + 0.0325, 0.0595), "steel", 0.0006, at=((0.3, TOP, 0.058), m))
-    c.box((-0.058, TOP - 0.003, -D - 0.02), (-0.056, TOP + 0.0325, 0.05), "steel", 0.0006, "z")
-    for x in (0.36, 0.86, 1.36, 1.86, 2.36, 2.86):
-        c.screw((x, TOP + 0.0145, 0.0584), (0, 0, 1), 0.0042)
-    for z in (-0.66, -0.3, -0.02):
-        c.screw((-0.0579, TOP + 0.0145, z), (-1, 0, 0), 0.0042)
+    def bite(run, wear):
+        n = noise.noise(Vector((run * 9.0, 2.7, wear))) * 0.7 + noise.noise(Vector((run * 31.0, 7.1, wear))) * 0.45
+        return 0.0012 + 0.026 * max(n - 0.20, 0) ** 1.25 + 0.0014 * (noise.noise(Vector((run * 80, 1.3, wear))) + 0.5)
+
+    def slab(x0, x1, tip, free):
+        ns, nt = max(6, int((x1 - x0) / 0.028)), 26
+        S, T = [lerp(x0, x1, i / ns) for i in range(ns + 1)], [lerp(0.057, -D - 0.021, j / nt) for j in range(nt + 1)]
+        edge = [(x, T[0], 0, 1, x) for x in S[:-1]] + [(S[-1], z, 1, 0, 5.1 + z) for z in T[:-1]] + [(x, T[-1], 0, -1, 9 + x) for x in reversed(S[1:])] + [(S[0], z, -1, 0, 14 + z) for z in reversed(T[1:])]
+
+        def lay(x, y, z):
+            return Vector((x, y + tip * (x - x0) + 0.0007 * noise.noise(Vector((x * 2.2, z * 3.0, 0.3))), z))
+        rings = []
+        for drop, inset, deep in ((0.0, 0.0050, 1.0), (0.0016, 0.0018, 0.93), (0.0055, 0.0, 0.70), (0.0165, 0.0, 0.22), (0.0385, 0.0, 0.0)):
+            ring = []
+            for x, z, ox, oz, run in edge:
+                worn = bite(run, x0) * (1.0 if oz > 0 or (ox < 0 and free) else 0.35)
+                gone = max(0.085 - math.hypot((x - x0) * 0.9, (z - T[0]) * 1.1), 0) * (1.25 - 9.0 * drop) if free else 0.0
+                # Corners go in on both axes, edges on their own.
+                ix = (-1 if ox > 0 else 1 if ox < 0 else 0) * (inset + worn * deep) + gone * 0.7
+                iz = (-1 if oz > 0 else 1 if oz < 0 else 0) * (inset + worn * deep) - gone * 0.6
+                ring.append(lay(x + ix, TOP + 0.0345 - drop - (worn * 0.22 if drop == 0 else 0), z + iz))
+            rings.append(ring)
+        n = len(edge)
+        tone = c.r.random()
+        rows = [c.verts(r, tone) for r in rings]
+        for a, b_ in zip(rows, rows[1:]):
+            for i in range(n):
+                k = (i + 1) % n
+                pa, pb = rings[0][i], rings[0][k]
+                w = (pa - pb).length
+                c.face([a[i], b_[i], b_[k], a[k]], [(pa.x, pa.z), (pa.x, pa.z + 0.012), (pb.x, pb.z + 0.012), (pb.x, pb.z)], "stone")
+        # The face of it: rows from the front edge to the back one, between the rim's own points.
+        front = list(range(ns + 1))
+        back = [ns + nt + (ns - i) for i in range(ns + 1)]
+        left = [0] + [n - j for j in range(1, nt)] + [back[0]]
+        right = [ns + j for j in range(nt + 1)]
+        grid = []
+        for j in range(nt + 1):
+            row = []
+            for i in range(ns + 1):
+                if j == 0:
+                    row.append(rows[0][front[i]])
+                elif j == nt:
+                    row.append(rows[0][back[i]])
+                elif i == 0:
+                    row.append(rows[0][left[j]])
+                elif i == ns:
+                    row.append(rows[0][right[j]])
+                else:
+                    row.append(None)
+            grid.append(row)
+        keep_i = [0] + list(range(4, ns - 3, 5)) + [ns]
+        keep_j = [0] + list(range(4, nt - 3, 5)) + [nt]
+        inner = {(j, i): c.verts([lay(S[i], TOP + 0.0345, T[j])], tone)[0] for j in keep_j[1:-1] for i in keep_i[1:-1]}
+
+        def fan(outer, inside):
+            """Fill between a fine row and a coarse one that run the same way."""
+            a = b_ = 0
+            while a < len(outer) - 1 or b_ < len(inside) - 1:
+                go = b_ == len(inside) - 1 or (a < len(outer) - 1 and (outer[a + 1].co - inside[b_].co).length <= (inside[b_ + 1].co - outer[a].co).length)
+                tri = [outer[a], outer[a + 1], inside[b_]] if go else [outer[a], inside[b_ + 1], inside[b_]]
+                a, b_ = (a + 1, b_) if go else (a, b_ + 1)
+                c.face(tri, [(v.co.x, -v.co.y) for v in tri], "stone")
+        ji, ii = keep_j[1:-1], keep_i[1:-1]
+        fan([grid[0][i] for i in range(ns + 1)], [inner[ji[0], i] for i in ii])
+        fan([grid[j][ns] for j in range(nt + 1)], [inner[j, ii[-1]] for j in ji])
+        fan([grid[nt][i] for i in reversed(range(ns + 1))], [inner[ji[-1], i] for i in reversed(ii)])
+        fan([grid[j][0] for j in reversed(range(nt + 1))], [inner[j, ii[0]] for j in reversed(ji)])
+        for j0, j1 in zip(ji, ji[1:]):
+            for i0, i1 in zip(ii, ii[1:]):
+                q = [inner[j0, i0], inner[j0, i1], inner[j1, i1], inner[j1, i0]]
+                c.face(q, [(v.co.x, -v.co.y) for v in q], "stone")
+    slab(-0.056, 1.519, 0.0, True)
+    slab(1.523, L, -0.0016, False)
     # Staff side: the case the drawer runs in, cupboard doors under it, long shelves.
     for x in (0.28, 1.2):
         c.box((x, 0.0, -D + 0.03), (x + 0.018, 0.97, -0.05), "varnish", 0.0012, "y")

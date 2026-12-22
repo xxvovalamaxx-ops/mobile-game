@@ -10,6 +10,9 @@ extends Node
 
 const EVERY := 4                # frames between two looks at the same thing
 const DEEP := 2.2               # metres back from the doorway: what lies behind it is small on screen now, and needs less
+## These hang on the far side above the lintel, all but a few shreds: from further back than DEEP only their
+## shreds could show, so they count from this high up.
+const OVERHEAD := {"corridor_ceiling": 2.45}
 const LEEWAY := 0.35            # metres added all round: a moving eye, a torch held low, a leaf that sways
 ## Openings in the wall at `z`: from x, to x, from y, to y.
 const DOOR := {"z": 7.9, "x0": 3.5, "x1": 4.6, "y0": -0.1, "y1": 2.1}
@@ -52,8 +55,12 @@ func _process(delta: float) -> void:
 		var box: AABB = entry[2] if entry[2] != null else _box(g)
 		var gap: Dictionary = THROUGH[entry[1]]
 		var hide: bool = active and (not _reaches(eye, box, gap) or (entry[1] == &"ward" and not _reaches(eye, box, WARD)))
-		# Seen down a dark passage: coarser, and by the doorway's own shadow only.
-		var plain: bool = active and entry[4] > 0 and gap == DOOR and eye.z - DOOR.z > DEEP - (0.4 if entry[6] else 0.0)
+		# Seen down a dark passage, or up past the edge of the balcony: coarser, and by the opening's own shadow only.
+		var back: bool = eye.z - float(gap.z) > DEEP - (0.4 if entry[6] else 0.0)
+		var plain: bool = active and entry[4] > 0 and (back if gap == DOOR else eye.y < 2.6)
+		if back and active and OVERHEAD.has(String(g.name)):
+			var lift: float = OVERHEAD[String(g.name)] - box.position.y
+			hide = hide or not _reaches(eye, AABB(box.position + Vector3(0, lift, 0), box.size - Vector3(0, lift, 0)), gap)
 		hide = hide or (plain and entry[4] == 2)
 		if plain != entry[6]:
 			entry[6] = plain
@@ -112,7 +119,7 @@ func _weight(g: GeometryInstance3D) -> int:
 		if mesh is ArrayMesh:
 			for s in mesh.get_surface_count():
 				corners += maxi((mesh as ArrayMesh).surface_get_array_index_len(s), (mesh as ArrayMesh).surface_get_array_len(s))
-		var weight := 1 if corners * many > 4500 else 0
+		var weight := 1 if corners * many > 2400 else 0
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 			weight = 2 if weight == 1 else 0
 		elif weight == 1 and String(g.name).contains("walls"):

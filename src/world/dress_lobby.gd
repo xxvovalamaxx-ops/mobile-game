@@ -21,7 +21,7 @@ const KIT := "res://assets/models/own/lobby/%s.glb"      # tools/models/lobby_ki
 ## [coat, grain shows] [undercoat, edges go first] [bare, how far gone] [rough coat, rough bare, metal, rusts]
 const KIT_MATTER := {
 	"steel": [Color(0.3, 0.31, 0.28, 0.0), Color(0.13, 0.115, 0.095, 0.12), Color(0.1, 0.05, 0.027, 0.02), Vector4(0.36, 0.95, 0.55, 1.0)],
-	"ply": [Color(0.17, 0.097, 0.048, 1.0), Color(0.155, 0.105, 0.062, 0.16), Color(0.135, 0.115, 0.09, -0.02), Vector4(0.36, 0.9, 0.0, 0.0)],
+	"ply": [Color(0.17, 0.097, 0.048, 1.0), Color(0.140, 0.092, 0.052, 0.14), Color(0.115, 0.090, 0.064, -0.05), Vector4(0.36, 0.9, 0.0, 0.0)],
 	"core": [Color(0.2, 0.14, 0.08, 1.0), Color(0.15, 0.115, 0.075, 0.1), Color(0.12, 0.1, 0.075, 0.03), Vector4(0.92, 0.95, 0.0, 0.0)],
 	"varnish": [Color(0.115, 0.060, 0.030, 1.0), Color(0.098, 0.060, 0.034, 0.10), Color(0.108, 0.088, 0.066, -0.035), Vector4(0.4, 0.9, 0.0, 0.0)],
 	"laminate": [Color(0.17, 0.2, 0.165, 0.0), Color(0.11, 0.074, 0.05, 0.12), Color(0.18, 0.125, 0.07, -0.03), Vector4(0.4, 0.8, 0.0, 0.0)],
@@ -30,13 +30,14 @@ const KIT_MATTER := {
 	"rubber": [Color(0.022, 0.021, 0.02, 0.0), Color(0.045, 0.042, 0.038, 0.1), Color(0.06, 0.055, 0.05, 0.0), Vector4(0.85, 0.95, 0.0, 0.0)],
 	"iron": [Color(0.33, 0.325, 0.265, 0.0), Color(0.15, 0.06, 0.035, 0.14), Color(0.095, 0.046, 0.025, 0.02), Vector4(0.5, 0.95, 0.0, 1.0)],
 	"enamel": [Color(0.05, 0.075, 0.056, 0.0), Color(0.2, 0.2, 0.18, 0.14), Color(0.085, 0.04, 0.022, 0.0), Vector4(0.28, 0.95, 0.0, 1.0)],
-	"cloth": [Color(0.05, 0.06, 0.07, 0.0), Color(0.2, 0.17, 0.12, 0.2), Color(0.22, 0.17, 0.11, 0.0), Vector4(0.92, 0.95, 0.0, 0.0)],
+	"cloth": [Color(0.05, 0.06, 0.07, 0.0), Color(0.09, 0.078, 0.058, 0.12), Color(0.115, 0.092, 0.062, -0.05), Vector4(0.92, 0.95, 0.0, 0.0)],
 	"page": [Color(0.38, 0.33, 0.225, 0.0), Color(0.25, 0.19, 0.11, 0.1), Color(0.13, 0.092, 0.05, 0.02), Vector4(0.95, 0.95, 0.0, 0.0)],
 	"glass": [Color(0.2, 0.24, 0.21, 0.0), Color(0.15, 0.15, 0.13, 0.0), Color(0.12, 0.12, 0.1, -0.05), Vector4(0.1, 0.5, 0.0, 0.0)],
 	"dark": [Color(0.014, 0.0135, 0.0125, 0.0), Color(0.04, 0.036, 0.03, 0.12), Color(0.07, 0.06, 0.047, 0.0), Vector4(0.7, 0.9, 0.0, 0.0)],
 	"card": [Color(0.17, 0.115, 0.06, 0.0), Color(0.12, 0.08, 0.045, 0.1), Color(0.075, 0.053, 0.032, 0.02), Vector4(0.95, 0.95, 0.0, 0.0)],
 	"cork": [Color(0.16, 0.098, 0.05, 0.0), Color(0.11, 0.067, 0.035, 0.1), Color(0.07, 0.045, 0.026, 0.03), Vector4(0.97, 0.97, 0.0, 0.0)],
 	"rail": [Color(0.29, 0.3, 0.245, 0.0), Color(0.12, 0.125, 0.115, 0.13), Color(0.1, 0.05, 0.027, 0.035), Vector4(0.48, 0.95, 0.0, 1.0)],
+	"stone": [Color(0.088, 0.083, 0.070, 0.0), Color(0.125, 0.118, 0.100, 0.13), Color(0.105, 0.098, 0.082, -0.04), Vector4(0.42, 0.88, 0.0, 0.0)],
 }
 
 static var _kit: Dictionary = {}       # name -> Mesh, dressed
@@ -601,14 +602,14 @@ static func _who_stayed(b: Building, st: Stock, rng: RandomNumberGenerator) -> v
 # ---------------------------------------------------------------- light and dust
 
 static func _air(b: Building, rng: RandomNumberGenerator) -> void:
-	# The beam: one broad blade for the body of it, and narrow ones where the
-	# bars and the leaves have cut it up. They open out a little on the way down.
+	# The beam: one broad blade, a brighter heart in it that falls on the birch, and
+	# a thread by itself where one pane is still in. They open out a little on the way down.
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var ix := PackedInt32Array()
-	for blade: Array in [[4.5, 11.25, 2.7, 1.0], [3.45, 10.6, 0.7, 0.5], [3.95, 11.9, 0.5, 0.75], [4.2, 10.7, 0.8, 0.65], [4.75, 11.5, 0.45, 1.0], [5.05, 10.5, 0.7, 0.75], [5.45, 11.4, 0.6, 0.6]]:
+	for blade: Array in [[4.75, 11.15, 2.5, 1.0], [5.05, 11.0, 0.9, 0.62], [3.7, 11.9, 0.35, 0.16]]:
 		var top := Vector3(blade[0], Building.TOP + 0.1, blade[1])
 		var foot := Vector3(4.5 + (top.x - 4.5) * 1.2 - 0.1, 0.02, 11.25 + (top.z - 11.25) * 1.2 + 0.18)
 		var axis := (top - foot).normalized()

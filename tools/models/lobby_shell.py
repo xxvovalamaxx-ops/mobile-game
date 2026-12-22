@@ -117,6 +117,73 @@ def wall(name, origin, along, x0, x1, y0, y1, holes, seed, blown=(), torn=(), ke
     return b
 
 
+def tongues(name, origin, along, rims, seed):
+    """Paint that let go in lengths with a skin of plaster on its back, and hangs: down from above a hole,
+    folded out over itself from below, or by one side like an opened page. `rims`: (x, y, rx, ry, how many)."""
+    b = Body(name)
+    at = flat(origin, along, (0, 1, 0))
+    rng = np.random.default_rng(seed)
+    for cx, cy, rx, ry, count in rims:
+        for k in range(count):
+            a = math.tau * (k + rng.uniform(0.2, 0.8)) / count
+            out = np.array((math.cos(a) / rx, math.sin(a) / ry))
+            out /= np.hypot(*out)                      # away from the middle of the hole
+            root = np.array((cx + rx * 0.96 * math.cos(a), cy + ry * 0.96 * math.sin(a))) + out * rng.uniform(0.03, 0.10)
+            peel = -out + np.array((0, rng.uniform(-0.25, 0.05)))                # it came away from the hole's side first
+            peel /= np.hypot(*peel)
+            edge = np.array((peel[1], -peel[0]))
+            up = peel[1]                                # 1: held at its foot, and falls over; -1: held at the top
+            wide, long = rng.uniform(0.13, 0.36), rng.uniform(0.22, 0.52) * (1.0 if up < 0.3 else 0.85)
+            most = rng.uniform(1.7, 2.7) if up > 0.3 else rng.uniform(0.35, 1.1) if up < -0.5 else rng.uniform(0.7, 1.7)
+            n, m = 9, 13
+            s, t = np.meshgrid(np.linspace(-0.5, 0.5, n), np.linspace(0, 1, m), indexing="ij")
+            bite = 1 - (rng.uniform(0.35, 0.95) * t ** rng.uniform(1.4, 2.8)) + 0.24 * perlin(t * 4.1 + k, s * 1.2 + seed, seed + k)
+            skew = rng.uniform(-0.35, 0.35) * t + 0.10 * perlin(t * 3.0, s * 0 + k, seed + 9)
+            run = long * (1 + 0.30 * perlin(s * 3.3 + k * 1.7, s * 0 + seed, seed + 4))
+            turn = most * (t ** 1.5) * (1 + 0.5 * s * rng.uniform(-1, 1)) + 0.5 * max(up, 0) * t ** 4
+            step = run / (m - 1)
+            along_ = np.cumsum(np.cos(turn), 1) * step - np.cos(turn[:, :1]) * step
+            off = np.cumsum(np.sin(turn), 1) * step - np.sin(turn[:, :1]) * step
+            p = root + (s * wide * bite + skew * wide)[..., None] * edge + along_[..., None] * peel
+            off = off + 0.012 + 0.010 * (1 - (2 * s) ** 2) * t + 0.006 * perlin(s * 5, t * 5 + k, seed + 11)
+            v = at(p.reshape(-1, 2), off.ravel()).reshape(n, m, 3)
+            flow = (root + (s * wide * bite + skew * wide)[..., None] * edge + (t * run)[..., None] * peel).reshape(-1, 2)      # the paint it was, still in place
+            grain = np.cross(v[2:, 1:-1] - v[:-2, 1:-1], v[1:-1, 2:] - v[1:-1, :-2])
+            nor = np.zeros_like(v)
+            nor[1:-1, 1:-1] = grain
+            for _ in range(2):
+                nor[0], nor[-1], nor[:, 0], nor[:, -1] = nor[1], nor[-2], nor[:, 1], nor[:, -2]
+            nor /= np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-9)
+            face = np.cross(along, (0, 1.0, 0))
+            if (nor[:, 0] @ face).mean() < 0:
+                nor = -nor
+            i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij")
+            q = (i * m + j).ravel()
+            tri = np.vstack([np.stack([q, q + 1, q + m], 1), np.stack([q + 1, q + m + 1, q + m], 1)])
+            w = v.reshape(-1, 3)
+            front = np.cross(w[tri[0, 1]] - w[tri[0, 0]], w[tri[0, 2]] - w[tri[0, 0]]) @ nor[0, 0]
+            tri = tri if front > 0 else tri[:, ::-1]
+            near = np.minimum(np.minimum((s + 0.5), (0.5 - s)) * wide * np.abs(bite), (1 - t) * long).ravel()
+            mask = np.stack([1 - smooth(0.0, 0.03, near), np.clip(t.ravel() * 1.2, 0, 1), np.full(n * m, rng.random()), np.zeros(n * m)], 1)
+            thick = rng.uniform(0.0022, 0.0045)
+            back = (v - nor * thick).reshape(-1, 3)
+            b.add(w, tri, "paint", flow, mask)
+            b.add(back, tri[:, ::-1], "coat", flow, mask)
+            ring = np.concatenate([np.arange(m), np.arange(1, n) * m + m - 1, np.arange(m - 2, -1, -1) + (n - 1) * m, np.arange(n - 2, 0, -1) * m])
+            r2, c = np.roll(ring, -1), len(ring)
+            rim = np.vstack([w[ring], back[ring]])
+            e = np.arange(c)
+            f = (e + 1) % c
+            side = np.vstack([np.stack([e, f, e + c], 1), np.stack([f, f + c, e + c], 1)])
+            mid = w.mean(0)
+            g = np.cross(rim[side[m + 2, 1]] - rim[side[m + 2, 0]], rim[side[m + 2, 2]] - rim[side[m + 2, 0]])
+            side = side if g @ (rim[side[m + 2, 0]] - mid) > 0 else side[:, ::-1]
+            mm = np.vstack([mask[ring], mask[ring]])
+            mm[:, 3] = 1.0
+            b.add(rim, side, "coat", np.vstack([flow[ring], flow[ring]]), mm)
+    return b
+
+
 def walls():
     out = []
     E, W, N, S = (8.9, 0, 8.1), (0.1, 0, 13.9), (0.1, 0, 8.1), (8.9, 0, 13.9)
@@ -125,6 +192,7 @@ def walls():
     torn = [(2.5, 3.15, 1.12, 1.3), (1.3, 4.7, 0.6, 0.72), (4.2, 2.0, 0.66, 0.9), (3.7, 5.3, 0.8, 0.55), (2.9, 0.9, 0.6, 0.45), (5.2, 3.9, 0.35, 0.8)]
     kept = [(0.55, 2.2, 0.38, 0.6), (0.6, 0.9, 0.4, 0.35), (3.35, 1.75, 0.28, 0.42), (1.75, 1.7, 0.42, 0.5), (5.2, 1.3, 0.4, 0.5), (4.9, 5.0, 0.35, 0.3), (0.45, 5.5, 0.3, 0.4)]
     out.append((wall("e", E, (0, 0, 1), 0, 5.8, 0.0, TOP, [], 131, blown, torn, kept, step=0.2, tol=0.0078), 2, (11.0,), 3.1))
+    out.append(tongues("tongues", E, (0, 0, 1), [(2.45, 3.15, 0.92, 1.05, 15), (4.2, 2.0, 0.46, 0.66, 8), (1.25, 4.75, 0.40, 0.46, 7), (3.7, 5.3, 0.42, 0.32, 5)], 517))
     # West, behind the chairs: dry. The paint has crazed, and gone where backs and rain in the door reached it.
     torn = [(3.0, 0.42, 1.0, 0.18), (0.9, 1.9, 0.35, 0.5), (4.6, 2.6, 0.45, 0.3), (1.6, 4.6, 0.8, 0.5), (5.3, 0.6, 0.35, 0.4)]
     out.append((wall("w", W, (0, 0, -1), 0, 5.8, 0.0, TOP, [], 151, [(0.95, 1.85, 0.15, 0.2)], torn, dry=0.65, step=0.25, tol=0.0098, plate=0.55), 2, (11.0,), 3.1))
