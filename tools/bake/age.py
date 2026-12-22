@@ -177,14 +177,20 @@ def leaks(info):
         {"at": np.array((2.96, 6.18, 11.25)), "spread": np.array((0.14, 0.0, 2.6)), "share": 0.07, "on": "ceiling"},
         {"at": np.array((6.04, 6.18, 11.25)), "spread": np.array((0.14, 0.0, 2.6)), "share": 0.07, "on": "ceiling"},
         # The crack over the ward and the hole at the end of the upper hall.
-        {"at": np.array((3.4, 6.18, 3.4)), "spread": np.array((2.2, 0.0, 0.5)), "share": 0.09, "on": "ceiling"},
+        {"at": np.array((3.4, 6.18, 2.5)), "spread": np.array((2.2, 0.0, 0.5)), "share": 0.09, "on": "ceiling"},
         {"at": np.array((14.4, 6.18, 6.8)), "spread": np.array((1.4, 0.0, 1.2)), "share": 0.12, "on": "ceiling"},
+        # Where the roof and the floor below it fell in: straight down to the corridor, and in off both rims.
+        {"at": np.array((7.9, 6.1, 6.3)), "spread": np.array((1.9, 0.0, 1.9)), "share": 0.14, "on": "air"},
+        {"at": np.array((7.9, 6.18, 5.22)), "spread": np.array((2.2, 0.0, 0.14)), "share": 0.03, "on": "ceiling"},
+        {"at": np.array((7.9, 6.18, 7.38)), "spread": np.array((2.2, 0.0, 0.14)), "share": 0.03, "on": "ceiling"},
+        {"at": np.array((7.85, 2.98, 5.72)), "spread": np.array((1.5, 0.0, 0.12)), "share": 0.03, "on": "ceiling"},
+        {"at": np.array((7.85, 2.98, 6.88)), "spread": np.array((1.5, 0.0, 0.12)), "share": 0.03, "on": "ceiling"},
         # A gutter that has been overflowing into the north wall, and a burst main in the corridor.
-        {"at": np.array((9.0, 6.0, 0.12)), "spread": np.array((1.6, 0.1, 0.0)), "share": 0.04, "on": "wall"},
-        {"at": np.array((7.6, 2.95, 6.8)), "spread": np.array((0.8, 0.0, 0.7)), "share": 0.04, "on": "ceiling"},
+        {"at": np.array((9.0, 6.0, -0.78)), "spread": np.array((1.6, 0.1, 0.0)), "share": 0.04, "on": "wall"},
+        {"at": np.array((12.9, 2.95, 7.3)), "spread": np.array((0.8, 0.0, 0.7)), "share": 0.04, "on": "ceiling"},
     ]
     # Fifty years on, a flat roof leaks in more places than anyone would mend.
-    for x, z in ((1.2, 6.4), (4.9, 7.3), (7.7, 6.2), (9.5, 7.4), (0.9, 9.6), (8.3, 13.2), (5.4, 1.1), (9.2, 3.1)):
+    for x, z in ((1.2, 6.4), (4.9, 7.3), (4.4, 5.1), (9.5, 7.4), (0.9, 9.6), (8.3, 13.2), (5.4, 0.2), (9.2, 2.2)):
         out.append({"at": np.array((x, 6.18, z)), "spread": np.array((0.5, 0.0, 0.4)), "share": 0.022, "on": "ceiling"})
     for w in info["windows"]:
         # Driven rain gets past every sill.
