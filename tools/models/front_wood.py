@@ -166,8 +166,26 @@ def boards():
     return p
 
 
+def bench():
+    p = Part("bench")
+    YARD = kit.YARD
+    # [across the seat z, height, slope along, from, to, tilt of its face]: seat, then the back.
+    slats = [(15.20, 0.415, -0.036, 0.90, 2.60, 0.0), (15.31, 0.412, -0.030, 0.93, 2.58, 0.0), (15.42, 0.30, -0.24, 1.02, 1.86, 0.35), (15.52, 0.405, -0.040, 0.95, 2.57, 0.03),
+             (15.165, 0.58, -0.028, 0.92, 2.60, 1.38), (15.145, 0.70, -0.040, 0.98, 2.36, 1.40), (15.115, 0.83, -0.020, 0.90, 2.61, 1.40)]
+    for k, (z, y, slope, x0, x1, tilt) in enumerate(slats):
+        seed[0] += 31
+        R = rot(Z, slope) @ rot(X, tilt)
+        frame = (R @ np.stack([X, -Z, UP], 1), np.array([(x0 + x1) / 2, YARD + y, z]))
+        h, t = 0.044, 0.034
+        sec = [(-h, 0, 0.6, 0.2), (-h, t, 0.7, 0.0)] + crack(-h * 0.3, t) + crack(h * 0.4, t) + [(h, t, 0.7, 0.0), (h, 0, 0.6, 0.2)]
+        l1 = (x1 - x0) / 2
+        board(p, frame, sec, -l1, l1, seed=seed[0], base=0.93, raw=True, chips=12, gap=0.08, tol=0.0012, foot=0.02, rot_=0.05, damp=0.6, splits=[(0, -l1, -l1 + 0.5, 0.004, 0.02), (1, l1 - 0.6, l1, 0.005, 0.02)],
+              bend=lambda l, a, k=k: (0.004 * np.sin(l * 3 + k), -0.012 * (1 - (l / l1) ** 2)))
+    return p
+
+
 total = 0
-todo = [porch(), leaf_(), boards()] + [window(i, True) for i in range(5)] + [window(i, False) for i in range(4)]
+todo = [porch(), leaf_(), boards(), bench()] + [window(i, True) for i in range(5)] + [window(i, False) for i in range(4)]
 for part in todo:
     part.build()
     total += part.tris()

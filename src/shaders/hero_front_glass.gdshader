@@ -30,8 +30,8 @@ void fragment() {
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.5;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bent);
-	vec3 film = vec3(0.115, 0.115, 0.085) * street_sky(n);
-	EMISSION = mix(film * dirt, vec3(0.30, 0.36, 0.32), COLOR.g * 0.5) * COLOR.a + seen * f * 1.6 * COLOR.a;
+	vec3 film = mix(vec3(0.060, 0.062, 0.046), vec3(0.150, 0.146, 0.112), smoothstep(0.35, 0.8, dirt)) * street_sky(n);
+	EMISSION = (film * (0.35 + 0.65 * dirt) + vec3(0.16, 0.19, 0.165) * COLOR.g + seen * f * 0.75) * COLOR.a;
 	IRRADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
-	ALPHA = clamp(0.16 + 0.72 * dirt + f + 0.5 * COLOR.g, 0.0, 0.96);
+	ALPHA = clamp(0.22 + 0.80 * dirt + f + 0.6 * COLOR.g, 0.0, 0.97);
 }

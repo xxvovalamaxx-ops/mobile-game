@@ -114,6 +114,13 @@ void fragment() {
 			rough = max(rough + 0.2, 0.6);
 		}
 	}
+	float under_sky = leaf.z;
+	if (street > 0.5) {
+		// Out here there is a hundred times the light: old leaves are nearly black-green, and what is behind them black.
+		col *= vec3(0.50, 0.50, 0.44);
+		under_sky = leaf.z * mix(0.30, 1.0, leaf.z);
+		through *= 0.35;
+	}
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALPHA_ANTIALIASING_EDGE = 0.35;
 	ALPHA_TEXTURE_COORDINATE = leaf_uv * 512.0;
@@ -125,7 +132,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	seen = leaf.z;
+	seen = under_sky;
 	skin = normalize((VIEW_MATRIX * vec4(dry, 0.0)).xyz);
 	// Chlorophyll lets yellow-green pass and little else.
 	glow = (leaf.x > 5.5 && leaf.x < 6.5 ? vec3(0.8, 0.6, 0.35) : mix(vec3(0.75, 1.10, 0.22), vec3(1.3, 1.45, 0.30), leaf.y)) * through;

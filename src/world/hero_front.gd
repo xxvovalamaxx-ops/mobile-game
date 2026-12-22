@@ -8,7 +8,14 @@ const DIR := "res://assets/models/own/front/"
 const NEAR := 3.1              ## Metres to the middle of a piece of wall at which its fine mesh takes over.
 const LEAF_NEAR := 3.4         ## Folded leaves up to here, two triangles beyond.
 const PIECES := [-0.1, 1.95, 4.5, 6.6, 8.6, 10.6, 12.6, 14.35, 16.1]      ## CUTS in front_wall.py
+const GROUND_NEAR := 3.4       ## The same for a piece of ground, to its middle,
+const LITTER_NEAR := 4.5       ## and for the leaves lying on it.
 const YARD := -0.18            ## The ground out here, as in front_kit.py.
+
+## [model, foot x and z, turn, size, how stout its trunk is to walk into]. The first two frame the way to the door.
+const TREES := [["birch_a", 2.15, 17.0, 0.0, 1.0, 0.14], ["lime_a", -2.7, 15.3, 0.6, 1.0, 0.25], ["birch_b", -1.3, 18.6, 2.1, 0.95, 0.12], ["lime_b", -4.6, 17.4, 4.0, 1.05, 0.2],
+	["birch_a", -3.9, 20.6, 3.3, 1.05, 0.14], ["lime_a", 0.2, 24.6, 2.4, 0.95, 0.24], ["lime_b", 9.9, 21.6, 1.2, 1.0, 0.19], ["birch_b", 13.6, 21.2, 5.0, 1.0, 0.12],
+	["lime_a", 16.9, 18.4, 3.9, 1.0, 0.25], ["birch_a", 7.4, 25.2, 1.7, 1.0, 0.14], ["lime_b", 18.9, 22.6, 2.9, 1.1, 0.2]]
 
 static var _mats: Dictionary = {}
 
@@ -51,6 +58,9 @@ static func build(b: Building) -> void:
 		elif mi.name == &"leaf":
 			_hang(b, mi, green)
 	_ivy(b)
+	_ground(b)
+	_trees(b)
+	_greens(b)
 
 
 ## The working door keeps its hinge, handles and feel; it only looks like what is in the frame.
@@ -193,3 +203,127 @@ static func _ivy(b: Building) -> void:
 		# The stout stems near the ground come close by, over the plain ones that are always there.
 		if bits[1] == "near":
 			mi.visibility_range_end = 3.6
+
+
+# ---------------------------------------------------------------- the ground, and what lies on it
+
+static func _ground(b: Building) -> void:
+	# The flat box keeps its collider; what is seen is the sculpted one.
+	b._mesh_of(b.ground_box).visible = false
+	var maps := {"map_albedo": load(DIR + "ground_albedo.jpg"), "map_normal": load(DIR + "ground_normal.png"), "map_data": load(DIR + "ground_data.png"),
+		"litter_albedo": Mats.tex("leaves_forest_ground", "diff"), "litter_normal": Mats.tex("leaves_forest_ground", "nor_gl"), "stone_albedo": Mats.tex("plastered_stone_wall_2k", "diff"),
+		"stone_normal": Mats.tex("plastered_stone_wall_2k", "nor_gl"), "wall_albedo": load(DIR + "wall_albedo.jpg"), "wall_data": load(DIR + "wall_data.png")}
+	var near := _simple("ground", "hero_front_ground", maps)
+	maps["sheet"] = false
+	var forest := _simple("forest", "hero_front_ground", maps)
+	var leaf := _simple("litter", "hero_litter", {"albedo_tex": load(HeroFloor.TEX % "leaves_diff"), "normal_tex": load(HeroFloor.TEX % "leaves_nor")})
+	leaf.set_shader_parameter("map_rect", Vector4(-900.0, -900.0, 1.0, 1.0))      # the corridor's water is not out here
+	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
+	var far := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
+	for mi in Hero.place(b, "front", "ground", {"ground": near, "forest": forest, "twigs": bark("bark")}, &"outside"):
+		_plain(mi)
+		var bits := String(mi.name).split("_")
+		match bits[0]:
+			"near", "far":
+				mi.custom_aabb = AABB(Vector3([-3.7, 2.0, 7.0][int(bits[1])], YARD - 0.05, 14.1 + int(bits[2]) * 2.0), Vector3(5.0, 0.2, 2.1))
+				if bits[0] == "near":
+					mi.visibility_range_end = GROUND_NEAR
+				else:
+					mi.visibility_range_begin = GROUND_NEAR
+			"leaves":
+				for swarm: Array in [[close, 0.0, LITTER_NEAR], [far, LITTER_NEAR, 0.0]]:
+					HeroFloor._show(b, HeroFloor._leaves(mi.mesh, swarm[0]), leaf, swarm[1], swarm[2], false).layers = Building.SUN_LAYERS
+				mi.queue_free()
+			"crumbs":
+				HeroFloor._show(b, HeroFloor._crumbs(mi.mesh, HeroFloor._crumb_mesh()), _simple("crumb", "hero_crumb"), 0.0, 9.0, false).layers = Building.SUN_LAYERS
+				mi.queue_free()
+
+
+# ---------------------------------------------------------------- trees and undergrowth
+
+static func bark(kind: String) -> ShaderMaterial:
+	var birch := kind == "birch"
+	return _simple("tree_" + kind, "hero_front_bark", {"albedo_tex": load("res://assets/textures/street/birch_diff.jpg") if birch else Mats.tex("bark_brown_02", "diff"),
+		"normal_tex": load("res://assets/textures/street/birch_nor_gl.jpg") if birch else Mats.tex("bark_brown_02", "nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff"),
+		"tone": Vector3(0.62, 0.62, 0.58) if birch else Vector3(0.62, 0.60, 0.56), "birch": 1.0 if birch else 0.0})
+
+
+static func _trees(b: Building) -> void:
+	var leaf := _simple("tree_leaf", "hero_front_leaf", {"leaf_tex": load(HeroFloor.TEX % "leaves_diff")})
+	Mats._plants.append([leaf, 0.03])
+	var parts := {}
+	for mi in Hero.place(b, "front", "trees", {"birch": bark("birch"), "bark": bark("bark"), "leaf": leaf}, &"outside"):
+		parts[String(mi.name)] = mi
+	for t: Array in TREES:
+		var foot := Vector3(t[1], YARD, t[2])
+		b._tree(foot, 10.0, float(t[5]), true)
+		for bit: String in ["trunk", "twigs", "leaves"]:
+			var from: MeshInstance3D = parts["%s_%s" % [t[0], bit]]
+			var mi := MeshInstance3D.new()
+			mi.name = "Tree_" + bit
+			mi.mesh = from.mesh
+			mi.material_override = from.get_surface_override_material(0)
+			mi.transform = Transform3D(Basis(Vector3.UP, t[3]).scaled(Vector3.ONE * float(t[4])), foot)
+			_plain(mi)
+			b._put(mi)
+	for id: String in parts:
+		(parts[id] as MeshInstance3D).queue_free()
+	_forest(b)
+
+
+## The trees nobody reaches: pictures standing in the mist, paler the further off, the near ones in front.
+static func _forest(b: Building) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1973
+	var spots: Array[Transform3D] = []
+	var looks: Array[Color] = []
+	var stand := func(p: Vector3, wide: float, high: float, cell: float) -> void:
+		var deep := clampf((Vector2(p.x - 5.0, p.z - 19.0).length() - 8.0) / 26.0, 0.0, 1.0)
+		spots.append(Transform3D(Basis.IDENTITY.scaled(Vector3(wide * (1.0 if rng.randf() < 0.5 else -1.0), high, 1.0)), p))
+		looks.append(Color(cell, deep, rng.randf(), 1.0))
+	for k in 230:
+		var p := Vector3(rng.randf_range(-34.0, 46.0), YARD - 0.1, rng.randf_range(-16.0, 48.0))
+		var near := Vector2(p.x - 5.0, p.z - 19.0)
+		if (p.x > -1.2 and p.x < 17.2 and p.z < 15.0) or near.length() < 9.5 or (p.x > -5.6 and p.x < 21.0 and p.z > 13.5 and p.z < 25.5):
+			continue
+		var size := rng.randf_range(0.8, 1.25)
+		if rng.randf() < 0.72:
+			stand.call(p, 8.0 * size, 16.0 * size, float(rng.randi() % 3))
+		else:
+			stand.call(p, 3.4 * size, 3.2 * size, 3.0 + float(rng.randi() % 2))
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.center_offset = Vector3(0, 0.5, 0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = spots.size()
+	for i in spots.size():
+		mm.set_instance_transform(i, spots[i])
+		mm.set_instance_custom_data(i, looks[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Forest"
+	mmi.multimesh = mm
+	mmi.material_override = _simple("far_trees", "hero_front_far", {"trees": load(DIR + "forest.png")})
+	mmi.layers = Building.SUN_LAYERS
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.custom_aabb = AABB(Vector3(-40, -1, -20), Vector3(92, 24, 74))
+	b._put(mmi)
+
+
+## Ferns, grass and young ivy (Greens), where nobody treads: along the wall, round the trees, in the lee of the car.
+static func _greens(b: Building) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 877
+	b._zone = &"outside"
+	# [where, ferns, grass, ground ivy]
+	for bed: Array in [[Rect2(-1.6, 14.5, 2.4, 1.6), 9, 6, 5], [Rect2(0.6, 14.35, 2.0, 0.55), 5, 5, 6], [Rect2(6.5, 14.4, 2.6, 1.0), 9, 7, 9], [Rect2(8.6, 14.8, 2.0, 2.6), 13, 6, 9], [Rect2(1.4, 16.4, 1.5, 1.5), 5, 7, 5],
+			[Rect2(-1.8, 17.2, 3.0, 3.4), 10, 9, 6], [Rect2(7.0, 16.4, 2.4, 3.8), 9, 10, 7], [Rect2(9.2, 18.6, 3.6, 3.4), 12, 8, 6], [Rect2(-4.6, 14.6, 3.0, 6.0), 15, 8, 5], [Rect2(-3.0, 21.0, 5.6, 3.6), 13, 9, 4], [Rect2(6.6, 21.8, 7.0, 3.4), 13, 9, 4]]:
+		var area: Rect2 = bed[0]
+		for kind in 3:
+			for k in int(bed[1 + kind]):
+				var at := Vector3(area.position.x + rng.randf() * area.size.x, YARD + 0.01, area.position.y + rng.randf() * area.size.y)
+				var id: String = [["fern_a", "fern_b", "fern_c"], ["grass_a", "grass_c", "grass_b"], ["ivy_a", "ivy_b", "ivy_c"]][kind][rng.randi() % 3]
+				var size: float = [rng.randf_range(1.0, 1.9), rng.randf_range(0.8, 1.5), rng.randf_range(0.9, 1.5)][kind]
+				Greens.put(b, id, Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.15, 0.15))).scaled(Vector3.ONE * size), at))

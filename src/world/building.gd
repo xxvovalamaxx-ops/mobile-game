@@ -62,6 +62,7 @@ var graph := RoomGraph.new()
 var doors: Dictionary = {}            # id -> Draggable (hinged doors on portals)
 var draggables: Array[Draggable] = []
 var entry_door: Draggable
+var ground_box: Node3D                # the yard's collider; hero_front.gd draws what is seen of it
 var surfaces: Array[Dictionary] = []  # { rect: Rect2 (x, z), type }
 var floors: Dictionary = {}           # room id -> ShaderMaterial of that room's floor
 var loose: Array[Loose] = []          # everything that can be knocked about
@@ -533,14 +534,15 @@ func _around(whole: Rect2, hole: Rect2) -> Array[Rect2]:
 
 ## Moulded casing around a doorway in a wall that runs along X: flat boards with
 ## a bead inside and out, a capped head, and blocks for the trolleys to hit.
-func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"casing", layers: int = 1, turned: bool = false) -> void:
+func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"casing", layers: int = 1, turned: bool = false, outer: bool = true) -> void:
 	var half := T * 0.5
 	var top := y0 + height
 	# The lining of the opening itself.
-	_casing_bit(turned, Vector3(x0 - 0.01, y0, z - half - 0.004), Vector3(x0 + 0.014, top, z + half + 0.004), mat, layers)
-	_casing_bit(turned, Vector3(x1 - 0.014, y0, z - half - 0.004), Vector3(x1 + 0.01, top, z + half + 0.004), mat, layers)
-	_casing_bit(turned, Vector3(x0, top - 0.014, z - half - 0.004), Vector3(x1, top + 0.01, z + half + 0.004), mat, layers)
-	for s: float in [-1.0, 1.0]:
+	var front := half + 0.004 if outer else -0.03      # the street side has joinery of its own (hero_front.gd)
+	_casing_bit(turned, Vector3(x0 - 0.01, y0, z - half - 0.004), Vector3(x0 + 0.014, top, z + front), mat, layers)
+	_casing_bit(turned, Vector3(x1 - 0.014, y0, z - half - 0.004), Vector3(x1 + 0.01, top, z + front), mat, layers)
+	_casing_bit(turned, Vector3(x0, top - 0.014, z - half - 0.004), Vector3(x1, top + 0.01, z + front), mat, layers)
+	for s: float in ([-1.0, 1.0] if outer else [-1.0]):
 		var face := z + s * half
 		# [inner edge, outer edge, how far it stands proud], measured from the opening.
 		for part: Array in [[-0.008, 0.125, 0.026], [-0.012, 0.02, 0.038], [0.1, 0.132, 0.044]]:
@@ -878,7 +880,7 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall_kitchen", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, 0.05)
 	_wall_x(4.6, 0.1, 15.9, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1), Vector3(6.6, 7.7, 2.1), Vector3(8.5, 9.6, 2.1), Vector3(12.5, 13.6, 2.1)])
 	_zone = &"entry"
-	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS)
+	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS, false, false)
 	# Room dividers.
 	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
 	_wall_z(9.0, 8.1, 13.9, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, 0.05)
@@ -1352,8 +1354,8 @@ func _build_upstairs() -> void:
 
 func _build_outside() -> void:
 	_zone = &"outside"
-	var ground := _box(Vector3(-30, -0.5, 14.1), Vector3(46, HeroFront.YARD, 46), &"ground", true, SUN_LAYERS, false)
-	floors[&"outside"] = _mesh_of(ground).material_override
+	ground_box = _box(Vector3(-30, -0.5, 14.1), Vector3(46, HeroFront.YARD, 46), &"ground", true, SUN_LAYERS, false)
+	floors[&"outside"] = _mesh_of(ground_box).material_override
 	# The yard is fenced in by undergrowth; invisible walls keep the player near.
 	for wall in [[Vector3(-6.5, 0, 14), Vector3(-6, 4, 27)], [Vector3(22, 0, 14), Vector3(22.5, 4, 27)], [Vector3(-6.5, 0, 26.5), Vector3(22.5, 4, 27)],
 			[Vector3(-6.5, 0, 14.0), Vector3(-0.1, 4, 14.1)], [Vector3(16.1, 0, 14.0), Vector3(22.5, 4, 14.1)]]:
@@ -1363,13 +1365,9 @@ func _build_outside() -> void:
 		(g as GeometryInstance3D).layers = SUN_LAYERS
 	DressStreet.dress(self)
 	# A car that never left, under what is left of its cover.
-	_model("covered_car", Vector3(12.1, 0, 16.9), PI * 0.5 + 0.06, true, "", 0.0, false, SUN_LAYERS)
-	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(9.9, 0.0, 17.9)))
-	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(9.95, 0.16, 17.96)))
-	_scatter("shrub_sorrel_01", SORRELS.slice(0, 2), Rect2(2.6, 15.0, 3.8, 7.0), 0.0, 18, 1.4, 2.4, true)
-	_litter(Rect2(-3.5, 14.2, 18.0, 9.0), 520, true)
-	_drift(Rect2(-0.1, 14.15, 3.8, 0.8), 130, 0.1, Vector3.FORWARD)
-	_drift(Rect2(5.3, 14.15, 6.5, 0.8), 150, 0.1, Vector3.FORWARD)
+	_model("covered_car", Vector3(12.1, HeroFront.YARD, 16.9), PI * 0.5 + 0.06, true, "", 0.0, false, SUN_LAYERS)
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(9.9, HeroFront.YARD, 17.9)))
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(9.95, HeroFront.YARD + 0.16, 17.96)))
 	_surface(-6.0, 14.1, 22.0, 27.0, &"leaves")
 
 

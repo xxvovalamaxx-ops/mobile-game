@@ -20,7 +20,7 @@ import numpy as np
 import corridor_ivy as ivy
 import front_kit as kit
 
-K = 1.16                                     # leaves outside are larger
+K = 1.32                                     # leaves outside are larger
 WALL = 1.4                                   # where the wall's face lies in the plant's frame
 TURN = np.array([[0, 0, 1.0], [0, 1.0, 0], [-1.0, 0, 0]])      # plant's frame -> the yard
 rng = ivy.rng = np.random.default_rng(4181)
@@ -51,8 +51,8 @@ ivy.OPENINGS, ivy.HOLES = [], []
 ivy.LIGHTS = [((-6.0, 9.0, 4.0), 30.0)]       # the open sky over the yard
 ivy.in_doorway = lambda p: False
 ivy.sky = lambda p: 0.0
-ivy.CORNER = np.array([-0.6, -0.1, -1.2])
-ivy.ROOM = (2.4, 6.2, 16.6)
+ivy.CORNER = np.array([-0.4, -0.2, -0.8])
+ivy.ROOM = (2.4, 5.8, 14.4)
 ivy.crowd = np.zeros([int(v / ivy.GRID) for v in ivy.ROOM], np.float32)
 ivy.BEDS = [((WALL, 3.0, 8.6), (0.3, 3.0, 1.0), 1.0, 0.0, (0, 0))]
 ivy.BED_C, ivy.BED_R, ivy.BED_A = (np.array([b[k] for b in ivy.BEDS]) for k in range(3))
@@ -80,6 +80,13 @@ def edge(y):
     return 9.05 + 0.28 * math.sin(y * 1.7 + 0.6) + 0.16 * math.sin(y * 4.1) - 0.35 * float(kit.smooth(y, 5.4, 6.4))
 
 
+def swag(x, y):
+    """How far the curtain stands off the wall: it hangs in bellies one over another, like wet cloth."""
+    a = 0.5 + 0.5 * math.sin(x * 4.3 + 1.6 * math.sin(y * 0.9) + 0.5)
+    b = (y * 0.62 + 0.25 * math.sin(x * 2.1)) % 1.0           # full at the foot of each tier, tucked in under the next
+    return 0.03 + 0.34 * (0.35 + 0.65 * a) * (1 - b) ** 0.8
+
+
 def grow():
     # Old wood, thick as a wrist at the ground, up to the gutter.
     for x, n in ((9.45, 5), (10.05, 6), (10.9, 5)):
@@ -97,10 +104,10 @@ def grow():
         full = math.exp(-((x - 10.2) / 1.25) ** 2)
         drop(x, 6.5 - rng.uniform(0.0, 0.25), rng.uniform(0.36, 0.52), 0.35 + 3.9 * full * rng.uniform(0.2, 1.0) ** 1.2, 1.0, rng.uniform(0.02, 0.34) * (0.5 + full))
     # Where a runner grew too heavy it let go of the wall: tiers of shoots all the way down.
-    for i in range(210):
-        y = 0.9 + 5.2 * (i + rng.random()) / 210
+    for i in range(420):
+        y = 0.7 + 5.5 * (i + rng.random()) / 420
         x = rng.uniform(edge(y) + 0.02, 11.7)
-        drop(x, y, rng.uniform(0.03, 0.20), rng.uniform(0.35, 1.5), 1.0, rng.uniform(0.02, 0.26))
+        drop(x, y, swag(x, y) * rng.uniform(0.5, 1.0), rng.uniform(0.35, 1.4), 1.0, swag(x, y - 0.4) * rng.uniform(0.6, 1.05))
     # The free side of the curtain: single threads out over the wall, the window's edge and the end of the sign.
     for i in range(26):
         y = rng.uniform(0.5, 6.2)
@@ -128,6 +135,31 @@ def grow():
         s.bare = 1.0
     for x, y, long in ((8.95, 5.0, 1.2), (9.4, 3.4, 1.1), (10.4, 2.2, 1.0), (9.1, 2.0, 0.9), (10.9, 4.1, 1.3)):
         drop(x, y, 0.3, long, 1.0, 0.25, True)
+
+
+def shade():
+    """How much of an overcast sky each leaf still sees through the others: walks outward and up from it."""
+    g = 0.05
+    dims = [int(v / g) for v in ivy.ROOM]
+    area = np.zeros(dims, np.float32)
+    mid = np.array([l["foot"] + l["r"][:, 1] * l["size"] * 0.4 for l in ivy.leaves])
+    size = np.array([l["size"] for l in ivy.leaves])
+    cell = lambda p: tuple(np.clip(((p - ivy.CORNER) / g).astype(int), 0, np.array(dims) - 1).T)
+    np.add.at(area, cell(mid), size ** 2 * 0.62)
+    seen, total = np.zeros(len(mid)), 0.0
+    for d, w in (((-1, 0.15, 0), 0.7), ((-1, 1.0, 0), 1.0), ((-0.5, 1.4, 0), 1.0), ((-0.9, 0.7, 0.8), 0.8), ((-0.9, 0.7, -0.8), 0.8), ((-0.25, 1, 0.5), 0.5), ((-0.25, 1, -0.5), 0.5)):
+        d = np.array(d, float) / np.linalg.norm(d)
+        thick = np.zeros(len(mid))
+        for k in range(1, 11):
+            thick += area[cell(mid + d * (0.012 + g * k * 0.95))] / (g * g)
+        seen += w * np.exp(-0.55 * thick)
+        total += w
+    seen = seen / total
+    seen = seen / np.quantile(seen, 0.96)
+    # Over a leaf on the outside there is only sky; under its neighbour it is black.
+    for l, v in zip(ivy.leaves, seen):
+        l["seen"] = float(np.clip(v, 0.03, 1.0))
+    print("sky seen", np.round(np.quantile(seen, (0.1, 0.3, 0.5, 0.7, 0.9)), 2))
 
 
 def write_leaves(path):
@@ -164,7 +196,7 @@ def write_leaves(path):
 grow()
 print("strands", len(ivy.strands), flush=True)
 ivy.put_leaves()
-ivy.shade_leaves()
+shade()
 parts = {}
 for s in ivy.strands:
     if len(s.pts) > 2 and (s.kind in ("climb", "dead", "loop") or s.thick > 0.0021):

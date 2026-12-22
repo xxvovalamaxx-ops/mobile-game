@@ -28,16 +28,16 @@ void fragment() {
 	float fur = mix(0.5, smoothstep(0.3, 0.7, f1 * 0.5 + f2 * 0.5), near);
 	float broad = texture(noise_tex, p * 0.9).r;
 	float tuft = dot(texture(moss_albedo, p / 0.4).rgb, vec3(2.4));
-	float tip = clamp(COLOR.r * 0.8 + (fur - 0.5) * 0.8 + (tuft - 1.0) * 0.3 + 0.05, 0.0, 1.0);
+	float tip = clamp(0.30 + COLOR.r * 0.55 + (fur - 0.5) * 0.8 + (tuft - 1.0) * 0.35, 0.0, 1.0);
 	// Olive where it is wet, straw and brown where it has dried on the edge.
 	vec3 top = mix(vec3(0.066, 0.078, 0.022), vec3(0.128, 0.108, 0.040), smoothstep(0.46, 0.70, broad));
-	ALBEDO = mix(vec3(0.012, 0.013, 0.006), top, tip * tip);
+	ALBEDO = mix(vec3(0.018, 0.020, 0.008), top, tip);
 	vec2 lean = vec2(texture(noise_tex, p * 37.0 + vec2(0.39, 0.37)).r - f2, f2 - texture(noise_tex, p * 37.0 + vec2(0.37, 0.39)).r) * 6.0 * near;
 	vec3 bumped = normalize(t * lean.x + b * lean.y + n);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
-	AO = COLOR.a * (0.45 + 0.55 * tip);
+	AO = mix(COLOR.a, 1.0, 0.25) * (0.6 + 0.4 * tip);
 	AO_LIGHT_AFFECT = 0.7;
 	IRRADIANCE = vec4(street_light(n, bumped, 1.0), 1.0);
 }

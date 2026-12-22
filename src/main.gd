@@ -4,8 +4,8 @@ extends Node3D
 
 const OUTSIDE_AMBIENT := 0.9
 const INSIDE_AMBIENT := 0.07
-const STREET_FOG := Color(0.79, 0.83, 0.74)      # the mist, and the sky where the two meet (foliage and bark shaders have it too)
-const STREET_FOG_DENSITY := 0.012
+const STREET_FOG := Color(0.798, 0.825, 0.813)    # the mist, and the sky where the two meet (street_light.gdshaderinc has it too)
+const STREET_FOG_DENSITY := 0.0035               # thin in the yard itself: its depth comes in sheets (dress_street.gd)
 const STREET_FOG_ON_SKY := 0.35
 const WAKE_SPOT := Vector3(4.5, 0.05, 16.3)
 
@@ -125,7 +125,7 @@ func _build_environment() -> void:
 	_env = Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	# Overcast, and thinnest where the sun stands: no disc, only a glow.
-	sky_mat.sky_top_color = Color(0.74, 0.8, 0.76)
+	sky_mat.sky_top_color = Color(0.76, 0.80, 0.81)
 	sky_mat.sky_horizon_color = STREET_FOG
 	sky_mat.ground_horizon_color = STREET_FOG
 	sky_mat.ground_bottom_color = Color(0.1, 0.13, 0.09)

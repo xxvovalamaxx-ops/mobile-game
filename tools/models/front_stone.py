@@ -68,7 +68,7 @@ def bar(part, path, r=0.006, seed=0, sides=7):
 lo, hi = (cx0, cy0, FACE - 0.03), (cx1, cy1, cz1)
 bites = [((6.22, 2.90, 15.60), 0.40, 0.17), ((5.55, 2.84, 15.63), 0.27, 0.085), ((4.95, 2.83, 15.62), 0.15, 0.04), ((3.42, 2.84, 15.62), 0.19, 0.05), ((2.72, 3.02, 15.05), 0.15, 0.05), ((2.74, 2.86, 15.58), 0.13, 0.045),
          ((5.62, 2.83, 15.05), 0.36, 0.030), ((3.5, 2.83, 14.75), 0.30, 0.018), ((4.35, 3.06, 15.62), 0.12, 0.03)]
-p, n, t, raw = kit.worn_block(lo, hi, 0.036, 0.022, 0.011, 5, bites, 0.0028, skip=[(2, -1)],
+p, n, t, raw = kit.worn_block(lo, hi, 0.044, 0.024, 0.011, 5, bites, 0.0028, skip=[(2, -1)],
                               sag=lambda q: np.stack([0 * q[:, 0], -0.030 * smooth(q[:, 0], 4.2, 6.3) * smooth(q[:, 2], 14.2, 15.6) - 0.012 * smooth(q[:, 2], 14.3, 15.6), 0 * q[:, 0]], 1))
 x, y, z = p.T
 under = smooth(-n[:, 1], 0.4, 0.9)
@@ -87,6 +87,12 @@ bar("iron", [(4.5, 2.84, 14.95), (4.5, 2.78, 14.95), (4.515, 2.765, 14.96), (4.5
 w = np.linspace(0, 1, 9)
 q, nn, tt, uu = kit.tube(np.stack([4.5 + 0.12 * w + 0.01 * np.sin(w * 9), 2.835 - 0.34 * w ** 0.8, 14.95 + 0.05 * np.sin(w * 4)], 1), 0.0028, 5)
 put("iron", q, nn, tt, 0.2, 0.9, 0, uv=uu)
+
+# Moss: a thick roll along the lip all round, let down over it in rags.
+for k, (long, along, start, seed) in enumerate(((3.50, (1, 0, 0), (cx0 + 0.02, 3.045, 15.22), 61), (1.42, (0, 0, 1), (cx0 + 0.40, 3.045, 14.12), 62), (1.36, (0, 0, -1), (cx1 - 0.40, 3.03, 15.5), 63))):
+    W, N, T, h = kit.moss_run([(0, 0), (0.34, 0.0), (0.398, -0.012), (0.412, -0.035), (0.414, -0.27)], long, 0.020, seed, 0.042, 0.55, 0.235, along, start)
+    W[:, 1] -= 0.030 * smooth(W[:, 0], 4.2, 6.3) * smooth(W[:, 2], 14.2, 15.6)
+    put("moss", W, N, T, h, 0, 0)
 
 # ---------------------------------------------------------------- steps, and the low walls beside them
 
@@ -111,8 +117,14 @@ for k, (lo, hi) in enumerate(kit.CHEEKS):
                                   sag=lambda q: np.stack([0 * q[:, 0], 0.010 * s * (q[:, 0] - lo[0]) - 0.004 * (q[:, 2] - 14.1), 0 * q[:, 0]], 1))
     x, y, z = p.T
     put("stone", p, n, t, np.clip(0.85 * smooth(n[:, 1], 0.2, 0.8) + 0.35, 0, 1) * (1 - 0.7 * raw), 0.9, raw)
-    W, N, T, h = kit.moss_run([(0, 0), (0.05, 0.006), (0.37, 0.006), (0.405, -0.01), (0.41, -0.18)], 1.46, 0.015, 50 + k, 0.028, 0.32, 0.16, (0, 0, -1) if k else (0, 0, 1), (lo[0] - 0.045, 0.64, 15.565) if k else (hi[0] + 0.045, 0.64, 14.1))
+    W, N, T, h = kit.moss_run([(0, 0), (0.05, 0.006), (0.37, 0.006), (0.405, -0.01), (0.41, -0.18)], 1.46, 0.019, 50 + k, 0.028, 0.32, 0.16, (0, 0, -1) if k else (0, 0, 1), (lo[0] - 0.045, 0.64, 15.565) if k else (hi[0] + 0.045, 0.64, 14.1))
     put("moss", W, N, T, h, 0, 0)
+
+# The bench's two feet, cast with a slot for the slats; one has sunk.
+for k, (bx, sunk, tilt) in enumerate(((1.12, 0.0, 0.02), (2.36, -0.045, -0.05))):
+    for lo, hi in (((bx - 0.055, YARD - 0.1, 15.10), (bx + 0.055, YARD + 0.40, 15.56)), ((bx - 0.045, YARD + 0.34, 15.05), (bx + 0.045, YARD + 0.86, 15.15))):
+        p, n, t, raw = kit.worn_block(lo, hi, 0.036, 0.018, 0.012, 71 + k, [((bx, YARD + 0.4, 15.58), 0.11, 0.05)], 0.003, skip=[(1, -1)], sag=lambda q: np.stack([tilt * (q[:, 1] - YARD), 0 * q[:, 0] + sunk, 0 * q[:, 0] - 0.16 * np.maximum(q[:, 1] - YARD - 0.4, 0)], 1))
+        put("stone", p, n, t, np.clip(0.45 + 0.4 * smooth(n[:, 1], 0.2, 0.8) + 0.3 * smooth(p[:, 1], YARD + 0.25, YARD), 0, 1), 0.7, raw)
 
 # ---------------------------------------------------------------- sills and reveals
 
@@ -132,7 +144,7 @@ for i, (c, sill, head) in enumerate(HIGH + LOW):
         front = smooth(n[:, 2], 0.4, 0.9)
         put("stone", p, n, t, np.clip(0.75 * smooth(n[:, 1], 0.2, 0.8) + front * (0.35 + 0.4 * fbm3(x, y, z, 0.3, 3, seed)), 0, 1) * (1 - 0.7 * raw), 0.5 + 0.5 * front, raw, 0.35)
     if c < 12.5:
-        W, N, T, h = kit.moss_run([(0, 0), (0.15, -0.012), (0.305, -0.028), (0.327, -0.045), (0.33, -0.17)], 1.82, 0.016 if c < 9 else 0.03, seed + 3, 0.021, 0.05 + 0.2 * rng.random(), 0.12, (1, 0, 0), (c - 0.92, sill, BACK))
+        W, N, T, h = kit.moss_run([(0, 0), (0.15, -0.012), (0.305, -0.028), (0.327, -0.045), (0.33, -0.17)], 1.82, 0.020 if c < 9 else 0.034, seed + 3, 0.021, 0.05 + 0.2 * rng.random(), 0.12, (1, 0, 0), (c - 0.92, sill, BACK))
         if len(T):
             put("moss", W, N, T, h, 0, 0)
     d = FACE - 0.002
@@ -239,10 +251,10 @@ def pane(x0, y0, x1, y1, z, luck, r):
         p = np.stack([ring[:, 0], ring[:, 1], depth(ring)], 1)
         t = [(0, k, k + 1) for k in range(1, len(ring) - 1)]
         put("glass", p, np.broadcast_to([0, 0, 1.0], p.shape), t, dirt, edge, 0, boxes=GLASS_OVER)
-    if luck > 0.86:
+    if luck > 0.90:
         face([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
         return
-    if luck < 0.18:
+    if luck < 0.26:
         return
     mid = np.array([x0 + (x1 - x0) * r.uniform(0.25, 0.75), y0 + (y1 - y0) * r.uniform(0.3, 0.8)])
     corners = [math.atan2(b - mid[1], a - mid[0]) % math.tau for a, b in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
@@ -257,12 +269,12 @@ def pane(x0, y0, x1, y1, z, luck, r):
         d = np.array([math.cos(a), math.sin(a)])
         s = min(((x1 if d[0] > 0 else x0) - mid[0]) / d[0] if abs(d[0]) > 1e-3 else 9, ((y1 if d[1] > 0 else y0) - mid[1]) / d[1] if abs(d[1]) > 1e-3 else 9)
         if r.random() < 0.5:
-            deep = r.uniform(0.15, 1.0) if luck < 0.62 else r.uniform(0.02, 0.35)
+            deep = r.uniform(0.45, 1.0) if luck < 0.74 else r.uniform(0.05, 0.4)
         rim.append(mid + d * s)
         hole.append(mid + d * s * float(np.clip(deep + r.uniform(-0.12, 0.12), 0.04, 1.0)))
     for k in range(len(angs)):
         j = (k + 1) % len(angs)
-        if r.random() < 0.10:
+        if r.random() < 0.20:
             continue                       # this tooth has dropped out
         g = 0.0011
         side = np.array([-(rim[k] - hole[k])[1], (rim[k] - hole[k])[0]])

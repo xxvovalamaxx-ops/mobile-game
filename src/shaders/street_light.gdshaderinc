@@ -1,3 +1,5 @@
+#ifndef STREET_SKY_KNOWN
+#define STREET_SKY_KNOWN
 // Daylight in the yard on a wet, overcast morning. Nothing out here is in the light bake, and nothing
 // that shades it moves: the scripts that model it (tools/models/front_kit.py) work out how much sky each
 // spot sees, and this says what that sky sends. Brightest overhead, warmer where the mist glows on the left.
@@ -24,3 +26,5 @@ vec3 street_gleam(vec3 look, vec3 bumped, float gloss, float open) {
 	float high = smoothstep(0.02, 0.45, r.y + 0.25 * max(dot(r, STREET_GLOW), 0.0));
 	return mix(vec3(0.06, 0.065, 0.05), vec3(0.85, 0.92, 0.93), high) * f * gloss * open;
 }
+
+#endif

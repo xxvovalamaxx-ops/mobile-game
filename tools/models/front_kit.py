@@ -99,8 +99,8 @@ class Sheet:
         a = np.fft.irfft2(np.fft.rfft2(rng.standard_normal((self.h, self.w)).astype(np.float32)) * amp, s=(self.h, self.w)).astype(np.float32)
         return (a - a.mean()) / a.std()
 
-    def cells(self, size, seed, warp=0.0, sx=1.0, sy=1.0):
-        """Cracked plates about `size` across: a value for each, and the distance to its edge in metres."""
+    def cells(self, size, seed, warp=0.0, sx=1.0, sy=1.0, middles=False):
+        """Cracked plates about `size` across: a value for each, the distance to its edge in metres, and where its middle is."""
         rng = np.random.default_rng(seed)
         gx, gy = self.w * self.cell / (size * sx), self.h * self.cell / (size * sy)
         mx, my = int(gx) + 3, int(gy) + 3
@@ -111,14 +111,20 @@ class Sheet:
         iu, iv = np.floor(u).astype(np.int32), np.floor(v).astype(np.int32)
         d1 = np.full((self.h, self.w), 9.0, np.float32)
         d2, best = d1.copy(), np.zeros_like(d1)
+        mu, mv = np.zeros_like(d1), np.zeros_like(d1)
         for oy in (-1, 0, 1):
             for ox in (-1, 0, 1):
                 a, b = np.clip(iv + oy, 0, my - 1), np.clip(iu + ox, 0, mx - 1)
-                d = np.hypot(iu + ox + 0.1 + 0.8 * jx[a, b] - u, iv + oy + 0.1 + 0.8 * jy[a, b] - v)
+                cu, cv = iu + ox + 0.1 + 0.8 * jx[a, b], iv + oy + 0.1 + 0.8 * jy[a, b]
+                d = np.hypot(cu - u, cv - v)
                 lt = d < d1
                 d2 = np.where(lt, d1, np.minimum(d2, d))
                 best = np.where(lt, val[a, b], best)
+                if middles:
+                    mu, mv = np.where(lt, cu, mu), np.where(lt, cv, mv)
                 d1 = np.where(lt, d, d1)
+        if middles:
+            return best, (d2 - d1) * 0.5 * size * min(sx, sy), self.lo[0] + (mu - 1) * size * sx, self.lo[1] + (mv - 1) * size * sy
         return best, (d2 - d1) * 0.5 * size * min(sx, sy)
 
     def tile(self, img, size, at=(0.0, 0.0), turn=False):
