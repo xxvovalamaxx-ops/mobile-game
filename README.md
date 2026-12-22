@@ -1,7 +1,7 @@
 # AFTERWARD (working title)
 
-A first-person, sound-driven survival horror game for phones. 1,000 years after everything
-stopped, you go into one overgrown building. Something still lives there, and it listens.
+A first-person, sound-driven survival horror game for phones. You are put down a hundred
+years from now. Everything stopped fifty years ago. You go into one overgrown building. Something still lives there, and it listens.
 
 This repository is the **first playable**: one building, one hunter. Design decisions live in
 [docs/DESIGN.md](docs/DESIGN.md).

@@ -1,9 +1,14 @@
 # Asset credits
 
-Every texture and model in `assets/textures` and `assets/models` is from
+Every texture and model in `assets/textures` and `assets/models` (except
+`assets/models/own`, see the end) is from
 [Poly Haven](https://polyhaven.com), released under CC0 (public domain).
 They are photo scans or artist-made models. Nothing here came out of an
 image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
+
+`assets/textures/street` (the street's foliage atlas, birch bark and the clinic's
+sign) is made by the scripts in `tools/models`: Blender renders and painted noise,
+using only the Poly Haven scans below and the Inter typeface (SIL OFL, ships with Blender).
 
 | Asset | Kind | Authors |
 | --- | --- | --- |
@@ -71,3 +76,8 @@ image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 | Asset | Kind | Made from |
 | --- | --- | --- |
 | `models/own/hunter` | model, skeleton, maps | Sculpted, rigged and baked by `tools/models/build_hunter.py` in Blender. The starting body is `GEO-body_male_realistic` from the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by the Blender Studio (blender.org demo files, CC0). Its ivy uses the leaf atlas cut from the Poly Haven plants above. |
+Modelled, posed and baked in Blender by the scripts in `tools/models`.
+
+| Asset | Script | Starts from |
+| --- | --- | --- |
+| hand_torch | `build_hand_torch.py` | The arm of `GEO-body_male_realistic` in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle v1.4.1 (Dan Ulrich, Blender Studio; marked CC0 in the file itself). The torch, the pose, the skin and all maps are our own. |

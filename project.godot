@@ -81,6 +81,10 @@ shell_light={
 "type": "sampler2D",
 "value": ""
 }
+shell_age={
+"type": "sampler2D",
+"value": ""
+}
 shell_lean={
 "type": "sampler2D",
 "value": ""

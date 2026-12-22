@@ -16,6 +16,7 @@ uniform float roughness_scale = 1.0;
 uniform float grime = 0.5;
 uniform float normal_strength = 1.0;
 uniform float fade = 0.0;             // how far the paint has bleached towards grey
+uniform float even = 0.0;             // 1 = one flat coat of paint, 0 = all the contrast of the scan
 uniform bool upright_grain = false;   // turn the scan so its grain runs up the object
 instance uniform float seed = 0.0;
 
@@ -49,6 +50,7 @@ void fragment() {
 	NORMAL = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX) * normalize(t * m.x + b * m.y + n * m.z));
 	vec3 scan = texture(albedo_tex, tuv).rgb;
 	scan = mix(scan, vec3(dot(scan, vec3(0.3, 0.59, 0.11))), fade);
+	scan = mix(scan, vec3(0.2, 0.2, 0.185), even);
 	ALBEDO = scan * tint * mix(1.0, 0.45 + 0.9 * dirt, grime);
 	ROUGHNESS = clamp(arm.g * roughness_scale, 0.05, 1.0);
 	METALLIC = metallic * arm.b;

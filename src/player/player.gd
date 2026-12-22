@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
+const AIM_DOWN := -0.13
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
 const REACH := 2.4
@@ -14,7 +15,6 @@ const EYE_CROUCH := 0.95
 const HEIGHT_STAND := 1.75
 const HEIGHT_CROUCH := 1.1
 const FLINCH_THRESHOLD := 0.55                          # rad/s of phone rotation
-const TORCH_YAW := 0.0                                  # turns the torch model lens-forward
 
 var move_input := Vector2.ZERO      # x strafe, y forward, length 0..1
 var crouching := false
@@ -34,12 +34,12 @@ var _light: SpotLight3D
 var _spill: SpotLight3D
 var _bounce: OmniLight3D
 var _beam: MeshInstance3D
+var _held: HeldTorch
 var _col: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _pitch := 0.0
 var _eye := EYE_STAND
 var _step_dist := 0.0
-var _bob := 0.0
 var _focus_timer := 0.0
 var _breath_cd := 0.0
 var _motion := 0.0
@@ -49,6 +49,12 @@ var _mouse_tap := false
 var _shake := 0.0
 var _feet: Area3D
 var _want_velocity := Vector3.ZERO
+var _sway := CameraMotion.new()
+var _stride := 0.7                   # metres this step will take
+var _last_yaw := 0.0
+var _last_speed := 0.0
+var _fall := 0.0                     # how fast it was dropping while off the floor
+var _shake_clock := 0.0
 
 
 func _ready() -> void:
@@ -81,79 +87,47 @@ func _ready() -> void:
 	_head.position.y = EYE_STAND
 	add_child(_head)
 	cam = Camera3D.new()
-	cam.fov = 72.0
+	cam.fov = 62.0
 	cam.near = 0.05
 	cam.far = 90.0
 	_head.add_child(cam)
 	cam.make_current()
 
 	# Flashlight rig trails the camera slightly so the beam has weight.
+	# Its origin is the middle of the lens, which is where the model's is too
+	# (tools/models/build_hand_torch.py poses the hand for exactly this spot).
 	_rig = Node3D.new()
-	_rig.position = Vector3(0.27, -0.25, -0.42)
+	_rig.position = Vector3(0.166, -0.166, -0.365)
 	cam.add_child(_rig)
-	var torch := Props.build("small_plastic_torch", "", 0.0, false)
-	var torch_size := Props.size_of(torch)
-	torch.position = Vector3(0.0, -torch_size.y * 0.5, -0.015)
-	torch.rotation.y = TORCH_YAW
-	_rig.add_child(torch)
-	# The gloved hand holding it, and a sleeve running off-screen.
-	var glove := Mats.flat(Color(0.075, 0.07, 0.065), 0.9)
-	var fist := MeshInstance3D.new()
-	var fist_mesh := SphereMesh.new()
-	fist_mesh.radius = 0.043
-	fist_mesh.height = 0.08
-	fist_mesh.radial_segments = 12
-	fist_mesh.rings = 6
-	fist.mesh = fist_mesh
-	fist.scale = Vector3(0.95, 1.0, 1.35)
-	fist.position = Vector3(0.004, -0.016, 0.055)
-	fist.material_override = glove
-	fist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rig.add_child(fist)
-	var thumb := MeshInstance3D.new()
-	var thumb_mesh := CapsuleMesh.new()
-	thumb_mesh.radius = 0.012
-	thumb_mesh.height = 0.07
-	thumb.mesh = thumb_mesh
-	thumb.rotation.x = PI * 0.5
-	thumb.position = Vector3(-0.012, 0.022, 0.03)
-	thumb.material_override = glove
-	thumb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rig.add_child(thumb)
-	var sleeve := MeshInstance3D.new()
-	var sleeve_mesh := CapsuleMesh.new()
-	sleeve_mesh.radius = 0.04
-	sleeve_mesh.height = 0.5
-	sleeve.mesh = sleeve_mesh
-	var along := Vector3(0.16, -0.3, 0.55).normalized()
-	sleeve.transform = Transform3D(Basis(Quaternion(Vector3.UP, along)), Vector3(0.004, -0.03, 0.07) + along * 0.27)
-	sleeve.material_override = Mats.flat(Color(0.1, 0.095, 0.08), 1.0)
-	sleeve.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rig.add_child(sleeve)
+	_held = HeldTorch.new()
+	_held.build(_beam_mesh(0.023, 0.15, 0.62))
+	_rig.add_child(_held)
 
 	# A hot centre with a wide, soft falloff, so the edges of the frame are dim
 	# rather than black.
 	_light = SpotLight3D.new()
-	_light.position.z = -0.13
+	_light.position.z = -0.012
 	_light.spot_range = 19.0
+	_light.rotation.x = AIM_DOWN     # nobody holds a torch dead level: it falls on the floor ahead
 	_light.spot_angle = 40.0
 	_light.spot_angle_attenuation = 0.9
 	_light.spot_attenuation = 0.85
-	_light.light_energy = 13.0
-	_light.light_color = Color(1.0, 0.94, 0.82)
+	_light.light_energy = 15.0
+	_light.light_color = Color(1.0, 0.97, 0.9)
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.06
 	_light.shadow_blur = 1.2
 	_light.light_projector = load("res://assets/textures/cookie/torch_cookie.png")
 	_rig.add_child(_light)
 	_spill = SpotLight3D.new()
-	_spill.position.z = -0.13
+	_spill.position.z = -0.012
 	_spill.spot_range = 9.0
+	_spill.rotation.x = AIM_DOWN
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
 	_spill.light_energy = 2.6
-	_spill.light_color = Color(1.0, 0.94, 0.82)
+	_spill.light_color = Color(1.0, 0.97, 0.9)
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
 	# Light the walls throw back: a soft lamp that sits wherever the beam lands,
@@ -163,15 +137,16 @@ func _ready() -> void:
 	_bounce.omni_range = 6.0
 	_bounce.omni_attenuation = 1.1
 	_bounce.light_specular = 0.0
-	_bounce.light_color = Color(1.0, 0.93, 0.8)
+	_bounce.light_color = Color(0.97, 0.98, 0.9)
 	_bounce.shadow_enabled = false
 	add_child(_bounce)
 	# The beam itself, hanging in the damp air.
 	_beam = MeshInstance3D.new()
-	_beam.mesh = _beam_mesh(0.02, 0.95, 5.0)
+	_beam.mesh = _beam_mesh(0.023, 1.05, 5.6)
 	_beam.material_override = Mats.get_mat(&"beam")
-	_beam.position.z = -0.12
+	_beam.position.z = -0.002
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.rotation.x = AIM_DOWN
 	_rig.add_child(_beam)
 	# Eyes used to the dark: just enough to make out what is within arm's reach
 	# when the torch is off.
@@ -233,6 +208,7 @@ func _set_flashlight(on: bool, silent: bool) -> void:
 	_spill.visible = on
 	_beam.visible = on
 	_bounce.visible = on
+	_held.lit = on
 	if not silent:
 		Sfx.play(&"flashlight_click", -6.0, 1.0 if on else 0.9)
 		NoiseBus.emit_noise(head_position(), 6.0, &"click", self, true)
@@ -338,6 +314,7 @@ func _physics_process(delta: float) -> void:
 	var before := global_position
 	_want_velocity = Vector3(velocity.x, 0.0, velocity.z)
 	move_and_slide()
+	_land()
 	_touch_loose()
 	var moved := global_position - before
 	moved.y = 0.0
@@ -368,16 +345,28 @@ func _touch_loose() -> void:
 			l.shove(_want_velocity * 1.15, true)
 
 
+## Coming off a ledge: the knees take it, and it is heard.
+func _land() -> void:
+	if not is_on_floor():
+		_fall = maxf(_fall, -velocity.y)
+		return
+	if _fall > 2.4:
+		_sway.land(_fall)
+		Sfx.play(&"step_tile", lerpf(-12.0, 0.0, clampf(_fall / 7.0, 0.0, 1.0)), Sfx.rpitch(0.8))
+		NoiseBus.emit_noise(global_position + Vector3.UP * 0.1, clampf(_fall * 7.0, 12.0, 45.0), &"step", self, true)
+	_fall = 0.0
+
+
 func _footsteps(distance: float) -> void:
 	if distance <= 0.0001 or not is_on_floor():
 		return
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	_step_dist += distance
-	_bob += distance
-	var stride := lerpf(0.5, 0.95, clampf(hspeed / 3.9, 0.0, 1.0))
-	if _step_dist < stride:
+	_stride = lerpf(0.5, 0.95, clampf(hspeed / 3.9, 0.0, 1.0))
+	if _step_dist < _stride:
 		return
 	_step_dist = 0.0
+	_sway.step()
 	var loud := 0.0
 	if hspeed < 1.4:
 		loud = remap(hspeed, 0.0, 1.4, 5.0, 12.0)
@@ -408,11 +397,8 @@ func _footsteps(distance: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# Head height, bob and catch shake.
-	var bob := sin(_bob * 6.5) * 0.018 * clampf(Vector2(velocity.x, velocity.z).length() / 2.5, 0.0, 1.0)
-	_head.position.y = _eye + bob
-	_shake = maxf(0.0, _shake - delta * 1.4)
-	cam.rotation = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.05 * _shake
+	_head.position.y = _eye
+	_move_camera(delta)
 	# Flashlight lag.
 	_rig_basis = _rig_basis.orthonormalized().slerp(cam.global_basis.orthonormalized(), clampf(delta * 13.0, 0.0, 1.0))
 	_rig.global_basis = _rig_basis
@@ -422,6 +408,32 @@ func _process(delta: float) -> void:
 		_focus_timer = 0.08
 		_update_focus()
 	_sense_stillness(delta)
+
+
+## Steps, turns, stops and breath, on the camera only: the neck above carries
+## the height and the aim, so none of this ever changes where you look.
+func _move_camera(delta: float) -> void:
+	var flat := global_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	var turned := angle_difference(_last_yaw, rotation.y)
+	_last_yaw = rotation.y
+	var ahead := -flat.z
+	var push := (ahead - _last_speed) / maxf(delta, 0.001)
+	_last_speed = ahead
+	if absf(turned) > 0.7:      # put somewhere else, not turned
+		turned = 0.0
+		push = 0.0
+	if Game.camera_motion:
+		var crouched := clampf(inverse_lerp(EYE_STAND, EYE_CROUCH, _eye), 0.0, 1.0)
+		_sway.update(delta, clampf(_step_dist / _stride, 0.0, 1.0), Vector2(flat.x, flat.z).length(), crouched,
+				turned / maxf(delta, 0.001), push, flat.x, Game.tension)
+	else:
+		_sway.still()
+	# Thrown about, not buzzed: a few slow swings that die away.
+	_shake = maxf(0.0, _shake - delta * 1.4)
+	_shake_clock += delta
+	var jolt := Vector3(sin(_shake_clock * 31.0), sin(_shake_clock * 23.0 + 1.0), sin(_shake_clock * 27.0 + 2.2)) * 0.045 * _shake * _shake
+	cam.position = _sway.move
+	cam.rotation = _sway.tilt + (jolt if Game.camera_motion else Vector3.ZERO)
 
 
 func shake(amount: float) -> void:

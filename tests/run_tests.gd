@@ -29,6 +29,29 @@ func _ready() -> void:
 	get_tree().quit(1 if fails > 0 else 0)
 
 
+## The torch and hand the player sees all the time: no shadows in the beam, cheap, lens follows the switch.
+func _check_held_torch() -> void:
+	var tris := {}
+	var shadows := 0
+	for mi: MeshInstance3D in player._rig.find_children("*", "MeshInstance3D", true, false):
+		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			shadows += 1
+		var count := 0
+		for i in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(i)
+			var index: Variant = arrays[Mesh.ARRAY_INDEX]
+			count += ((index as PackedInt32Array).size() if index != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+		tris[String(mi.name)] = count
+	check(tris.get("Hand", 99999) < 6000 and tris.get("Torch", 99999) < 3000, "held hand and torch are within budget", str(tris))
+	check(shadows == 0, "nothing held casts a shadow into the beam", "%d do" % shadows)
+	var was := player.flashlight_on
+	player._set_flashlight(true, true)
+	var lit := player._held.lens.emission_enabled and player._light.visible and player._held.glare.visible
+	player._set_flashlight(false, true)
+	check(lit and not player._held.lens.emission_enabled and not player._held.glare.visible, "the lens glows only while the torch is on")
+	player._set_flashlight(was, true)
+
+
 func check(ok: bool, what: String, detail: String = "") -> void:
 	checks += 1
 	if not ok:
@@ -65,6 +88,151 @@ func loudest_heard(kind: StringName) -> float:
 	return best
 
 
+## How many loose bodies in the building the engine is still solving.
+func awake() -> Array[String]:
+	var out: Array[String] = []
+	for n in b.find_children("*", "RigidBody3D", true, false):
+		var body := n as RigidBody3D
+		if not body.sleeping and not body.freeze:
+			out.append("%s at %.1v" % [body.name if not body is Loose else (body as Loose).material, body.global_position])
+	return out
+
+
+func count_heard(kind: StringName, source: Node) -> int:
+	var n := 0
+	for ev in heard:
+		if ev.kind == kind and ev.source == source:
+			n += 1
+	return n
+
+
+## Glass breaks into pieces, tins roll, doors latch, and all of it comes to rest.
+func _physical() -> void:
+	print("\n== weight")
+	player.place(Vector3(1.0, 0.05, 6.8), -PI * 0.5)
+	await sim(8.0)
+	check(awake().is_empty(), "left alone, nothing in the building is awake", ", ".join(awake()))
+	var before: Array = b.find_children("*", "Shatter", true, false)
+	check(before.size() >= 1 and (before[0] as Shatter).settled, "the bottle thrown earlier is a settled pile", str(before.size()))
+
+	var hurled := Thrown.create(&"jar_peaches")
+	b.add_child(hurled)
+	hurled.global_position = Vector3(3.0, 1.2, 6.8)
+	hurled.linear_velocity = Vector3(3.0, -6.0, 0.0)
+	await sim(0.5)
+	var pile: Shatter = null
+	for s in b.find_children("*", "Shatter", true, false):
+		if not before.has(s):
+			pile = s
+	check(pile != null and pile.bodies.size() >= 12, "a jar breaks into real pieces", str(pile.bodies.size() if pile != null else 0))
+	if pile != null:
+		var fastest := 0.0
+		for s in pile.bodies:
+			fastest = maxf(fastest, s.linear_velocity.length())
+		check(fastest < 14.0, "none of them leaves faster than the throw could make it", "%.1f m/s" % fastest)
+		var took := 0.5
+		while not pile.settled and took < 6.0:
+			await frames(1)
+			took += 1.0 / 60.0
+		await frames(3)
+		check(pile.settled and pile.find_children("*", "RigidBody3D", true, false).is_empty(), "they lie still and stop being bodies", "%.1f s" % took)
+		var lowest := INF
+		var highest := -INF
+		for m in pile.find_children("*", "MeshInstance3D", true, false):
+			var box := (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
+			lowest = minf(lowest, box.position.y)
+			highest = maxf(highest, box.end.y)
+		check(lowest > -0.03 and highest < 0.2, "on the floor, not in it", "%.3f to %.3f m" % [lowest, highest])
+		check(b.surface_at(Vector3(pile.global_position.x, 0.0, pile.global_position.z)) == &"glass", "and crunch underfoot")
+
+	# A tin rolls, is heard rolling, and stops.
+	var tin := Loose.from_item(&"can_beans")
+	b.add_child(tin)
+	b.loose.append(tin)
+	tin.blame_player(10.0)
+	tin.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(4.0, 0.06, 6.9))
+	tin.linear_velocity = Vector3(1.6, 0.0, 0.0)
+	heard.clear()
+	var rolling := 0.0
+	while not tin.sleeping and rolling < 14.0:
+		await frames(1)
+		rolling += 1.0 / 60.0
+	check(tin.rolled > 0.5 and count_heard(&"roll", tin) > 0, "a tin on its side rolls and is heard", "%.1f m, %d times" % [tin.rolled, count_heard(&"roll", tin)])
+	check(tin.sleeping, "and comes to rest", "%.1f s" % rolling)
+
+	# Glass dropped from a counter breaks; set down, it does not.
+	var dropped := Loose.from_item(&"bottle")
+	b.add_child(dropped)
+	dropped.global_position = Vector3(3.6, 0.25, 7.2)
+	await sim(1.0)
+	check(is_instance_valid(dropped), "a bottle dropped a hand's width survives")
+	if is_instance_valid(dropped):
+		dropped.blame_player(5.0)
+		dropped.global_transform = Transform3D(Basis.IDENTITY, Vector3(3.6, 1.35, 7.2))
+		dropped.linear_velocity = Vector3.ZERO
+		dropped.wake()
+		heard.clear()
+		await sim(1.2)
+		check(not is_instance_valid(dropped) and loudest_heard(&"smash") >= 80.0, "from chest height it does not", "%.0f" % loudest_heard(&"smash"))
+
+	# The storeroom door: handle, latch, one bang per slam.
+	var sd: Draggable = b.doors[&"store"]
+	sd.force_closed()
+	await sim(0.5)
+	check(is_zero_approx(sd.levers[0].rotation.z), "a handle left alone is level")
+	sd.begin_grab(sd.handle_world(), true)
+	await frames(8)
+	check(sd.levers[0].rotation.z > 0.4, "taking hold turns it", "%.2f rad" % sd.levers[0].rotation.z)
+	for i in 40:
+		sd.request(0.03)
+		await frames(1)
+	check(sd.value > 0.8, "and the door follows the finger", "%.2f rad" % sd.value)
+	heard.clear()
+	for i in 14:
+		sd.request(-0.16)
+		await frames(1)
+	sd.end_grab()
+	await sim(1.5)
+	check(is_zero_approx(sd.value) and count_heard(&"shut", sd) == 1, "slammed, it bangs once", "%d, at %.2f rad" % [count_heard(&"shut", sd), sd.value])
+	check(sd._shiver == 0.0 and is_zero_approx(sd.levers[0].rotation.z), "and has stopped shaking")
+	sd.begin_grab(sd.handle_world(), true)
+	for i in 40:
+		sd.request(0.03)
+		await frames(1)
+	heard.clear()
+	for i in 6:
+		sd.request(-0.11)
+		await frames(1)
+	sd.end_grab()
+	await sim(2.0)
+	check(is_zero_approx(sd.value) and count_heard(&"shut", sd) == 1, "thrown shut and let go, once again", "%d, at %.2f rad" % [count_heard(&"shut", sd), sd.value])
+
+	# The view moves with the body, and never enough to make anyone ill.
+	var most_move := 0.0
+	var most_tilt := 0.0
+	player.place(Vector3(2.0, 0.05, 6.8), -PI * 0.5)
+	Game.touch_ui = true
+	for i in 200:
+		main.hud._stick_vec = Vector2(0, -1.0) if i < 130 else Vector2.ZERO
+		if i > 60 and i < 90:
+			player.look(Vector2(14.0 if i < 75 else -14.0, 0.0))
+		await frames(1)
+		most_move = maxf(most_move, player.cam.position.length())
+		most_tilt = maxf(most_tilt, player.cam.rotation.length())
+	check(most_move > 0.008 and most_move <= 0.035, "running is felt in the view", "%.1f cm" % (most_move * 100.0))
+	check(most_tilt <= 0.018, "but it never lurches", "%.2f degrees" % rad_to_deg(most_tilt))
+	Game.camera_motion = false
+	for i in 60:
+		main.hud._stick_vec = Vector2(0, 0.9)
+		await frames(1)
+	main.hud._stick_vec = Vector2.ZERO
+	Game.touch_ui = false
+	check(player.cam.position == Vector3.ZERO and player.cam.rotation == Vector3.ZERO, "and it can be switched off")
+	Game.camera_motion = true
+	await sim(9.0)
+	check(awake().is_empty(), "everything has settled again", ", ".join(awake()))
+
+
 func _run() -> void:
 	await frames(40)
 	b = Game.building
@@ -74,11 +242,12 @@ func _run() -> void:
 
 	print("\n== boot")
 	check(Game.state == Game.State.PLAYING, "run starts after the intro")
-	check(g.rooms.size() == 9 and g.portals.size() == 9, "9 rooms, 9 openings", "%d / %d" % [g.rooms.size(), g.portals.size()])
-	check(b.doors.size() == 3 and b.draggables.size() >= 7, "3 doors, fridge and drawers exist", "%d draggables" % b.draggables.size())
+	check(g.rooms.size() == 12 and g.portals.size() == 14, "12 rooms, 14 openings", "%d / %d" % [g.rooms.size(), g.portals.size()])
+	check(b.doors.size() == 6 and b.draggables.size() >= 10, "6 doors, fridge and drawers exist", "%d draggables" % b.draggables.size())
 	check(player.is_on_floor() and absf(player.global_position.y) < 0.2, "player stands on the street", str(player.global_position))
 	check(absf(hunter.global_position.y - Building.UP) < 0.25, "hunter rests on the ward floor", str(hunter.global_position))
 	check(hunter.state == Hunter.State.DORMANT, "hunter starts dormant")
+	_check_held_torch()
 	check(g.room_at(b.spawn_pos) == &"outside", "spawn is outside")
 
 	print("\n== rooms")
@@ -86,6 +255,7 @@ func _run() -> void:
 		&"lobby": Vector3(4.5, 1, 11), &"corridor": Vector3(3, 1, 6.8), &"exam": Vector3(3, 1, 3),
 		&"kitchen": Vector3(12, 1, 11), &"store": Vector3(13, 1, 3), &"stairs": Vector3(9, 1, 3),
 		&"upper_hall": Vector3(7, 4.2, 6.8), &"ward": Vector3(2, 4.2, 2),
+		&"flat_hall": Vector3(12, 4.2, 6.8), &"flat_living": Vector3(12, 4.2, 11), &"flat_bed": Vector3(13, 4.2, 3),
 	}
 	for id: StringName in spots:
 		check(g.room_at(spots[id]) == id, "point lands in %s" % id, String(g.room_at(spots[id])))
@@ -228,7 +398,7 @@ func _run() -> void:
 	check(Game.state == Game.State.PLAYING and Game.catches == 0, "nobody was caught while standing still")
 
 	print("\n== it hears, hunts, searches, gives up")
-	player.place(Vector3(3.0, 0.05, 2.0), 0.0)     # hide in the exam room
+	player.place(Vector3(3.0, 0.05, 1.1), 0.0)     # hide in the exam room
 	player.crouching = true
 	await frames(5)
 	var bang := Vector3(4.6, 0.1, 10.6)
@@ -390,6 +560,9 @@ func _run() -> void:
 	check(not main.overlays._note.visible and not get_tree().paused, "and it can be put down again")
 
 	var store: Draggable = b.doors[&"store"]
+	hunter._path = PackedVector3Array([Vector3(11.4, 0.0, 6.3), Vector3(14.6, 0.0, 6.3)])
+	hunter._path_i = 0
+	check(not hunter._path_goes_through(store.portal.pos), "a door it only walks past is none of its business")
 	check(store.locked, "storeroom starts locked")
 	check(not store.begin_grab(store.handle_world(), false), "it stays shut without the key")
 	check(store.begin_grab(store.handle_world(), player.has_item(&"keys")) and not store.locked, "the keys open it")
@@ -453,12 +626,12 @@ func _run() -> void:
 	# Walking into a row of bottles.
 	var row: Loose = null
 	for l in b.loose:
-		if is_instance_valid(l) and l.material == &"glass" and l.global_position.distance_to(Vector3(13.1, 0.15, 4.26)) < 0.2:
+		if is_instance_valid(l) and l.material == &"glass" and l.global_position.distance_to(Vector3(13.1, 0.15, 3.36)) < 0.2:
 			row = l
 	check(row != null, "a row of bottles stands in the storeroom")
 	if row != null:
 		var was := row.global_position
-		player.place(Vector3(13.1, 0.05, 3.5), PI)
+		player.place(Vector3(13.1, 0.05, 2.6), PI)
 		await frames(10)
 		heard.clear()
 		Game.touch_ui = true
@@ -497,6 +670,8 @@ func _run() -> void:
 		check(own == 0, "without that counting as a noise to hunt", str(own))
 		hunter.velocity = Vector3.ZERO
 
+	await _physical()
+
 	# Only what can be seen is drawn.
 	kd.force_closed()
 	player.place(Vector3(4.5, 0.05, 11.0), 0.0)
@@ -507,6 +682,21 @@ func _run() -> void:
 	player.place(Vector3(12.5, 0.05, 11.0), 0.0)
 	await frames(6)
 	check((b._zones[&"kitchen"] as Node3D).visible, "the kitchen is drawn when you stand in it")
+	player.place(b.spawn_pos, b.spawn_yaw)
+	await frames(6)
+	check((b._zones[&"outside"] as Node3D).visible and not (b._zones[&"lobby"] as Node3D).visible, "from the gate the street is drawn and the lobby is not")
+	check((b._zones[&"entry"] as Node3D).visible, "the front door keeps its frame while it is shut")
+	var lane := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = 0.35
+	body.height = 1.6
+	lane.shape = body
+	lane.collision_mask = 1 | (1 << 6)
+	var clear := true
+	for i in 29:
+		lane.transform.origin = b.spawn_pos.lerp(Vector3(4.5, 0.05, 14.9), i / 28.0) + Vector3(0, 0.95, 0)
+		clear = clear and player.get_world_3d().direct_space_state.intersect_shape(lane, 1).is_empty()
+	check(clear, "nothing in the yard blocks the path from the gate to the door")
 
 	# The phone renderer lights a surface with at most eight spots.
 	var worst := 0
@@ -526,6 +716,63 @@ func _run() -> void:
 	check(worst <= 8, "no room is reached by more than eight spotlights", "%d in %s" % [worst, worst_room])
 
 	await _hunter_body()
+	# The sections above leave the run wherever they finished. Say what was left, then start clean.
+	print("     left behind: state %s, paused %s, locked %s" % [Game.state, get_tree().paused, player.input_locked])
+	get_tree().paused = false
+	Game.state = Game.State.PLAYING
+	player.input_locked = false
+	await frames(5)
+	print("\n== water")
+	var w := b.water
+	check(w.depth_at(Vector3(7.85, 0.0, 6.3)) > 0.9 and w.depth_at(Vector3(3.0, 0.0, 6.8)) == 0.0 and w.depth_at(Vector3(7.85, Building.UP, 6.3)) == 0.0,
+		"the corridor puddle is where it looks, and only downstairs")
+	hunter.set_physics_process(false)
+	await sim(16.0)      # whatever was walked in earlier has dried
+	check(w.live_prints() == 0, "old footprints have dried", str(w.live_prints()))
+	# The player walks through the corridor puddle and out the other side.
+	player.place(Vector3(8.25, 0.05, 6.3), PI * 0.5)
+	await frames(4)
+	var before := w.prints
+	for i in 170:
+		player.velocity = Vector3(-1.7, 0.0, 0.0)
+		player._footsteps(1.7 / 60.0)
+		player.global_position.x -= 1.7 / 60.0
+		await frames(1)
+	var left := w.prints - before
+	check(left >= 3, "stepping out of a puddle leaves wet footprints", str(left))
+	check(w.live_rings(&"corridor") > 0, "and wading rings the water", str(w.live_rings(&"corridor")))
+	var lowest := INF
+	for i in Water.PRINTS:
+		if w._mark_left[i] > 0.0:
+			lowest = minf(lowest, 1.0 - w.depth_at(w._marks.get_instance_transform(i).origin))
+	check(lowest > 0.4, "none of them under water", "%.2f" % lowest)
+	# So does the hunter, and its prints are its own.
+	before = w.prints
+	hunter.global_position = Vector3(7.85, 0.02, 6.3)
+	await frames(2)
+	for i in 220:
+		hunter.global_position.x += 1.4 / 60.0
+		await frames(1)
+	var its := 0
+	for i in Water.PRINTS:
+		if w._mark_left[i] > 0.0 and w._mark_data[i].g > 0.5:
+			its += 1
+	check(w.prints - before >= 3 and its == w.prints - before, "the hunter leaves its own trail", "%d, %d bare" % [w.prints - before, its])
+	await sim(Water.PRINT_LIFE[Water.BARE] + 0.5)
+	check(w.live_prints() == 0 and w._marks.visible_instance_count == 0, "all of it dries up", str(w.live_prints()))
+	# A tin kicked into the water disturbs it.
+	var tin: Loose = null
+	for l in b.loose:
+		if is_instance_valid(l) and l.small and l.material == &"metal":
+			tin = l
+			break
+	var was_splashes := w.splashes
+	w._rings.clear()
+	tin.global_position = Vector3(7.85, 0.5, 6.1)
+	tin.linear_velocity = Vector3(0.4, -1.0, 0.0)
+	tin.sleeping = false
+	await sim(0.7)
+	check(w.live_rings(&"corridor") > 0 and w.splashes > was_splashes, "a tin landing in a puddle splashes", "%d rings" % w.live_rings(&"corridor"))
 
 	main.overlays.open_pause()
 	await frames(3)
@@ -596,3 +843,127 @@ func _hunter_body() -> void:
 	hunter.global_position = was
 	hunter.set_physics_process(true)
 	await frames(1)
+	await preload("res://tests/test_sound.gd").new().run(self)
+
+	await _hud()
+
+
+func _finger(index: int, pos: Vector2, down: bool) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = index
+	ev.position = pos
+	ev.pressed = down
+	Input.parse_input_event(ev)
+
+
+func _slide(index: int, pos: Vector2, rel: Vector2) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = index
+	ev.position = pos
+	ev.relative = rel
+	Input.parse_input_event(ev)
+
+
+func _hud() -> void:
+	print("\n== the interface")
+	var hud: Hud = main.hud
+	deafen(true)
+	hunter.set_physics_process(false)
+	Game.tension = 0.0
+	Game.touch_ui = true
+	player.inventory.append(&"bottle")
+	player.place(Vector3(4.5, 0.05, 11.0), 0.0)
+	hud.modal = false     # the summary shown earlier is still up
+	await frames(30)
+
+	var screen := Rect2(Vector2.ZERO, hud.size)
+	var mm := hud.size.y / 64.9     # short side of a 6.1 inch phone
+	var small := INF
+	var clear := INF
+	var inside := true
+	# The floor ahead and the torch in the hand stay in view.
+	var keep := Rect2(hud.size * Vector2(0.25, 0.5), hud.size * Vector2(0.59, 0.5))
+	var covered := ""
+	for id: StringName in hud._buttons:
+		var btn: Dictionary = hud._buttons[id]
+		small = minf(small, btn.hit * 2.0 / mm)
+		inside = inside and screen.grow(-btn.radius).has_point(btn.center) and btn.hit > btn.radius * 1.3
+		if btn.center.distance_to((btn.center as Vector2).clamp(keep.position, keep.end)) < btn.radius:
+			covered = String(id)
+		for other: StringName in hud._buttons:
+			if other != id:
+				clear = minf(clear, btn.center.distance_to(hud._buttons[other].center) - btn.hit - hud._buttons[other].hit)
+	check(small >= 9.0, "a thumb has 9 mm to hit on a 6.1 inch phone", "%.1f mm" % small)
+	check(inside, "buttons are on the screen and easier to hit than they look")
+	check(clear >= 0.0, "no two of them compete for a thumb", "%.0f apart" % clear)
+	check(covered == "" and hud._stick_home.x + 81.0 * hud._s < keep.position.x, "nothing covers the floor ahead or the torch", covered)
+	check(Hud.insets(Vector2(2400, 1080), Rect2(110, 0, 2290, 1060)) == Vector2(110, 20), "a notch pushes both sides in alike")
+
+	var torch_at: Vector2 = hud._buttons[&"light"].center + Vector2(0, -46) * hud._s
+	var was_on := player.flashlight_on
+	_finger(2, torch_at, true)
+	await frames(6)
+	check(player.flashlight_on != was_on, "a thumb just outside the ring still finds the torch")
+	check(hud._glow[&"light"].y > 0.9, "and the button shows it is down")
+	_finger(2, torch_at, false)
+	await frames(30)
+	check(hud._glow[&"light"].y < 0.1, "until the thumb lifts")
+	if player.flashlight_on != was_on:
+		player.toggle_flashlight()
+
+	_finger(3, Vector2(200, 560) * hud._s, true)
+	await frames(2)
+	_slide(3, Vector2(200, 500) * hud._s, Vector2(0, -60) * hud._s)
+	await frames(3)
+	check(player.move_input.y > 0.7, "the thumbstick walks forward", "%.2f" % player.move_input.y)
+	hud.modal = true
+	await frames(2)
+	check(hud._stick_vec == Vector2.ZERO, "a note coming up lets go of the stick")
+	hud.modal = false
+	_finger(3, Vector2(200, 500) * hud._s, false)
+
+	await sim(11.0)
+	check(is_zero_approx(hud._presence), "left alone, the controls fade back", "%.2f" % hud._presence)
+	check(hud._vitals_alpha < 0.05, "and so do the heartbeat and noise lines when nothing happens", "%.2f" % hud._vitals_alpha)
+	_finger(4, hud.size * Vector2(0.7, 0.3), true)
+	await frames(12)
+	_finger(4, hud.size * Vector2(0.7, 0.3), false)
+	check(hud._presence > 0.9, "a touch brings them back", "%.2f" % hud._presence)
+
+	NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
+	var bar := 0.0
+	for i in 12:
+		await frames(1)
+		bar = maxf(bar, hud._noise_shown)
+	var top := hud._noise_peak
+	await sim(1.0)
+	check(is_equal_approx(bar, 38.0) and hud._noise_shown < 2.0, "the noise bar rises with a sound and falls after it", "%.0f then %.0f" % [bar, hud._noise_shown])
+	check(is_equal_approx(top, 38.0) and hud._noise_peak > hud._noise_shown, "its peak lingers", "%.0f" % top)
+	check(hud.door_carry() > 20.0 and hud.door_carry() < 38.0, "the mark for a shut door lies between a walk and a run", "%.1f" % hud.door_carry())
+
+	var beats: Array[int] = []
+	var ordered := true
+	var tall := 0.0
+	for fear: float in [0.0, 1.0]:
+		Game.tension = fear
+		await sim(4.0)
+		var pts := hud.trace_points()
+		var spikes := 0
+		for i in range(1, pts.size() - 1):
+			ordered = ordered and pts[i].x >= pts[i - 1].x
+			tall = maxf(tall, absf(pts[i].y))
+			if pts[i].y > 0.4 and pts[i].y > pts[i - 1].y and pts[i].y >= pts[i + 1].y:
+				spikes += 1
+		beats.append(spikes)
+	check(beats[1] >= beats[0] + 2, "the heartbeat line crowds up with fear", "%d beats in sight, then %d" % [beats[0], beats[1]])
+	check(ordered and tall < 1.2, "and stays a clean line inside its frame", "%.2f" % tall)
+
+	var stick_x := hud._stick_home.x
+	hud.mirrored = true
+	check(hud._stick_home.x > hud.size.x * 0.5 and hud._buttons[&"crouch"].center.x < hud.size.x * 0.5, "it can be mirrored for the left hand")
+	hud.mirrored = false
+	check(is_equal_approx(hud._stick_home.x, stick_x), "and back")
+	Game.tension = 0.0
+	Game.touch_ui = false
+	hunter.set_physics_process(true)
+	deafen(false)
