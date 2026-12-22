@@ -34,8 +34,8 @@ const DAY_GAIN := 6.0       # how bright the baked daylight is shown
 const DOOR_GAIN := 3.5      # and what comes in through the front door
 
 ## Which rooms each zone's contents can be seen from. Anything else is not
-## drawn: there is no occlusion culling on a phone, and a mesh only takes
-## eight spotlights, so the building is drawn (and lit) a room at a time.
+## drawn: a mesh only takes eight spotlights, so the building is drawn (and lit)
+## a room at a time.
 const SEEN_FROM := {
 	&"lobby": [&"lobby", &"corridor", &"exam", &"stairs", &"upper_hall", &"ward"],
 	&"corridor": [&"corridor", &"lobby", &"exam", &"stairs", &"kitchen", &"store", &"upper_hall"],
@@ -70,7 +70,8 @@ var spawn_yaw := 0.0
 var nest_pos := Vector3(1.5, UP + 0.05, 0.7)
 var exit_line_z := 17.4
 var nav_map: RID
-var gust := 0.0                       # 0..1, a draught moving through right now
+var gust := 0.0                       # 0..1, a draught moving through right now: it moves things, and it covers sound
+var _gust_due := 0.0
 var water: Water                      # puddles, drips, wet footprints
 
 var _nav_region: NavigationRegion3D
@@ -1941,6 +1942,11 @@ func ripple_at(pos: Vector3, strength: float, room: StringName = &"") -> void:
 ## The building is never silent and never still: it settles, the wind finds a
 ## way in and moves everything that hangs, something dry shifts in a corner.
 func _update_ambience(delta: float) -> void:
+	# You hear it coming before it is here: time enough to use it.
+	if _gust_due > 0.0:
+		_gust_due -= delta
+		if _gust_due <= 0.0:
+			gust = 1.0
 	if gust > 0.0:
 		gust = maxf(0.0, gust - delta * 0.22)
 		Mats.set_wind(gust)
@@ -1957,7 +1963,7 @@ func _update_ambience(delta: float) -> void:
 		if spot.distance_to(here) > 5.0:
 			Sfx.play_at(&"settle", spot, _rng.randf_range(-13.0, -6.0), Sfx.rpitch(0.9, 0.25), 7.0)
 	elif roll < 0.78:
-		gust = 1.0
+		_gust_due = 0.8
 		Sfx.play_at(&"gust", Vector3(4.5, TOP, 11.25), -9.0 if graph.is_inside(here) else -4.0, Sfx.rpitch(1.0, 0.15), 14.0)
 		if _leaf_fall != null:
 			_leaf_fall.amount = 9
