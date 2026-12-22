@@ -86,6 +86,22 @@ func _ready() -> void:
 		main.overlays.show_summary({"time": 312.0, "loudest_label": "the fridge door", "catches": 1,
 			"items": [&"tin_antibiotics", &"jar_peaches", &"jar_peaches", &"bandage"], "notes": 2})
 		await snap("22_summary")
+	# The hunter, state by state.
+	for v: Array in [["x_creature_face", Vector3(5.95, 0.02, 6.75), Hunter.State.LISTEN, 0.36], ["x_creature_wander", Vector3(7.2, 0.02, 7.25), Hunter.State.WANDER, 0.0],
+			["x_creature_search", Vector3(6.9, 0.02, 6.8), Hunter.State.SEARCH, 0.0], ["x_creature_stunned", Vector3(6.8, 0.02, 6.8), Hunter.State.STUNNED, 0.0],
+			["x_creature_catch", Vector3(5.9, 0.02, 6.8), Hunter.State.CATCHING, 0.02]]:
+		if wants(v[0]):
+			place_hunter(v[1], PI * 0.5, v[2])
+			await view(v[0], Vector3(4.9, 0.05, 6.8), -PI * 0.5, v[3], true, 1.0)
+	if wants("x_creature_side"):
+		place_hunter(Vector3(6.9, 0.02, 6.4), PI, Hunter.State.WANDER)
+		await view("x_creature_side", Vector3(4.9, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+	if wants("x_creature_run"):
+		place_hunter(Vector3(6.9, 0.02, 6.4), PI, Hunter.State.HUNT)
+		await view("x_creature_run", Vector3(4.9, 0.05, 6.8), -PI * 0.5, -0.1, true, 1.0)
+	if wants("x_creature_asleep"):
+		place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+		await view("x_creature_asleep", Vector3(2.7, Building.UP + 0.05, 2.7), 0.83, -0.42, true, 1.0)
 	get_tree().paused = false
 	print("all shots done")
 	get_tree().quit()
@@ -146,6 +162,13 @@ func place_hunter(pos: Vector3, yaw: float, state: int) -> void:
 	hunter.rotation.y = yaw
 	hunter.state = state
 	hunter.state_time = 1.3
+	# Stopped in the middle of a stride, facing whatever it last heard ahead of it.
+	var pace: float = {Hunter.State.WANDER: Hunter.SPEED_WANDER, Hunter.State.INVESTIGATE: Hunter.SPEED_INVESTIGATE,
+			Hunter.State.HUNT: Hunter.SPEED_HUNT, Hunter.State.SEARCH: Hunter.SPEED_SEARCH}.get(state, 0.0)
+	hunter.velocity = -hunter.global_basis.z * pace
+	hunter.last_heard_time = Game.now()
+	hunter.last_heard_pos = pos - hunter.global_basis.z * 3.0
+	hunter._gait = 0.62
 	for i in 40:
 		hunter._animate(0.05)
 

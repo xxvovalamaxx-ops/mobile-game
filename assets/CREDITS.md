@@ -65,3 +65,9 @@ image or mesh generator. `tools/fetch_assets.py` downloads the exact set.
 | [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01) | model | James Ray Cock |
 | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | model | James Ray Cock |
 | [worn_metal_rack](https://polyhaven.com/a/worn_metal_rack) | model | Luca B |
+
+## Made for this game
+
+| Asset | Kind | Made from |
+| --- | --- | --- |
+| `models/own/hunter` | model, skeleton, maps | Sculpted, rigged and baked by `tools/models/build_hunter.py` in Blender. The starting body is `GEO-body_male_realistic` from the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by the Blender Studio (blender.org demo files, CC0). Its ivy uses the leaf atlas cut from the Poly Haven plants above. |

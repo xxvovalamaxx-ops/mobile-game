@@ -525,6 +525,8 @@ func _run() -> void:
 			worst_room = String(id)
 	check(worst <= 8, "no room is reached by more than eight spotlights", "%d in %s" % [worst, worst_room])
 
+	await _hunter_body()
+
 	main.overlays.open_pause()
 	await frames(3)
 	check(get_tree().paused, "pause menu pauses")
@@ -532,3 +534,65 @@ func _run() -> void:
 	await frames(3)
 	check(not get_tree().paused, "and resumes")
 
+
+## The body: feet that do not skate, a head that fits under a door, and a
+## stillness that means it has heard you.
+func _hunter_body() -> void:
+	var body := hunter._body
+	hunter.set_physics_process(false)
+	var was := hunter.global_position
+	check(body.skeleton.get_bone_count() <= 45, "the hunter's skeleton fits a phone", "%d bones" % body.skeleton.get_bone_count())
+	var tris := 0
+	for i in body.mesh.mesh.get_surface_count():
+		tris += (body.mesh.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	check(tris < 19000, "and so does its mesh", "%d triangles" % tris)
+	hunter.global_position = Vector3(9.5, 0.02, 7.2)
+	hunter.rotation.y = PI * 0.5
+	for pace: Array in [[Hunter.State.WANDER, Hunter.SPEED_WANDER, "wandering"], [Hunter.State.HUNT, Hunter.SPEED_HUNT, "hunting"]]:
+		hunter.state = pace[0]
+		hunter.velocity = -hunter.global_basis.z * float(pace[1])
+		var skate := 0.0
+		var planted := 0
+		var tallest := 0.0
+		var feet: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+		for i in 240:
+			hunter._gait += float(pace[1]) / 60.0 / HunterBody.STEP * PI
+			body.animate(hunter, 1.0 / 60.0)
+			tallest = maxf(tallest, body.joint("head").y + 0.24)
+			for f in 2:
+				var at := body.joint(["toe_L", "toe_R"][f])
+				if i > 90 and at.y < 0.022 and feet[f].y < 0.022:
+					planted += 1
+					skate = maxf(skate, absf((at.z - feet[f].z) * 60.0 - float(pace[1])))
+				feet[f] = at
+		check(planted > 40 and skate < 0.35, "%s, its feet hold the ground" % pace[2], "%d frames, off by %.2f m/s" % [planted, skate])
+		check(tallest < 2.08, "%s, it fits under a door head" % pace[2], "%.2f m" % tallest)
+		if pace[0] == Hunter.State.WANDER:
+			var wall := minf(hunter.to_global(body.joint("hand_L")).distance_to(hunter.global_position), 9.0)
+			var reach := maxf(absf(body.joint("hand_L").x), absf(body.joint("hand_R").x))
+			check(reach > 0.5 and wall < 9.0, "one hand trails along the wall", "%.2f m out" % reach)
+	# It hears something behind its left shoulder: ears first, then the head, nothing else.
+	hunter.state = Hunter.State.LISTEN
+	hunter.state_time = 0.0
+	hunter.velocity = Vector3.ZERO
+	hunter.last_heard_time = Game.now()
+	hunter.last_heard_pos = hunter.to_global(Vector3(-3.0, 0.0, -1.5))
+	var before := body.now.hand[0]
+	var moved := 0.0
+	var early := 0.0
+	for i in 180:
+		hunter.state_time += 1.0 / 60.0
+		body.animate(hunter, 1.0 / 60.0)
+		if i == 18:
+			early = absf(Basis(body._turn[body._bone["head"]]).get_euler().y)
+			moved = body.now.hand[0].distance_to(before)
+	var yaw := Basis(body._turn[body._bone["head"]]).get_euler().y
+	check(moved < 0.01 and early < 0.4, "hearing something stops it dead", "hand %.3f m" % moved)
+	check(yaw > 0.75, "and then its head turns to the sound", "%.2f rad" % yaw)
+	var fine := true
+	for i in body.skeleton.get_bone_count():
+		fine = fine and body.skeleton.get_bone_global_pose(i).origin.is_finite()
+	check(fine, "no joint is ever nowhere")
+	hunter.global_position = was
+	hunter.set_physics_process(true)
+	await frames(1)
