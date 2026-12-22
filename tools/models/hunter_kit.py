@@ -427,3 +427,9 @@ def under_growth(c, onhead, joint, src, scale=1.10):
     """Faces of the old face that the growth has replaced."""
     q = (c - joint) / scale + src                   # in the base body's own numbers
     return (onhead > 0.6) & (q[:, 1] < -0.095) & (q[:, 2] > 1.532) & (np.abs(q[:, 0]) < 0.050 + 0.10 * np.maximum(q[:, 2] - 1.56, 0))
+
+
+def gone_face(c, onhead, joint, src):
+    """Faces of the old face, and of the bag behind its mouth, that the growth and the new mouth have replaced."""
+    bag = (c[:, 0] / 0.060) ** 2 + ((c[:, 2] - 1.625) / 0.070) ** 2 < 1
+    return under_growth(c, onhead, joint, src) | ((onhead > 0.5) & (((c[:, 1] < -0.092) & (c[:, 2] < 1.72)) | (bag & (c[:, 1] < -0.015))))

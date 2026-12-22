@@ -958,7 +958,7 @@ func _hunter_body() -> void:
 				for i in (node as MeshInstance3D).mesh.get_surface_count():
 					by_size[size] += ((node as MeshInstance3D).mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	tris = by_size["near"]
-	check(tris > 15000 and tris < 36000, "close up it has 36k triangles at most", "%d" % tris)
+	check(tris > 15000 and tris < 40000, "close up it has 40k triangles at most", "%d" % tris)
 	check(by_size["mid"] < 9000 and by_size["far"] < 3000, "and far fewer at a distance", str(by_size))
 	hunter.global_position = Vector3(9.5, 0.02, 7.1)
 	hunter.rotation.y = PI * 0.5

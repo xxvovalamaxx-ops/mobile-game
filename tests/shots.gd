@@ -275,7 +275,14 @@ func _ready() -> void:
 		await view("x_creature_asleep", Vector3(2.7, Building.UP + 0.05, 2.7), 0.83, -0.42, true, 1.0)
 	# Its parts, each alone, with a lamp raking from the side: name, joint, offset
 	# from it, where the lens stands from there (direction, metres), jaw or not.
-	if wants("obj_creature"):
+	# Its head, framed as in the owner's close-up (the whole picture is 0.97 m wide at
+	# the face), in that picture's light; from its right; and by the torch at 0.3 m.
+	for o: Array in [["x_head_pair", Vector3(0.0, -0.03, -1.0), 1.4, Vector3(0.15, 1.35, -0.15), 5.0, 1.6], ["x_head_side", Vector3(1.0, 0.05, -0.12), 1.4, Vector3(0.3, 1.35, -0.4), 5.0, 1.6],
+			["x_head_three", Vector3(-0.72, 0.15, -0.80), 1.2, Vector3(0.15, 1.35, -0.15), 5.0, 1.6], ["x_head_torch", Vector3(0.05, -0.12, -1.0), 0.46, Vector3.ZERO, 0.0, 2.2]]:
+		if wants(o[0]):
+			place_hunter(Vector3(7.3, 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+			await portrait(o[0], o[1], o[2], o[3], o[4], o[5])
+	if wants("obj_creature") or Array(only).any(func(x: String) -> bool: return x.begins_with("obj_creature")):
 		place_hunter(Vector3(7.3, 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
 		for o: Array in [["frill", "head", Vector3(-0.10, 0.09, -0.14), Vector3(-0.15, 0.25, -1.0), 0.34], ["skull", "head", Vector3(0.0, 0.11, -0.15), Vector3(0.0, 0.35, -1.0), 0.36],
 				["mouth", "head", Vector3(0.0, -0.05, -0.14), Vector3(0.0, 0.02, -1.0), 0.28], ["chest", "chest", Vector3(0.0, 0.06, -0.12), Vector3(0.10, 0.05, -1.0), 0.52],
@@ -283,6 +290,8 @@ func _ready() -> void:
 				["tendril", "arm_L", Vector3(0.0, 0.14, 0.0), Vector3(-0.35, 0.25, -1.0), 0.42], ["shoulder", "arm_R", Vector3(0.03, 0.03, 0.0), Vector3(0.95, 0.22, -0.55), 0.42],
 				["jeans", "hips", Vector3(0.0, -0.18, -0.12), Vector3(0.12, 0.05, -1.0), 0.72], ["jeansback", "hips", Vector3(0.0, -0.12, 0.12), Vector3(0.0, 0.05, 1.0), 0.60],
 				["face", "head", Vector3(0.0, 0.03, -0.12), Vector3(0.0, 0.05, -1.0), 0.70]]:
+			if not wants("obj_creature_" + String(o[0])):
+				continue
 			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4], -0.12 if o[1] == "head" else 0.55)     # the torch is held lower than its face
 	get_tree().paused = false
 	print("all shots done")
@@ -562,6 +571,42 @@ func low_view(shot: String, pos: Vector3, yaw: float, pitch: float) -> void:
 
 
 ## One thing seen from close by, lit from the side by a lamp like the torch.
+## The hunter's head from `from` (in its own space), `far` metres off, lit by a lamp
+## `above` it and a weaker one beside the lens.
+func portrait(shot: String, from: Vector3, far: float, above: Vector3, high: float, low: float) -> void:
+	player.place(Vector3(4.0, 0.05, 6.3), -PI * 0.5)
+	player._set_flashlight(false, true)
+	main._inside_mix = 1.0
+	var xf := hunter._body._head.global_transform.orthonormalized()
+	var at := xf * Vector3(-0.007, 0.042 if far > 0.6 else -0.02, -0.157)
+	var cam := Camera3D.new()
+	cam.fov = 22.0 if far > 0.6 else 46.0
+	cam.near = 0.03
+	add_child(cam)
+	cam.global_position = at + xf.basis * from.normalized() * far
+	cam.look_at(at, xf.basis.y)
+	cam.current = true
+	var lamps: Array[SpotLight3D] = []
+	for l: Array in [[xf * above, high], [cam.global_position + cam.global_basis * Vector3(0.16, -0.14, 0.0), low]]:
+		if l[1] > 0.0:
+			var lamp := SpotLight3D.new()
+			lamp.light_energy = l[1]
+			lamp.light_color = Color(1.0, 0.95, 0.87)
+			lamp.spot_range = 5.0
+			lamp.spot_angle = 34.0
+			lamp.shadow_enabled = true
+			add_child(lamp)
+			lamp.global_position = l[0]
+			lamp.look_at(at + Vector3(0.001, 0.0, 0.0))
+			lamps.append(lamp)
+	await wait(4)
+	await snap(shot)
+	for lamp in lamps:
+		lamp.queue_free()
+	cam.queue_free()
+	player.cam.current = true
+
+
 func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -> void:
 	player.place(Vector3(4.0, 0.05, 6.3), -PI * 0.5)
 	player._set_flashlight(false, true)
