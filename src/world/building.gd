@@ -78,7 +78,7 @@ var _nav_region: NavigationRegion3D
 var _zone: StringName = &"lobby"      # which draw zone the builders are filling
 var _zones: Dictionary = {}           # zone -> Node3D holding what is only drawn when it can be seen
 var _leaves: Dictionary = {}          # zone -> Array of [Transform3D, Color tint, Color custom]
-var _plants: Dictionary = {}          # zone -> { "model|variant" -> Array of Transform3D }
+var _plants: Dictionary = {}          # zone -> { [kind, cell] -> Array of Transform3D }, kept by greens.gd
 var _trims: Dictionary = {}           # [zone, material, layers] -> Array of [Transform3D, size]
 var _batches: Dictionary = {}         # [zone, material, layers] -> SurfaceTool
 var _lumps: Array[ArrayMesh] = []
@@ -131,7 +131,8 @@ func assemble() -> void:
 	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
 	_build_lights()
 	_flush_trims()
-	_flush_plants()
+	Greens.dress(self)
+	Greens.flush(self)
 	_flush_leaves()
 	_bake_nav()
 
@@ -658,42 +659,10 @@ func _alarm_bottle(pos: Vector3) -> Loose:
 	return l.as_item(&"bottle")
 
 
-## One plant. They are drawn in beds (one draw call per variant per room), so
-## this only notes where it stands.
-func _plant(model: String, only: String, pos: Vector3, scale: float, _outside: bool = false, yaw: float = -1.0) -> void:
-	if not _plants.has(_zone):
-		_plants[_zone] = {}
-	var beds: Dictionary = _plants[_zone]
-	var key := model + "|" + only
-	if not beds.has(key):
-		beds[key] = []
-	var turn := yaw if yaw >= 0.0 else _rng.randf() * TAU
-	(beds[key] as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * scale), pos))
-
-
-func _flush_plants() -> void:
-	for zone: StringName in _plants:
-		_zone = zone
-		var beds: Dictionary = _plants[zone]
-		for key: String in beds:
-			var bits := key.split("|")
-			var piece := Props.plant_piece(bits[0], bits[1], 0.35 if zone == &"outside" else 0.45)
-			if piece.is_empty():
-				continue
-			var spots: Array = beds[key]
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = piece.mesh
-			mm.instance_count = spots.size()
-			for i in spots.size():
-				mm.set_instance_transform(i, (spots[i] as Transform3D) * (piece.xform as Transform3D))
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.material_override = Mats.plant(bits[0])
-			mmi.layers = SUN_LAYERS if zone == &"outside" else PLANT_LAYER
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if zone == &"outside" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			_put(mmi)
-	_plants.clear()
+## One plant, by the name of the scan it used to be (src/world/greens.gd has what
+## stands there now). They are drawn in beds; this only notes where it is.
+func _plant(model: String, _only: String, pos: Vector3, scale: float, _outside: bool = false, yaw: float = -1.0) -> void:
+	Greens.stand(self, model, pos, scale, yaw if yaw >= 0.0 else _rng.randf() * TAU)
 
 
 ## Scatter plants of one species over a rectangle of floor.
