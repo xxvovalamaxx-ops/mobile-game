@@ -373,9 +373,9 @@ def make_jar():
                 w = put(q)
                 d = 0.0458 - math.hypot(w[0], w[2])
                 return (math.exp(-d * 38), math.exp(-d * 85), math.exp(-d * 170), 1)
-            s.turned(half, 16, put, deep)
+            s.turned(half, 13, put, deep)
 
-    piece("jar_peaches", "peach", wares, 50).turned(half, 12)
+    piece("jar_peaches", "peach", wares, 50).turned(half, 12, None, lambda u, v, q: (0.62, 0.50, 0.42, 1))
 
     def paint_peach(c):
         r = np.hypot(c.P[..., 0], c.P[..., 2])
@@ -1371,7 +1371,7 @@ def make_rope():
 
 # ---------------------------------------------------------------- paper
 
-def paper(item, w, h, bend, inside, front, back=None, nu=16, nv=12, thick=0.00035, dens=1.5, seed=1):
+def paper(item, w, h, bend, inside, front, back=None, nu=16, nv=12, thick=0.00035, dens=1.6, seed=1):
     """A sheet lying face up, its top edge away from you. `bend(x, z)`: how high each spot has curled."""
     m = piece(item, "solid", cloth, 50)
     ch = flat(item + "_front", w, h, dens)
@@ -1581,6 +1581,179 @@ def make_polaroid():
     paper("polaroid", w, h, bend, ragged(w, h, 25), front, back, 14, 12, 0.0007, 1.9, seed=24)
 
 
+# ---------------------------------------------------------------- the player's own pack
+
+def make_pack():
+    """An old canvas rucksack, dropped: it has slumped to one side, its flap half over, its straps where they fell."""
+    m = piece("pack", "solid", cloth, 65)
+    w, d, h = 0.300, 0.165, 0.385
+    line, ln, us = K.rounded_rect(w, d, 0.062, 5, 5)
+    body = Turned("pack_body", [(-0.050, 0.010), (-0.022, 0.001), (0.000, 0.014), (0.012, 0.050), (0.018, 0.100), (0.016, 0.150), (0.012, 0.200), (0.006, 0.250), (-0.004, 0.300), (-0.016, 0.335), (-0.034, 0.362), (-0.052, 0.372), (-0.060, 0.366)], 0.27, line, ln)
+
+    def slump(q):
+        x, y, z = q
+        t = y / h
+        # Weight has gone to the bottom right; the top has folded towards you.
+        x = x * (1 + 0.10 * math.sin(t * 3.0)) + 0.034 * t * t + 0.010 * n1d(y * 2, z, 9, 3)
+        z = z + 0.050 * t ** 2.2 + 0.012 * n1d(x, y, 14, 5) + 0.006 * n1d(x, y, 32, 6)
+        y = y * (1 - 0.10 * t) + 0.012 * n1d(x, z, 12, 7) * t
+        x += 0.007 * n1d(y, z, 26, 8) * (1 if x > 0 else -1)
+        return np.array([x, max(y, 0.0008), z])
+    m.skin(body.chart, us, [float(v) for v in body.t], slump)
+    x, z, nx, nz = line(np.array(us, F))
+    # Its mouth, drawn in under the flap.
+    mid = slump(np.array([0.0, 0.352, 0.0]))
+    top_ring = [slump(np.array([x[i] - nx[i] * 0.060, 0.366, z[i] - nz[i] * 0.060])) for i in range(len(us))]
+    hub = m.p(mid, body.chart, 0.5, 0.97)
+    ids = [m.p(q, body.chart, us[i], 0.99) for i, q in enumerate(top_ring)]
+    for i in range(len(ids) - 1):
+        m.face(ids[i], ids[i + 1], hub)
+    canvas = rgb(0.118, 0.105, 0.066)
+
+    def cloth_of(c, seed, wear=0.0):
+        c.base(canvas * (1 + 0.20 * c.n1 + 0.10 * c.n2)[..., None], 0.96)
+        thread = np.sin(c.x * TAU / 0.0030) * np.sin(c.y * TAU / 0.0030)
+        # Old canvas lies in long soft folds and breaks along a few sharp ones.
+        warp_ = c.P + 0.05 * np.stack([noise(c.P, 7, seed), noise(c.P, 6, seed + 1), noise(c.P, 7, seed + 2)], -1)
+        soft = fbm(warp_, (5, 15, 5), 3, seed + 3)
+        sharp = np.exp(-((noise(warp_, (8, 19, 8), seed + 4) / 0.055) ** 2)) * smooth(-0.1, 0.4, noise(c.P, 9, seed + 6))
+        c.h += thread * 0.00010 + soft * 0.0075 + sharp * 0.0011 + c.n2 * 0.0006
+        c.layer(sharp * 0.34 + smooth(0.25, 0.8, soft + wear) * 0.20, canvas * 1.6, 0.97)
+        c.stain(smooth(0.1, -0.6, soft) * 0.35, (0.6, 0.55, 0.47))
+        c.stain(smooth(0.10, 0.0, c.P[..., 1] + 0.05 * c.n1) * 0.75, (0.42, 0.33, 0.24))
+        c.layer(smooth(0.15, 0.5, fbm(c.P, 13, 4, seed + 9)) * 0.45, rgb(0.040, 0.034, 0.024), 0.98)
+        filth(c, 0.22)
+
+    def seam(c, xs=(), ys=()):
+        for x_ in xs:
+            d_ = np.abs(c.dx(x_))
+            c.h += np.exp(-((d_ / 0.0035) ** 2)) * 0.0018
+            c.layer((np.abs(d_ - 0.006) < 0.0011) * (((c.y / 0.007) % 1.0) < 0.6), canvas * 0.35, 0.95)
+        for y_ in ys:
+            d_ = np.abs(c.y - y_)
+            c.h += np.exp(-((d_ / 0.0035) ** 2)) * 0.0018
+            c.layer((np.abs(d_ - 0.006) < 0.0011) * (((c.x / 0.007) % 1.0) < 0.6), canvas * 0.35, 0.95)
+
+    def paint_body(c):
+        cloth_of(c, 3)
+        seam(c, (c.wm * 0.07, c.wm * 0.93, c.wm * 0.43, c.wm * 0.57), (c.hm * 0.16,))
+        c.stain(smooth(0.80, 0.95, c.v) * 0.7, (0.35, 0.3, 0.25))
+    cloth.add(body.chart, paint_body)
+
+    flap = Chart("pack_flap", 0.330, 0.300, lambda u, v: np.stack([(u - 0.5) * 0.33, np.zeros_like(u) + 0.36, (0.5 - v) * 0.30], -1), 0.31)
+
+    def over(u, v):
+        """From the back seam (v 1) over the top and down the front (v 0)."""
+        s = (1 - v) * 0.330
+        a = min(s / 0.150, 1.0)
+        round_ = math.sin(a * math.pi / 2)
+        z_ = -0.070 + 0.150 * a ** 1.15 + 0.010 * max(s - 0.15, 0) / 0.15
+        y_ = 0.352 + 0.024 * math.sin(a * math.pi) - max(s - 0.105, 0) * 0.80 * round_
+        x_ = (u - 0.5) * (0.300 + 0.030 * a)
+        side = (abs(u - 0.5) * 2) ** 5
+        q = np.array([x_ * (1 - 0.05 * side), y_ - 0.050 * side, z_ + 0.016 * (1 - side) * a])
+        q = slump(q)
+        q[2] += 0.006 + 0.022 * max(0.35 - v, 0) / 0.35 * float(smooth(0.5, 1.0, u)) + 0.006 * n1d(u * 0.33, v * 0.3, 15, 21)
+        q[1] += 0.005 * n1d(u * 0.33, v * 0.3, 22, 23)
+        return q
+    m.sheet(flap, 16, 14, lambda u, v: min(u, 1 - u, 1.0) * 0.3 + 0.002 if v > 0.02 else 0.004, over, 0.0022, seed=5, jitter=0.12)
+
+    def paint_flap(c):
+        cloth_of(c, 13, 0.12)
+        for x_ in (0.010, c.wm - 0.010):
+            seam(c, (x_,))
+        seam(c, (), (0.010,))
+        c.dust(0.32)
+    cloth.add(flap, paint_flap)
+
+    leather = Chart("pack_leather", 0.024, 0.200, lambda u, v: np.stack([(u - 0.5) * 0.024, np.zeros_like(u) + 0.1, v * 0.2], -1), 0.8)
+
+    def paint_leather(c):
+        c.base(rgb(0.070, 0.036, 0.018) * (1 + 0.3 * c.n1[..., None]), 0.62)
+        crack = ridged(c.P, 260, 2, 5)
+        c.layer(smooth(0.6, 0.95, crack) * 0.8, rgb(0.150, 0.095, 0.055), 0.9, 0, -0.0002)
+        c.stain(smooth(0.0030, 0.0, np.minimum(c.x, c.wm - c.x)) * 0.6, (0.4, 0.35, 0.3))
+        c.layer((np.abs(np.minimum(c.x, c.wm - c.x) - 0.0032) < 0.0004) * (((c.y / 0.0035) % 1.0) < 0.6), rgb(0.16, 0.13, 0.08), 0.9)
+        for y_ in np.arange(0.110, 0.19, 0.016):
+            c.layer(smooth(0.0022, 0.0016, np.hypot(c.x - 0.012, c.y - y_)), rgb(0.008, 0.006, 0.004), 0.95, 0, -0.0006)
+        filth(c, 0.3)
+        c.dust(0.2)
+    leather.occlude = False
+    cloth.add(leather, paint_leather)
+
+    def strap(points, wide=0.022, thick=0.0026, ups=None):
+        """A strap through points, flat side to `ups` (which way is out, one per point)."""
+        pts = np.array(points, float)
+        t_ = np.linspace(0, 1, len(pts))
+        n_ = max(len(pts) * 3, 10)
+        fine = np.stack([np.interp(np.linspace(0, 1, n_), t_, blur_line(pts[:, k])) for k in range(3)], 1)
+        up_ = np.array([np.interp(np.linspace(0, 1, n_), t_, np.array(ups, float)[:, k]) for k in range(3)]).T
+        tan = np.gradient(fine, axis=0)
+        tan /= np.linalg.norm(tan, axis=1, keepdims=True) + 1e-9
+        side = np.cross(up_, tan)
+        side /= np.linalg.norm(side, axis=1, keepdims=True) + 1e-9
+        out_ = np.cross(tan, side)
+        rows = []
+        for i in range(n_):
+            v_ = i / (n_ - 1)
+            row = [m.p(fine[i] + side[i] * wide * a + out_[i] * thick * b, leather, u_, v_) for a, b, u_ in ((-0.5, 1, 1), (0.5, 1, 0), (0.5, 0, 0.05), (-0.5, 0, 0.95), (-0.5, 1, 1))]
+            rows.append(row)
+        m.rows(rows, flip=True)
+
+    def blur_line(a):
+        b = np.pad(a, 1, mode="edge")
+        return 0.2 * b[:-2] + 0.6 * a + 0.2 * b[2:]
+    iron = Chart("pack_buckle", 0.030, 0.034, lambda u, v: np.stack([(u - 0.5) * 0.03, np.zeros_like(u) + 0.15, v * 0.034], -1), 0.8)
+    iron.occlude = False
+
+    def paint_buckle(c):
+        c.base(STEEL * 0.7, 0.5, 0.5)
+        c.rust(0.46, 5, 1.2, 0.0003)
+    cloth.add(iron, paint_buckle)
+    for sx, loose in ((-0.078, False), (0.076, True)):
+        u_ = 0.5 + sx / 0.33
+        pts, ups = [], []
+        for v_ in (0.62, 0.53, 0.44, 0.35, 0.26, 0.17, 0.08):
+            q = over(u_, v_)
+            e = 0.01
+            n_ = np.cross(over(u_ + e, v_) - q, over(u_, v_ + e) - q)
+            n_ /= np.linalg.norm(n_)
+            pts.append(q + n_ * 0.0050)
+            ups.append(n_)
+        end = pts[-1]
+        for k in range(1, 5):
+            if loose:
+                pts.append(end + np.array([0.004 * k, -0.026 * k, 0.012 * k - 0.0022 * k * k]))
+            else:
+                f = slump(np.array([sx, 0.200 - 0.024 * k, d / 2 + 0.019]))
+                pts.append(np.array([f[0], min(end[1] - 0.020 * k, f[1]), f[2] + 0.004]))
+            ups.append(np.array([0.05, 0.25, 1.0]) / 1.03)
+        strap(pts, ups=ups)
+        at = pts[-3] if not loose else slump(np.array([sx, 0.150, d / 2 + 0.018])) + np.array([0, 0, 0.004])
+        for a, b in (((-0.016, 0.012), (0.016, 0.012)), ((-0.016, -0.012), (0.016, -0.012)), ((-0.016, 0.012), (-0.016, -0.012)), ((0.016, 0.012), (0.016, -0.012)), ((0.0, -0.012), (0.001, 0.014))):
+            m.tube(iron, [at + np.array([p_[0], p_[1], 0.0045]) for p_ in (a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), b)], 0.0017, 5)
+    # A pocket on the front, buttoned.
+    pocket = Chart("pack_pocket", 0.170, 0.130, lambda u, v: np.stack([(u - 0.5) * 0.17, 0.035 + v * 0.13, np.zeros_like(u) + 0.1], -1), 0.28)
+
+    def pocket_at(u, v):
+        q = slump(np.array([(u - 0.5) * 0.165, 0.038 + v * 0.122, d / 2 + 0.017]))
+        bulge = (1 - (abs(u - 0.5) * 2) ** 4) * (1 - (abs(v - 0.45) * 1.8) ** 4 if v < 0.98 else 0.4)
+        return q + np.array([0, 0, 0.002 + 0.022 * max(bulge, 0)])
+    m.sheet(pocket, 9, 7, lambda u, v: 1.0, pocket_at, 0.002, jitter=0.0)
+
+    def paint_pocket(c):
+        cloth_of(c, 23, 0.1)
+        seam(c, (0.007, c.wm - 0.007), (0.007, c.hm * 0.70))
+        c.stain(smooth(0.004, 0.0, np.abs(c.y - c.hm * 0.68)) * 0.8, (0.25, 0.2, 0.16))
+    cloth.add(pocket, paint_pocket)
+    # The two it was carried by, lying where they fell.
+    for sgn in (-1, 1):
+        base = slump(np.array([sgn * 0.045, 0.300, -d / 2 - 0.006]))
+        pts = [base, base + np.array([sgn * 0.030, -0.040, -0.050]), base + np.array([sgn * 0.085, -0.150, -0.075]), np.array([sgn * 0.170, 0.050, -0.120]), np.array([sgn * 0.205, 0.006, -0.050]), np.array([sgn * 0.200, 0.004, 0.030]), np.array([sgn * 0.168, 0.010, 0.040]), np.array([sgn * 0.140, 0.020, 0.000])]
+        ups = [np.array([0, 0.3, -1.0]), np.array([0, 0.5, -0.9]), np.array([sgn * 0.6, 0.3, -0.7]), np.array([sgn * 0.7, 0.6, -0.4]), np.array([sgn * 0.2, 1.0, 0]), np.array([0, 1.0, 0.1]), np.array([0, 1.0, 0.1]), np.array([0, 1.0, 0])]
+        strap(pts, 0.030, 0.003, ups)
+
+
 # ---------------------------------------------------------------- all together
 
 def finish():
@@ -1635,4 +1808,5 @@ if __name__ == "__main__":
     make_reception()
     make_kitchen_note()
     make_polaroid()
+    make_pack()
     finish()

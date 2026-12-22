@@ -51,7 +51,7 @@ func _ready() -> void:
 	fill.light_specular = 0.1
 	add_child(fill)
 	_room()
-	for id: StringName in Items.DB:
+	for id: StringName in Items.DB.keys() + [&"pack"]:
 		if only.is_empty() or Array(only).any(func(o: String) -> bool: return String(id).contains(o)):
 			await _show(id)
 	get_tree().quit()
@@ -97,7 +97,7 @@ func _show(id: StringName) -> void:
 	# Half a metre off with the torch from one side, then as near as an eye can
 	# focus with the torch where the hand holds it, then daylight.
 	for v: Array in [["a", 0.5, 0.0], ["b", 0.25, 0.25], ["c", 0.42, -0.5]]:
-		var far: float = maxf(v[1], big * (1.12 if v[0] != "b" else 0.75))
+		var far: float = maxf(v[1], big * (1.12 if v[0] != "b" else 0.75) * (1.5 if big > 0.32 else 1.0))
 		var dir := Vector3(sin(v[2]) * cos(low), sin(low), cos(v[2]) * cos(low))
 		cam.look_at_from_position(mid + dir * far, mid)
 		cam.fov = 40.0 if v[0] != "b" or big > 0.16 else 26.0

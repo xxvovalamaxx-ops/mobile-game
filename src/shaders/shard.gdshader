@@ -23,8 +23,8 @@ void fragment() {
 	float graze = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	// A thousand years of dust came down with it.
 	float film = texture(noise_tex, wpos.xz * 2.7).r;
-	ALBEDO = mix(color * (0.5 + film * 0.5), min(color * 1.9 + 0.09, vec3(0.75)), max(edge, graze * 0.5));
-	ALPHA = clamp(mix(0.44 + film * 0.24 + graze * 0.4, 0.95, edge), 0.0, 1.0);
+	ALBEDO = mix(color * (0.16 + film * 0.30), color * 0.85 + 0.012, max(edge, graze * 0.6));
+	ALPHA = clamp(mix(0.30 + film * 0.22 + graze * 0.45, 0.92, edge), 0.0, 1.0);
 	ROUGHNESS = 0.13 + film * 0.14;
 	METALLIC = 0.0;
 	SPECULAR = 0.8;

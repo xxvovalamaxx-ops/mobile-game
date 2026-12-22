@@ -146,7 +146,10 @@ static func _tin() -> Node3D:
 	const STORE := "res://src/world/dress_store.gd"
 	if ResourceLoader.exists(STORE):
 		return (load(STORE) as GDScript).call(&"piece", "tins", "tin_text")
-	return Props.build("can_rusted", "", 0.11)
+	var tin := Props.build("can_rusted", "", 0.11)
+	for mi: MeshInstance3D in tin.get_children():
+		mi.material_override = Mats.model(mi.mesh.surface_get_material(0) as BaseMaterial3D, Color(0.42, 0.35, 0.28))
+	return tin
 
 
 static func _load_pieces() -> void:
