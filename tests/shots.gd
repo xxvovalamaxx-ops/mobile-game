@@ -2,7 +2,7 @@ extends Node
 ## Renders a set of reference views to tests/shots/ so the look can be checked
 ## without a phone in hand.
 ##
-##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count]
+##   godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro [--touch] [--only=name,name] [--count] [--without=room,room]
 ##
 ## Each shot prints its triangle and draw-call counts. `--count` adds where
 ## the triangles are (per room, heaviest first) and which rooms each view draws.
@@ -61,6 +61,12 @@ func _ready() -> void:
 		(main.get_node("Lens") as CanvasLayer).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+	# --without=corridor,lobby takes rooms out of the picture, to see what each one costs a view.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--without="):
+			for z in a.trim_prefix("--without=").split(","):
+				if Game.building._zones.has(StringName(z)):
+					(Game.building._zones[StringName(z)] as Node3D).position.y = -300.0
 	if Game.building.baked == null:
 		# No bake for this layout: the flat boxes are still drawn and would hide the sculpted walls.
 		for part: Dictionary in Game.building.shell:
@@ -193,6 +199,16 @@ func _ready() -> void:
 	await view("x_street_right", Vector3(4.5, 0.05, 19.6), -0.95, 0.05, false, 0.0)
 	await view("x_street_up", Vector3(4.5, 0.05, 17.2), 0.35, 0.42, false, 0.0)
 
+	# The upper storey (src/world/dress_upper.gd): up through the hole, round it, over it.
+	await view("x_upper_through", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.88, true, 1.0)
+	await view("x_upper_through_dark", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.88, false, 1.0)
+	await view("x_upper_under", Vector3(7.5, 0.05, 6.3), -PI * 0.5, 1.2, false, 1.0)
+	await view("x_upper_west", Vector3(4.4, Building.UP + 0.05, 6.5), -PI * 0.5, -0.12, true, 1.0)
+	await view("x_upper_edge", Vector3(6.75, Building.UP + 0.05, 6.9), -PI * 0.5 + 0.45, -0.75, true, 1.0)
+	await view("x_upper_sky", Vector3(6.2, Building.UP + 0.05, 6.0), -PI * 0.5, 0.42, false, 1.0)
+	await view("x_upper_walkway", Vector3(9.0, Building.UP + 0.05, 1.2), PI, -0.1, true, 1.0)
+	await view("x_upper_landing", Vector3(7.0, Building.UP + 0.05, -0.3), PI, -0.5, true, 1.0)
+	await view("x_upper_steps", Vector3(7.0, 0.9, 3.6), 0.25, -0.35, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
 	kitchen_door.value = -1.72

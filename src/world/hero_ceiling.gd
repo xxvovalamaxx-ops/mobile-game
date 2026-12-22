@@ -39,12 +39,11 @@ static func build(b: Building) -> void:
 			if String(mi.name).begins_with("way_out") and mi.get_surface_override_material(i) == mats["plaster"]:
 				mi.set_surface_override_material(i, wall)
 	_outdoors(b)
-	roof(b)
 	b._zone = &"corridor"
 
 
-## The rim of the hole in the roof and the skyline above it. A stand-in for the upper
-## hall's own dressing: whoever makes that drops this call and nothing else changes.
+## The rim of the hole in the roof and the skyline above it: the stand-in from before the
+## upper hall had its own (dress_upper.gd). Nothing calls it now.
 static func roof(b: Building) -> void:
 	var mats := materials()
 	mats["plaster"] = _plaster({"sky_at": Vector3(7.9, 9.4, 6.3), "sky_half": Vector2(3.0, 3.0), "opening": Vector4(7.9, 6.3, 1.0, 1.0)})
