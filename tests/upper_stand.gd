@@ -9,20 +9,22 @@ const FOLDER := "res://assets/models/own/upper/%s.glb"
 ## name: [files, nodes to show (all if empty), eye, looking at, field of view, where the torch stands]
 const VIEWS := {
 	"floor_edge": [["floor"], [], Vector3(6.75, 3.75, 6.95), Vector3(7.25, 3.17, 6.45), 62.0, Vector3(6.4, 3.65, 5.9)],
-	"floor_edge_near": [["floor"], [], Vector3(8.72, 3.42, 6.62), Vector3(8.48, 3.18, 6.42), 55.0, Vector3(8.7, 3.32, 5.9)],
-	"joist": [["floor"], [], Vector3(8.35, 3.45, 6.20), Vector3(8.10, 3.12, 6.55), 55.0, Vector3(8.7, 3.4, 6.0)],
+	"joist": [["floor"], [], Vector3(8.42, 3.34, 6.22), Vector3(8.12, 3.10, 6.52), 55.0, Vector3(8.7, 3.4, 6.0)],
 	"boards": [["floor"], [], Vector3(4.6, 3.75, 6.6), Vector3(5.2, 3.2, 6.2), 62.0, Vector3(4.2, 3.55, 5.4)],
-	"roof_rim": [["lid"], [], Vector3(7.6, 5.0, 6.9), Vector3(8.9, 6.25, 5.3), 62.0, Vector3(7.4, 5.3, 5.6)],
-	"roof_rim_near": [["lid"], [], Vector3(8.9, 5.75, 5.7), Vector3(9.3, 6.26, 5.1), 60.0, Vector3(8.3, 5.9, 5.5)],
+	"roof_rim": [["lid", "sky"], [], Vector3(7.7, 4.9, 6.9), Vector3(9.0, 6.30, 5.3), 62.0, Vector3(7.4, 5.3, 5.6)],
+	"roof_rim_near": [["lid", "sky"], [], Vector3(8.7, 5.75, 6.2), Vector3(9.55, 6.30, 5.6), 60.0, Vector3(8.3, 5.7, 5.3)],
+	"skyline": [["lid", "sky"], [], Vector3(6.9, 4.85, 6.2), Vector3(8.4, 6.45, 6.2), 62.0, Vector3(7.4, 5.3, 5.6)],
 	"ceiling": [["lid"], [], Vector3(4.2, 5.2, 6.6), Vector3(5.3, 6.2, 5.6), 62.0, Vector3(4.0, 5.95, 5.4)],
-	"stair_flight": [["stairs"], ["flight", "nosings"], Vector3(7.35, 1.55, 3.95), Vector3(6.85, 0.85, 2.95), 62.0, Vector3(6.4, 1.75, 3.6)],
-	"stair_step": [["stairs"], ["flight", "nosings"], Vector3(6.95, 1.42, 3.62), Vector3(6.62, 0.98, 3.17), 55.0, Vector3(7.5, 1.35, 3.5)],
-	"stair_bare_step": [["stairs"], ["flight", "nosings"], Vector3(7.30, 1.35, 3.75), Vector3(7.00, 0.96, 3.42), 55.0, Vector3(6.5, 1.35, 3.75)],
-	"handrail": [["stairs"], ["handrail", "nosings", "flight"], Vector3(6.62, 2.10, 4.05), Vector3(6.17, 1.66, 3.50), 55.0, Vector3(6.9, 2.35, 3.2)],
-	"handrail_break": [["stairs"], ["handrail", "nosings", "flight"], Vector3(6.66, 3.55, 1.72), Vector3(6.18, 3.15, 1.45), 55.0, Vector3(6.8, 3.6, 1.0)],
-	"guard": [["stairs"], ["handrail"], Vector3(7.35, 4.35, 5.5), Vector3(7.2, 3.75, 4.6), 60.0, Vector3(6.3, 4.4, 5.4)],
+	"stair_flight": [["stairs"], ["flight", "grit", "nosings"], Vector3(7.35, 1.55, 3.95), Vector3(6.85, 0.85, 2.95), 62.0, Vector3(6.4, 1.75, 3.6)],
+	"stair_step": [["stairs"], ["flight", "grit", "nosings"], Vector3(7.42, 1.12, 3.95), Vector3(7.72, 0.72, 3.50), 55.0, Vector3(6.9, 1.15, 3.8)],
+	"handrail": [["stairs", "walls_low"], ["flight", "grit", "nosings", "la0", "la1", "fillers"], Vector3(6.62, 2.95, 2.55), Vector3(6.17, 2.55, 2.08), 55.0, Vector3(6.9, 3.1, 1.7)],
+	"well_wall": [["stairs", "walls_low"], ["flight", "grit", "nosings", "lb0", "lb1", "fillers"], Vector3(7.25, 1.75, 4.0), Vector3(7.9, 1.55, 3.7), 60.0, Vector3(7.5, 1.9, 2.9)],
+	"guard": [["stairs"], ["guard"], Vector3(7.35, 4.35, 5.5), Vector3(7.2, 3.75, 4.6), 60.0, Vector3(6.3, 4.4, 5.4)],
 	"rubble": [["rubble", "floor"], [], Vector3(6.15, 4.35, 6.05), Vector3(5.45, 3.4, 7.2), 62.0, Vector3(5.0, 4.4, 6.0)],
 	"rubble_near": [["rubble", "floor"], [], Vector3(6.15, 3.72, 6.55), Vector3(5.72, 3.4, 7.0), 60.0, Vector3(5.5, 3.95, 6.3)],
+	"balcony": [["balcony", "floor"], [], Vector3(4.6, 4.25, 7.0), Vector3(5.25, 3.8, 8.0), 60.0, Vector3(4.0, 4.4, 7.2)],
+	"radiator": [["radiator", "floor", "walls_up"], ["hf0", "fillers", "skirting", "radiator", "boards_0", "bed"], Vector3(1.1, 4.0, 6.25), Vector3(0.2, 3.6, 5.75), 60.0, Vector3(1.0, 4.1, 5.1)],
+	"nook": [["nook", "tiles", "walls_low"], ["nook", "tiles", "ld0", "ld1", "le1", "lf0", "fillers", "skirting"], Vector3(8.9, 1.5, 3.4), Vector3(8.9, 1.0, 0.4), 62.0, Vector3(9.4, 1.7, 2.6)],
 }
 
 var _loaded: Dictionary = {}
@@ -77,11 +79,11 @@ func _ready() -> void:
 		torch.look_at(v[3])
 		torch.light_energy = 5.0 * maxf(0.4, (v[5] as Vector3).distance_to(v[3]))
 		# The lid only ever gets its daylight from below and through the hole.
-		day.look_at_from_position(Vector3.ZERO, Vector3(0.25, 1.0, 0.35) if v[0] == ["lid"] else Vector3(0.25, -1.0, 0.35))
+		day.look_at_from_position(Vector3.ZERO, Vector3(0.25, 1.0, 0.35) if (v[0] as Array).has("lid") else Vector3(0.25, -1.0, 0.35))
 		for lit in ["torch", "day"]:
 			torch.visible = lit == "torch"
 			day.visible = lit == "day"
-			day.light_energy = 0.4 if v[0] == ["lid"] else 1.4
+			day.light_energy = 0.4 if (v[0] as Array).has("lid") else 1.4
 			env.ambient_light_energy = 0.25 if lit == "torch" else 1.1
 			for i in 6:
 				await get_tree().process_frame
@@ -95,6 +97,17 @@ func _show(files: Array, nodes: Array) -> void:
 	for key: String in _loaded:
 		(_loaded[key] as Node3D).visible = files.has(key)
 	for file: String in files:
+		if file == "sky":
+			if not _loaded.has(file):
+				var card := MeshInstance3D.new()
+				var quad := QuadMesh.new()
+				quad.size = Vector2(4.4, 3.7)
+				card.mesh = quad
+				card.material_override = Mats._shader_mat(DressUpper.TOWERS, {"towers": load(DressUpper.OWN % "towers.png")})
+				card.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(DressUpper.OPENING.x, Building.TOP + 0.3, DressUpper.OPENING.y))
+				add_child(card)
+				_loaded[file] = card
+			continue
 		if not _loaded.has(file):
 			# Straight from the file, so a new model needs no import first.
 			var doc := GLTFDocument.new()
@@ -106,9 +119,15 @@ func _show(files: Array, nodes: Array) -> void:
 			add_child(root)
 			_loaded[file] = root
 			var mats := DressUpper.materials(file == "stairs")
+			if file == "rubble":
+				mats["stone"] = mats["rubble"]
+			elif file == "tiles":
+				mats["stone"] = DressUpper.tile_material()
+			elif file.begins_with("walls"):
+				mats["walls"] = DressUpper.wall_material("low", 0.0, DressUpper.CLIMB) if file == "walls_low" else DressUpper.wall_material("up", Building.UP)
 			for n in root.find_children("*", "MeshInstance3D", true, false):
 				var mi := n as MeshInstance3D
 				for s in mi.mesh.get_surface_count():
 					mi.set_surface_override_material(s, mats[mi.mesh.surface_get_material(s).resource_name])
 		for n in (_loaded[file] as Node3D).find_children("*", "MeshInstance3D", true, false):
-			(n as MeshInstance3D).visible = nodes.is_empty() or nodes.has(String(n.name))
+			(n as MeshInstance3D).visible = nodes.has(String(n.name)) or (nodes.is_empty() and not String(n.name).ends_with("shade"))

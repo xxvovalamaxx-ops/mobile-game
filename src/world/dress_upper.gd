@@ -16,7 +16,7 @@ const BROKEN := "res://assets/models/own/corridor/broken_concrete_%s.jpg"
 
 
 const OWN := "res://assets/models/own/upper/%s"
-const NEAR := 3.0            ## Metres from the middle of a stretch of wall at which its fine mesh takes over.
+const NEAR := 2.5            ## Metres from the middle of a stretch of wall at which its fine mesh takes over.
 ## The well: rise per metre of z, z where the steps start, z where they end.
 const CLIMB := Vector4(Building.UP / 4.25, 4.5, 0.25, 1.0)
 
@@ -26,8 +26,8 @@ static func dress(b: Building) -> void:
 	_walls(b, "walls_up", &"upper", wall_material("up", Building.UP))
 	_quiet(Hero.place(b, "upper", "floor", mats, &"upper", [&"floor"]))
 	_quiet(Hero.place(b, "upper", "lid", mats, &"upper", [&"ceiling"]), ["bars"])
-	Hero.place(b, "upper", "rubble", mats.merged({"stone": mats["rubble"]}, true), &"upper")
-	Hero.place(b, "upper", "radiator", mats, &"upper")
+	_quiet(Hero.place(b, "upper", "rubble", mats.merged({"stone": mats["rubble"]}, true), &"upper"), ["heaps"])
+	_quiet(Hero.place(b, "upper", "radiator", mats, &"upper"))
 	_casings(b)
 	_under(b)
 	_green(b)
@@ -46,7 +46,7 @@ static func stairs(b: Building) -> void:
 	_quiet(Hero.place(b, "upper", "balcony", materials(), &"lobby"), ["railing"])
 	_quiet(Hero.place(b, "upper", "stairs", materials(true), &"stairs"), ["grit", "guard"])
 	_quiet(Hero.place(b, "upper", "nook", materials(), &"stairs", [&"ceiling"]))
-	_quiet(Hero.place(b, "upper", "tiles", {"stone": Mats._shader_mat(STONE, _stone({"tint": Color(0.50, 0.49, 0.44), "tex_size": 0.9, "grime": 0.6}))}, &"stairs", [&"floor"]))
+	_quiet(Hero.place(b, "upper", "tiles", {"stone": tile_material()}, &"stairs", [&"floor"]))
 	b._zone = &"stairs"
 
 
@@ -96,11 +96,13 @@ static func corridor_from(b: Building, room: StringName, p: Vector3) -> bool:
 		if part:
 			_away.clear()
 			_coarse.clear()
+			_shades.clear()
 			for n in (b._zones[&"corridor"] as Node3D).find_children("*", "GeometryInstance3D", true, false):
 				var g := n as GeometryInstance3D
 				var box := g.global_transform * g.get_aabb()
 				if not g.visible:
 					continue
+				_shades[g] = g.cast_shadow
 				if box.end.x < 5.7 or box.position.x > 10.1 or g.visibility_range_end > 0.0:
 					_away.append(g)          # out of sight, or a copy for noses held against it
 				elif g.visibility_range_begin > 0.0:
@@ -108,6 +110,9 @@ static func corridor_from(b: Building, room: StringName, p: Vector3) -> bool:
 		for g in _away:
 			if is_instance_valid(g):
 				(g as GeometryInstance3D).visible = not part
+		for g: Variant in _shades:
+			if is_instance_valid(g):       # nobody can tell a shadow down there from the dark
+				(g as GeometryInstance3D).cast_shadow = _shades[g] if not part or _shades[g] == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for g: Variant in _coarse:
 			if is_instance_valid(g):
 				(g as GeometryInstance3D).visibility_range_begin = 0.0 if part else float(_coarse[g])
@@ -118,6 +123,7 @@ static func corridor_from(b: Building, room: StringName, p: Vector3) -> bool:
 
 static var _away: Array = []         # what of the corridor is hidden while you are upstairs
 static var _coarse: Dictionary = {}   # copies meant for a distance, and where they begin when you are down there
+static var _shades: Dictionary = {}
 static var _spared := false
 static var _gloom: MeshInstance3D     # behind the apartment's door while the apartment is not drawn
 static var _dark: MeshInstance3D
@@ -292,6 +298,10 @@ static func _stone(more: Dictionary = {}) -> Dictionary:
 		"base_albedo": Mats.tex("grey_plaster_02", "diff"), "base_normal": Mats.tex("grey_plaster_02", "nor_gl"),
 		"skin_albedo": Mats.tex("worn_mossy_plasterwall", "diff"), "skin_normal": Mats.tex("worn_mossy_plasterwall", "nor_gl"),
 		"broken_albedo": _broken("diff"), "broken_normal": _broken("nor_gl"), "moss_albedo": Mats.tex("concrete_moss", "diff")}.merged(more, true)
+
+
+static func tile_material() -> ShaderMaterial:
+	return Mats._shader_mat(STONE, _stone({"tint": Color(0.50, 0.49, 0.44), "tex_size": 0.9, "grime": 0.6}))
 
 
 static func _broken(map: String) -> Texture2D:

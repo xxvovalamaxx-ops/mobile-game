@@ -424,7 +424,7 @@ def build_floor():
     # What the boards lie on: the slab, under fifty years of what fell through the gaps.
     bed(stone)
     # Crumbs and lumps along the edge, and nails that kept their hold.
-    for i in range(420):
+    for i in range(240):
         a = rng.uniform(0, 2 * math.pi)
         d = abs(rng.normal(0, 0.30)) + 0.02
         c, s = math.cos(a), math.sin(a)
@@ -525,7 +525,7 @@ def plates(pile, X, Z, o, g, room, y, seeds, shed_at, gone, rng):
     gap = 0.0004 + 0.009 * smooth(0.1, 0.8, fbm(X, Z, 1.6, 3, 651)) + 0.0016 * smooth(-0.2, 0.7, fbm(X, Z, 14, 2, 652))
     keep = 0.16 + fbm(X + 0.25 * fbm(X, Z, 2.0, 2, 655), Z, 1.05, 3, 656) + 0.16 * fbm(X, Z, 7, 3, 657) - 0.5 * np.exp(-np.maximum(0, -bare) / 0.25)
     curl = smooth(-0.1, 0.65, fbm(X, Z, 3.1, 2, 658))
-    PL = dict(NEAR, tol=0.0065, ring=0.022, grid=0.26, rows=1, small=0.003)
+    PL = dict(NEAR, tol=0.0085, ring=0.022, grid=0.42, rows=1, small=0.004)
     face = Face((0, y, 0), (1, 0, 0), (0, 0, 1))
     for i in range(len(seeds)):
         mine = label == i
@@ -783,8 +783,8 @@ def build_lid():
                 bar(0, z_ + rng.uniform(-0.03, 0.03), side, rng.choice([0.14, 0.24, 0.42, 0.70, 1.05]) * rng.uniform(0.8, 1.2), rng.uniform(-0.05, 0.55), 0.078)
     # Two bars still cross from side to side, bowed by the fall.
     s = np.linspace(-1, 1, 15)
-    rebar(iron, np.stack([SKY[0] - 0.62 + 0.06 * s, TOP + 0.07 - 0.30 * (1 - s ** 2) + 0.02 * np.sin(s * 9), SKY[1] + s * 1.42], 1), 0.0095, 6, True)
-    rebar(iron, np.stack([SKY[0] + s * 1.80, TOP + 0.085 - 0.16 * (1 - s ** 2), SKY[1] + 0.52 + 0.10 * s ** 2], 1), 0.0095, 6, True)
+    rebar(iron, np.stack([SKY[0] - 0.62 + 0.06 * s, TOP + 0.07 - 0.30 * (1 - s ** 2) + 0.02 * np.sin(s * 9), SKY[1] + s * 1.42], 1), 0.0095, 6, False)
+    rebar(iron, np.stack([SKY[0] + s * 1.80, TOP + 0.085 - 0.16 * (1 - s ** 2), SKY[1] + 0.52 + 0.10 * s ** 2], 1), 0.0095, 6, False)
     # Bars bared in the ceiling where the plaster shed, and rust that stained what is left.
     for e in SHED[:3] + SHED[4:5]:
         for k in (-1, 1):
@@ -1291,11 +1291,11 @@ def build_balcony():
 
 
 def build_rubble():
-    stone, iron, wood = Pile(), Pile(), Pile()
+    stone, iron, wood, small = Pile(), Pile(), Pile(), Pile()
     rng = np.random.default_rng(5500)
 
     def slab_at(size, thick, seed, turn, at, bars=0):
-        put(stone, fragment(size, thick, seed), turn, at)
+        put(stone, fragment(size, thick, seed, tol=0.009, grid=0.12, along=0.032), turn, at)
         for k in range(bars):
             # Steel that tore out of its end.
             z = (k - (bars - 1) / 2) * size[1] * 0.42 + rng.uniform(-0.03, 0.03)
@@ -1323,13 +1323,13 @@ def build_rubble():
             size = float(np.clip(0.028 * math.exp(rng.normal(0, 0.62)), 0.014, 0.105))
             z = min(z, 7.90 - size)
             x = min(x, 10.10 - size)
-            rock(stone, (x, UP + heap_at(r * 0.80, high) - size * 0.2, z), size, rng, 3 if size > 0.07 else 2 if size > 0.03 else 1)
+            rock(stone if size > 0.05 else small, (x, UP + heap_at(r * 0.80, high) - size * 0.2, z), size, rng, 3 if size > 0.085 else 2 if size > 0.03 else 1)
         for i in range(n * 4):
             a, r = rng.uniform(0, 6.3), abs(rng.normal(0, 0.72))
             x, z = cx + math.cos(a) * r * rx * 1.7, cz + math.sin(a) * r * rz * 1.9
             if not (0.15 < x < 10.1 and 4.74 < z < 7.93) or out_of(x, z, HOLE, HALF) < 0.1:
                 continue
-            crumb(stone, (x, UP + (heap_at(r * 1.12, high) if high > 0.1 else 0), z), rng.uniform(0.004, 0.013) if i % 6 else rng.uniform(0.013, 0.024), rng)
+            crumb(small, (x, UP + (heap_at(r * 1.12, high) if high > 0.1 else 0), z), rng.uniform(0.004, 0.013) if i % 6 else rng.uniform(0.013, 0.024), rng)
     # Grit the heaps lie in: low mounds that take the edge off the boards.
     for (cx, cz), (rx, rz), n, high in heaps[:2]:
         m, k = 72, 14
@@ -1354,7 +1354,7 @@ def build_rubble():
     # A length of roof timber in it, and a board levered up.
     timber(wood, (4.35, UP + 0.05, 6.95), (6.05, UP + 0.46, 7.52), 0.085, 0.115, 0.23, rng, torn=(True, True), long=0.22)
     timber(wood, (9.15, UP + 0.03, 7.45), (10.02, UP + 0.33, 7.80), 0.060, 0.080, 0.81, rng, torn=(True, False), long=0.15)
-    export(os.path.join(OUT, "rubble.glb"), [make("heaps", [("stone", stone), ("wood", wood), ("iron", iron)])])
+    export(os.path.join(OUT, "rubble.glb"), [make("heaps", [("stone", stone), ("wood", wood), ("iron", iron)]), make("small", [("stone", small)])])
     # And pieces a hand can lift: each its own object, made at the origin, resting on y 0.
     obs = []
     for i, size in enumerate((0.055, 0.070, 0.048, 0.085, 0.062)):

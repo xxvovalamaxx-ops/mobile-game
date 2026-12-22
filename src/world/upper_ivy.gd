@@ -7,7 +7,8 @@ extends RefCounted
 
 const GROUP := &"upper_ivy"
 const STEP := 0.03
-const NEAR := 3.2            ## Folded leaves up to here, measured to the middle of a clump,
+const NEAR := 2.8            ## Folded leaves up to here, measured to the middle of a clump,
+const CELL := 2.6
 const FAR := 0.8             ## and this share of them, two triangles each, from there on.
 const SHADE := 0.35          ## What throws the shadow of them all.
 const SKY := Vector3(8.22, 6.42, 6.30)       # the opening in the roof (tools/models/upper.py)
@@ -50,7 +51,7 @@ static func build(b: Building) -> void:
 		for row: PackedFloat32Array in rows:
 			floats.append_array(row)
 		var at := _middle(cell)
-		var room := AABB(Vector3(-1.1, -2.6, -1.1), Vector3(2.2, 4.0, 2.2))
+		var room := AABB(Vector3(-1.5, -2.6, -1.5), Vector3(3.0, 4.0, 3.0))
 		var shade := HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0)
 		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		for mmi in [HeroIvy._show(b, near, floats, blade, at, room, 0.0, NEAR), HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, 0.0), shade]:
@@ -66,7 +67,7 @@ static func build(b: Building) -> void:
 
 
 static func _middle(cell: Vector2i) -> Vector3:
-	return Vector3(cell.x * 1.8 + 0.9, 5.2, cell.y * 1.8 + 0.9)
+	return Vector3(cell.x * CELL + CELL * 0.5, 5.2, cell.y * CELL + CELL * 0.5)
 
 
 static func _r(lo: float, hi: float) -> float:
@@ -215,7 +216,7 @@ static func _dress(path: PackedVector3Array, phase: float, lush: float, light: f
 			kind = 4
 		else:
 			kind = [0, 0, 1, 2, 2][_rng.randi() % 5]
-		var cell := Vector2i(int(foot.x / 1.8), int(foot.z / 1.8))
+		var cell := Vector2i(int(foot.x / CELL), int(foot.z / CELL))
 		var o := foot - _middle(cell)
 		var hold := turned.transposed() * (node - foot) / size
 		var row := PackedFloat32Array([turned.x.x * size, turned.y.x * size, turned.z.x * size, o.x, turned.x.y * size, turned.y.y * size, turned.z.y * size, o.y,

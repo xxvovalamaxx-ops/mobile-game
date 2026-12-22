@@ -934,9 +934,9 @@ func _run() -> void:
 	check(not get_tree().paused, "and resumes")
 
 	await preload("res://tests/test_feel.gd").new().run(self)
-	await preload("res://tests/test_upper.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
 	preload("res://tests/test_roots.gd").new().run(self)
+	await preload("res://tests/test_upper.gd").new().run(self)
 
 	await _hud()
 
