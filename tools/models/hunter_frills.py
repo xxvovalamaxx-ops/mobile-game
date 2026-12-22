@@ -124,7 +124,7 @@ def rest_sheet(s):
     # towards you, and only the last centimetre rolls over
     dish = s["dish"] * smooth(0.25, 1.0, V) ** 1.5 * free
     h = L * s["lift"] * (1 - (1 - t) ** 2.4) * 0.80 + 0.10 * L * up ** 2 * np.sin(np.pi * t ** 0.8)
-    h = h + L * dish - L * s["hang"] * np.exp(-gap / 0.0105) * (1 - 0.35 * up) * free
+    h = h + L * dish - L * s["hang"] * (1.0 if s["over"] else 0.50) * np.exp(-gap / 0.0095) * (1 - 0.35 * up) * free
     h = h + s["lobe"] * 0.19 * smooth(0.0, 0.034, min(s["low"], s["high"])) * (lobe - 0.50) * np.exp(-gap / 0.0125) * free
     h = h - 0.030 * np.maximum(1 - V / 0.20, 0) ** 2 + L * 0.05 * wave(u * 1.9, s["seed"] + 14, 3)[:, None] * V ** 2 * free
     P = root + A * x[..., None] + B * y[..., None] + N * h[..., None]
@@ -270,7 +270,7 @@ def skin(s, u, w, fine):
     mid = nz(q, 0.013, seed + 9, 2).reshape(U.shape)
     grain = nz(q, 0.0050, seed + 2, 3).reshape(U.shape)
     pit = nz(q, 0.0018, seed + 3, 2).reshape(U.shape)
-    top, under = smooth(1.35, 0.95, W), smooth(1.75, 2.05, W)
+    top, under = smooth(1.35, 0.95, W), smooth(1.55, 1.95, W)
     arc = 2 * s["foot"] * (1 - V) + arc * V * 0.85                # how wide the fan is here
     turns = (U * 0.5 + 0.5) + 0.012 * wave(V * 5 + U * 9, seed + 6) + 0.022 * broad + 0.007 * mid
     n0 = max(round(2 * s["foot"] / 0.0125), 2)
@@ -279,15 +279,16 @@ def skin(s, u, w, fine):
     n1 = max(round(2 * s["foot"] / 0.0050), 3)
     wrinkle = ridges(turns * n1 + 0.31, None, np.log2(np.maximum(arc / (n1 * 0.0062), 1.0)) + 0.45 * mid)
     from_root = R * V                                          # metres from the cleft
+    wrinkle = wrinkle * (1 - 0.85 * swell) + 0.60 * 0.85 * swell                # they die out before the lip, which is smooth and lumpy
     root = 1 - smooth(0.020, 0.075, from_root + 0.012 * broad)
     patch = smooth(-0.10, 0.50, broad + 0.6 * mid)                # smooth in places, wrinkled in others
     h_top = root * 0.0042 * (fold ** 0.8 - 0.5) + (1 - 0.72 * swell) * smooth(0.030, 0.062, from_root) * (0.10 + 0.90 * patch) * (1 - 0.45 * smooth(0.06, 0.12, from_root)) * 0.0016 * (wrinkle ** 0.8 - 0.55) + 0.0010 * mid * (1 - root)
     n2 = max(round(2 * s["foot"] / 0.0030), 6)
     blade = ridges(turns * n2 + 0.15, None, np.log2(np.maximum(arc / (n2 * 0.0034), 1.0)))
-    gilled = under * smooth(0.8 * s["fat"], 1.9 * s["fat"], gap)
+    gilled = under * smooth(-0.1 * s["fat"], 0.55 * s["fat"], gap + 0.004 * mid)
     h_low = -0.0036 * (1 - smooth(0.0, 0.75, blade)) * gilled
-    lump = swell * (0.0010 * mid + 0.0006 * nz(q, 0.0075, seed + 4, 1).reshape(U.shape))
-    cross = swell * (1 - under) * free[:, None] * 0.0005 * (np.abs(np.sin(np.pi * turns * n1 * 2 ** np.round(np.log2(np.maximum(arc / (n1 * 0.0046), 1.0))) + 1.7 * mid)) - 0.5)
+    lump = swell * (0.0010 * mid + 0.0009 * nz(q, 0.0075, seed + 4, 1).reshape(U.shape))
+    cross = swell * (1 - under) * free[:, None] * 0.00015 * (np.abs(np.sin(np.pi * turns * n1 * 2 ** np.round(np.log2(np.maximum(arc / (n1 * 0.0046), 1.0))) + 1.7 * mid)) - 0.5)
     h = (h_top * top + h_low + lump * (1 - 0.5 * under)) * size + cross + 0.00050 * grain + 0.00022 * pit
     # drops standing on the wet face, most of them in the hollows
     rng = np.random.default_rng(seed + 40)
@@ -322,7 +323,7 @@ def skin(s, u, w, fine):
     col = mix(col, (0.310, 0.100, 0.120), F(raw * smooth(0.55, 1.0, fold + 0.3 * mid) * smooth(0.012, 0.035, from_root) * 0.75))
     col = mix(col, (0.050, 0.006, 0.012), F(np.maximum(raw, root * 0.6) * smooth(0.45, 0.05, fold) * 0.85))
     # underneath: pale blades, brown between them
-    belly = mix(np.tile(v3(0.620, 0.400, 0.235), (U.size, 1)), (0.230, 0.075, 0.026), F(1 - smooth(0.05, 0.60, blade)))
+    belly = mix(np.tile(v3(0.470, 0.255, 0.140), (U.size, 1)), (0.120, 0.030, 0.014), F(1 - smooth(0.05, 0.60, blade)))
     belly = mix(belly, (0.300, 0.060, 0.040), F(smooth(0.55, 0.15, V)))
     col = col + (belly - col) * F(gilled)[:, None]
     spots = smooth(0.40, 0.62, nz(q, 0.0060, seed + 10, 2)) * (0.15 + 0.85 * F(swell)) * 0.28
