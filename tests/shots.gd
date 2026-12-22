@@ -51,6 +51,14 @@ func _ready() -> void:
 		if a.begins_with("--hide="):
 			for n in get_tree().get_nodes_in_group(a.trim_prefix("--hide=")):
 				(n as Node3D).visible = false
+	if OS.get_cmdline_user_args().has("--void"):
+		# Whatever lies outside every wall turns pink: a pink dot indoors is a crack you can see through.
+		main._env.background_mode = Environment.BG_COLOR
+		main._env.background_color = Color(1.0, 0.0, 1.0)
+		main._env.background_energy_multiplier = 6.0
+		main._env.fog_enabled = false
+		main._env.glow_enabled = false
+		(main.get_node("Lens") as CanvasLayer).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
 	if Game.building.baked == null:
@@ -139,6 +147,7 @@ func _ready() -> void:
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
 	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	await ladder_view("x_walls_lintel", Vector3(2.9, 2.35, 7.2), -PI * 0.5 - 0.85, 0.05)
 	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
 	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)
 	await ladder_view("x_ceiling_lamp", Vector3(6.75, 2.05, 6.75), -PI * 0.5 + 0.45, 0.35)
@@ -218,6 +227,15 @@ func _ready() -> void:
 		Game.tension = 0.7
 		main.hud.wake()
 		await view("23_hud", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	# The hands at work: walking, running, low down, at a door, picking up, throwing.
+	await hands("x_hand_idle", 0.0, 0.0, 0.0, false, &"", 0.0)
+	await hands("x_hand_walk", 2.2, 0.5, 0.0, false, &"", 0.0)
+	await hands("x_hand_run", 3.9, 0.55, 0.0, false, &"", 0.0)
+	await hands("x_hand_crouch", 0.6, 0.3, 1.0, false, &"", 0.0)
+	await hands("x_hand_door", 0.0, 0.0, 0.0, true, &"", 0.0)
+	await hands("x_hand_pick", 0.0, 0.0, 0.0, false, &"pick", 0.24)
+	await hands("x_hand_throw", 0.0, 0.0, 0.0, false, &"throw", 0.20)
+
 	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
 	if wants("x_hud_pressed"):
 		player.inventory.append(&"bottle")
@@ -317,9 +335,30 @@ func _physics_views() -> void:
 			if d.mode == Draggable.Mode.SLIDE and d.position.z > 13.0:
 				d.value = d.max_value * 0.7
 				d._apply()
+	await _store_views()
 	await view("x_physics_drawer", Vector3(11.4, 0.05, 11.9), PI, -0.72, true, 1.0)
 
 
+## The storeroom, as in the owner's pictures: from its door, just inside, and with a face to the loaded shelf.
+func _store_views() -> void:
+	if not only.is_empty() and not Array(only).any(func(o: String) -> bool: return o.begins_with("x_store") or "x_store".contains(o)):
+		return
+	var door: Draggable = Game.building.doors[&"store"]
+	door.value = door.max_value
+	door._apply()
+	await wait(20)
+	await view("x_store_door", Vector3(13.2, 0.05, 5.5), 0.02, -0.08, true, 1.0)
+	await view("x_store_in", Vector3(13.0, 0.05, 4.0), 0.0, -0.1, true, 1.0)
+	await view("x_store_dark", Vector3(13.0, 0.05, 4.0), 0.0, -0.05, false, 1.0)
+	await view("x_store_west", Vector3(13.75, 0.05, 2.5), 0.95, -0.12, true, 1.0)
+	await view("x_store_back", Vector3(13.35, 0.05, 1.6), -0.35, -0.2, true, 1.0)
+	await view("x_store_up", Vector3(13.2, 0.05, 2.9), -0.15, 0.42, true, 1.0)
+	await view("x_store_floor", Vector3(13.45, 0.05, 3.2), -0.25, -0.6, true, 1.0)
+	await view("x_store_shelf", Vector3(14.05, 0.05, 2.15), -PI * 0.5, -0.62, true, 1.0)
+	door.value = 0.0
+	door._apply()
+	await view("x_store_pier", Vector3(12.95, 0.05, 2.9), 2.45, -0.1, true, 1.0)
+	door.force_closed()
 ## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
 func _door_views() -> void:
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
@@ -498,6 +537,32 @@ func ladder_view(shot: String, eye: Vector3, yaw: float, pitch: float) -> void:
 	player.set_physics_process(false)
 	await view(shot, eye - Vector3(0.0, player._eye, 0.0), yaw, pitch, true, 1.0)
 	player.set_physics_process(true)
+
+
+## One moment of the hands, held still. The player is stopped so that nothing moves them on.
+func hands(shot: String, speed: float, phase: float, crouched: float, pushing: bool, task: StringName, after: float) -> void:
+	if not wants(shot):
+		return
+	player.place(Vector3(0.7, 0.05, 6.3), -PI * 0.5)
+	player._pitch = -0.05
+	player._head.rotation.x = -0.05
+	player._set_flashlight(true, true)
+	main._inside_mix = 1.0
+	await wait(3)
+	player.set_process(false)
+	var held := player._held
+	for i in 60:
+		held.move(1.0 / 60.0, speed, phase, 1.0, crouched, pushing, 0.0, 1.0)
+	if task == &"pick":
+		held.reach(Vector3(0.05, -0.35, -1.1))
+	elif task == &"throw":
+		held.fling()
+	for i in int(after * 60.0):
+		held.move(1.0 / 60.0, speed, phase, 1.0, crouched, pushing, 0.0, 1.0)
+	player._rig.position = Player.HAND_REST + held.shift
+	player._rig.global_basis = player.cam.global_basis * Basis.from_euler(held.turn)
+	await snap(shot)
+	player.set_process(true)
 
 
 ## Down by the floor with the torch on, two rings already spreading in front.

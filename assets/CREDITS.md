@@ -93,6 +93,7 @@ Modelled, posed and baked in Blender by the scripts in `tools/models`.
 
 | Asset | Script | Starts from |
 | --- | --- | --- |
-| hand_torch | `build_hand_torch.py` | The arm of `GEO-body_male_realistic` in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle v1.4.1 (Dan Ulrich, Blender Studio; marked CC0 in the file itself). The torch, the pose, the skin and all maps are our own. |
+| hand_torch | `build_hand_torch.py` | The arm of `GEO-body_male_realistic` in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle v1.4.1 (Dan Ulrich, Blender Studio; marked CC0 in the file itself). The torch, the pose, the skin and all maps are our own (`hand_form.py`, `hand_skin.py`, `torch_metal.py`). |
 | corridor walls | `corridor_walls.py` | Nothing: masks, sheets, cracks, stones, moss and the four small maps are worked out in the script. The surfaces use the Poly Haven scans above. |
 | corridor: ceiling, services, roof | `corridor_ceiling.py` | All our own: the plaster, slabs, bars, lamps, pipes and doorway, the map of stains and cracks (`ceiling_marks.png`) and the broken concrete (`broken_concrete_*.jpg`) come out of the script. The surfaces on them are the scans listed above. |
+| store: shelves, tins, boxes, torch, desk, cabinet, ceiling, walls, wallpaper, debris | `store_kit.py`, `store_shelf.py`, `store_goods.py`, `store_room.py` | Nothing: all modelled by the scripts. The rust, cardboard, labels, wallpaper, ceiling board and veneer (`store_*.jpg`, `store_steel_data.png`) are worked out from noise by `store_tex.py`. The bare walls use the scans the corridor uses. |

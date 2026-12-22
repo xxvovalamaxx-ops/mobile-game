@@ -23,6 +23,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 vcol = clamp(COLOR, 0.0, 1.0);      // on a sliver seen edge-on the card overshoots: white dashes
 	vec3 n = normalize(NORMAL);
 	float up = dot(n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec2 uv = UV * vec2(5.0, 2.5);
@@ -31,14 +32,14 @@ void fragment() {
 	float patchy = texture(noise_tex, wpos.xz * 1.7 + wpos.y).r;
 	float fine = texture(noise_tex, wpos.xz * 9.0 + wpos.y * 5.0).r;
 	// No two roots the same age, and none the same colour all along.
-	vec3 col = bark.rgb * tint * mix(vec3(0.62, 0.58, 0.53), vec3(1.02, 0.98, 0.90), clamp(COLOR.r * 0.5 + patchy * 0.75 - 0.05, 0.0, 1.0));
+	vec3 col = bark.rgb * tint * mix(vec3(0.62, 0.58, 0.53), vec3(1.02, 0.98, 0.90), clamp(vcol.r * 0.5 + patchy * 0.75 - 0.05, 0.0, 1.0));
 	// Mud has crept up from the ground, furthest along the splits.
-	float mud = 1.0 - smoothstep(0.04, 0.42, COLOR.b + (fine - 0.5) * 0.45 + (patchy - 0.5) * 0.25 - bark.a * 0.12);
+	float mud = 1.0 - smoothstep(0.04, 0.42, vcol.b + (fine - 0.5) * 0.45 + (patchy - 0.5) * 0.25 - bark.a * 0.12);
 	col = mix(col, mix(vec3(0.030, 0.021, 0.013), vec3(0.075, 0.054, 0.034), fine), mud * 0.88);
 	// Moss sits on its back, in the lee, by the wall.
 	vec2 cushion = UV * 5.3;
 	vec3 green = texture(moss_albedo, cushion).rgb;
-	float moss = smoothstep(0.40, 0.60, COLOR.g + (fine - 0.5) * 0.40 + (patchy - 0.5) * 0.34 + (green.g - 0.22) * 0.9 + up * 0.06 + bark.a * 0.12);
+	float moss = smoothstep(0.40, 0.60, vcol.g + (fine - 0.5) * 0.40 + (patchy - 0.5) * 0.34 + (green.g - 0.22) * 0.9 + up * 0.06 + bark.a * 0.12);
 	col = mix(col, green * mix(vec3(0.20, 0.20, 0.09), vec3(0.56, 0.55, 0.27), smoothstep(0.08, 0.45, green.g)) * mix(0.5, 1.05, fine), moss * 0.92);
 	// Below the water it goes brown and dim; a hand above it the wood has drunk itself dark.
 	float over = wpos.y - (texture(map_tex, (wpos.xz - map_rect.xy) / map_rect.zw).r * 0.04 - 0.032);
@@ -50,8 +51,8 @@ void fragment() {
 	n = normalize(TANGENT * m.x + BINORMAL * m.y + n * m.z);
 	n = normalize(mix(n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, sunk * 0.95));
 	NORMAL = n;
-	float open = COLOR.a * COLOR.a * (1.0 - 0.45 * bark.a);
-	ALBEDO = col * mix(0.42, 1.0, smoothstep(0.05, 0.75, COLOR.a));
+	float open = vcol.a * vcol.a * (1.0 - 0.45 * bark.a);
+	ALBEDO = col * mix(0.42, 1.0, smoothstep(0.05, 0.75, vcol.a));
 	AO = open;
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = mix(mix(skin.b, 0.96, moss), mix(0.38, 0.62, fine), mud * 0.85);
