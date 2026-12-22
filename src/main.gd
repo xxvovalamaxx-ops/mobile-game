@@ -143,7 +143,6 @@ func _build_environment() -> void:
 	_env.ambient_light_energy = OUTSIDE_AMBIENT
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_env.tonemap_white = 8.0
 	_env.fog_enabled = true
 	_env.fog_light_color = STREET_FOG
 	_env.fog_density = STREET_FOG_DENSITY
