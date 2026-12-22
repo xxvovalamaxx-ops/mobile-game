@@ -1389,6 +1389,37 @@ func _update_zones() -> void:
 			if zone == &"corridor":
 				on = on and DressUpper.corridor_from(self, room, Game.player.global_position)
 		_show(zone, on)
+	_shut_the_dark(front_open and not graph.rooms.has(room))
+
+
+## From the yard only the lobby and the corridor are drawn. What lies beyond them is dark, not sky:
+## two unlit cards, one in the exam room's doorway and one along the balcony.
+var _dark: MeshInstance3D
+
+func _shut_the_dark(on: bool) -> void:
+	if _dark == null:
+		if not on:
+			return
+		var v := PackedVector3Array()
+		for r: Array in [[3.4, 0.0, 4.7, 2.2, 4.62], [0.0, 3.1, 10.2, 6.3, 7.9]]:
+			for c: Vector2 in [Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])]:
+				v.append(Vector3(c.x, c.y, r[4]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = v
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		paint.albedo_color = Color(0.016, 0.018, 0.017)
+		_dark = MeshInstance3D.new()
+		_dark.name = "beyond"
+		_dark.mesh = mesh
+		_dark.material_override = paint
+		_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_dark)
+	_dark.visible = on
 
 
 const FLAT: Array[StringName] = [&"flat_hall", &"flat_living", &"flat_bed"]
