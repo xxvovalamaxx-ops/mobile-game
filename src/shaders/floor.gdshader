@@ -183,7 +183,7 @@ void fragment() {
 	float det = dot(px, r1);
 	vec3 rise = sign(det) * (dFdx(depth) * r1 + dFdy(depth) * r2) / max(abs(det), 1e-7);
 	float lip = pool * (1.0 - smoothstep(0.03, 0.1 + grain, depth)) * (1.0 - smoothstep(0.08, 0.3, grain));
-	rise *= lip * 1.5 / max(length(rise), 0.5);
+	rise *= lip * 0.3 / max(length(rise), 0.5);       // more than this and every pool wears a white rim
 	bumped = normalize(mix(bumped, vec3(-wave.x - rise.x, 1.0, -wave.y - rise.z), pool));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 
@@ -196,7 +196,7 @@ void fragment() {
 	if (pool > 0.01 && torch_at.w > 0.0) {
 		vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		float grazing = 1.0 - clamp(dot(eye, bumped), 0.0, 1.0);
-		EMISSION = mirror(wpos, reflect(-eye, bumped)) * (0.13 + 0.87 * grazing * grazing * grazing) * pool;
+		EMISSION = mirror(wpos, reflect(-eye, bumped)) * (0.045 + 0.955 * grazing * grazing * grazing * grazing) * pool;
 	}
 	IRRADIANCE = indoors ? shell_light_at(UV2, n, bumped) : vec4(0.0);
 }
