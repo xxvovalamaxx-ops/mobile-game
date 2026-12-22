@@ -28,6 +28,7 @@ static var _mats: Dictionary = {}
 static func build(b: Building) -> void:
 	for mi in Hero.place(b, "corridor", "doors", {"wood": paint(false), "iron": iron()}, &"corridor"):
 		mi.lod_bias = NEAR_LOD if mi.name.begins_with("exam") or mi.name == &"lobby" else FAR_LOD
+		mi.add_to_group(&"hero_doors")
 	for leaf: Array in LEAVES:
 		_stand(b, leaf)
 	# The kitchen's and the storeroom's doors were painted out of the same tin.

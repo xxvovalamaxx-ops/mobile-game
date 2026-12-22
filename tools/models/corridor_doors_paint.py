@@ -117,9 +117,9 @@ def main():
     relief = 0.34 * late + 0.15 * fibre + 0.1 * noise(70, 9, 10) + 0.13 * np.abs(noise(16, 1.1, 38)) - 1.1 * check - 0.25 * knot * (1 - late)
 
     # ------------------------------------------------------------ its colour (linear)
-    silver = np.array([0.182, 0.18, 0.15], F4)
-    brown = np.array([0.076, 0.065, 0.047], F4)
-    tan = np.array([0.18, 0.135, 0.083], F4)
+    silver = np.array([0.212, 0.198, 0.164], F4)
+    brown = np.array([0.128, 0.108, 0.079], F4)
+    tan = np.array([0.188, 0.15, 0.104], F4)
     fade = noise(200, 50, 11)
     k = np.clip(0.18 + 0.62 * late + 0.13 * noise(90, 12, 12) + 0.35 * knot, 0, 1)[..., None]
     col = silver * (1 - k) + brown * k
@@ -128,7 +128,7 @@ def main():
     col *= (1 + 0.24 * fibre + 0.17 * noise(20, 2.2, 14))[..., None]
     col *= (1 - 0.8 * check)[..., None]
     stain = step(0.9, 2.2, noise(90, 26, 15))[..., None]
-    col *= 1 - stain * np.array([0.42, 0.42, 0.46], F4)
+    col *= 1 - stain * np.array([0.22, 0.24, 0.28], F4)
 
     # ------------------------------------------------------------ the paint
     # Cracks follow the grain; short jagged ones join them. Between them sit the slivers.
@@ -150,9 +150,9 @@ def main():
     luck = rng.standard_normal(len(ends)).astype(F4)[cell]
     luck += 0.8 * rng.standard_normal(len(wide)).astype(F4)[strip]
     grain = np.convolve(rng.standard_normal(len(ring_at) + 8), np.ones(5) / 5 ** 0.5, "same").astype(F4)[ring]
-    hold = 0.8 * noise(110, 27, 24) + 0.62 * noise(26, 10, 25) + 0.2 * noise(7, 3.2, 36) + 0.36 * luck + 0.3 * grain + 0.12 * noise(5, 0.8, 26) + 0.05 * noise(1.4, 0.4, 34)
-    hold -= 0.85 * np.exp(-across / 0.55) + 0.55 * np.exp(-along / 1.6)       # edges go first
-    hold -= 0.34 * check + 0.5 * knot
+    hold = 1.3 * noise(50, 12, 24) + 0.75 * noise(130, 30, 39) + 0.4 * noise(17, 5, 25) + 0.16 * noise(6, 3.0, 36) + 0.2 * luck + 0.12 * grain + 0.12 * noise(5, 0.8, 26) + 0.05 * noise(1.4, 0.4, 34)
+    hold -= 0.3 * np.exp(-across / 0.6) + 0.25 * np.exp(-along / 1.6)       # edges go first
+    hold -= 0.1 * check + 0.6 * knot
     order = np.argsort(hold, axis=None)
     rank = np.empty(N * N, F4)
     rank[order] = np.linspace(0, 1, N * N, dtype=F4)
@@ -161,8 +161,8 @@ def main():
     crack = np.exp(-(across / 0.34) ** 2) * step(0.0, 1.0, noise(70, 6, 27)) + 0.7 * np.exp(-(along / 0.9) ** 2)
     crack = np.clip(crack, 0, 1)
     curl = np.exp(-across / 1.7) * step(-0.5, 1.5, luck)
-    coat = 0.06 * noise(45, 0.9, 28) + 0.03 * noise(150, 2.5, 29) + 0.03 * noise(0.9, 0.7, 30) + 0.05 * np.maximum(noise(2.4, 1.8, 37) - 1.1, 0) + 0.13 * noise(24, 7, 31) + 0.022 * noise(5.0, 2.6, 35)
-    coat += 0.3 * curl - 0.42 * crack + 0.05 * late
+    coat = 0.022 * noise(45, 0.7, 28) + 0.009 * noise(14, 1.7, 40) + 0.03 * noise(150, 2.5, 29) + 0.034 * noise(0.8, 0.55, 30) + 0.05 * np.maximum(noise(2.4, 1.8, 37) - 1.1, 0) + 0.06 * noise(30, 9, 31) + 0.05 * np.minimum(noise(1.7, 1.2, 35) + 1.3, 0)
+    coat += 0.2 * curl - 0.42 * crack + 0.05 * late
 
     os.makedirs(OUT, exist_ok=True)
     png(os.path.join(OUT, "wood_albedo.png"), np.concatenate([srgb(col), rank[..., None]], -1))

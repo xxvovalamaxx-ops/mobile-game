@@ -255,8 +255,8 @@ def lace(left, right, l_left, l_right, c0, c1, w):
     return out
 
 
-def board(part, xf, sec, l0, l1, *, gap=0.055, seed=0, base=0.25, patch=0.33, foot=0.0, coat=0.0, r=0.002,
-          bend=None, splits=(), chips=0, raw=False, caps=(True, True), exposure=0.4, dirt=0.0, nails=(),
+def board(part, xf, sec, l0, l1, *, gap=0.055, seed=0, base=0.11, patch=0.08, foot=0.0, coat=0.0, r=0.002,
+          bend=None, splits=(), chips=0, raw=False, caps=(True, True), exposure=0.25, dirt=0.0, nails=(),
           damp=0.0, tol=0.0006, hidden=-0.004, sores=(), rot_=0.0):
     """Sweep a section along the grain. `l0`, `l1`: where it starts and ends, numbers or functions of
     `across` (a mitre). `splits`: (index of crack, from, to, width, depth). `bend(l, a)` -> (across, out) shift.
@@ -391,7 +391,7 @@ def board(part, xf, sec, l0, l1, *, gap=0.055, seed=0, base=0.25, patch=0.33, fo
     offset = rng.uniform(0, 1, 2)
     uv = np.stack([L / PLANK[0] + offset[0], np.broadcast_to(girth / PLANK[1], (ns, m)) + offset[1]], -1)
     low = 1 - step(0.02, 0.75, high + 0.16 * wander(L, seed + 5, 0.2) + 0.1 * wander(A, seed + 6, 0.03))
-    wear = base + exposure * E + patch * wander(L, seed + 7, 0.45) + 0.5 * patch * wander(L + A * 3, seed + 8, 0.12) + 0.3 * low - 0.12 * D
+    wear = base + exposure * E + patch * wander(L, seed + 7, 0.45) + 0.5 * patch * wander(L + A * 3, seed + 8, 0.12) + 0.3 * low - 0.1 * D
     for sl, sa, rl, ra, k in sores:
         wear += k * np.exp(-((L - sl) / rl) ** 2 - ((A - sa) / ra) ** 2) * (0.85 + 0.3 * wander(L, seed + 13, 0.03))
     wear = np.clip(wear, 0.03, 0.94)
@@ -407,7 +407,7 @@ def board(part, xf, sec, l0, l1, *, gap=0.055, seed=0, base=0.25, patch=0.33, fo
     for sl, sa, rl, ra, k in sores:
         wet = np.clip(wet + 0.75 * k * np.exp(-((L - sl) / (rl * 0.9)) ** 2 - ((A - sa) / (ra * 0.5)) ** 2), 0, 1)
         drop = sl - L
-        rust += 1.1 * k * np.exp(-((A - sa) / (ra * 0.8)) ** 2) * step(-rl * 1.1, -rl * 0.2, drop) * np.exp(-np.maximum(drop - rl * 0.4, 0) / (rl * 1.5))
+        rust += 0.8 * k * np.exp(-((A - sa) / (ra * 0.8)) ** 2) * step(-rl * 1.1, -rl * 0.2, drop) * np.exp(-np.maximum(drop - rl * 0.4, 0) / (rl * 1.5))
     col = np.stack([wear, np.clip(D, 0, 1), wet, np.clip(rust, 0, 1)], -1)
     tone = (rng.random(), coat)
 
@@ -495,9 +495,9 @@ def flakes(info, count, seed, lift=(0.0025, 0.010), size=(0.016, 0.052), grid=(4
             for x2 in range(n2):
                 if hang:
                     down = 0.5 - g1[x1]                             # 0 where it holds, 1 at the tip
-                    bow = 1.5 * down ** 1.5                         # it rolls outwards as it goes
-                    q[x1, x2] = [p0[0] - long_ * (math.sin(bow) / 1.5 + 0.02), p0[1] + side * grow * ((g2[x2] - 0.3) * wide * taper[x1]),
-                                 p0[2] + 0.0006 + up * 1.3 * (1 - math.cos(bow)) + 0.0012 * down * abs(g2[x2] - 0.5) * 2]
+                    bow = 0.95 * down ** 1.6                         # it rolls outwards as it goes
+                    q[x1, x2] = [p0[0] - long_ * (down * (1 - 0.16 * bow) + 0.02), p0[1] + side * grow * ((g2[x2] - 0.3) * wide * taper[x1]),
+                                 p0[2] + 0.0006 + up * 2.2 * (1 - math.cos(bow)) + 0.0012 * down * abs(g2[x2] - 0.5) * 2]
                     continue
                 reach = g2[x2] * wide * taper[x1]
                 rise = up * (g2[x2] ** 1.7) * (1 + tilt * g1[x1] * 2)
@@ -742,7 +742,7 @@ def band_section():
             (0.150, BAND, 0.4, 0.0), (0.160, BAND - 0.0008, 0.6, 0.0), (WIDE, BAND - 0.006, 0.85, 0.0), (WIDE + 0.0006, 0.018, 0.25, 0.1), (WIDE, -0.012, 0.1, 0.9)]
 
 
-def casing(part, x0, x1, h, face, s, seed, fine=1.0, set_l=0.0, set_r=0.0, flake=(0, 0, 0), loose=None, hung=False, base=0.3, chips=8, wet=(0.0, 0.0, 0.0), tol=0.0006, moss_=0):
+def casing(part, x0, x1, h, face, s, seed, fine=1.0, set_l=0.0, set_r=0.0, flake=(0, 0, 0), loose=None, hung=False, base=0.11, chips=8, wet=(0.0, 0.0, 0.0), tol=0.0006, moss_=0):
     """The boards round one face of an opening. s: +1 looks towards +Z. `set_*`: further back on that side.
     loose: which jamb ("l"/"r") has its outer strip sprung. hung: the head has let go at one end."""
     out = np.array([0, 0, float(s)])
@@ -834,7 +834,7 @@ def lining_section(kind, deep=0.2):
             (deep - 0.0085, 0.0225, 0.7, 0.0), (deep + 0.010, 0.0205, 0.6, 0.1), (deep + 0.010, back, 0, 1.0)]
 
 
-def lining(part, x0, x1, h, first, s, kinds, seed, fine=1.0, base=0.3, flake=(0, 0, 0), sores=None, tol=0.0008):
+def lining(part, x0, x1, h, first, s, kinds, seed, fine=1.0, base=0.11, flake=(0, 0, 0), sores=None, tol=0.0008):
     """Three boards lining the opening. `first`: z of the corridor face; s: which way that face looks.
     kinds: (left jamb, right jamb, head)."""
     inward = np.array([0, 0, -float(s)])
@@ -857,7 +857,7 @@ HINGES = (0.30, 1.78)
 KNOB = 1.0
 
 
-def leaf(part, w, h, t, xf, seed, base=0.3, fine=1.0, flake=0, broken=False, tol=0.0008, comb=0, backs=True):
+def leaf(part, w, h, t, xf, seed, base=0.11, fine=1.0, flake=0, broken=False, tol=0.0008, comb=0, backs=True):
     """Local: along = up, across = from the hinge edge to the free edge, out = towards the corridor when shut.
     The leaf's back face is at out 0 and its front at t."""
     half = t / 2
@@ -926,7 +926,7 @@ def panel(part, xf, a0, a1, y0, y1, t, seed, base, fine, split=False, backs=True
                 uv[:, m] = np.stack([l / PLANK[0] + offset[0] + e * 0.13, np.full(n, g / PLANK[1] + offset[1] + e * 0.21 + (0.5 if s < 0 else 0))], 1)
                 high = (xf[0] @ p[:, m].T).T[:, 1] + xf[1][1]
                 low = 1 - step(0.02, 0.6, high)
-                cc[:, m] = np.stack([base + 0.36 * ex + 0.22 * wander(l, seed + e, 0.3) + 0.25 * low, np.full(n, dt), low * 0.8, 0 * l], 1)
+                cc[:, m] = np.stack([base + 0.24 * ex + 0.07 * wander(l, seed + e, 0.3) + 0.2 * low, np.full(n, dt), low * 0.8, 0 * l], 1)
             faces = []
             q0, q1, q2 = p[0, 0], p[1, 0], p[0, 4]                 # which way round is outwards
             flip = -np.cross(q1 - q0, q2 - q0)[2] * s * np.linalg.det(xf[0])
@@ -1078,13 +1078,13 @@ IRON_SORES = [(y, 0.185, 0.09, 0.034, 0.6) for y in HINGES]
 def exam():
     p = Part("exam")
     x0, x1 = AT["exam"], AT["exam"] + W
-    casing(p, x0, x1, H, NORTH, 1, 100, fine=1.7, flake=(26, 6, 14), loose="l", moss_=18, base=0.1, chips=14, wet=(0.12, 0.3, 0.1), tol=0.0007)
-    casing(p, x0, x1, H, NORTH - WALL, -1, 300, fine=0.5, flake=(2, 0, 2), chips=3, tol=0.0022)
-    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 500, fine=1.2, base=0.1, flake=(4, 10, 3), sores={"r": IRON_SORES, "l": STRIKE_SORES}, tol=0.0008)
+    casing(p, x0, x1, H, NORTH, 1, 100, fine=1.7, flake=(26, 6, 14), loose="l", moss_=18, base=0.11, chips=14, wet=(0.12, 0.3, 0.1), tol=0.0009)
+    casing(p, x0, x1, H, NORTH - WALL, -1, 300, fine=0.5, flake=(2, 0, 2), chips=3, tol=0.0030)
+    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 500, fine=1.2, base=0.11, flake=(4, 10, 3), sores={"r": IRON_SORES, "l": STRIKE_SORES}, tol=0.0008)
     strike(p, x0 + SET, 1, 1, NORTH - WALL)
     q = Part("exam_leaf")
     xf, edge = hang("exam_leaf", x1 - SET - 0.003, 1, NORTH - WALL, LEAF_W, LEAF_H, 75, 0.0075)
-    leaf(q, LEAF_W, LEAF_H, 0.045, xf, 700, base=0.033, fine=1.25, flake=4)
+    leaf(q, LEAF_W, LEAF_H, 0.045, xf, 700, base=0.05, fine=1.25, flake=4)
     lock(q, xf, LEAF_W, 0.045)
     jamb = frame_side(x1 - SET, 1, -1, NORTH - WALL)
     for y in HINGES:
@@ -1095,9 +1095,9 @@ def exam():
 def lobby():
     p = Part("lobby")
     x0, x1 = AT["lobby"], AT["lobby"] + W
-    casing(p, x0, x1, H, SOUTH, -1, 3100, fine=1.3, flake=(13, 3, 9), moss_=10, base=0.1, chips=10, wet=(0.1, 0.2, 0.15), tol=0.0007)
-    casing(p, x0, x1, H, SOUTH + WALL, 1, 3300, fine=0.5, flake=(3, 0, 2), chips=3, tol=0.0019)
-    lining(p, x0, x1, H, SOUTH, -1, ("rebate",) * 3, 3500, fine=1.0, base=0.1, flake=(3, 5, 2), sores={"l": IRON_SORES, "r": STRIKE_SORES}, tol=0.0009)
+    casing(p, x0, x1, H, SOUTH, -1, 3100, fine=1.3, flake=(13, 3, 9), moss_=10, base=0.11, chips=10, wet=(0.1, 0.2, 0.15), tol=0.0007)
+    casing(p, x0, x1, H, SOUTH + WALL, 1, 3300, fine=0.5, flake=(3, 0, 2), chips=3, tol=0.0024)
+    lining(p, x0, x1, H, SOUTH, -1, ("rebate",) * 3, 3500, fine=1.0, base=0.11, flake=(3, 5, 2), sores={"l": IRON_SORES, "r": STRIKE_SORES}, tol=0.0009)
     strike(p, x1 - SET, -1, -1, SOUTH + WALL)
     lone_hinges(p, x0 + SET, -1, 1, SOUTH + WALL)
     return [p]
@@ -1106,9 +1106,9 @@ def lobby():
 def stairs():
     p = Part("stairs")
     x0, x1 = AT["stairs"], AT["stairs"] + W
-    casing(p, x0, x1, H, NORTH, 1, 1100, fine=0.8, flake=(7, 2, 5), base=0.13, chips=6, wet=(0.35, 0.25, 0.3), tol=0.0015)
-    casing(p, x0, x1, H, NORTH - WALL, -1, 1300, fine=0.4, chips=1, tol=0.0026)
-    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 1500, fine=0.7, base=0.12, flake=(2, 3, 0), sores={"r": IRON_SORES}, tol=0.0012)
+    casing(p, x0, x1, H, NORTH, 1, 1100, fine=0.8, flake=(7, 2, 5), base=0.11, chips=6, wet=(0.35, 0.25, 0.3), tol=0.0020)
+    casing(p, x0, x1, H, NORTH - WALL, -1, 1300, fine=0.4, chips=1, tol=0.0034)
+    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 1500, fine=0.7, base=0.11, flake=(2, 3, 0), sores={"r": IRON_SORES}, tol=0.0012)
     lone_hinges(p, x1 - SET, 1, -1, NORTH - WALL)
     return [p]
 
@@ -1116,13 +1116,13 @@ def stairs():
 def passage():
     p = Part("passage")
     x0, x1 = AT["passage"], AT["passage"] + W
-    casing(p, x0, x1, H, NORTH, 1, 1600, fine=0.8, flake=(6, 2, 5), base=0.13, chips=6, wet=(0.3, 0.2, 0.3), tol=0.0015, hung=True)
-    casing(p, x0, x1, H, NORTH - WALL, -1, 1650, fine=0.4, chips=1, tol=0.0026)
-    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 1700, fine=0.7, base=0.25, flake=(0, 3, 0), sores={"r": IRON_SORES}, tol=0.0012)
+    casing(p, x0, x1, H, NORTH, 1, 1600, fine=0.8, flake=(6, 2, 5), base=0.11, chips=6, wet=(0.3, 0.2, 0.3), tol=0.0020, hung=True)
+    casing(p, x0, x1, H, NORTH - WALL, -1, 1650, fine=0.4, chips=1, tol=0.0034)
+    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 1700, fine=0.7, base=0.11, flake=(0, 3, 0), sores={"r": IRON_SORES}, tol=0.0012)
     # Top hinge torn out: it leans on the wall of the passage, its free corner on the floor.
     q = Part("passage_leaf")
     xf, edge = hang("passage_leaf", x1 - SET - 0.003, 1, NORTH - WALL, LEAF_W, LEAF_H, 83, 0.017, lean=-0.128, drop=(-0.02, 0.004))
-    leaf(q, LEAF_W, LEAF_H, 0.045, xf, 1800, base=0.08, fine=0.7, flake=1, broken=True, tol=0.0019)
+    leaf(q, LEAF_W, LEAF_H, 0.045, xf, 1800, base=0.1, fine=0.7, flake=1, broken=True, tol=0.0024)
     lock(q, xf, LEAF_W, 0.045, knobs=(-1,), sides=10)
     jamb = frame_side(x1 - SET, 1, -1, NORTH - WALL)
     hinge(q, jamb, edge, HINGES[0], 0.045)
@@ -1134,13 +1134,13 @@ def blind():
     """A door that was shut for good long before anybody left. It opened towards you: hinges on this side."""
     p = Part("blind")
     x0, x1 = AT["blind"], AT["blind"] + W
-    casing(p, x0, x1, H, SOUTH, -1, 5100, fine=1.0, flake=(14, 3, 6), base=0.12, chips=7, wet=(0.35, 0.2, 0.25), tol=0.0009, set_l=0.012)
-    lining(p, x0, x1, H, SOUTH, -1, ("shut",) * 3, 5300, fine=0.8, base=0.25, flake=(0, 0, 0), tol=0.0010, sores={"l": [(y, -0.018, 0.1, 0.05, 0.55) for y in HINGES]})
+    casing(p, x0, x1, H, SOUTH, -1, 5100, fine=1.0, flake=(14, 3, 6), base=0.11, chips=7, wet=(0.35, 0.2, 0.25), tol=0.0009, set_l=0.012)
+    lining(p, x0, x1, H, SOUTH, -1, ("shut",) * 3, 5300, fine=0.8, base=0.11, flake=(0, 0, 0), tol=0.0010, sores={"l": [(y, -0.018, 0.1, 0.05, 0.55) for y in HINGES]})
     t, back, gap = 0.045, SOUTH + 0.0255, 0.0155
     base = np.stack([UP, X, -Z], 1)
     xf = (rot(Z, -0.004) @ base, np.array([x0 + SET + gap, 0.018, back]))
     w = W - 2 * SET - gap - 0.004
-    leaf(p, w, LEAF_H, t, xf, 5400, base=0.1, fine=0.8, flake=2, broken=True, tol=0.0011, comb=8, backs=False)
+    leaf(p, w, LEAF_H, t, xf, 5400, base=0.08, fine=0.8, flake=2, broken=True, tol=0.0011, comb=8, backs=False)
     lock(p, xf, w, t, knobs=(), sides=10)
     p.tally("lock")
     for n, y in enumerate(HINGES):
@@ -1151,18 +1151,18 @@ def blind():
 def store():
     p = Part("store")
     x0, x1 = AT["store"], AT["store"] + W
-    casing(p, x0, x1, H, NORTH, 1, 2100, fine=0.6, flake=(3, 1, 3), base=0.12, chips=3, tol=0.0019)
-    casing(p, x0, x1, H, NORTH - WALL, -1, 2300, fine=0.4, chips=1, set_l=0.028, tol=0.0026)
-    lining(p, x0, x1, H, NORTH, 1, ("stop",) * 3, 2500, fine=0.6, tol=0.0022)
+    casing(p, x0, x1, H, NORTH, 1, 2100, fine=0.6, flake=(3, 1, 3), base=0.11, chips=3, tol=0.0024)
+    casing(p, x0, x1, H, NORTH - WALL, -1, 2300, fine=0.4, chips=1, set_l=0.028, tol=0.0034)
+    lining(p, x0, x1, H, NORTH, 1, ("stop",) * 3, 2500, fine=0.6, tol=0.0030)
     return [p]
 
 
 def kitchen():
     p = Part("kitchen")
     x0, x1 = AT["kitchen"], AT["kitchen"] + W
-    casing(p, x0, x1, H, SOUTH, -1, 4100, fine=0.6, flake=(3, 1, 3), base=0.12, chips=3, tol=0.0019)
-    casing(p, x0, x1, H, SOUTH + WALL, 1, 4300, fine=0.4, chips=1, set_r=0.028, tol=0.0026)
-    lining(p, x0, x1, H, SOUTH, -1, ("stop",) * 3, 4500, fine=0.6, tol=0.0022)
+    casing(p, x0, x1, H, SOUTH, -1, 4100, fine=0.6, flake=(3, 1, 3), base=0.11, chips=3, tol=0.0024)
+    casing(p, x0, x1, H, SOUTH + WALL, 1, 4300, fine=0.4, chips=1, set_r=0.028, tol=0.0034)
+    lining(p, x0, x1, H, SOUTH, -1, ("stop",) * 3, 4500, fine=0.6, tol=0.0030)
     return [p]
 
 
