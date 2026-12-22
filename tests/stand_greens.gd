@@ -2,7 +2,7 @@ extends Node3D
 ## The stand: every plant of src/world/greens.gd alone, as near as a player can
 ## put his face to it, in the game's own light (docs/swarm/OBJECTS.md).
 ##
-##   godot --rendering-method mobile res://tests/stand_greens.tscn -- [--only=fern_a,moss_a] [--cost]
+##   godot --rendering-method mobile res://tests/stand_greens.tscn -- [--only=fern_a,moss_a] [--lods]
 ##
 ## Writes tests/shots/green_<plant>_<near|close>_<torch|day>.png.
 
@@ -65,6 +65,13 @@ func _ready() -> void:
 		var look := Vector3(0.12, 0.5, 0.85) if not wall else Vector3(0.25, 0.15, 0.95)
 		if ledge:
 			look = Vector3(0.2, 0.32, 0.92)
+		if OS.get_cmdline_user_args().has("--lods"):
+			# The middle and the far version from as near, to see that they match.
+			for step: Array in [["_l0", 1.0], ["_l1", 0.2], ["_l2", 0.02]]:
+				for bed in b.find_children("*", "MultiMeshInstance3D", true, false):
+					(bed as GeometryInstance3D).lod_bias = step[1]
+				await shot(kind + step[0], aim, look, 0.5)
+			continue
 		await shot(kind + "_near", aim, look, 0.5)
 		await shot(kind + "_close", aim, look if not kind.begins_with("moss") else look * Vector3(1, 0.7, 1), 0.27)
 	get_tree().quit()

@@ -179,6 +179,14 @@ func _ready() -> void:
 	await view("x_ivy_under", Vector3(6.55, 0.05, 6.3), -PI * 0.5, 0.80, false, 1.0)
 	await view("x_ivy_far_end", Vector3(12.6, 0.05, 6.3), -PI * 0.5 + 0.30, 0.12, true, 1.0)
 
+	# What grows low down (src/world/greens.gd), from a crouch.
+	await low_view("x_green_roots", Vector3(5.1, 0.05, 5.7), -PI * 0.5 + 0.75, -0.35)
+	await low_view("x_green_lobby", Vector3(2.0, 0.05, 11.6), PI * 0.5 + 0.9, -0.3)
+	await low_view("x_green_lobby_mid", Vector3(5.6, 0.05, 11.6), 0.9, -0.22)
+	await low_view("x_green_exam", Vector3(2.3, 0.05, 1.2), 0.85, -0.35)
+	await low_view("x_green_upper", Vector3(2.4, Building.UP + 0.05, 6.0), 0.5, -0.3)
+	await low_view("x_green_stairs", Vector3(8.6, 0.05, 3.4), -0.75, -0.3)
+
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)
 	await view("x_street_back", Vector3(4.5, 0.05, 14.75), PI, 0.04, false, 0.0)
 	await view("x_street_left", Vector3(4.5, 0.05, 19.6), 0.75, 0.05, false, 0.0)
