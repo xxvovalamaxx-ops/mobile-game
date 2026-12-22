@@ -866,14 +866,17 @@ func _hunter_body() -> void:
 	check(by_size["mid"] < 9000 and by_size["far"] < 3000, "and far fewer at a distance", str(by_size))
 	hunter.global_position = Vector3(9.5, 0.02, 7.1)
 	hunter.rotation.y = PI * 0.5
-	for pace: Array in [[Hunter.State.WANDER, Hunter.SPEED_WANDER, "wandering"], [Hunter.State.HUNT, Hunter.SPEED_HUNT, "hunting"]]:
+	for pace: Array in [[Hunter.State.WANDER, Hunter.SPEED_WANDER, "wandering", 0.21], [Hunter.State.HUNT, Hunter.SPEED_HUNT, "hunting", 0.66]]:      # last: the slip at footfall as measured, so that it cannot grow unseen
 		hunter.state = pace[0]
 		hunter.velocity = -hunter.global_basis.z * float(pace[1])
+		hunter._gait = 0.0
 		var skate := 0.0
+		var landing := 0.0
 		var planted := 0
+		var landed := 0
 		var tallest := 0.0
 		var feet: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-		for i in 240:
+		for i in 1500:                                  # enough strides to meet the worst frame of a footfall
 			hunter._gait += float(pace[1]) / 60.0 / HunterBody.STEP * PI
 			body.animate(hunter, 1.0 / 60.0)
 			tallest = maxf(tallest, body.joint("head").y + 0.27)
@@ -884,11 +887,16 @@ func _hunter_body() -> void:
 				var duty := 0.60 if pace[0] == Hunter.State.WANDER else 0.44
 				var phase := fposmod(hunter._gait / TAU + 0.5 * f, 1.0) / duty
 				var before := phase - float(pace[1]) / 60.0 / HunterBody.STEP * 0.5 / duty
+				var slip := absf((at.z - feet[f].z) * 60.0 - float(pace[1]))
 				if i > 90 and before > 0.14 and phase < 0.80:
 					planted += 1
-					skate = maxf(skate, absf((at.z - feet[f].z) * 60.0 - float(pace[1])))
+					skate = maxf(skate, slip)
+				elif i > 90 and before >= 0.0 and before <= 0.14:      # heel down, toes still falling
+					landed += 1
+					landing = maxf(landing, slip)
 				feet[f] = at
 		check(planted > 40 and skate < 0.35, "%s, its feet hold the ground" % pace[2], "%d frames, off by %.2f m/s" % [planted, skate])
+		check(landed > 4 and landing < float(pace[3]), "%s, nor do they slip as they land" % pace[2], "%d frames, off by %.3f m/s" % [landed, landing])
 		check(tallest < 2.08, "%s, it fits under a door head" % pace[2], "%.2f m" % tallest)
 		if pace[0] == Hunter.State.WANDER:
 			var wall := minf(hunter.to_global(body.joint("hand_L")).distance_to(hunter.global_position), 9.0)
