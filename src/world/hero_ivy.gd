@@ -21,8 +21,8 @@ const STEMS := 2.0           ## Knotted stems are drawn up to here.
 ## Leaves are sorted by how much you see of them, so the buried ones get the cheap mesh.
 const CLOSE_SHARE := 0.25    ## Up close: curled up to here in the order,
 const NEAR_SHARE := 0.65     ## folded up to here, two triangles for the rest.
-const FAR_SHARE := 0.8       ## Far off the last ones are left out,
-const SHADOW_SHARE := 0.5    ## and half of them throw the shadow of all. (Shadows ignore visibility ranges.)
+const FAR_SHARE := 0.7       ## Far off the last ones are left out,
+const SHADOW_SHARE := 0.38   ## and a good third throw the shadow of all. (Shadows ignore visibility ranges.)
 const FEW := 150             ## Fewer leaves than this on one side are not worth more than one draw.
 const SWAY := 0.03
 const FLOATS := 20           ## Per leaf: transform 12, colour 4, custom 4.

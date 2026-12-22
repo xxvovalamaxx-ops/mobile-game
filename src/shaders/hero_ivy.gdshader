@@ -138,12 +138,13 @@ void fragment() {
 	float all = ivy_air_from(vec3(0.577), air_plus, air_minus) + ivy_air_from(vec3(-0.577), air_plus, air_minus);
 	float bright = ivy_air_from(mirrored, air_plus, air_minus);
 	bright *= 0.4 + 1.3 * bright / max(all, 1e-4);
+	// (the sheen breaks up along the veins)
 	float shine = 1.0 - rough;
 	// A blade scatters what falls on it from anywhere, so light from straight
 	// overhead still fills a leaf that hangs upright.
 	vec3 top = max(air_plus, air_minus);
-	float behind = mix(ivy_air_from(-dry, air_plus, air_minus), max(top.x, max(top.y, top.z)), 0.45);
-	EMISSION = air_tone * seen * on * (col * glow * behind + fresnel * shine * shine * (mix(0.8, 0.4, leaf.y) + 2.6 * wet + 3.0 * drop) * bright);
+	float behind = mix(ivy_air_from(-dry, air_plus, air_minus), max(top.x, max(top.y, top.z)), 0.28);
+	EMISSION = air_tone * seen * on * (col * glow * behind + fresnel * shine * shine * (mix(0.6, 0.3, leaf.y) + 1.6 * wet + 3.0 * drop) * (0.2 + 1.1 * through) * bright);
 }
 
 void light() {

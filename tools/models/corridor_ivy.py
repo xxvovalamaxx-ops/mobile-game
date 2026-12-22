@@ -1027,7 +1027,7 @@ def tube(parts, s, pts, plain, key):
     t = np.linspace(0, 1, count)
     rad = s.thick * (1 - t) + s.thin * t if s.kind != "climb" else s.thick * (1 - 0.45 * t)
     woody = s.thick > 0.0028 and not plain
-    keep = thin_out(pts, 0.0110 if plain else (0.0022 if woody else (0.0012 if s.kind in ("dead", "loop") else 0.0032)))
+    keep = thin_out(pts, 0.0140 if plain else (0.0022 if woody else (0.0012 if s.kind in ("dead", "loop") else 0.0032)))
     sides = 3 if plain else (6 if s.thick > 0.0042 else (5 if woody else (4 if s.kind in ("loop", "dead") else 3)))
     ref = unit(np.cross(pts[1] - pts[0], [0.3, 0.2, 0.9]))
     shade = rng.uniform(0.75, 1.2)
