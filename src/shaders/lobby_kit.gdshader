@@ -44,14 +44,16 @@ void fragment() {
 	vec3 rust = texture(rust_tex, uv * 3.1).rgb / rust_mean;
 	vec3 grain = mix(wood, rust, m.w);
 	float lum = dot(grain, vec3(0.33));
-	float broad = texture(noise_tex, uv * 1.15).r;
-	float fine = texture(noise_tex, uv * 6.7 + 0.31).r;
-	float grit = texture(noise_tex, uv * 29.0 + 0.77).r;
+	// Varnish and veneer fail along the grain; paint and plating in blots.
+	vec2 way = mix(vec2(0.34, 1.9), vec2(1.0), m.w);
+	float broad = texture(noise_tex, uv * way * 0.8).r;
+	float fine = texture(noise_tex, uv * way * 4.9 + 0.31).r;
+	float grit = texture(noise_tex, uv * 23.0 + 0.77).r;
 
 	// Edges first; steel also where water sat in a joint; and it spreads from there.
-	float gone = broad * 0.46 + fine * 0.34 + grit * 0.2 + (lum - 1.0) * 0.035
+	float gone = broad * 0.62 + fine * 0.3 + grit * 0.08 + (lum - 1.0) * 0.03
 			+ COLOR.r * u.a + COLOR.g * m.w * 0.07 + c.a + damp * 0.06;
-	float w = fwidth(gone) * 0.75 + 0.004;
+	float w = fwidth(gone) * 0.9 + 0.006;
 	float to_under = smoothstep(0.605 - w, 0.605 + w, gone);
 	float to_bare = smoothstep(0.65 - w, 0.65 + w, gone);
 
@@ -71,11 +73,13 @@ void fragment() {
 	col *= 1.0 - COLOR.g * 0.72;
 
 	// Dust lies on whatever faces up, and a film of it everywhere.
-	float lying = smoothstep(0.3, 0.92, wnrm.y + (broad - 0.5) * 0.35 + (grit - 0.5) * 0.25) * dust;
-	col = mix(col, dust_colour * (0.75 + 0.5 * fine), clamp(lying * 0.72 + 0.07 * dust, 0.0, 0.9));
+	// It is thin where air moves and thick in the corners of a seat, never an even coat.
+	float still = smoothstep(0.32, 0.72, broad * 0.55 + fine * 0.3 + grit * 0.15 + COLOR.g * 0.5);
+	float lying = smoothstep(0.35, 0.95, wnrm.y) * dust * mix(0.12, 1.0, still);
+	col = mix(col, dust_colour * (0.6 + 0.55 * fine), clamp(lying * 0.62 + 0.05 * dust, 0.0, 0.85));
 
 	// The height of all that, as a bend of the surface.
-	float h = -0.00055 * (to_under + to_bare) + 0.00018 * lum * mix(a.a, 1.0, to_bare) + 0.0004 * to_bare * m.w * (grit + fine) + 0.00012 * lying * grit;
+	float h = -0.00016 * (to_under + to_bare) + 0.00006 * lum * mix(a.a, 1.0, to_bare) + 0.00018 * to_bare * m.w * (grit + lum * 0.4) + 0.00004 * lying * grit;
 	vec3 sx = dFdx(VERTEX);
 	vec3 sy = dFdy(VERTEX);
 	vec3 n = normalize(NORMAL);
@@ -83,7 +87,9 @@ void fragment() {
 	vec3 r2 = cross(n, sx);
 	float det = dot(sx, r1);
 	vec3 bend = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-	NORMAL = normalize(max(abs(det), 1e-12) * n - bend * 1.6);
+	// Far off, or seen along the surface, a pixel spans the whole step: let it go flat.
+	float close = clamp(1.5 - (length(sx) + length(sy)) / 0.0016, 0.0, 1.0);
+	NORMAL = normalize(max(abs(det), 1e-12) * n - bend * close);
 
 	ALBEDO = col;
 	ROUGHNESS = clamp(mix(mix(m.x + (fine - 0.5) * 0.18, 0.8, to_under), m.y, to_bare) + lying * 0.45 + COLOR.g * 0.15, 0.07, 1.0);

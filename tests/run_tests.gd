@@ -513,12 +513,12 @@ func _run() -> void:
 	# Beside it, on a side where there is floor: it may have stopped against a
 	# wall, and a player placed inside one is thrown clear before it can touch.
 	var at := hunter.global_position + Vector3(0.5, 0.0, 0.0)
-	var nearest := INF
+	var closest := INF
 	for i in 8:
 		var spot := hunter.global_position + Vector3(0.5, 0.0, 0.0).rotated(Vector3.UP, i * PI / 4.0)
 		var off := b.snap_to_nav(spot).distance_to(spot)
-		if off < nearest - 0.02:
-			nearest = off
+		if off < closest - 0.02:
+			closest = off
 			at = spot
 	player.place(at, 0.0)
 	await frames(4)

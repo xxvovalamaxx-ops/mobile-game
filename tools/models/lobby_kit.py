@@ -199,7 +199,7 @@ class Thing:
         top = [[Vector(fn(s, t)) for s in S] for t in T]
         nor = [[nrm(s, t) for s in S] for t in T]
         rim = [(0, i) for i in range(nu)] + [(j, nu) for j in range(nv)] + [(nv, nu - i) for i in range(nu)] + [(nv - j, 0) for j in range(nv)]
-        for side in (0, 1):
+        for side in ((0,) if cell is not None else (0, 1)):
             pts = [[top[j][i] - nor[j][i] * (thick * side) for i in range(nu + 1)] for j in range(nv + 1)]
             vs = [self.verts(row, tone) for row in pts]
             for j in range(nv):
@@ -212,7 +212,7 @@ class Thing:
                     else:       # one picture of the 4 x 2 sheet of papers; glTF counts V from the top
                         uvs = [((cell % 4 + lerp(0.015, 0.985, S[b])) / 4, 1 - (cell // 4 + lerp(0.015, 0.985, T[a])) / 2) for a, b in q]
                     self.face([vs[a][b] for a, b in q], uvs, mat if cell is None else "sheet")
-        for k in range(plies):
+        for k in range(0 if cell is not None else plies):
             a, b = k / plies, (k + 1) / plies
             t2 = tone if plies == 1 else (0.15 if k % 2 else 0.85)
             up = self.verts([top[j][i] - nor[j][i] * thick * a for j, i in rim], t2)
@@ -408,7 +408,7 @@ def phone():
         return out
     body = [(0.004, 0.092, 0.108, -0.092, 0.03), (0.006, 0.097, 0.113, -0.097, 0.034), (0.013, 0.098, 0.114, -0.098, 0.034), (0.02, 0.096, 0.111, -0.096, 0.034), (0.034, 0.088, 0.096, -0.09, 0.034),
             (0.05, 0.079, 0.074, -0.083, 0.032), (0.066, 0.071, 0.05, -0.077, 0.03), (0.08, 0.066, 0.026, -0.073, 0.027), (0.09, 0.063, 0.008, -0.07, 0.024), (0.0965, 0.059, -0.004, -0.066, 0.02), (0.099, 0.052, -0.012, -0.059, 0.014), (0.0995, 0.04, -0.022, -0.05, 0.01)]
-    c.loft([ring(*b) for b in body], "bakelite", (True, True))
+    c.loft([ring(*b)[::-1] for b in body], "bakelite", (True, True))
     for sx in (-1, 1):
         for sz in (0.085, -0.07):
             c.lathe([(0.009, 0), (0.01, 0.002), (0.009, 0.006)], "rubber", 12, (sx * 0.072, 0, sz))

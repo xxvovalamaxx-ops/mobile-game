@@ -1040,10 +1040,6 @@ func _build_lobby() -> void:
 	_surface(3.6, 10.1, 5.5, 11.7, &"glass")
 	_puddle(&"lobby", DressLobby.POOL, Vector2(0.85, 0.7))
 	_puddle(&"lobby", Vector2(4.35, 12.2), Vector2(0.75, 0.4))
-	# Leaves come down through the hole and drift towards the front door.
-	_litter(Rect2(2.6, 11.8, 3.8, 2.1), 300, false)
-	_litter(Rect2(3.0, 10.0, 3.0, 2.0), 90, false)
-	_litter(Rect2(0.2, 8.2, 8.6, 5.7), 70, false)
 
 	# The lobby's own windows.
 	_window(Vector3(1.95, 1.65, 13.895), Vector3.FORWARD, 1.5, 1.3, 2.2)
