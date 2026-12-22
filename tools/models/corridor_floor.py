@@ -3,7 +3,7 @@
     blender -b --factory-startup -P tools/models/corridor_floor.py
 
 Writes assets/models/own/corridor/floor.glb (tiles, the bed they lie in, stone thresholds: eight 2 m lengths),
-debris.glb (soil banks, stones, twigs, and where every leaf and crumb lies, as points), roots.glb and
+debris.glb (soil banks, stones, twigs, and where every leaf and crumb lies, as points) and
 assets/textures/corridor_floor/floor_map.png (r water level, g damp and then depth, b shade under things, a spilled soil).
 
 All numbers are metres in GODOT's axes: x along the corridor, y up, z across. In the order it happened: the ground
@@ -742,64 +742,6 @@ def tube(path, radii, sides, tone, rest=None):
         wood_mask[s] = np.maximum(wood_mask[s], min(1.0, r / 0.006))
 
 
-def root(x, z, heading, r0, length, depth, y0=None):
-    """It feels its way along the ground, thins, forks down to threads, and lies on whatever is there."""
-    step = 0.032 if r0 > 0.009 else 0.045
-    n = max(int(length / step), 4)
-    turn, xs, zs, rs, goal = 0.0, [x], [z], [], heading
-    knots = rnd.uniform(0, 1, 3)
-    forks = []
-    sway, wave = rnd.uniform(0, 6.283), rnd.uniform(9, 15)
-    for i in range(n):
-        u = i / n
-        r = r0 * (1 - u) ** 0.85 + 0.0013
-        # Swollen where a branch came off long ago.
-        knot = sum(math.exp(-((u - k) / 0.022) ** 2) for k in knots) if r0 > 0.012 else 0
-        rs.append(r * (1 + 0.12 * math.sin(i * 0.7 + r0 * 900) + 0.08 * math.sin(i * 1.9) + 0.24 * knot))
-        turn = turn * 0.7 + rnd.normal(0, 0.17 if r0 > 0.008 else 0.30)
-        heading += turn * 0.55 + 0.16 * math.sin(sway + i * step * wave) + (goal - heading) * 0.16
-        x, z = x + math.cos(heading) * step, z + math.sin(heading) * step
-        z = min(max(z, NORTH + 0.02), SOUTH - 0.02)
-        xs.append(x)
-        zs.append(z)
-        if depth > 0 and r > 0.0028 and u > 0.08 and rnd.random() < step * (4.2 if r0 > 0.02 else (3.4 if r0 > 0.008 else 1.6)):
-            forks.append((x, z, heading + rnd.choice([-1, 1]) * rnd.uniform(0.4, 1.0), r * rnd.uniform(0.34, 0.66), length * (1 - u) * rnd.uniform(0.35, 0.8), i))
-    rs.append(0.0008)
-    xs, zs, rs = np.array(xs), np.array(zs), np.array(rs)
-    for _ in range(3 if r0 > 0.02 else 1):
-        for a in (xs, zs, rs):
-            a[1:-1] = a[1:-1] * 0.5 + (a[:-2] + a[2:]) * 0.25
-    rest = at(blur_tops, xs, zs)
-    y = np.minimum(np.maximum(rest, at(tops, xs, zs)), rest + 0.035) + rs * 0.62
-    # Stiff wood bridges the dips instead of following them.
-    for _ in range(int(3 + r0 * 300)):
-        y[1:-1] = np.maximum(y[1:-1], (y[:-2] + y[2:]) * 0.5 - 0.0004)
-    y += np.maximum(0, np.sin(np.linspace(0, 1, len(y)) * 9 + r0 * 700)) * rs * 0.6
-    if y0 is not None:
-        k = min(4, len(y) - 1)
-        y[:k] = np.linspace(y0, y[k], k + 1)[:k]
-    path = np.column_stack([xs, y, zs])
-    if len(path) > 3:
-        tube(path, rs, 12 if r0 > 0.026 else (8 if r0 > 0.014 else (5 if r0 > 0.0075 else (4 if r0 > 0.005 else 3))), rnd.uniform(0.3, 0.8), rest)
-    for fx, fz, fh, fr, fl, i in forks:
-        root(fx, fz, fh, fr, max(fl, 0.12), depth - 1, y[min(i + 1, len(y) - 1)])
-
-
-def roots():
-    """A first set of roots, in a file of its own (roots.glb): they lie on the finished floor and nothing rests on
-    them, so another set can take their place without touching anything else here."""
-    global blur_tops
-    blur_tops = blur(tops, 0.02)
-    # As thick as an arm where they leave the pillar, fanned out over the tiles; then the lesser ones elsewhere.
-    n, s = NORTH + PILLAR_PROUD + 0.01, SOUTH - PILLAR_PROUD - 0.01
-    for x, z, h, r, l, up in [(5.80, n - 0.06, 2.80, 0.031, 1.05, 0.03), (6.21, n - 0.06, 0.40, 0.026, 0.55, 0.03), (6.13, n, 0.85, 0.034, 1.25, 0.05), (5.88, n, 2.20, 0.043, 1.60, 0.06), (6.05, n, 1.30, 0.040, 1.45, 0.09),
-            (5.96, n, 1.75, 0.050, 1.80, 0.11),
-            (5.80, s + 0.06, -2.85, 0.030, 1.10, 0.03), (6.20, s + 0.06, -0.35, 0.026, 0.9, 0.03), (6.12, s, -0.95, 0.036, 1.30, 0.05), (5.87, s, -2.35, 0.046, 1.70, 0.06), (6.03, s, -1.50, 0.036, 1.25, 0.09),
-            (5.95, s, -1.95, 0.049, 1.75, 0.11),
-            (1.75, n - 0.1, 0.6, 0.016, 0.7, None), (9.86, n, 1.9, 0.026, 1.0, 0.03), (10.1, n, 1.0, 0.020, 0.8, 0.02), (9.9, s, -1.9, 0.022, 0.9, 0.02), (14.3, n, 1.1, 0.024, 1.0, 0.03), (14.0, s, -2.0, 0.020, 0.8, 0.02)]:
-        root(x, z, h, r, l, 3, None if up is None else float(at(tops, x, z)) + up)
-
-
 def twigs():
     """Dead twigs, blown in with the leaves."""
     want = np.clip(bank_height(GX, GZ) * 40, 0, 1) + 0.05
@@ -860,7 +802,7 @@ def leaves(count, first=0.0, last=1.0):
     stray = blur((b > 0.004).astype(float), 0.28)
     # Single leaves on the mud of the mounds, drifts where the walls are bare.
     want = (np.clip(b / 0.012, 0, 1) * 0.95 * (0.6 + 0.4 * clump) + rim * 0.34 * clump + stray * 0.26 * clump ** 2 + 0.024 * clump ** 2
-        + 0.10 * np.clip(blur(wood_mask, 0.03), 0, 1)) * busy * (1 - 0.30 * torn(GX, GZ))
+        + 0.10 * np.clip(blur(wood_mask, 0.03), 0, 1)) * busy * (1 - 0.85 * smooth(0.45, 0.9, torn(GX, GZ)))
     spots = scatter(want, count)
     deep = at(b, spots[:, 0], spots[:, 1])
     kinds = rnd.choice(8, count, p=np.array([k[0] for k in KINDS]) / sum(k[0] for k in KINDS))
@@ -1058,10 +1000,7 @@ def ship(path):
     debris.clear()
 
 
-ship("debris.glb")
-roots()
-keep_wood("roots")
-ship("roots.glb")
+ship("debris.glb")          # the roots come after this: tools/models/roots.py lays them on both files
 
 for n in notes:
     print("look:", *n)
