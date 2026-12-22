@@ -50,7 +50,7 @@ static func build(b: Building) -> void:
 ## where the light comes from, but nobody sees it: the torn doorway stands there now.
 static func _forget_far_window(b: Building) -> void:
 	b._zone = &"far_window"
-	b._window(Vector3(15.895, 1.7, 6.75), Vector3.LEFT, 1.2, 1.3, 2.6, false)
+	b._window(Vector3(15.895, 1.7, 6.3), Vector3.LEFT, 1.2, 1.3, 2.6, false)
 	for key: Array in b._trims.keys():
 		if key[0] == &"far_window":
 			b._trims.erase(key)

@@ -73,6 +73,8 @@ def main():
     build_door(args.scene, info["door"], 0.0 if day else info["door"]["open"] * 0.92)
     if day:
         light_day(windows)
+        for hole in info.get("lights", []):
+            sky_hole(hole)
     else:
         plug(windows)
     air = build_air(args.scene, info["grid"], air_img)
@@ -326,6 +328,19 @@ def spot(at, towards, level, distance, half_angle, radius, color, blend=0.25):
     bpy.context.scene.collection.objects.link(ob)
 
 
+def sky_hole(hole):
+    """A patch of open sky seen through a hole: `level` is its brightness."""
+    lamp = bpy.data.lights.new("hole", "AREA")
+    lamp.shape = "RECTANGLE"
+    lamp.size, lamp.size_y = hole["size"]
+    lamp.energy = hole["level"] * math.pi * hole["size"][0] * hole["size"][1]
+    lamp.color = hole["color"]
+    ob = bpy.data.objects.new("hole", lamp)
+    d = Vector(hole["facing"]).normalized()
+    ob.matrix_world = Matrix.Translation(Vector(hole["at"])) @ d.to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    bpy.context.scene.collection.objects.link(ob)
+
+
 def light_day(windows):
     boarded, bare = glow("pane", (0.8, 0.93, 0.86), 1.25), glow("bare", (0.9, 0.96, 0.92), 9.0)
     for w in windows:
@@ -344,7 +359,7 @@ def light_day(windows):
     sky.visible_shadow = False
     spot((4.1, 16.0, 11.6), (0.045, -1.0, -0.04), 3.2, 16.0, math.atan(2.1 / 9.6), 0.45, SKY, 0.2)
     # A crack in the ward roof and the hole at the end of the upper hall.
-    for at, level in (((3.4, 5.95, 3.4), 0.3), ((14.4, 5.95, 6.8), 0.55)):
+    for at, level in (((3.4, 5.95, 2.5), 0.3), ((14.4, 5.95, 6.8), 0.55)):
         spot(at, (0.0, -1.0, 0.0), level, 1.5, math.radians(75), 0.12, (0.72, 0.86, 0.9), 0.6)
 
 
@@ -355,7 +370,8 @@ def plug(windows):
     for w in windows:
         n, right, up = window_axes(w)
         mesh_object("plug", quad(np.array(w["center"]) - n * 0.1, right, up, w["size"][0] + 0.1, w["size"][1] + 0.1), 4, mat=black)
-    mesh_object("plug", [(2.9, 6.41, 9.9), (6.1, 6.41, 9.9), (6.1, 6.41, 12.6), (2.9, 6.41, 12.6)], 4, mat=black)
+    for x0, z0, x1, z1 in ((2.9, 9.9, 6.1, 12.6), (6.8, 5.2, 9.0, 7.4)):      # the skylight, the hole in the roof
+        mesh_object("plug", [(x0, 6.41, z0), (x1, 6.41, z0), (x1, 6.41, z1), (x0, 6.41, z1)], 4, mat=black)
 
 
 if __name__ == "__main__":

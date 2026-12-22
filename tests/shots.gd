@@ -53,28 +53,28 @@ func _ready() -> void:
 	await view("04_lobby_dark", Vector3(4.5, 0.05, 13.2), 0.0, 0.05, false, 1.0)
 	await view("05_lobby_torch", Vector3(4.5, 0.05, 13.2), 0.0, 0.05, true, 1.0)
 	await view("06_lobby_desk", Vector3(5.6, 0.05, 11.6), -0.5, -0.25, true, 1.0)
-	await view("07_corridor_east", Vector3(1.2, 0.05, 6.8), -PI * 0.5, -0.03, true, 1.0)
-	place_hunter(Vector3(11.5, 0.02, 6.8), PI * 0.5, Hunter.State.WANDER)
-	await view("08_corridor_it_wanders", Vector3(4.0, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
-	place_hunter(Vector3(8.0, 0.02, 6.8), PI * 0.5, Hunter.State.LISTEN)
-	await view("09_corridor_it_listens", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
-	place_hunter(Vector3(6.4, 0.02, 6.8), PI * 0.5, Hunter.State.HUNT)
-	await view("10_corridor_it_hunts", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+	await view("07_corridor_east", Vector3(0.7, 0.05, 6.3), -PI * 0.5, -0.03, true, 1.0)
+	place_hunter(Vector3(11.5, 0.02, 6.3), PI * 0.5, Hunter.State.WANDER)
+	await view("08_corridor_it_wanders", Vector3(4.0, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	place_hunter(Vector3(8.0, 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+	await view("09_corridor_it_listens", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
+	place_hunter(Vector3(6.4, 0.02, 6.3), PI * 0.5, Hunter.State.HUNT)
+	await view("10_corridor_it_hunts", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 	place_hunter(Vector3(6.6, 0.02, 6.9), PI * 0.5, Hunter.State.LISTEN)
-	await view("24_it_close", Vector3(4.9, 0.05, 6.8), -PI * 0.5, 0.06, true, 1.0)
+	await view("24_it_close", Vector3(4.9, 0.05, 6.3), -PI * 0.5, 0.06, true, 1.0)
 	place_hunter(Vector3(6.3, 0.02, 6.5), -PI * 0.5 + 0.5, Hunter.State.WANDER)
-	await view("25_it_back", Vector3(4.9, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+	await view("25_it_back", Vector3(4.9, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("11_kitchen_fridge", Vector3(13.0, 0.05, 10.6), -1.2, -0.1, true, 1.0)
 	await view("12_kitchen_wide", Vector3(10.0, 0.05, 8.8), -2.3, -0.08, true, 1.0)
-	await view("13_exam", Vector3(3.0, 0.05, 5.0), 0.2, -0.1, true, 1.0)
-	await view("14_stairs", Vector3(9.0, 0.05, 4.8), 0.0, 0.25, true, 1.0)
+	await view("13_exam", Vector3(4.05, 0.05, 4.1), 0.35, -0.1, true, 1.0)
+	await view("14_stairs", Vector3(7.15, 0.05, 5.6), 0.0, 0.2, true, 1.0)
 	await view("15_upper_hall", Vector3(9.6, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
 	await view("16_balcony_down", Vector3(4.5, Building.UP + 0.05, 7.4), PI, -0.6, false, 1.0)
-	await view("17_ward_nest", Vector3(4.2, Building.UP + 0.05, 3.9), 0.85, -0.2, true, 1.0)
+	await view("17_ward_nest", Vector3(4.2, Building.UP + 0.05, 3.0), 0.85, -0.2, true, 1.0)
 	place_hunter(Vector3(4.5, Building.UP + 0.02, 7.3), PI, Hunter.State.WANDER)
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
-	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
+	await view("19_store", Vector3(13.0, 0.05, 3.7), 0.0, -0.1, true, 1.0)
 	# Water, from a crouch: the light has to rake across it.
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await low_view("x_water_corridor", Vector3(5.75, 0.05, 6.75), -PI * 0.5, -0.36)
@@ -83,23 +83,23 @@ func _ready() -> void:
 	if wants("x_water_prints"):
 		# It came through the puddle and went on; so did you.
 		for i in 8:
-			Game.building.water.step(Vector3(7.4 + i * 0.72, 0.02, 6.6), Vector3.RIGHT, Water.BARE, 1.0)
+			Game.building.water.step(Vector3(7.65 + i * 0.72, 0.02, 6.1), Vector3.RIGHT, Water.BARE, 1.0)
 			Game.building.water.step(Vector3(7.2 - i * 0.6, 0.02, 7.0), Vector3.LEFT, Water.BOOT, 1.0)
 		await view("x_water_prints_yours", Vector3(3.7, 0.05, 6.9), -PI * 0.5, -0.42, true, 1.0)
 		await view("x_water_prints_its", Vector3(8.0, 0.05, 6.9), -PI * 0.5, -0.4, true, 1.0)
 	if wants("x_water_splash"):
 		# A drop's crown, held still at its tallest and a moment later.
 		Game.building.set_physics_process(false)
-		for held: Array in [[0.07, Vector3(6.55, 0.004, 6.72)], [0.14, Vector3(6.5, 0.004, 6.95)]]:
+		for held: Array in [[0.07, Vector3(6.8, 0.004, 6.22)], [0.14, Vector3(6.75, 0.004, 6.45)]]:
 			Game.building.water.splash(held[1], 1.2)
 			for i in Game.building.water._splash_age.size():
 				if Game.building.water._splash_age[i] == 0.0:
 					Game.building.water._splash_pool[i].set_instance_shader_parameter(&"age", held[0])
 					Game.building.water._splash_age[i] = held[0]
-		await low_view("x_water_splash", Vector3(5.95, 0.05, 6.8), -PI * 0.5, -0.75)
+		await low_view("x_water_splash", Vector3(6.2, 0.05, 6.3), -PI * 0.5, -0.75)
 		Game.building.set_physics_process(true)
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
-	await low_view("x_water_it_mirrored", Vector3(5.3, 0.05, 6.8), -PI * 0.5, -0.08)
+	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
 
 	# The corridor's ceiling, from a ladder and from the floor.
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
@@ -119,8 +119,8 @@ func _ready() -> void:
 	await view("30_flat_door", Vector3(8.6, Building.UP + 0.05, 6.8), -PI * 0.5, -0.03, true, 1.0)
 	await view("31_flat_hall", Vector3(10.6, Building.UP + 0.05, 7.2), -PI * 0.5 + 0.12, -0.05, false, 1.0)
 	await view("32_flat_living", Vector3(11.5, Building.UP + 0.05, 8.5), PI + 0.35, -0.06, false, 1.0)
-	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 5.1), -0.2, -0.06, false, 1.0)
-	await view("x_torch_down", Vector3(4.0, 0.05, 6.8), -PI * 0.5, -0.9, true, 1.0)
+	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.06, false, 1.0)
+	await view("x_torch_down", Vector3(4.0, 0.05, 6.3), -PI * 0.5, -0.9, true, 1.0)
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
 	await _physics_views()
@@ -135,7 +135,7 @@ func _ready() -> void:
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7
 		main.hud.wake()
-		await view("23_hud", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+		await view("23_hud", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
 	if wants("x_hud_pressed"):
 		player.inventory.append(&"bottle")
@@ -147,14 +147,14 @@ func _ready() -> void:
 		main.hud._stick_origin = main.hud._stick_home + Vector2(20, -14)
 		main.hud._stick_vec = Vector2(0.45, -0.8)
 		await wait(90)
-		await view("x_hud_pressed", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+		await view("x_hud_pressed", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 		main.hud._release_all()
 		player.crouching = false
 	if wants("x_hud_idle"):
 		Game.tension = 0.0
 		main.hud._awake_left = 0.0
 		await wait(200)
-		await view("x_hud_idle", Vector3(4.6, 0.05, 6.8), -PI * 0.5, 0.0, true, 1.0)
+		await view("x_hud_idle", Vector3(4.6, 0.05, 6.3), -PI * 0.5, 0.0, true, 1.0)
 	await view("x_hud_cue_door", Vector3(4.6, 0.05, 15.4), 0.0, -0.1, false, 0.0)
 	await view("x_hud_cue_store", Vector3(13.0, 0.05, 6.9), 0.0, -0.1, true, 1.0)
 	await view("x_hud_cue_note", Vector3(5.6, 0.05, 11.6), -0.5, -0.25, true, 1.0)
