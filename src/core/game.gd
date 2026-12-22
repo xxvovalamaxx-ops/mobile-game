@@ -24,6 +24,7 @@ var rng := RandomNumberGenerator.new()
 var look_sensitivity := 1.0
 var hold_still_enabled := true
 var haptics_enabled := true
+var camera_motion := true
 var render_scale := 1.0
 var brightness := 1.0
 
@@ -109,6 +110,7 @@ func load_settings() -> void:
 	look_sensitivity = cfg.get_value("controls", "look_sensitivity", look_sensitivity)
 	hold_still_enabled = cfg.get_value("controls", "hold_still", hold_still_enabled)
 	haptics_enabled = cfg.get_value("controls", "haptics", haptics_enabled)
+	camera_motion = cfg.get_value("controls", "camera_motion", camera_motion)
 	render_scale = cfg.get_value("video", "render_scale", render_scale)
 	brightness = cfg.get_value("video", "brightness", brightness)
 
@@ -118,6 +120,7 @@ func save_settings() -> void:
 	cfg.set_value("controls", "look_sensitivity", look_sensitivity)
 	cfg.set_value("controls", "hold_still", hold_still_enabled)
 	cfg.set_value("controls", "haptics", haptics_enabled)
+	cfg.set_value("controls", "camera_motion", camera_motion)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "brightness", brightness)
 	cfg.save(SETTINGS_PATH)

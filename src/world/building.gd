@@ -685,33 +685,21 @@ func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal
 	d.base_yaw = base_yaw
 	d.leaf_size = Vector3(width, 2.08, 0.05)
 	d.max_value = 1.75
+	d.sheds_dust = true
 	_prop(d, &"wood", [&"heavy"], &"intact")
-	_leaf_mesh(d, d.leaf_size, mat)
-	# Raised panels, a kick plate and a handle on each face.
-	for side in [-1.0, 1.0]:
-		for panel in [[0.5, 0.62], [1.25, 0.55]]:
-			var pm := MeshInstance3D.new()
-			var pmesh := BoxMesh.new()
-			pmesh.size = Vector3(width - 0.26, panel[1], 0.012)
-			pm.mesh = pmesh
-			pm.material_override = Mats.get_mat(mat)
-			pm.set_instance_shader_parameter(&"seed", _rng.randf() * 50.0)
-			pm.position = Vector3(width * 0.5, panel[0] + panel[1] * 0.5 - 0.1, side * 0.03)
-			d.add_child(pm)
-		var plate := MeshInstance3D.new()
-		var plate_mesh := BoxMesh.new()
-		plate_mesh.size = Vector3(width - 0.06, 0.2, 0.008)
-		plate.mesh = plate_mesh
-		plate.material_override = Mats.get_mat(&"metal")
-		plate.position = Vector3(width * 0.5, 0.13, side * 0.028)
-		d.add_child(plate)
-		var handle := MeshInstance3D.new()
-		var hm := BoxMesh.new()
-		hm.size = Vector3(0.13, 0.025, 0.05)
-		handle.mesh = hm
-		handle.material_override = Mats.get_mat(&"metal")
-		handle.position = Vector3(width * 0.88, 1.0, side * 0.05)
-		d.add_child(handle)
+	# How this one has aged: where its paint let go, how each board took the
+	# damp, how far it has dropped on its hinges.
+	var wear: Array[float] = []
+	for i in 5:
+		wear.append(_rng.randf())
+	d.sag = lerpf(0.0025, 0.0062, wear[1])
+	DoorLeaf.dress(d, d.leaf_size, mat, wear[0] * 50.0, wear)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = d.leaf_size
+	cs.shape = shape
+	cs.position = Vector3(width * 0.5, d.leaf_size.y * 0.5, 0.0)
+	d.add_child(cs)
 	if graph.portals.has(portal_id):
 		d.portal = graph.portals[portal_id]
 	add_child(d)
@@ -757,34 +745,24 @@ func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float,
 	d.loop_clip = &"slide_loop"
 	_prop(d, &"wood", [&"container"], &"intact")
 	var parts := [
-		[Vector3(width + 0.03, height, 0.03), Vector3(0, height * 0.5, 0.0), true],            # front
-		[Vector3(width, 0.02, depth), Vector3(0, 0.01, -depth * 0.5), true],                   # bottom
-		[Vector3(0.02, height * 0.75, depth), Vector3(-width * 0.5, height * 0.375, -depth * 0.5), false],
-		[Vector3(0.02, height * 0.75, depth), Vector3(width * 0.5, height * 0.375, -depth * 0.5), false],
-		[Vector3(width, height * 0.75, 0.02), Vector3(0, height * 0.375, -depth), false],
+		[Vector3(width + 0.03, height, 0.03), Vector3(0, height * 0.5, 0.0)],      # front
+		[Vector3(width, 0.02, depth), Vector3(0, 0.01, -depth * 0.5)],             # bottom
 	]
 	for part: Array in parts:
-		var mi := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = part[0]
-		mi.mesh = mesh
-		mi.material_override = Mats.get_mat(&"wood_pale")
-		mi.position = part[1]
-		d.add_child(mi)
-		if part[2]:
-			var cs := CollisionShape3D.new()
-			var shape := BoxShape3D.new()
-			shape.size = part[0]
-			cs.shape = shape
-			cs.position = part[1]
-			d.add_child(cs)
-	var knob := MeshInstance3D.new()
-	var km := BoxMesh.new()
-	km.size = Vector3(0.14, 0.03, 0.04)
-	knob.mesh = km
-	knob.material_override = Mats.get_mat(&"metal")
-	knob.position = Vector3(0, height * 0.55, 0.03)
-	d.add_child(knob)
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = part[0]
+		cs.shape = shape
+		cs.position = part[1]
+		d.add_child(cs)
+	var tray := MeshInstance3D.new()
+	tray.mesh = DoorLeaf.drawer_box(width, depth, height)
+	tray.material_override = Mats.get_mat(&"wood_pale")
+	d.add_child(tray)
+	var pull := MeshInstance3D.new()
+	pull.mesh = DoorLeaf.drawer_pull(height)
+	pull.material_override = DoorLeaf.metal()
+	d.add_child(pull)
 	var n := items.size()
 	for i in n:
 		var x := (float(i) - float(n - 1) * 0.5) * (width / float(maxi(n, 1))) * 0.8
