@@ -27,8 +27,9 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - The owner's rule for everything: AS IS, like a scan of a real ruin (`docs/DESIGN.md`, `docs/swarm/WAVE4.md`). "Much more photorealistic, all in."
 - Joined on this branch, baked, 361 checks, 0 failed: ward with the nest, street and front door, lobby, corridor, kitchen, storeroom, exam room, stairs and upper hall, all pickup items, plants, creature round 2, hand and torch round 2 (with a free hand).
 - Look: grade in `lens.gdshader` measured on all 15 pictures; big surfaces use anisotropic samplers; the torch eases off near walls (five rays, `_update_bounce`); MSAA 4x (cost on a phone not measured).
-- No specialist is running. Merged and done: front, lobby, exam, upper, plants, items, ward, creature round 3 (its cheeks and neck still read as bark and roots).
-  Next: weight with portal_cull.gd, iron aea2a17d29bf811c4 (hinges done, rust too orange), living room, bedroom, then systems (save, matter, comfort, light size, speed).
+- Merged and done: front, lobby, exam, upper, plants, items, ward, creature round 3 (its cheeks and neck still read as bark and roots).
+- Running since 23:20 (fifth wave, brief at the end of `docs/swarm/WAVE4.md`), one worktree each: weight afed2c055ff8cb2ef, living room and flat hall a2ec7fe589e8263d9, bedroom a7d80fd622733f92d, iron aea2a17d29bf811c4,
+  save a6452909ff902982d, matter a099a26aee5ada2e3, and an outside critic a45c7cf2b82805e40 (reads pictures only). After them: comfort a33c255a1feb3748e, light size a9317d34c29d067ba, speed a3563362493f99b94, creature round 4, street round 2 (car, green).
 - On each report: look at the pictures, check the diff, `git checkout HEAD --` the noisy .import files, merge, import, bake in steps, tests and pictures together, show the owner.
 - Tools: `tests/shots.tscn -- --void` paints the outside pink to find cracks; the bake's ageing step keeps its rain simulation while the building stays the same.
 - Known weak: creature's frills look like petals head-on; gouge beside the near left door looks like crumpled paper; kitchen ceiling crumples, worktop edge has facets, laths too regular; store's back wall too bright in the torch;
