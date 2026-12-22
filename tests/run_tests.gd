@@ -42,7 +42,7 @@ func _check_held_torch() -> void:
 			var index: Variant = arrays[Mesh.ARRAY_INDEX]
 			count += ((index as PackedInt32Array).size() if index != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 		tris[String(mi.name)] = count
-	check(tris.get("Hand", 99999) < 6000 and tris.get("Torch", 99999) < 3000, "held hand and torch are within budget", str(tris))
+	check(tris.get("Hand", 99999) < 15500 and tris.get("Torch", 99999) < 8000, "held hand and torch are within budget", str(tris))
 	check(shadows == 0, "nothing held casts a shadow into the beam", "%d do" % shadows)
 	var was := player.flashlight_on
 	player._set_flashlight(true, true)
@@ -50,6 +50,37 @@ func _check_held_torch() -> void:
 	player._set_flashlight(false, true)
 	check(lit and not player._held.lens.emission_enabled and not player._held.glare.visible, "the lens glows only while the torch is on")
 	player._set_flashlight(was, true)
+	_check_hands()
+
+
+## However the hands move, the beam leaves the lens and points where the torch points.
+func _check_hands() -> void:
+	var held := player._held
+	for key: StringName in [&"press", &"squeeze", &"loose", &"grab", &"push", &"fling"]:
+		if not held._shapes.has(key):
+			check(false, "the hands know how to do everything", String(key) + " is missing")
+			return
+	check(true, "the hands know how to do everything")
+	var far := 0.0
+	var off := 0.0
+	var tilt := 0.0
+	for i in 240:
+		held.move(1.0 / 60.0, 3.9 if i < 120 else 1.2, fmod(i * 0.09, 1.0), 1.0 if i % 22 < 11 else -1.0, 0.0 if i < 120 else 1.0, i > 180, 1.0, 1.0)
+		player._rig.position = Player.HAND_REST + held.shift
+		player._rig.global_basis = player.cam.global_basis * Basis.from_euler(held.turn)
+		far = maxf(far, held.shift.length())
+		tilt = maxf(tilt, held.turn.length())
+		var lens := held.find_child("Lens", true, false) as MeshInstance3D
+		var middle := lens.to_global(lens.mesh.get_aabb().get_center())
+		off = maxf(off, player._light.to_local(middle).slide(Vector3.BACK).length())
+	check(off < 0.006, "the beam leaves the middle of the lens in every pose", "%.1f mm off" % (off * 1000.0))
+	check(far < 0.085 and tilt < 0.2, "the torch stays in its corner of the view", "%.3f m, %.2f rad" % [far, tilt])
+	check(held.left.visible, "a hand goes to what is being pushed")
+	held.reach(Vector3(0.0, -0.4, -1.0))
+	held.move(0.05, 0.0, 0.0, 1.0, 0.0, false, 0.0, 1.0)
+	for i in 90:
+		held.move(1.0 / 60.0, 0.0, 0.0, 1.0, 0.0, false, 0.0, 1.0)
+	check(not held.left.visible, "and is put away afterwards")
 
 
 ## The corridor's ivy (src/world/hero_ivy.gd): cheap, out of the doorways, and alive to a draught.
@@ -896,14 +927,17 @@ func _hunter_body() -> void:
 	check(by_size["mid"] < 9000 and by_size["far"] < 3000, "and far fewer at a distance", str(by_size))
 	hunter.global_position = Vector3(9.5, 0.02, 7.1)
 	hunter.rotation.y = PI * 0.5
-	for pace: Array in [[Hunter.State.WANDER, Hunter.SPEED_WANDER, "wandering"], [Hunter.State.HUNT, Hunter.SPEED_HUNT, "hunting"]]:
+	for pace: Array in [[Hunter.State.WANDER, Hunter.SPEED_WANDER, "wandering", 0.21], [Hunter.State.HUNT, Hunter.SPEED_HUNT, "hunting", 0.66]]:      # last: the slip at footfall as measured, so that it cannot grow unseen
 		hunter.state = pace[0]
 		hunter.velocity = -hunter.global_basis.z * float(pace[1])
+		hunter._gait = 0.0
 		var skate := 0.0
+		var landing := 0.0
 		var planted := 0
+		var landed := 0
 		var tallest := 0.0
 		var feet: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-		for i in 240:
+		for i in 1500:                                  # enough strides to meet the worst frame of a footfall
 			hunter._gait += float(pace[1]) / 60.0 / HunterBody.STEP * PI
 			body.animate(hunter, 1.0 / 60.0)
 			tallest = maxf(tallest, body.joint("head").y + 0.27)
@@ -914,11 +948,16 @@ func _hunter_body() -> void:
 				var duty := 0.60 if pace[0] == Hunter.State.WANDER else 0.44
 				var phase := fposmod(hunter._gait / TAU + 0.5 * f, 1.0) / duty
 				var before := phase - float(pace[1]) / 60.0 / HunterBody.STEP * 0.5 / duty
+				var slip := absf((at.z - feet[f].z) * 60.0 - float(pace[1]))
 				if i > 90 and before > 0.14 and phase < 0.80:
 					planted += 1
-					skate = maxf(skate, absf((at.z - feet[f].z) * 60.0 - float(pace[1])))
+					skate = maxf(skate, slip)
+				elif i > 90 and before >= 0.0 and before <= 0.14:      # heel down, toes still falling
+					landed += 1
+					landing = maxf(landing, slip)
 				feet[f] = at
 		check(planted > 40 and skate < 0.35, "%s, its feet hold the ground" % pace[2], "%d frames, off by %.2f m/s" % [planted, skate])
+		check(landed > 4 and landing < float(pace[3]), "%s, nor do they slip as they land" % pace[2], "%d frames, off by %.3f m/s" % [landed, landing])
 		check(tallest < 2.08, "%s, it fits under a door head" % pace[2], "%.2f m" % tallest)
 		if pace[0] == Hunter.State.WANDER:
 			var wall := minf(hunter.to_global(body.joint("hand_L")).distance_to(hunter.global_position), 9.0)

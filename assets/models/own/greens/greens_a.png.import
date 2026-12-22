@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crqqx8me7swj7"
-path.s3tc="res://.godot/imported/hand_torch_torch_orm.jpg-728c7f7a9fc37ff511f5efccfc106ef6.s3tc.ctex"
-path.etc2="res://.godot/imported/hand_torch_torch_orm.jpg-728c7f7a9fc37ff511f5efccfc106ef6.etc2.ctex"
+uid="uid://deevqfk1tncwi"
+path.s3tc="res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.s3tc.ctex"
+path.etc2="res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "319cd5689624be07e54fbb62350486c1"
-}
 
 [deps]
 
-source_file="res://assets/models/own/hand_torch/hand_torch_torch_orm.jpg"
-dest_files=["res://.godot/imported/hand_torch_torch_orm.jpg-728c7f7a9fc37ff511f5efccfc106ef6.s3tc.ctex", "res://.godot/imported/hand_torch_torch_orm.jpg-728c7f7a9fc37ff511f5efccfc106ef6.etc2.ctex"]
+source_file="res://assets/models/own/greens/greens_a.png"
+dest_files=["res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.s3tc.ctex", "res://.godot/imported/greens_a.png-0ddc232a78ccc0d6a21604b31a0fe788.etc2.ctex"]
 
 [params]
 

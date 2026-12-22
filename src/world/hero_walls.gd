@@ -10,6 +10,7 @@ const BACK_OFF := {"n": Vector3.FORWARD, "s": Vector3.BACK, "e": Vector3.RIGHT, 
 
 static func build(b: Building) -> void:
 	var placed := Hero.place(b, "corridor", "walls", {"walls": material()}, &"corridor", [&"wall"])
+	_seal(b)
 	# Which copy shows is measured from the middle of its box: give both copies the same box,
 	# or there is a distance at which neither does.
 	var boxes := {}
@@ -35,6 +36,38 @@ static func build(b: Building) -> void:
 		elif not (called in ["skirting", "fillers"]):
 			mi.visibility_range_end = NEAR
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Where two sculpted sheets meet, at the pillars and over the doors, a slanting look finds a hairline
+## gap and the bright room behind it. Dark strips inside the wall close them: one mesh, never lit.
+static func _seal(b: Building) -> void:
+	var v := PackedVector3Array()
+	for side: Array in [[4.655, [3.5, 4.6, 6.6, 7.7, 8.5, 9.6, 12.5, 13.6]], [7.945, [3.5, 4.6, 6.6, 7.7, 11.0, 12.1]]]:
+		var strips: Array = []
+		for x: float in side[1]:
+			strips.append([x - 0.07, x + 0.07, 2.12])
+		for x: float in [1.6, 6.0, 10.0, 14.15]:
+			strips.append([x - 0.22, x + 0.22, 0.0])
+		for s: Array in strips:
+			var z: float = side[0]
+			for c: Vector2 in [Vector2(s[0], s[2]), Vector2(s[1], s[2]), Vector2(s[1], 3.0), Vector2(s[0], s[2]), Vector2(s[1], 3.0), Vector2(s[0], 3.0)]:
+				v.append(Vector3(c.x, c.y, z))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	dark.albedo_color = Color(0.012, 0.011, 0.009)
+	var mi := MeshInstance3D.new()
+	mi.name = "seams"
+	mi.mesh = mesh
+	mi.material_override = dark
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b._zone = &"corridor"
+	b._put(mi)
 
 
 static func material() -> ShaderMaterial:

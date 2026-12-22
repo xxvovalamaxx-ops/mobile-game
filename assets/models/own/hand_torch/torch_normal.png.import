@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2uj1v8fkhon"
-path.s3tc="res://.godot/imported/hand_torch_torch_normal.png-ccc08b2ddcde8f5916e9d9e8f70aa242.s3tc.ctex"
-path.etc2="res://.godot/imported/hand_torch_torch_normal.png-ccc08b2ddcde8f5916e9d9e8f70aa242.etc2.ctex"
+uid="uid://dbauleqqvg7dl"
+path.s3tc="res://.godot/imported/torch_normal.png-7b9abe48d4707e22a5bbbac161738058.s3tc.ctex"
+path.etc2="res://.godot/imported/torch_normal.png-7b9abe48d4707e22a5bbbac161738058.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "7cc129b86cd4196acadffd5a2c979a12"
-}
 
 [deps]
 
-source_file="res://assets/models/own/hand_torch/hand_torch_torch_normal.png"
-dest_files=["res://.godot/imported/hand_torch_torch_normal.png-ccc08b2ddcde8f5916e9d9e8f70aa242.s3tc.ctex", "res://.godot/imported/hand_torch_torch_normal.png-ccc08b2ddcde8f5916e9d9e8f70aa242.etc2.ctex"]
+source_file="res://assets/models/own/hand_torch/torch_normal.png"
+dest_files=["res://.godot/imported/torch_normal.png-7b9abe48d4707e22a5bbbac161738058.s3tc.ctex", "res://.godot/imported/torch_normal.png-7b9abe48d4707e22a5bbbac161738058.etc2.ctex"]
 
 [params]
 
