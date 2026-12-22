@@ -98,11 +98,12 @@ class Part:
 
     def __init__(self, name):
         self.name = name
-        self.v, self.uv, self.uv2, self.col = [], [], [], []
+        self.v, self.uv, self.uv2, self.col, self.lean = [], [], [], [], []
         self.f, self.mat = [], []
         self.n = 0
 
-    def add(self, p, uv, col, uv2, faces, mat, xf=None):
+    def add(self, p, uv, col, uv2, faces, mat, xf=None, lean=None):
+        """`lean`: what thin things (flakes) take half their light from: the board they hang on, which lights their backs."""
         p, uv, col = np.asarray(p, float).reshape(-1, 3), np.asarray(uv, float).reshape(-1, 2), np.asarray(col, float).reshape(-1, 4)
         used = np.unique(np.concatenate([np.asarray(f) for f in faces]))
         if len(used) < len(p):
@@ -113,6 +114,7 @@ class Part:
         if xf is not None:
             p = p @ xf[0].T + xf[1]
         self.v.append(p)
+        self.lean.append(np.broadcast_to(np.zeros(3) if lean is None else np.asarray(lean, float), (len(p), 3)))
         self.uv.append(np.asarray(uv, float).reshape(-1, 2))
         self.col.append(np.clip(np.asarray(col, float).reshape(-1, 4), 0, 1))
         self.uv2.append(np.broadcast_to(np.asarray(uv2, float), (len(p), 2)))
@@ -149,7 +151,10 @@ class Part:
         me.color_attributes.render_color_index = 0
         for m in MATS:
             me.materials.append(m)
-        me.normals_split_custom_set(self.normals(q, me, loops).tolist())
+        nor = self.normals(q, me, loops)
+        lean = np.concatenate(self.lean)[loops]
+        nor = nor * np.where(np.abs(lean).sum(1, keepdims=True) > 0, 0.45, 1.0) + 0.55 * np.stack([lean[:, 0], -lean[:, 2], lean[:, 1]], 1)
+        me.normals_split_custom_set((nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)).tolist())
         ob = bpy.data.objects.new(self.name, me)
         bpy.context.scene.collection.objects.link(ob)
         return ob
@@ -337,7 +342,7 @@ def board(part, xf, sec, l0, l1, *, gap=0.055, seed=0, base=0.11, patch=0.08, fo
     if rot_:
         gone = rot_ * np.clip(0.25 + 0.6 * wander(a, seed + 31, 0.021) + 0.5 * wander(a, seed + 32, 0.006), 0, 1.3)
         L = L + gone[None, :] * (1 - step(0.0, 0.16, L - lo))
-        D = D + 0.85 * (1 - step(0.0, 0.085, L - lo + 0.02 * wander(a, seed + 33, 0.02)[None, :]))
+        D = D + 0.8 * (1 - step(0.0, 0.05 + rot_, L - lo + 0.02 * wander(a, seed + 33, 0.02)[None, :]))
         E = E + 1.1 * (1 - step(0.0, 0.17, L - lo + 0.04 * wander(a, seed + 34, 0.012)[None, :]))
     mid = (a.min() + a.max()) / 2
     girth = np.concatenate([[0], np.cumsum(np.hypot(np.diff(a), np.diff(b)))])
@@ -533,7 +538,7 @@ def flakes(info, count, seed, lift=(0.003, 0.012), size=(0.026, 0.115), grid=(5,
             for x2 in range(n2 - 1):
                 k = [x1 * n2 + x2, x1 * n2 + x2 + 1, (x1 + 1) * n2 + x2 + 1, (x1 + 1) * n2 + x2]
                 faces.append(k if front < 0 else k[::-1])
-        part.add(q, fuv, cc, info["tone"], faces, WOOD, xf)
+        part.add(q, fuv, cc, info["tone"], faces, WOOD, xf, xf[0][:, 2])
         # Its back, a millimetre behind, and the broken edge between: old coats, seen end on.
         du = np.gradient(q, axis=0)
         dv = np.gradient(q, axis=1)
@@ -542,8 +547,8 @@ def flakes(info, count, seed, lift=(0.003, 0.012), size=(0.026, 0.115), grid=(5,
         nn *= np.where(nn[..., 2:] < 0, -1, 1) if not hang else np.sign(np.sum(nn[-1, :, 2]) or 1)
         under = q - nn * thick
         cc2 = cc.copy()
-        cc2[..., 1] = 0.5
-        part.add(under, fuv, cc2, info["tone"], [f[::-1] for f in faces], WOOD, xf)
+        cc2[..., 1] = 0.4
+        part.add(under, fuv, cc2, info["tone"], [f[::-1] for f in faces], WOOD, xf, xf[0][:, 2])
         loop = [(0, x2) for x2 in range(n2)] + [(x1, n2 - 1) for x1 in range(1, n1)] + [(n1 - 1, x2) for x2 in range(n2 - 2, -1, -1)] + [(x1, 0) for x1 in range(n1 - 2, 0, -1)]
         rim = np.array([q[a_] for a_ in loop] + [under[a_] for a_ in loop])
         m = len(loop)
@@ -553,7 +558,7 @@ def flakes(info, count, seed, lift=(0.003, 0.012), size=(0.026, 0.115), grid=(5,
         outward = np.cross(rim[e0[1]] - rim[e0[0]], rim[e0[2]] - rim[e0[0]]) @ (rim[e0[0]] - mid_) * np.linalg.det(xf[0])
         cc3 = np.zeros((2 * m, 4))
         cc3[:, 1] = 0.12
-        part.add(rim, np.tile(np.array([fuv[a_] for a_ in loop]), (2, 1)), cc3, info["tone"], edge if outward > 0 else [f[::-1] for f in edge], WOOD, xf)
+        part.add(rim, np.tile(np.array([fuv[a_] for a_ in loop]), (2, 1)), cc3, info["tone"], edge if outward > 0 else [f[::-1] for f in edge], WOOD, xf, xf[0][:, 2])
         done += 1
 
 
@@ -770,12 +775,12 @@ def casing(part, x0, x1, h, face, s, seed, fine=1.0, set_l=0.0, set_r=0.0, flake
         foot = RNG.uniform(0.002, 0.004) if s > 0 or fine > 0.6 else 0.002
         splits = [(0, -1, RNG.uniform(0.16, 0.3), 0.0042, 0.012), (1, -1, RNG.uniform(0.09, 0.2), 0.0024, 0.009), (2, -1, RNG.uniform(0.2, 0.42), 0.0034, 0.012),
                   (1, h * 0.55, h * 0.55 + RNG.uniform(0.25, 0.5), 0.0014, 0.006), (0, h - 0.3, h - 0.02, 0.0016, 0.006)]
-        info = board(part, side[key], casing_section(), -0.006, cut, gap=0.055 / fine, seed=sd, base=base, foot=foot, chips=int(chips * 1.2), tol=tol, caps=(False, True), rot_=RNG.uniform(0.045, 0.085) if fine > 0.7 else 0.02,
+        info = board(part, side[key], casing_section(), -0.006, cut, gap=0.055 / fine, seed=sd, base=base, foot=foot, chips=int(chips * 1.2), tol=tol, caps=(False, True), rot_=RNG.uniform(0.06, 0.11) if fine > 0.7 else 0.02,
                      splits=splits, nails=spots, damp=wet[n], bend=lambda l, a, k=lean, q=sd: (k * step(0.5, 0.0, l) * 0.6, 0.0022 * (1 - step(0.0, 0.35, l)) + 0.0012 * wander(l, q + 2, 0.5)))
         heads = [(l, a) for l in spots for a in spots[l]]
         nail_row(part, side[key], heads, FLAT + 0.0008, sprung=(1, 6) if fine > 1 else (3,))
         part.tally("jamb board")
-        flakes(info, flake[0], sd + 5, grid=(6, 3) if fine > 1.2 else (5, 3))
+        flakes(info, flake[0], sd + 5, grid=(5, 3) if fine > 0.9 else (4, 3))
         part.tally("flakes")
 
         # The strip round the outside. Where its nails rusted through it has sprung off the wall.
@@ -993,9 +998,9 @@ def face_hinge(part, xf, y, gap, seed, tall=0.124, leg=0.043, near=True):
         rusted_plate(part, f, (y - tall / 2, 0.0055, -0.0005), (y + tall / 2, 0.0055 + leg, 0.0024), seed + s, 0.009 if near else 0.03)
         for n, dy in enumerate((-0.044, 0.001, 0.045)):
             disc(part, f, (y + dy, 0.0055 + leg * (0.60 if n != 1 else 0.68), 0.0024), 0.0060, 0.0017, 9, slot=True)
-        moss_line(part, f, y - tall * 0.5, y + tall * 0.5, 0.0095, 0.0022, 0.0034, 14 if near else 3, seed + 40 + s, 0.0035)
-        moss_line(part, f, y - tall * 0.95, y - tall * 0.5, 0.0115, -0.001, 0.0034, 7 if near else 0, seed + 60 + s, 0.003)
-        moss_line(part, f, y + tall * 0.5, y + tall * 0.8, 0.0115, -0.001, 0.0034, 8 if near else 0, seed + 80 + s, 0.003)
+        moss_line(part, f, y - tall * 0.5, y + tall * 0.5, 0.0095, 0.0022, 0.0036, 9 if near else 0, seed + 40 + s, 0.0035)
+        moss_line(part, f, y - tall * 0.95, y - tall * 0.5, 0.0115, -0.001, 0.0036, 5 if near else 0, seed + 60 + s, 0.003)
+        moss_line(part, f, y + tall * 0.5, y + tall * 0.8, 0.0115, -0.001, 0.0036, 5 if near else 0, seed + 80 + s, 0.003)
     knuckles(part, xf, y, tall * 1.02, 0.0, 0.0015, 0.0078, seed, 12 if near else 7)
 
 
@@ -1085,13 +1090,13 @@ IRON_SORES = [(y, 0.185, 0.09, 0.034, 0.6) for y in HINGES]
 def exam():
     p = Part("exam")
     x0, x1 = AT["exam"], AT["exam"] + W
-    casing(p, x0, x1, H, NORTH, 1, 100, fine=1.6, flake=(30, 3, 14), loose="l", moss_=18, base=0.11, chips=14, wet=(0.12, 0.3, 0.1), tol=0.0009)
+    casing(p, x0, x1, H, NORTH, 1, 100, fine=1.6, flake=(25, 3, 12), loose="l", moss_=18, base=0.11, chips=14, wet=(0.12, 0.3, 0.1), tol=0.0012)
     casing(p, x0, x1, H, NORTH - WALL, -1, 300, fine=0.5, flake=(2, 0, 2), chips=3, tol=0.0030)
-    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 500, fine=1.2, base=0.11, flake=(4, 10, 3), sores={"r": IRON_SORES, "l": STRIKE_SORES}, tol=0.0008)
+    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 500, fine=1.2, base=0.11, flake=(3, 7, 2), sores={"r": IRON_SORES, "l": STRIKE_SORES}, tol=0.0008)
     strike(p, x0 + SET, 1, 1, NORTH - WALL)
     q = Part("exam_leaf")
     xf, edge = hang("exam_leaf", x1 - SET - 0.003, 1, NORTH - WALL, LEAF_W, LEAF_H, 75, 0.0075)
-    leaf(q, LEAF_W, LEAF_H, 0.045, xf, 700, base=0.05, fine=1.25, flake=4)
+    leaf(q, LEAF_W, LEAF_H, 0.045, xf, 700, base=0.05, fine=1.0, flake=4, tol=0.0010)
     lock(q, xf, LEAF_W, 0.045)
     jamb = frame_side(x1 - SET, 1, -1, NORTH - WALL)
     for y in HINGES:
@@ -1115,7 +1120,7 @@ def stairs():
     x0, x1 = AT["stairs"], AT["stairs"] + W
     casing(p, x0, x1, H, NORTH, 1, 1100, fine=1.0, flake=(14, 2, 8), base=0.12, chips=6, wet=(0.35, 0.25, 0.3), tol=0.0014)
     casing(p, x0, x1, H, NORTH - WALL, -1, 1300, fine=0.4, chips=1, tol=0.0034)
-    lining(p, x0, x1, H, NORTH, 1, ("rebate",) * 3, 1500, fine=0.7, base=0.11, flake=(2, 3, 0), sores={"r": IRON_SORES}, tol=0.0012)
+    lining(p, x0, x1, H, NORTH, 1, ("plain",) * 3, 1500, fine=0.7, base=0.11, flake=(2, 3, 0), sores={"r": IRON_SORES}, tol=0.0012)
     lone_hinges(p, x1 - SET, 1, -1, NORTH - WALL)
     return [p]
 
@@ -1141,13 +1146,13 @@ def blind():
     """A door that was shut for good long before anybody left. It opened towards you: hinges on this side."""
     p = Part("blind")
     x0, x1 = AT["blind"], AT["blind"] + W
-    casing(p, x0, x1, H, SOUTH, -1, 5100, fine=1.0, flake=(14, 3, 6), base=0.11, chips=7, wet=(0.35, 0.2, 0.25), tol=0.0009, set_l=0.012)
+    casing(p, x0, x1, H, SOUTH, -1, 5100, fine=1.0, flake=(14, 3, 6), base=0.11, chips=7, wet=(0.35, 0.2, 0.25), tol=0.0013, set_l=0.012)
     lining(p, x0, x1, H, SOUTH, -1, ("shut",) * 3, 5300, fine=0.8, base=0.11, flake=(0, 0, 0), tol=0.0010, sores={"l": [(y, -0.018, 0.1, 0.05, 0.55) for y in HINGES]})
     t, back, gap = 0.045, SOUTH + 0.0255, 0.0155
     base = np.stack([UP, X, -Z], 1)
     xf = (rot(Z, -0.004) @ base, np.array([x0 + SET + gap, 0.018, back]))
     w = W - 2 * SET - gap - 0.004
-    leaf(p, w, LEAF_H, t, xf, 5400, base=0.08, fine=0.8, flake=2, broken=True, tol=0.0011, comb=8, backs=False)
+    leaf(p, w, LEAF_H, t, xf, 5400, base=0.08, fine=0.8, flake=2, broken=True, tol=0.0015, comb=5, backs=False)
     lock(p, xf, w, t, knobs=(), sides=10)
     p.tally("lock")
     for n, y in enumerate(HINGES):
@@ -1167,7 +1172,7 @@ def store():
 def kitchen():
     p = Part("kitchen")
     x0, x1 = AT["kitchen"], AT["kitchen"] + W
-    casing(p, x0, x1, H, SOUTH, -1, 4100, fine=1.25, flake=(20, 2, 10), moss_=8, base=0.12, chips=9, wet=(0.2, 0.15, 0.2), tol=0.0010)
+    casing(p, x0, x1, H, SOUTH, -1, 4100, fine=1.25, flake=(17, 2, 9), moss_=8, base=0.12, chips=9, wet=(0.2, 0.15, 0.2), tol=0.0010)
     casing(p, x0, x1, H, SOUTH + WALL, 1, 4300, fine=0.4, chips=1, set_r=0.028, tol=0.0034)
     lining(p, x0, x1, H, SOUTH, -1, ("stop",) * 3, 4500, fine=0.6, tol=0.0030)
     return [p]

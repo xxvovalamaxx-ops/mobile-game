@@ -166,9 +166,9 @@ def main():
     own = np.clip(1.3 * step(0.55, 0.15, paint), 0, 1)[..., None]
     tone = np.array([0.150, 0.132, 0.106], F4)
     mean = lum[bare].mean()
-    here = tone * (0.12 + 0.88 * lum[..., None] / mean) * (0.7 + 0.3 * seen / np.maximum(lum[..., None], 0.01) * np.array([1.0, 0.88, 1.1], F4))
+    here = tone * (0.12 + 0.88 * lum[..., None] / mean) * (0.9 + 0.1 * seen / np.maximum(lum[..., None], 0.01))
     olum = old @ np.array([0.25, 0.6, 0.15], F4)
-    there = tone * (olum / olum.mean())[..., None] ** 0.9 * (0.6 + 0.4 * old / np.maximum(olum[..., None], 0.01))
+    there = tone * (olum / olum.mean())[..., None] ** 0.9 * (0.88 + 0.12 * old / np.maximum(olum[..., None], 0.01))
     wood = here * own + there * (1 - own)
     nx = wx * own[..., 0] + ox * (1 - own[..., 0])
     ny = wy * own[..., 0] + oy * (1 - own[..., 0])

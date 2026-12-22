@@ -39,7 +39,7 @@ def bar_(part, along, x0, x1, y0, y1, z0, z1, tone_seed=None, **kw):
     m = (a0 + a1) / 2
     sec = [(a0, z0, 0.7, 0.4), (a0, z1, 0.8, 0.05)] + (crack(m + 0.004, z1) if cracks else []) + [(a1, z1, 0.8, 0.05), (a1, z0, 0.7, 0.4)]
     kw.setdefault("base", 0.13)
-    kw.setdefault("tol", 0.0016)
+    kw.setdefault("tol", 0.0024)
     kw.setdefault("gap", 0.12)
     kw.setdefault("chips", 4)
     kw.setdefault("coat", 1.0)
@@ -56,10 +56,10 @@ def porch():
     # Posts to the ground: outer jambs, then the two the door hangs between, their feet rotted off.
     for a, b, wide in ((x0 + 0.005, x0 + 0.105, 0), (3.80, 3.945, 1), (5.055, 5.20, 1), (x1 - 0.105, x1 - 0.005, 0)):
         info = bar_(p, "y", a, b, 0.004, top - 0.01, z0, z1 + 0.006 * wide, base=base, chips=10, foot=0.004, rot_=0.035, tol=0.0010, gap=0.07, splits=[(0, 0.0, rng.uniform(0.3, 0.7), 0.003, 0.012)], damp=0.3)
-        flakes(info, 9, seed[0] + 3)
+        flakes(info, 5, seed[0] + 3)
     for y0_, y1_, out in ((2.105, 2.225, 0.012), (top - 0.10, top - 0.008, 0.004)):
         info = bar_(p, "x", x0 + 0.01, x1 - 0.01, y0_, y1_, z0, z1 + out, base=base, chips=9, tol=0.0010, gap=0.07, splits=[(0, 4.2, 5.1, 0.002, 0.008)])
-        flakes(info, 10, seed[0] + 3)
+        flakes(info, 5, seed[0] + 3)
     # The stops the leaf shuts against, outside: they hide the gap round it.
     for a, b in ((3.944, 3.972), (5.030, 5.057)):
         bar_(p, "y", a, b, 0.004, 2.10, 14.0265, 14.044, base=base, chips=8, cracks=0, foot=0.006, damp=0.3)
@@ -76,7 +76,7 @@ def porch():
     for a, b, tilt in ((x0 + 0.10, 3.805, 0.0), (5.195, x1 - 0.10, 0.0)):
         for (yy0, yy1) in ((0.015, 0.20), (0.86, 0.98)):
             info = bar_(p, "x", a, b, yy0, yy1, z0 + 0.004, z1 - 0.006, base=base + (0.14 if yy0 < 0.1 else 0), chips=5, tol=0.0011, gap=0.07)
-            flakes(info, 4, seed[0] + 5)
+            flakes(info, 2, seed[0] + 5)
         for c in (a + 0.03, b - 0.03):
             bar_(p, "y", c - 0.032, c + 0.032, 0.02, 2.11, z0 + 0.006, z1 - 0.004, base=base, chips=5, tol=0.0012, gap=0.08)
         panel(p, up, -(b - 0.06), -(a + 0.06), 0.20, 0.86, 0.046, seed[0] + 9, base + 0.02, 1.0, split=a > 4, backs=False)
@@ -93,7 +93,7 @@ def leaf_():
     p = Part("leaf")
     w, h, t = 1.094, 2.066, 0.046
     xf = (np.stack([UP, X, -Z], 1), np.array([0.003, 0.010, t / 2]))
-    leaf(p, w, h, t, xf, 1700, base=0.11, fine=1.35, flake=7, broken=True, tol=0.0009)
+    leaf(p, w, h, t, xf, 1700, base=0.11, fine=1.2, flake=4, broken=True, tol=0.0012)
     lock(p, xf, w, t, knobs=())
     for s in (1, -1):              # long plates behind the handles, one screw short
         f = (np.stack([UP, X * -s, Z * s], 1), np.array([0.0, 0.0, s * t / 2]))
@@ -123,7 +123,7 @@ def window(i, high):
     far = c > 9
     p = Part("%s_%d" % ("high" if high else "low", i))
     _, gone, xs, ys = kit.panes(i, high)
-    kw = dict(tol=0.004 if far else 0.0020, gap=0.3 if far else 0.16, chips=1 if far else 3, base=0.52 if far else 0.30, dirt=0.35 if far else 0.1)
+    kw = dict(tol=0.006 if far else 0.0030, gap=0.3 if far else 0.16, chips=1 if far else 2, base=0.52 if far else 0.30, dirt=0.35 if far else 0.1)
     a, b = c - WIN + 0.004, c + WIN - 0.004
     z0, z1 = 13.955, 14.012
     for x0, x1 in ((a, xs[0]), (xs[5], b)):
