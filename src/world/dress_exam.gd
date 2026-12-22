@@ -40,11 +40,7 @@ static func dress(b: Building) -> void:
 	_floor(b)
 	_furniture(b)
 	_ivy(b)
-	# What has taken root in the heap under the hole, where there is a little light. (GREEN's plants
-	# answer to these old names.)
-	for g: Array in [["fern_02", Building.FERNS[0], Vector3(0.46, 0.055, -0.46), 0.62], ["fern_02", Building.FERNS[2], Vector3(0.80, 0.035, -0.20), 0.45], ["fern_02", Building.FERNS[1], Vector3(0.24, 0.03, 0.12), 0.40],
-			["weed_plant_02", Building.WEEDS[1], Vector3(1.05, 0.02, -0.62), 0.9], ["shrub_sorrel_01", Building.SORRELS[0], Vector3(0.62, 0.05, 0.05), 1.5], ["shrub_sorrel_01", Building.SORRELS[2], Vector3(1.32, 0.012, -0.5), 1.4]]:
-		b._plant(g[0], g[1], g[2], g[3])
+	_green(b)
 	b._zone = &"exam"
 	b._rng.state = kept
 
@@ -267,6 +263,23 @@ static func _ivy(b: Building) -> void:
 			mi.visibility_range_end = 3.0
 		else:
 			mi.visibility_range_begin = 3.0
+
+
+## What has taken root in the heap under the hole, where there is a little light, and the moss wherever
+## water stands or runs: the sill of the hole, the foot of the corner, under the drip, the sink's waste.
+static func _green(b: Building) -> void:
+	for g: Array in [["fern_a", Vector3(0.46, 0.055, -0.46), 0.75, 0.4], ["fern_c", Vector3(0.86, 0.03, -0.24), 0.6, 2.1], ["fern_b", Vector3(0.24, 0.03, 0.12), 0.5, 4.0],
+			["grass_b", Vector3(1.05, 0.02, -0.62), 0.8, 1.0], ["ivy_a", Vector3(0.62, 0.05, 0.05), 0.9, 3.0], ["ivy_c", Vector3(1.32, 0.012, -0.50), 0.8, 5.2], ["mushroom_a", Vector3(0.70, 0.05, -0.62), 0.9, 0.7]]:
+		if Greens.mesh(g[0]) != null:
+			Greens.put(b, g[0], Transform3D(Basis(Vector3.UP, g[3]).scaled(Vector3.ONE * float(g[2])), g[1]))
+	for m: Array in [[Vector3(0.115, 1.42, -0.62), Vector3.RIGHT], [Vector3(0.12, 0.62, -0.50), Vector3.RIGHT], [Vector3(0.38, 0.95, -0.785), Vector3.BACK], [Vector3(0.72, 0.34, -0.785), Vector3.BACK],
+			[Vector3(0.95, 0.04, -0.52), Vector3.UP], [Vector3(0.30, 0.09, -0.08), Vector3.UP], [Vector3(0.62, 0.075, -0.70), Vector3.UP], [Vector3(1.42, 0.008, 0.06), Vector3.UP], [Vector3(0.16, 0.03, 0.62), Vector3.UP],
+			[Vector3(0.135, 0.02, 1.36), Vector3.UP], [Vector3(5.83, 0.02, 3.42), Vector3.UP], [Vector3(5.80, 0.02, 1.30), Vector3.UP], [Vector3(5.42, 0.008, 3.30), Vector3.UP], [Vector3(2.44, 0.02, -0.74), Vector3.UP]]:
+		Greens.moss(b, m[0], m[1])
+	for z: float in [-0.52, -0.33]:
+		Greens.ledge(b, Vector3(0.112, 2.245, z), Vector3.RIGHT)
+	for l: Array in [["lichen_a", Vector3(0.112, 1.75, 0.62), Vector3.RIGHT], ["lichen_b", Vector3(1.75, 2.2, -0.788), Vector3.BACK], ["lichen_c", Vector3(5.888, 1.25, 0.55), Vector3.LEFT]]:
+		Greens.on(b, l[0], l[1], l[2])
 
 
 static func _furniture(b: Building) -> void:
