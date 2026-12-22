@@ -1427,6 +1427,8 @@ def body_growth(data, order, W, tree, P):
             q, nrm = surface(tree, path[i])
             if lift is not None and (i > 0 or held == "chest"):
                 path[i] = q + nrm * rad * lift * (1 - 0.5 * t[i]) + (path[i] - q) * 0.25
+            if i >= n - 2:                                      # its end goes under the skin
+                path[i] = q - nrm * rad * (0.9 if i == n - 1 else 0.05)
             w[i] = rooted(q, 1)[0]
         first = np.zeros(len(order) + extra)
         first[order.index(held)] = 1

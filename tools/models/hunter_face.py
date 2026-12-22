@@ -181,7 +181,7 @@ def mask(u, w, fine):
     raw = mix(np.tile(v3(0.250, 0.034, 0.034), (len(q), 1)), (0.110, 0.012, 0.018), F(smooth(-0.2, 0.45, mid)))
     raw = mix(raw, (0.360, 0.120, 0.095), F(smooth(0.1, 0.6, small) * 0.45))
     col = col + (raw - col) * F(np.clip(chin * smooth(-0.75, -0.05, big + 0.5 * mid), 0, 1) * 0.94)[:, None]
-    red = mix(np.tile(v3(0.270, 0.066, 0.070), (len(q), 1)), (0.135, 0.020, 0.028), F(smooth(-0.3, 0.4, mid + 0.5 * big)))
+    red = mix(np.tile(v3(0.310, 0.082, 0.084), (len(q), 1)), (0.135, 0.020, 0.028), F(smooth(-0.3, 0.4, mid + 0.5 * big)))
     red = mix(red, (0.360, 0.120, 0.105), F(smooth(0.1, 0.6, small + 0.4 * mid) * 0.5))
     red = mix(red, (0.070, 0.008, 0.012), F(smooth(0.30, 0.0, crease) * 0.6))
     lipped = np.clip(smooth(0.46, 0.36, Wm + 0.05 * mid + 0.03 * big + 0.10 * side) * smooth(0.14, 0.20, Wm), 0, 1)
@@ -189,7 +189,7 @@ def mask(u, w, fine):
     col = mix(col, (0.090, 0.010, 0.014), F(smooth(0.22, 0.12, Wm)))
     col = mix(col, (0.004, 0.001, 0.001), F(smooth(0.13, 0.02, Wm)))
     film = R(nz(q, 0.0085, 505, 3)) + 0.3 * small
-    wet = np.clip(smooth(0.04, 0.26, film + 0.35 * lipped + 0.30 * chin + 0.15 * cheek * cord), 0, 1)
+    wet = np.clip(smooth(0.04, 0.26, film + 0.55 * lipped + 0.35 * chin + 0.15 * cheek * cord), 0, 1)
     rough = 0.60 + 0.12 * small - 0.44 * wet
     thin = 0.12 + 0.25 * cheek * cord + 0.10 * lipped
     return P, col, np.clip(F(rough), 0.08, 1), F(np.clip(thin * (1 - hole), 0, 1))
@@ -219,6 +219,8 @@ def teeth():
     out = []
     for lower, row in ((False, UPPER), (True, LOWER)):
         for k, w, d, long, point, lean in row:
+            if lower:
+                w, long = w * 1.12, long * 1.26
             p, o, along = arch(k, lower)
             if not lower:                                       # the gum is torn up towards the cleft
                 p = p + v3(0, 0, 0.004 * (1 - abs(k)))
@@ -245,7 +247,7 @@ def tooth(t, u, w, fine):
     lines = nz(q * v3(1, 1, 0.12), 0.0013, seed + 5, 2)
     chip = smooth(0.80, 1.0, v.ravel()) * nz(q, 0.0030, seed + 2, 2)
     P = (q + (o * np.sin(a).ravel()[:, None] + along * np.cos(a).ravel()[:, None]) * (0.00040 * n1 + 0.00012 * n2 + 0.00012 * lines)[:, None] + down * (0.0016 * chip)[:, None]).reshape(P.shape)
-    col = mix(np.tile(v3(0.430, 0.320, 0.175), (len(q), 1)), (0.270, 0.165, 0.075), smooth(-0.1, 0.6, n1 + 0.5 * lines))
+    col = mix(np.tile(v3(0.400, 0.310, 0.195), (len(q), 1)), (0.235, 0.155, 0.082), smooth(-0.1, 0.6, n1 + 0.5 * lines))
     col = mix(col, (0.120, 0.048, 0.020), smooth(0.55, 0.12, v.ravel() + 0.25 * n1) * 0.92)
     col = mix(col, (0.110, 0.030, 0.022), smooth(0.24, 0.08, v.ravel() + 0.1 * n1) * 0.8)
     col = mix(col, (0.090, 0.046, 0.020), smooth(0.35, 0.6, nz(q * v3(1, 1, 0.3), 0.0022, seed + 3, 2)) * 0.8)
@@ -391,7 +393,7 @@ def threads(rims):
     def string(a, b, sag, side, rad, wa, wb, n=10, bead=0.65):
         p = hanging(a, b, sag, side, n, int(r.integers(9999)))
         t = np.linspace(0, 1, n)
-        rr = rad * (0.42 + 0.9 * np.abs(2 * t - 1) ** 2.2 + 1.5 * np.exp(-((t - bead) / 0.07) ** 2))
+        rr = rad * 0.72 * (0.42 + 0.9 * np.abs(2 * t - 1) ** 2.2 + 1.5 * np.exp(-((t - bead) / 0.07) ** 2))
         out.append((p, rr, wa + (wb - wa) * t))
     def drip(p, long, rad, w):
         n = 8
