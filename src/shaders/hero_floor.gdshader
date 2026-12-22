@@ -1,0 +1,173 @@
+shader_type spatial;
+// The corridor's stone tiles (tools/models/corridor_floor.py). The tiles, their
+// cracks and the dirt between them are real geometry; this adds the stone's own
+// skin, what soaked into it, and the water. The water is one level surface: it
+// shows wherever the stone, down to the grain of its height map, lies lower.
+//
+// Vertex colour: r = which tile, g = 1 on its face, 0 down in the joint,
+// b = 1 along a fresh break, a = 1 tile, 0.5 door sill, 0 the dirt below.
+// Texture reads: 9 on dry floor, 10 in the wet.
+
+#include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/hero_light.gdshaderinc"
+#include "res://src/shaders/water.gdshaderinc"
+
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_tex : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D hra_tex : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;   // height, roughness, occlusion
+uniform sampler2D soil_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D moss_albedo : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D map_tex : hint_default_black, repeat_disable, filter_linear;   // water level, damp, shade, spilled soil
+uniform vec4 map_rect = vec4(0.0, 5.5, 16.0, 2.5);
+uniform vec3 tint : source_color = vec3(1.0);
+uniform vec4 room_rect = vec4(0.0, 5.6, 16.0, 7.9);
+
+// Set by src/world/water.gd, as for every other floor.
+uniform vec4 puddles[6];             // where the game thinks water lies (drawn from the map instead)
+uniform vec4 ripples[6];             // x, z, age in seconds (negative = none), strength
+uniform vec4 spring = vec4(0.0);     // x, z, strength of water that keeps falling in one place
+uniform float draught = 0.0;         // a gust moving through, 0..1
+uniform float room_top = 3.0;
+uniform vec3 wall_tone = vec3(0.34, 0.36, 0.27);   // what the walls look like in a mirror
+uniform vec4 torch_at = vec4(0.0);   // position, energy (0 = off)
+uniform vec4 torch_to = vec4(0.0, 0.0, -1.0, 0.77);
+uniform vec4 walker = vec4(0.0);     // x, z, height of the one who stayed, 1 = in this room
+
+varying vec3 wpos;
+varying vec3 wnrm;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+
+// The torch-lit room upside down in the water.
+vec3 mirror(vec3 from, vec3 dir, float blurred) {
+	dir = normalize(vec3(dir.x, max(dir.y, 0.015), dir.z));
+	vec3 facing;
+	vec3 hit = box_exit(from, dir, vec3(room_rect.x, -0.1, room_rect.y), vec3(room_rect.z, room_top, room_rect.w), facing);
+	vec2 spot = abs(facing.y) > 0.5 ? hit.xz : (abs(facing.x) > 0.5 ? vec2(hit.z, -hit.y) : vec2(hit.x, -hit.y));
+	float blotch = textureLod(noise_tex, spot * 0.21 + vec2(0.37, 0.11), blurred * 4.0).r;
+	vec3 seen = wall_tone * mix(0.35, 1.5, smoothstep(0.34, 0.64, blotch));
+	// The painted band along the lower wall.
+	seen *= mix(vec3(0.55, 0.72, 0.55), vec3(1.0), abs(facing.y) < 0.5 ? smoothstep(1.2 - blurred * 0.4, 1.3 + blurred * 0.4, hit.y) : 1.0);
+	vec3 light = seen * torch_falls(hit, facing, torch_at, torch_to);
+	if (walker.w > 0.0) {
+		// Whoever stands between the water and the wall.
+		float along = dot(walker.xy - from.xz, dir.xz) / max(dot(dir.xz, dir.xz), 1e-4);
+		vec3 near = from + dir * along;
+		float up = near.y / walker.z;
+		float girth = up > 0.86 ? 0.13 : mix(0.17, 0.27, smoothstep(0.35, 0.75, up));
+		float body = smoothstep(girth + 0.05, girth - 0.03, distance(near.xz, walker.xy)) * step(0.0, along) * step(up, 1.0) * step(along, distance(hit, from));
+		light = mix(light, vec3(0.03, 0.028, 0.02) * torch_falls(near, normalize(torch_at.xyz - near), torch_at, torch_to), body);
+	}
+	return light;
+}
+
+void fragment() {
+	vec3 n = normalize(wnrm);
+	vec2 p = wpos.xz;
+	float stone = smoothstep(0.2, 0.45, COLOR.a);
+	vec4 map = texture(map_tex, (p - map_rect.xy) / map_rect.zw);
+	float n_large = texture(noise_tex, p * 0.09).r;
+	float n_fine = texture(noise_tex, p * 0.83 + vec2(0.3, 0.6)).r;
+
+	// How the scan lies on this stone: every tile has its own turn, so the
+	// frame comes from the texture coordinates themselves.
+	vec3 px = dFdx(wpos);
+	vec3 py = dFdy(wpos);
+	vec2 ux = dFdx(UV);
+	vec2 uy = dFdy(UV);
+	float turn = sign(ux.x * uy.y - uy.x * ux.y);
+	vec3 t = normalize((px * uy.y - py * ux.y) * turn + vec3(1e-7, 0.0, 0.0));
+	vec3 b = normalize((px * uy.x - py * ux.x) * turn + vec3(0.0, 0.0, 1e-7));
+
+	// Water over stone, in millimetres.
+	vec2 uv = UV;
+	float grain = texture(hra_tex, uv).r - 0.5;
+	float level = map.r * 0.03 - 0.02;
+	float depth = (level - wpos.y) * 1000.0 - mix((n_fine - 0.5) * 7.0, grain * 1.7, stone);
+
+	vec3 wave = vec3(0.0);
+	if (depth > -1.5) {
+		wave.xy = film_slope(p, TIME, n_fine, 0.010 + draught * 0.035);
+		for (int i = 0; i < 6; i++) {
+			if (ripples[i].z >= 0.0) {
+				wave += ring_train(p - ripples[i].xy, ripples[i].z, ripples[i].w * 0.55);
+			}
+		}
+		if (spring.z > 0.0) {
+			vec2 d = p - spring.xy;
+			float r = max(length(d), 0.004);
+			float swing = r * 88.0 - TIME * 15.0;
+			wave += vec3(d / r * cos(swing), sin(swing)) * exp(-r * 4.2) * spring.z * 0.4;
+		}
+		// Looking down through a tilted skin, the stone below shifts.
+		uv += wave.xy * clamp(depth, 0.0, 8.0) * 0.0022;
+	}
+
+	vec3 col = texture(albedo_tex, uv).rgb * tint;
+	vec3 hra = texture(hra_tex, uv).rgb;
+	vec2 nrg = texture(normal_tex, uv).rg;
+	vec3 soil = texture(soil_albedo, p * 0.62).rgb;
+
+	// No two stones came out of the same bed.
+	float tone = fract(COLOR.r * 7.13);
+	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 1.0, 0.9), 0.25 + 0.5 * tone) * mix(0.80, 1.16, COLOR.r);
+	col *= 0.62 + 0.76 * n_large;
+	// Dirt keeps to the rims and low places; a fresh break is paler than the face.
+	float face = COLOR.g;
+	float rim = 1.0 - smoothstep(0.62, 1.0, face);
+	col *= mix(vec3(1.0), vec3(0.62, 0.56, 0.46), rim * (1.0 - COLOR.b) * smoothstep(0.25, 0.6, n_fine + rim * 0.2));
+	col *= 1.0 + 0.35 * COLOR.b * rim;
+	col *= mix(0.35, 1.0, smoothstep(0.0, 0.5, face));
+
+	// Soil spilled out of the banks and swept into the joints.
+	float sill = stone * (1.0 - smoothstep(0.55, 0.8, COLOR.a));
+	float dust = map.a * 0.95 - sill * 0.2 + (n_fine - 0.5) * 0.95 + (0.5 - hra.r) * 0.35 + rim * 0.16;
+	float dirt = max(smoothstep(0.52, 0.72, dust), 1.0 - stone);
+	vec3 mould = (soil * 0.85 + 0.012) * mix(0.7, 1.35, n_fine);
+	col = mix(col, mould, dirt * 0.93);
+	float grow = smoothstep(0.56, 0.72, n_large * 0.62 + map.a * 0.24 + (1.0 - face) * 0.20 + (n_fine - 0.5) * 0.5 - COLOR.b * 0.1);
+	grow *= 1.0 - smoothstep(-1.0, 1.0, depth);
+	col = mix(col, texture(moss_albedo, p * 2.1).rgb * vec3(0.42, 0.46, 0.27), grow * 0.8);
+
+	// Just above the water the stone has drawn it up and is dark with it.
+	float soft = fwidth(depth);
+	float pool = smoothstep(0.0, 0.30 + soft, depth);
+	float damp = max(smoothstep(0.30, 0.78, 0.16 + map.g + (tone - 0.5) * 0.28 + (n_fine - 0.5) * 0.85 + (0.5 - hra.r) * 0.45), smoothstep(-2.6, -0.1, depth));
+	damp *= 1.0 - 0.6 * dirt * (1.0 - pool);
+	col *= mix(1.0, 0.45, damp);
+	float below = max(depth, 0.0);
+	col *= mix(vec3(1.0), exp(-below * vec3(0.150, 0.165, 0.205)) * vec3(0.74, 0.72, 0.64) * (1.0 + wave.z * 1.4), pool);
+
+	vec3 m = normal_from_rg(mix(nrg, vec2(0.5), dirt * 0.4), 1.0 + damp * 0.25);
+	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
+	// The water's lip: where it stops it bends down to the stone, and that bend
+	// is what draws its outline.
+	vec3 r1 = cross(py, n);
+	vec3 r2 = cross(n, px);
+	float det = dot(px, r1);
+	vec3 rise = sign(det) * (dFdx(depth) * r1 + dFdy(depth) * r2) / max(abs(det), 1e-9);
+	float lip = pool * (1.0 - smoothstep(0.35, 1.3 + soft, depth)) * (1.0 - smoothstep(0.8, 2.6, soft));
+	rise *= lip * 0.85 / max(length(rise), 30.0);
+	bumped = normalize(mix(bumped, vec3(-wave.x - rise.x, 1.0, -wave.y - rise.z), pool));
+	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
+
+	float shade = mix(map.b, 1.0, pool * 0.5);
+	ALBEDO = col * mix(0.28, 1.0, shade);
+	ROUGHNESS = mix(mix(mix(hra.g, 0.95, dirt), 0.21 + 0.16 * hra.r, damp), 0.05, pool);
+	AO = mix(hra.b, 1.0, max(pool, damp * 0.5)) * shade;
+	AO_LIGHT_AFFECT = 0.35;
+	SPECULAR = mix(mix(0.4, 0.62, damp), 0.9, pool);
+	float shine = max(pool, damp * 0.30);
+	if (shine > 0.02 && torch_at.w > 0.0) {
+		vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec3 skin = normalize(mix(mix(n, bumped, 0.6), bumped, pool));
+		float grazing = 1.0 - clamp(dot(eye, skin), 0.0, 1.0);
+		float g2 = grazing * grazing;
+		EMISSION = mirror(wpos, reflect(-eye, skin), 1.0 - pool) * (0.035 + 0.965 * g2 * g2 * grazing) * shine * mix(0.5, 1.0, shade);
+	}
+	IRRADIANCE = hero_light(UV2, wpos, n, bumped);
+}

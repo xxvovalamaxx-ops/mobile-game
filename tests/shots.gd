@@ -111,6 +111,15 @@ func _ready() -> void:
 	await view("x_torch_down", Vector3(4.0, 0.05, 6.8), -PI * 0.5, -0.9, true, 1.0)
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
+	# The corridor's floor (src/world/hero_floor.gd), close to and by torchlight.
+	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
+	await low_view("x_floor_square", Vector3(2.7, 0.05, 6.85), -PI * 0.5, -0.42)
+	await low_view("x_floor_bank", Vector3(4.3, 0.05, 6.75), -PI * 0.5 + 0.85, -0.55)
+	await low_view("x_floor_south", Vector3(4.6, 0.05, 6.7), -PI * 0.5 - 0.75, -0.5)
+	await view("x_floor_down", Vector3(3.2, 0.05, 6.8), -PI * 0.5, -0.8, true, 1.0)
+	await view("x_floor_sill", Vector3(3.9, 0.05, 6.6), PI - 0.25, -0.75, true, 1.0)
+	await view("x_floor_back", Vector3(9.5, 0.05, 6.8), PI * 0.5, -0.25, true, 1.0)
+
 	await _physics_views()
 
 	await view("x_street_spawn", Game.building.spawn_pos, 0.0, 0.04, false, 0.0)

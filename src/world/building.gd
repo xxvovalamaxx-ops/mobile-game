@@ -1124,6 +1124,7 @@ func _build_flat() -> void:
 
 func _build_corridor() -> void:
 	_zone = &"corridor"
+	HeroFloor.build(self)
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
 	chair.display_name = "Wheelchair"
@@ -1156,12 +1157,6 @@ func _build_corridor() -> void:
 	_drape(Vector3(2.4, 2.56, 7.86), Vector3(4.6, 2.56, 7.86), 34, 1.0)
 	_drape(Vector3(6.2, 2.74, 5.66), Vector3(9.8, 2.74, 5.66), 26, 0.9)
 	_drape(Vector3(2.3, 2.24, 5.66), Vector3(3.7, 2.24, 5.66), 14, 0.7)
-	_drift(Rect2(0.15, 7.2, 2.2, 0.68), 240, 0.1, Vector3.BACK)
-	_drift(Rect2(4.6, 7.15, 5.6, 0.73), 420, 0.12, Vector3.BACK)
-	_drift(Rect2(3.7, 5.62, 2.5, 0.6), 240, 0.1, Vector3.FORWARD)
-	_drift(Rect2(9.8, 5.62, 2.6, 0.6), 230, 0.1, Vector3.FORWARD)
-	for d: Array in [[Vector3(5.15, 0.02, 7.45), 0.3], [Vector3(6.9, 0.03, 7.6), 2.0], [Vector3(10.1, 0.02, 5.95), 1.1], [Vector3(1.9, 0.02, 7.5), 2.7]]:
-		_deco(Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][_rng.randi() % 3]), Transform3D(Basis(Vector3.UP, d[1]), d[0]))
 	# What is left of the lighting, and the pipes that fed the radiators.
 	var fittings := ["lights_a", "lights_c", "lights_e", "lights_f"]
 	for i in 4:
@@ -1184,18 +1179,11 @@ func _build_corridor() -> void:
 	_surface(13.0, 6.5, 14.5, 7.4, &"water")
 	_puddle(&"corridor", Vector2(13.75, 6.95), Vector2(0.8, 0.5))
 	_surface(0.2, 5.7, 2.4, 6.85, &"leaves")
-	_litter(Rect2(0.2, 5.7, 2.4, 1.2), 150, false)
-	_litter(Rect2(0.2, 5.6, 15.6, 2.3), 170, false)
 	for x in [1.2, 5.0, 9.4, 13.3, 15.2]:
 		_strand(Vector3(x, H, 5.9 + _rng.randf() * 1.8), _rng.randf_range(0.5, 1.5), false)
 	_ivy(Vector3(5.8, 0.1, 7.89), Vector3(4.4, 0, 0), Vector3(0, 2.8, 0), Vector3.FORWARD, 300, false)
 	_ivy(Vector3(3.8, 0.1, 5.61), Vector3(1.6, 0, 0), Vector3(0, 2.8, 0), Vector3.BACK, 110, false)
 	_ivy(Vector3(14.0, 0.1, 5.61), Vector3(1.8, 0, 0), Vector3(0, 2.7, 0), Vector3.BACK, 60, false)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 5.65, 15.6, 0.45), 0.0, 9, 0.9, 1.5)
-	_scatter("weed_plant_02", WEEDS, Rect2(0.2, 7.45, 15.6, 0.4), 0.0, 9, 0.9, 1.5)
-	_scatter("fern_02", FERNS, Rect2(0.3, 5.8, 1.6, 0.9), 0.0, 2, 0.6, 0.9)
-	_scatter("fern_02", FERNS, Rect2(15.0, 7.2, 0.7, 0.6), 0.0, 1, 0.7, 0.9)
-	_scatter("shrub_sorrel_01", SORRELS, Rect2(0.3, 5.7, 15.4, 2.1), 0.0, 16, 1.5, 2.4)
 	_drip(Vector3(7.6, H - 0.05, 6.8), &"corridor")
 	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(-PI * 0.5, 0, 0)
 	_window(Vector3(15.895, 1.7, 6.75), Vector3.LEFT, 1.2, 1.3, 2.6)     # the far end
