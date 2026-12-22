@@ -70,6 +70,9 @@ func _ready() -> void:
 	await view("18_lobby_it_is_above", Vector3(4.5, 0.05, 12.6), 0.0, 0.42, false, 1.0)
 	await view("19_store", Vector3(13.0, 0.05, 4.6), 0.0, -0.1, true, 1.0)
 
+	await view("x_torch_down", Vector3(4.0, 0.05, 6.8), -PI * 0.5, -0.9, true, 1.0)
+	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
+
 	if wants("23_hud"):
 		NoiseBus.emit_noise(player.global_position, 38.0, &"step", player, true)
 		Game.tension = 0.7

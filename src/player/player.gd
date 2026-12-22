@@ -14,7 +14,6 @@ const EYE_CROUCH := 0.95
 const HEIGHT_STAND := 1.75
 const HEIGHT_CROUCH := 1.1
 const FLINCH_THRESHOLD := 0.55                          # rad/s of phone rotation
-const TORCH_YAW := 0.0                                  # turns the torch model lens-forward
 
 var move_input := Vector2.ZERO      # x strafe, y forward, length 0..1
 var crouching := false
@@ -34,6 +33,7 @@ var _light: SpotLight3D
 var _spill: SpotLight3D
 var _bounce: OmniLight3D
 var _beam: MeshInstance3D
+var _held: HeldTorch
 var _col: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _pitch := 0.0
@@ -88,53 +88,19 @@ func _ready() -> void:
 	cam.make_current()
 
 	# Flashlight rig trails the camera slightly so the beam has weight.
+	# Its origin is the middle of the lens, which is where the model's is too
+	# (tools/models/build_hand_torch.py poses the hand for exactly this spot).
 	_rig = Node3D.new()
-	_rig.position = Vector3(0.27, -0.25, -0.42)
+	_rig.position = Vector3(0.166, -0.166, -0.365)
 	cam.add_child(_rig)
-	var torch := Props.build("small_plastic_torch", "", 0.0, false)
-	var torch_size := Props.size_of(torch)
-	torch.position = Vector3(0.0, -torch_size.y * 0.5, -0.015)
-	torch.rotation.y = TORCH_YAW
-	_rig.add_child(torch)
-	# The gloved hand holding it, and a sleeve running off-screen.
-	var glove := Mats.flat(Color(0.075, 0.07, 0.065), 0.9)
-	var fist := MeshInstance3D.new()
-	var fist_mesh := SphereMesh.new()
-	fist_mesh.radius = 0.043
-	fist_mesh.height = 0.08
-	fist_mesh.radial_segments = 12
-	fist_mesh.rings = 6
-	fist.mesh = fist_mesh
-	fist.scale = Vector3(0.95, 1.0, 1.35)
-	fist.position = Vector3(0.004, -0.016, 0.055)
-	fist.material_override = glove
-	fist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rig.add_child(fist)
-	var thumb := MeshInstance3D.new()
-	var thumb_mesh := CapsuleMesh.new()
-	thumb_mesh.radius = 0.012
-	thumb_mesh.height = 0.07
-	thumb.mesh = thumb_mesh
-	thumb.rotation.x = PI * 0.5
-	thumb.position = Vector3(-0.012, 0.022, 0.03)
-	thumb.material_override = glove
-	thumb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rig.add_child(thumb)
-	var sleeve := MeshInstance3D.new()
-	var sleeve_mesh := CapsuleMesh.new()
-	sleeve_mesh.radius = 0.04
-	sleeve_mesh.height = 0.5
-	sleeve.mesh = sleeve_mesh
-	var along := Vector3(0.16, -0.3, 0.55).normalized()
-	sleeve.transform = Transform3D(Basis(Quaternion(Vector3.UP, along)), Vector3(0.004, -0.03, 0.07) + along * 0.27)
-	sleeve.material_override = Mats.flat(Color(0.1, 0.095, 0.08), 1.0)
-	sleeve.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rig.add_child(sleeve)
+	_held = HeldTorch.new()
+	_held.build(_beam_mesh(0.023, 0.15, 0.62))
+	_rig.add_child(_held)
 
 	# A hot centre with a wide, soft falloff, so the edges of the frame are dim
 	# rather than black.
 	_light = SpotLight3D.new()
-	_light.position.z = -0.13
+	_light.position.z = -0.012
 	_light.spot_range = 19.0
 	_light.spot_angle = 40.0
 	_light.spot_angle_attenuation = 0.9
@@ -147,7 +113,7 @@ func _ready() -> void:
 	_light.light_projector = load("res://assets/textures/cookie/torch_cookie.png")
 	_rig.add_child(_light)
 	_spill = SpotLight3D.new()
-	_spill.position.z = -0.13
+	_spill.position.z = -0.012
 	_spill.spot_range = 9.0
 	_spill.spot_angle = 78.0
 	_spill.spot_angle_attenuation = 1.3
@@ -168,9 +134,9 @@ func _ready() -> void:
 	add_child(_bounce)
 	# The beam itself, hanging in the damp air.
 	_beam = MeshInstance3D.new()
-	_beam.mesh = _beam_mesh(0.02, 0.95, 5.0)
+	_beam.mesh = _beam_mesh(0.023, 0.95, 5.0)
 	_beam.material_override = Mats.get_mat(&"beam")
-	_beam.position.z = -0.12
+	_beam.position.z = -0.002
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rig.add_child(_beam)
 	# Eyes used to the dark: just enough to make out what is within arm's reach
@@ -233,6 +199,7 @@ func _set_flashlight(on: bool, silent: bool) -> void:
 	_spill.visible = on
 	_beam.visible = on
 	_bounce.visible = on
+	_held.lit = on
 	if not silent:
 		Sfx.play(&"flashlight_click", -6.0, 1.0 if on else 0.9)
 		NoiseBus.emit_noise(head_position(), 6.0, &"click", self, true)
