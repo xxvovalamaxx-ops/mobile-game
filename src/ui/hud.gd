@@ -12,7 +12,11 @@ extends Control
 ## (about 11 to a millimetre on a phone).
 
 const STICK_ZONE := 0.42      # fraction of the screen width that is the stick side
-const STICK_REACH := 72.0     # thumb travel for full speed
+const STICK_REACH := 72.0     # thumb travel for a full walk: the edge of the ring
+const RUN_FROM := 1.35        # past the ring by this much (in reaches), and held there, is a run
+const RUN_UNTIL := 1.15       # eased back to here it is a walk again
+const RUN_HOLD := 0.12        # seconds: a slip of the thumb is not a decision
+const WALK_TOP := 0.919       # what player.speed_for() takes for its fastest walk
 const TAP_TIME := 0.35
 const INK := Color(0.91, 0.92, 0.87)
 const HIT := 54.0             # how far from a button's middle a thumb still finds it
@@ -56,7 +60,9 @@ var _art_px := 0.0
 var _fingers: Dictionary = {} # index -> { role, start, time, travel }
 var _stick_id := -1
 var _stick_origin := Vector2.ZERO
-var _stick_vec := Vector2.ZERO
+var _stick_vec := Vector2.ZERO    # in reaches: 1 is the ring, up to 1.5 beyond it
+var _running := false
+var _run_wait := 0.0
 var _stick_home := Vector2.ZERO
 var _stick_seen := Vector2.ZERO   # where the ring is drawn: it glides home
 var _knob_seen := Vector2.ZERO
@@ -237,7 +243,7 @@ func _drag(index: int, pos: Vector2, rel: Vector2) -> void:
 			if v.length() > radius * 1.5:
 				_stick_origin = pos - v.normalized() * radius * 1.5
 				v = pos - _stick_origin
-			_stick_vec = (v / radius).limit_length(1.0)
+			_stick_vec = v / radius
 		&"look":
 			f.travel += rel.length()
 			player.look(rel * 720.0 / maxf(size.y, 1.0))
@@ -291,9 +297,16 @@ func _trigger(id: StringName) -> void:
 
 func _process(delta: float) -> void:
 	if player != null and Game.touch_ui:
-		var v := _stick_vec
-		if v.length() < 0.12:
-			v = Vector2.ZERO
+		var push := _stick_vec.length()
+		_run_wait = _run_wait + delta if push > RUN_FROM else 0.0
+		if not _running and _run_wait >= RUN_HOLD and not player.crouching:
+			_running = true
+			Game.vibrate(12, 0.35)
+		elif _running and (push < RUN_UNTIL or player.crouching):
+			_running = false
+		var v := Vector2.ZERO
+		if push >= 0.12:
+			v = _stick_vec / push * (1.0 if _running else minf(push, 1.0) * WALK_TOP)
 		player.move_input = Vector2(v.x, -v.y)
 	_clock += delta
 	_toast_time = maxf(0.0, _toast_time - delta)
@@ -313,7 +326,8 @@ func _ease_controls(delta: float) -> void:
 		_stick_seen = _stick_origin
 	else:
 		_stick_seen = _stick_seen.lerp(_stick_home, k)
-	_knob_seen = _knob_seen.lerp(_stick_vec, 1.0 - exp(-delta * 30.0))
+	# The knob stops at the ring, and only steps over it for a run.
+	_knob_seen = _knob_seen.lerp(_stick_vec.limit_length(1.4 if _running else 1.0), 1.0 - exp(-delta * 30.0))
 	if player == null:
 		return
 	var down: Array[StringName] = []
