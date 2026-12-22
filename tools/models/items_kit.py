@@ -243,7 +243,7 @@ class Chart:
         tone = fbm(self.P, 75 * scale, 4, seed + 31)
         fine = fbm(self.P, 700 * scale, 2, seed + 41)
         col = lerp(rgb(0.024, 0.0115, 0.0080), rgb(0.105, 0.037, 0.0145), smooth(-0.45, 0.4, tone + fine * 0.6)[..., None])
-        col = lerp(col, rgb(0.235, 0.090, 0.026), (smooth(0.18, 0.62, fbm(self.P, 160 * scale, 3, seed + 53) + fine * 0.45) * 0.8)[..., None])
+        col = lerp(col, rgb(0.235, 0.090, 0.026), (smooth(0.04, 0.50, fbm(self.P, 160 * scale, 3, seed + 53) + fine * 0.45) * 0.85)[..., None])
         # It lifts in scales, and where a scale has dropped off the pit under it is nearly black.
         d1, d2, who = cells(self.P + 0.0012 * np.stack([self.n2, self.n3, self.n1], -1), 170 * scale, seed)
         crust = np.clip(d2 - d1, 0, 0.30) / 0.30

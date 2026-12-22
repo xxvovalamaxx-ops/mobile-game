@@ -721,9 +721,12 @@ def enamel(c, col, wear, edge, seed, primer=(0.17, 0.075, 0.045), rough=0.42, ch
     paint_ = lerp(paint_, grey, (0.10 + 0.32 * smooth(-0.1, 0.6, fbm(c.P, 50, 3, seed + 19)))[..., None])
     c.rust(np.clip(0.25 + (gone - 0.42) * 2.2, -0.4, 1.0) * chips, seed + 3, 1.0, 0.00025)
     c.layer(under * (1 - left) * 0.8, rgb(*primer), 0.75, 0.0)
-    c.layer(left, paint_, rough + 0.1 * c.n2, 0.0, 0.00016)
+    # Rust got in under it and pushed: every edge stands proud, and has gone pale and dirty by turns.
+    lip = smooth(0.30, 0.41, gone) * left
+    c.layer(left, paint_, rough + 0.1 * c.n2, 0.0, 0.00018)
+    c.h += lip * 0.00028
     # It bleeds: every bare spot has stained the paint round it.
-    c.stain(left * smooth(0.18, 0.42, gone) * 0.85, (0.62, 0.36, 0.19))
+    c.stain(left * smooth(0.10, 0.42, gone) * 0.9, (0.55, 0.31, 0.16))
     c.stain(left * smooth(-0.25, 0.5, c.n1 + 0.4 * c.n2) * 0.6, (0.62, 0.50, 0.35))
     return left
 
@@ -759,13 +762,13 @@ def make_antibiotics():
 
     def paint_side(c):
         ht = c.P[..., 1]
-        enamel(c, paint_, 0.22, edges_of(ht, ((0.001, 0.0022, 0.7), (0.0305, 0.0012, 0.55), (0.0470, 0.0020, 0.45))) + smooth(0.012, 0.0, np.minimum(np.hypot(np.abs(c.P[..., 0]) - w / 2, np.abs(c.P[..., 2]) - d / 2), 1)) * 0.30 + smooth(0.014, 0.0, ht + c.n1 * 0.006) * 0.16, 21)
-        filth(c, 0.36, 0.012)
+        enamel(c, paint_, 0.33, edges_of(ht, ((0.001, 0.0022, 0.7), (0.0305, 0.0012, 0.55), (0.0470, 0.0020, 0.45))) + smooth(0.012, 0.0, np.minimum(np.hypot(np.abs(c.P[..., 0]) - w / 2, np.abs(c.P[..., 2]) - d / 2), 1)) * 0.30 + smooth(0.014, 0.0, ht + c.n1 * 0.006) * 0.16, 21)
+        filth(c, 0.52, 0.014)
         c.dust(0.3)
     metal.add(can.side.chart, paint_side)
 
     def paint_top(c):
-        left = enamel(c, paint_, 0.17, corner_wear(c, w, d, r) * 0.6, 27)
+        left = enamel(c, paint_, 0.28, corner_wear(c, w, d, r) * 0.6, 27)
         x, y = c.x, c.y
         fade = smooth(-0.55, 0.25, fbm(c.P, 45, 3, 12)) * left * (0.7 + 0.3 * smooth(-0.3, 0.2, c.n3))
         e = np.hypot(x - 0.040, y - 0.053)
@@ -782,8 +785,8 @@ def make_antibiotics():
         ring = np.abs(np.hypot(x - 0.104, y - 0.038) - 0.031 - c.n1 * 0.0006)
         c.stain(np.exp(-((ring / 0.0013) ** 2)) * (0.65 + 0.4 * c.n2), (0.38, 0.22, 0.12))
         c.layer(c.scratches(60, 0.03, 0.0003, 9) * left * 0.35, rgb(0.10, 0.06, 0.04), 0.8, 0.0, -0.00005)
-        filth(c, 0.40)
-        c.dust(0.55)
+        filth(c, 0.55)
+        c.dust(0.45)
     metal.add(top, paint_top)
 
     def paint_under(c):
@@ -801,14 +804,14 @@ def make_antibiotics():
     m.skin(band.chart, us, [float(v) for v in band.t], tape)
 
     def cloth_tape(c):
-        c.base(rgb(0.175, 0.128, 0.070) * (1 + 0.12 * c.n1[..., None]), 0.72)
+        c.base(rgb(0.120, 0.082, 0.043) * (1 + 0.12 * c.n1[..., None]), 0.72)
         weave = np.sin(c.x * TAU / 0.00095) * np.sin(c.y * TAU / 0.00095)
         c.h += weave * 0.00006 + c.n2 * 0.00022 + ridged(c.P, 60, 2, 9) * 0.00025
         c.stain(smooth(-0.2, 0.5, c.n1 + 0.5 * c.n2) * 0.7, (0.52, 0.36, 0.20))
         c.stain(smooth(0.0016, 0.0, np.minimum(c.y, c.hm - c.y)) * 0.7, (0.35, 0.25, 0.17))
         c.stain(smooth(0.35, 0.7, fbm(c.P, 200, 3, 2)) * 0.6, (0.42, 0.24, 0.13))
-        filth(c, 0.45)
-        c.dust(0.25)
+        filth(c, 0.85)
+        c.dust(0.18)
     metal.add(band.chart, cloth_tape)
     flap = Chart("antibiotics_flap", 0.034, 0.0145, lambda u, v: np.stack([0.045 + u * 0.034, 0.0245 + v * 0.0145, np.zeros_like(u) + d / 2 + 0.003], -1), 1.0)
 
@@ -833,16 +836,16 @@ def make_first_aid():
     def paint_side(c):
         ht = c.P[..., 1]
         near = smooth(0.020, 0.0, np.hypot(np.abs(c.P[..., 0]) - w / 2, np.abs(c.P[..., 2]) - d / 2))
-        enamel(c, white, 0.21, edges_of(ht, ((0.0015, 0.003, 0.75), (0.0452, 0.0016, 0.62), (0.0665, 0.004, 0.32))) + near * 0.34 + smooth(0.018, 0.0, ht + c.n1 * 0.008) * 0.20, 41, rough=0.38)
+        enamel(c, white, 0.32, edges_of(ht, ((0.0015, 0.003, 0.75), (0.0452, 0.0016, 0.62), (0.0665, 0.004, 0.32))) + near * 0.34 + smooth(0.018, 0.0, ht + c.n1 * 0.008) * 0.20, 41, rough=0.38)
         rr = random.Random(6)
         for _ in range(22):
             c.stain(c.drip(rr.uniform(0, c.wm), c.hm * rr.choice([0.58, 0.58, 0.9]), rr.uniform(0.012, 0.04), rr.uniform(0.0010, 0.0035), rr.randint(0, 90)) * 0.85, (0.50, 0.25, 0.11))
-        filth(c, 0.34, 0.014)
+        filth(c, 0.52, 0.018)
         c.dust(0.3)
     metal.add(can.side.chart, paint_side)
 
     def paint_top(c):
-        left = enamel(c, white, 0.17, corner_wear(c, w, d, r, 0.018) * 0.55 + np.exp(-((np.hypot(c.x - 0.13, c.y - 0.081) / 0.017) ** 2)) * 0.42, 47, rough=0.34)
+        left = enamel(c, white, 0.28, corner_wear(c, w, d, r, 0.018) * 0.55 + np.exp(-((np.hypot(c.x - 0.13, c.y - 0.081) / 0.017) ** 2)) * 0.42, 47, rough=0.34)
         fade = smooth(-0.6, 0.25, fbm(c.P, 40, 3, 19)) * left
         green = rgb(0.034, 0.068, 0.046)
         c.layer(cross(c, w / 2, d / 2, 0.036, 0.0122) * fade * 0.92, green, 0.4, None, 0.00006)
@@ -850,8 +853,8 @@ def make_first_aid():
         c.layer(smooth(0.0010, 0.0006, np.abs(rim - 0.0155)) * fade * 0.8, green, 0.4)
         c.layer(c.scratches(70, 0.045, 0.00035, 19) * left * 0.5, rgb(0.13, 0.10, 0.08), 0.6, 0.1, -0.00006)
         c.stain(smooth(0.05, 0.45, fbm(c.P, 26, 4, 71)) * 0.5, (0.66, 0.50, 0.33))
-        filth(c, 0.36)
-        c.dust(0.66)
+        filth(c, 0.52)
+        c.dust(0.5)
     metal.add(top, paint_top)
     under.occlude = False
     metal.add(under, lambda c: enamel(c, white * 0.8, 0.25, corner_wear(c, w, d, r), 53) is None)
@@ -903,7 +906,7 @@ def make_lamp_oil():
         near = smooth(0.016, 0.0, np.hypot(np.abs(x) - w / 2, np.abs(z) - d / 2))
         foot = smooth(0.030, 0.0, y + c.n1 * 0.012)
         front = (c.N[..., 2] > 0.7).astype(F)
-        left = enamel(c, red, 0.27, edges_of(y, ((0.002, 0.0035, 0.8), (h - 0.002, 0.0035, 0.55))) + near * 0.26 + foot * 0.34, 61, rough=0.42)
+        left = enamel(c, red, 0.36, edges_of(y, ((0.002, 0.0035, 0.8), (h - 0.002, 0.0035, 0.55))) + near * 0.26 + foot * 0.34, 61, rough=0.42)
         fade = smooth(-0.42, 0.35, fbm(c.P, 34, 4, 29) + 0.3 * c.n2) * left * front * (0.75 + 0.25 * smooth(-0.3, 0.2, c.n3))
         # An oval with a lamp flame in it, a band under it and lines of print, all in one tired cream.
         e = np.hypot(x / 0.041, (y - 0.122) / 0.047)
@@ -937,12 +940,12 @@ def make_lamp_oil():
         c.layer(run * smooth(0.0, 0.5, c.n3 + c.n2) * 0.45, DIRT * 0.9, 0.9)
         c.h += run * 0.00025
         c.layer(c.scratches(80, 0.04, 0.00035, 3) * left * 0.35, rgb(0.11, 0.05, 0.03), 0.8, 0.0, -0.00005)
-        filth(c, 0.34, 0.03)
+        filth(c, 0.42, 0.04)
         c.dust(0.35)
     metal.add(can.side.chart, paint_side)
 
     def paint_top(c):
-        enamel(c, red, 0.27, corner_wear(c, w, d, r) * 0.6, 67, rough=0.45)
+        enamel(c, red, 0.36, corner_wear(c, w, d, r) * 0.6, 67, rough=0.45)
         e = np.hypot(c.x - w / 2 - spout, c.y - d / 2)
         oil = smooth(0.034, 0.017, e + c.n1 * 0.010)
         c.stain(oil * 0.85, (0.22, 0.16, 0.11))
