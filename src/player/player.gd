@@ -8,6 +8,7 @@ extends CharacterBody3D
 
 const TORCH := 15.0            # the torch at full strength, a few metres off
 const AIM_DOWN := -0.13
+const HAND_REST := Vector3(0.144, -0.157, -0.365)     # the lens, seen from the eye; LENS in build_hand_torch.py
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
 const REACH := 2.4
@@ -99,7 +100,7 @@ func _ready() -> void:
 	# Its origin is the middle of the lens, which is where the model's is too
 	# (tools/models/build_hand_torch.py poses the hand for exactly this spot).
 	_rig = Node3D.new()
-	_rig.position = Vector3(0.166, -0.166, -0.365)
+	_rig.position = HAND_REST
 	cam.add_child(_rig)
 	_held = HeldTorch.new()
 	_held.build(_beam_mesh(0.023, 0.15, 0.62))

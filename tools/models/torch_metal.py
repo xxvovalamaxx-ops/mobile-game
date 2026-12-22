@@ -79,7 +79,7 @@ def surface(rng):
     edge *= np.where(s < 8, 1.15, np.where((s > 165), 1.2, 0.92))
     broad, mid, fine, grain = n(21, 1, 3), n(5.5, 2, 4, 0.6), n(1.3, 3, 3), n(0.35, 4, 2)
     rough_line = mid * 0.55 + fine * 0.42 + grain * 0.22
-    wear = edge[:, None] * 1.25 + rough_line * 0.62 + broad * 0.30 - 0.93
+    wear = edge[:, None] * 1.25 + rough_line * 0.70 + broad * 0.62 - 1.12
     # knocks: a dent with the coat gone round it
     dents = np.zeros((rows, W), F)
     for i in range(70):
@@ -138,19 +138,19 @@ def surface(rng):
     rust = np.clip(bleed_[:, None], 0, 1) * step(n(5, 13, 4, 0.6) + 0.2 * fine, -0.05, 0.6)
     bloom = bare * step(n(2.2, 14, 3, 0.6), 0.15, 0.6)
 
-    col = tint((0.024, 0.0245, 0.026), (0.044, 0.043, 0.042), step(broad + mid * 0.4, -0.6, 0.7))
+    col = tint((0.085, 0.087, 0.092), (0.150, 0.148, 0.145), step(broad + mid * 0.4, -0.6, 0.7))
     # the coat has gone brownish-grey and thin next to where it is lost
     rim = step(wear, -0.16, 0.0) * (1 - bare) * (1 - Z)
-    col = tint(col, (0.060, 0.052, 0.044), rim * 0.7)
-    steel = tint((0.42, 0.41, 0.39), (0.24, 0.225, 0.205), step(fine + 0.6 * grain, -0.3, 0.6))
+    col = tint(col, (0.100, 0.088, 0.074), rim * 0.7)
+    steel = tint((0.56, 0.55, 0.53), (0.36, 0.34, 0.31), step(fine + 0.6 * grain, -0.3, 0.6))
     steel = tint(steel, (0.50, 0.50, 0.48), bloom * 0.6)
     col = tint(col, steel, bare)
-    col = tint(col, (0.30, 0.295, 0.28), rubbed * 0.62)
-    col = tint(col, (0.24, 0.235, 0.225), np.clip(hair * 0.55 + deep * 0.85, 0, 1) * (1 - bare * 0.6))
+    col = tint(col, (0.46, 0.45, 0.43), rubbed * 0.70)
+    col = tint(col, (0.40, 0.39, 0.37), np.clip(hair * 0.55 + deep * 0.85, 0, 1) * (1 - bare * 0.6))
     col = tint(col, (0.100, 0.082, 0.060), dirt * 0.62)
     col = tint(col, (0.115, 0.042, 0.014), rust * 0.75)
-    metal = np.clip(0.45 + bare * 0.55 + rubbed * 0.4 + deep * 0.4, 0, 1) * (1 - np.clip(dirt * 0.8 + rust, 0, 1))
-    rough = 0.40 + 0.07 * broad + 0.05 * mid - grease * 0.10 + bare * (0.02 + 0.1 * bloom) + dirt * 0.36 + rust * 0.35 + hair * 0.08 + Z * 0.05
+    metal = np.clip(0.80 + bare * 0.2 + rubbed * 0.4 + deep * 0.4, 0, 1) * (1 - np.clip(dirt * 0.8 + rust, 0, 1))
+    rough = 0.43 + 0.07 * broad + 0.05 * mid - grease * 0.10 + bare * (0.02 + 0.1 * bloom) + dirt * 0.36 + rust * 0.35 + hair * 0.08 + Z * 0.05
     high = Z * np.minimum(knurl, 0.92) * 0.42 - bare * 0.035 * (1 - Z) - dents * 0.16 - hair * 0.012 - deep * 0.05
     high += packed * 0.10 * (0.6 + 0.4 * fine) + valley * 0.05 + grain * 0.0035 + fine * 0.004 + rust * 0.02 * (1 + grain)
     # rubber disc let into the tail cap
@@ -178,13 +178,13 @@ def switch(shape):
     gap = np.exp(-((rubber + 0.15) / 0.45) ** 2)
     dot = np.cos(x * math.tau / 1.5) * np.cos(y * math.tau / 1.5)       # little pips so a thumb can find it
     shine = np.exp(-((x + 0.6) ** 2 + (y - 1.0) ** 2) / 9)              # polished by one thumb
-    col = tint((0.026, 0.026, 0.027), (0.046, 0.044, 0.042), step(mid, -0.4, 0.5))
+    col = tint((0.090, 0.090, 0.093), (0.150, 0.146, 0.140), step(mid, -0.4, 0.5))
     col = tint(col, (0.36, 0.35, 0.33), bare)
     col = tint(col, tint((0.017, 0.0165, 0.016), (0.040, 0.035, 0.029), step(mid + fine * 0.5, -0.1, 0.7) * (1 - shine)), pad)
     col = tint(col, (0.105, 0.085, 0.060), np.clip(gap * step(mid, -0.7, 0.2) * 0.8 + pad * step(dot, 0.1, -0.7) * 0.30, 0, 1))
     rough = 0.42 + mid * 0.05 + bare * 0.03 + pad * (0.34 - 0.26 * shine) + gap * 0.3
     high = -bare * 0.03 + pad * step(dot, 0.1, 0.8) * 0.13 * (1 - 0.6 * shine) + grain * 0.006 + gap * 0.05 * fine
-    return col, high, np.clip(rough, 0.15, 0.95), np.clip((0.45 + bare * 0.5) * (1 - pad) * (1 - gap), 0, 1), (PLATE[0] + 4) / w, (PLATE[1] + 4) / h
+    return col, high, np.clip(rough, 0.15, 0.95), np.clip((0.80 + bare * 0.2) * (1 - pad) * (1 - gap), 0, 1), (PLATE[0] + 4) / w, (PLATE[1] + 4) / h
 
 
 def bowl(shape):

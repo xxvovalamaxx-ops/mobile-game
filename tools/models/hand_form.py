@@ -265,7 +265,7 @@ def close_hand(hand, grip, slant, thumb_at, seat=0.0045, over=(0.84, 0.52), rng=
     def off(p):
         q = p - through
         return np.linalg.norm(q - np.outer(q @ axis, axis), axis=1)
-    moves, done = {}, []
+    moves, done, bends = {}, [], {}
 
     def crowd(pts, size, room, power):
         total = 0.0
@@ -283,7 +283,7 @@ def close_hand(hand, grip, slant, thumb_at, seat=0.0045, over=(0.84, 0.52), rng=
             return total + (x[0] * 6) ** 2 + ((x[3] - x[2] * 0.6) * 6) ** 2 + (min(x[1] - 0.25, 0) * 12) ** 2
         x, low = search(cost, [0, 0.7, 0.9, 0.5], np.array([0.12, 0.4, 0.4, 0.3]),
                         np.array([-0.30, 0.0, 0.62 if name == "index" else 0.35, 0.18]), np.array([0.30, 1.5, 1.8, 1.15]), rng)
-        moves[name] = finger(hand, name, x)
+        moves[name], bends[name] = finger(hand, name, x), x
         pts = finger_trail(c0[name], moves[name])
         say("%-7s spread %4.0f  bends %4.0f %4.0f %4.0f  cost %.1f gaps %s" % ((name,) + tuple(np.degrees(x)) + (low, ((off(pts) - grip - size) * 1000).round(1).tolist())))
         done.append((pts, size))
@@ -308,8 +308,8 @@ def close_hand(hand, grip, slant, thumb_at, seat=0.0045, over=(0.84, 0.52), rng=
         return total + (x[:3] @ x[:3]) * 22 + ((x[3] - 0.12) ** 2 + (x[4] - 0.32) ** 2) * 45
     x, low = search(tcost, [0, 0, 0, 0.2, 0.3], np.array([0.4, 0.4, 0.4, 0.3, 0.3]),
                     np.array([-1.1, -1.1, -1.1, -0.3, -0.1]), np.array([1.1, 1.1, 1.1, 0.9, 1.0]), rng, 12000)
-    moves["thumb"] = thumb(hand, x)
+    moves["thumb"], bends["thumb"] = thumb(hand, x), x
     pts = trail(moves["thumb"])
     say("thumb   %s cost %.1f gaps %s along %.2f" % (np.degrees(x).round().tolist(), low, ((off(pts) - grip - size) * 1000).round(1).tolist(), unit(pts[4] - pts[2]) @ axis))
     lens = through + axis * ((pts[4] - through) @ axis + thumb_at + 0.004)
-    return moves, {"axis": axis, "across": across, "lens": lens}
+    return moves, {"axis": axis, "across": across, "lens": lens, "bends": bends}

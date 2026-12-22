@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bhxw5imkbttbh"
-path.s3tc="res://.godot/imported/hand_torch_hand_normal.png-92f5df173a100cdfa967897ebdd37522.s3tc.ctex"
-path.etc2="res://.godot/imported/hand_torch_hand_normal.png-92f5df173a100cdfa967897ebdd37522.etc2.ctex"
+uid="uid://cck66pk8mip0c"
+path.s3tc="res://.godot/imported/skin_albedo.png-502a1b24cb693aacfc646f14a67fc8f0.s3tc.ctex"
+path.etc2="res://.godot/imported/skin_albedo.png-502a1b24cb693aacfc646f14a67fc8f0.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "e52c48b3264aaf3cd9d1793e416b6869"
-}
 
 [deps]
 
-source_file="res://assets/models/own/hand_torch/hand_torch_hand_normal.png"
-dest_files=["res://.godot/imported/hand_torch_hand_normal.png-92f5df173a100cdfa967897ebdd37522.s3tc.ctex", "res://.godot/imported/hand_torch_hand_normal.png-92f5df173a100cdfa967897ebdd37522.etc2.ctex"]
+source_file="res://assets/models/own/hand_torch/skin_albedo.png"
+dest_files=["res://.godot/imported/skin_albedo.png-502a1b24cb693aacfc646f14a67fc8f0.s3tc.ctex", "res://.godot/imported/skin_albedo.png-502a1b24cb693aacfc646f14a67fc8f0.etc2.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

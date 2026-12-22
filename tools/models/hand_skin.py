@@ -222,7 +222,7 @@ def paint(hand, pg, bends, say=print):
     ring = np.zeros(len(P), F)
     for at, deep, side in ((1, 0.34, 1), (7.5, 0.26, 1), (12.5, 0.12, 1), (-5, 0.10, 0), (3, 0.13, 0), (9, 0.09, 0)):
         d = arm - at - around * 2.3 - 0.35 * n3
-        ring += np.exp(-(d / 0.42) ** 2) * deep * (step(face, -0.35, 0.35) if side else step(face, 0.4, -0.3)) * step(around + 0.5 * n2 + deep, -0.8, -0.3)
+        ring += (np.exp(-(d / 0.34) ** 2) + 0.35 * np.exp(-((d - 0.9 - 0.4 * n2) / 0.2) ** 2)) * deep * (step(face, -0.35, 0.35) if side else step(face, 0.4, -0.3)) * step(noise(P, 9, 92 + int(at), 2) + 0.5 * n2 + deep, -0.25, 0.35)
     fold += ring * (gap > 12)
 
     # ---- the grain of the skin: little plates between fine lines, stretched across the joints
@@ -237,7 +237,7 @@ def paint(hand, pg, bends, say=print):
     pit = step(pore["near"], 0.24, 0.05) * (pore["id"] > 0.35)
     palmar = step(face, 0.1, 0.6)
     print_ = np.sin((s * (0.4 + 0.6 * step(np.abs(turn), 60, 150)) + np.abs(w) * 0.6 + n2 * 1.8) * 6.2832 / 0.62) * finger * palmar
-    grain = -lines * (0.040 + 0.022 * back) + puff * 0.035 - pit * 0.045 * back + n4 * 0.012 + print_ * 0.018
+    grain = -lines * (0.030 + 0.018 * back) + puff * 0.022 - pit * 0.045 * back + n4 * 0.012 + print_ * 0.018
 
     # ---- marks: an old stitched scar over the root of the thumb, newer scratches
     R0 = (hand.chains["index"][0] - WRIST) @ hand.radial * 1000
@@ -261,23 +261,23 @@ def paint(hand, pg, bends, say=print):
         for j, at in enumerate(chain[n][1:]):
             knuckle = np.maximum(knuckle, np.where(who == i, np.exp(-((s - at) / (5.0 + 2 * j)) ** 2) * step(np.abs(turn), 95, 40) * (0.8 if j < 2 else 0.5), 0))
     blood = np.clip(blood + tipred + knuckle * 0.45 + palmar * 0.18, 0, 1.3)
-    col = tint((0.415, 0.262, 0.172), (0.385, 0.176, 0.118), blood)
-    col = tint(col, (0.330, 0.185, 0.112), back * 0.38 * (1 - finger * 0.4))               # weather
-    col = tint(col, (0.260, 0.205, 0.165), np.clip(vein * 0.55, 0, 0.5) * skin)
-    col = tint(col, (0.46, 0.30, 0.21), step(-hollow, 0.10, 0.75) * 0.35 * skin)              # skin drawn over bone is paler
+    col = tint((0.385, 0.252, 0.168), (0.345, 0.158, 0.108), blood)
+    col = tint(col, (0.262, 0.168, 0.115), back * 0.40 * (1 - finger * 0.4))               # weather
+    col = tint(col, (0.190, 0.172, 0.155), np.clip(vein * 0.60, 0, 0.5) * skin)
+    col = tint(col, (0.400, 0.290, 0.215), step(-hollow, 0.10, 0.75) * 0.35 * skin)              # skin drawn over bone is paler
     spot = cells(P, 7.5, 12)
     col = tint(col, (0.17, 0.085, 0.05), step(spot["near"], 0.105, 0.05) * (spot["id"] > 0.62) * 0.55 * back * skin)
-    col = col * (1 + 0.10 * n3 + 0.07 * n4)[:, None]
+    col = col * (1 + 0.13 * n3 + 0.09 * n4 + 0.10 * n2)[:, None]
     deep = np.clip(fold / 0.30, 0, 1)
-    col = tint(col, (0.215, 0.082, 0.050), np.clip(deep * 0.75 + step(dent, 0.04, 0.22) * 0.35 * skin, 0, 0.85))
+    col = tint(col, (0.165, 0.074, 0.052), np.clip(deep * 0.70 + step(dent, 0.04, 0.22) * 0.35 * skin, 0, 0.85))
     col = tint(col, (0.27, 0.11, 0.07), pit * back * 0.35)
-    col = tint(col, col * 0.80, lines * 0.55)
-    col = tint(col, (0.50, 0.315, 0.245), scar * 0.75)
+    col = tint(col, col * 0.80, lines * 0.75)
+    col = tint(col, (0.42, 0.290, 0.235), scar * 0.75)
     col = tint(col, (0.30, 0.135, 0.10), np.clip(stitch * 0.65 + (scar > 0) * np.exp(-((scar - 0.45) / 0.25) ** 2) * 0.35, 0, 1))
     # nails: pink bed, pale moon, yellowed free edge
-    bed = tint((0.455, 0.262, 0.200), (0.375, 0.190, 0.140), np.clip(0.5 + 0.5 * n2 + 0.2 * ridge, 0, 1))
-    bed = tint(bed, (0.50, 0.365, 0.285), moon * 0.6)
-    bed = tint(bed, (0.46, 0.375, 0.265), edge * 0.85)
+    bed = tint((0.345, 0.225, 0.165), (0.262, 0.155, 0.112), np.clip(0.5 + 0.5 * n2 + 0.2 * ridge, 0, 1))
+    bed = tint(bed, (0.43, 0.335, 0.275), moon * 0.6)
+    bed = tint(bed, (0.40, 0.335, 0.245), edge * 0.85)
     col = tint(col, bed, nail)
 
     # ---- dirt: days of it. In every fold and round every nail, rubbed off where the hand works.
@@ -286,9 +286,9 @@ def paint(hand, pg, bends, say=print):
     smear = step(noise(P * np.array([1, 1, 0.45], F), 8, 32, 5, 0.6) + 0.25 * n3, 0.05, 0.75)
     crust = step(noise(P, 2.2, 33, 3, 0.6) + 0.3 * n4, 0.25, 0.75)
     dirt = np.maximum.reduce([
-        smear * where * 0.42 * (1 - 0.4 * worn),
-        crust * where * 0.34,
-        lines * where * 0.62,
+        smear * where * 0.62 * (1 - 0.4 * worn),
+        crust * where * 0.40,
+        lines * where * 0.75,
         np.clip(deep * 1.05 + step(dent, 0.03, 0.20) * 0.6, 0, 1) * (0.35 + 0.60 * where),
         pit * back * where * 0.5]) * skin
     under = nail * step(edge + 0.3 * n2 + 0.2 * n3, 0.62, 1.05) * 0.55
@@ -297,13 +297,13 @@ def paint(hand, pg, bends, say=print):
         mid, half, fr, end, _ = NAILS[n]
         d = s - fr + 0.10 - 0.12 * n3
         front = np.maximum(front, np.where((who == i) & (np.abs(turn - mid) < half * 1.02), np.exp(-(d / 0.62) ** 2), 0))
-    dirt = np.maximum.reduce([dirt, rim * (0.55 + 0.35 * step(n2, -0.4, 0.4)) * 0.95, under, front * 0.97,
-                              nail * step(noise(P, 3.5, 35, 4, 0.6), 0.1, 0.8) * 0.30])
+    dirt = np.maximum.reduce([dirt, step(rim + 0.45 * n3 + 0.30 * n4 + 0.25 * n2, 0.55, 1.35) * (rim > 0.05) * 0.80, under, front * 0.97,
+                              nail * step(noise(P, 3.5, 35, 4, 0.6), -0.1, 0.8) * 0.42])
     col = tint(col, tint((0.070, 0.048, 0.032), (0.030, 0.023, 0.018), step(n2, -0.3, 0.6)), np.clip(dirt, 0, 0.97))
 
     # ---- feel
-    rough = 0.50 + 0.05 * n2 + 0.03 * n3 + lines * 0.07 - palmar * 0.04 - tipred * 0.06 - scar * 0.12
-    rough = rough + (0.31 + 0.05 * n3 + 0.03 * ridge - rough) * nail
+    rough = 0.56 + 0.05 * n2 + 0.03 * n3 + lines * 0.07 - palmar * 0.04 - tipred * 0.06 - scar * 0.12
+    rough = rough + (0.41 + 0.05 * n3 + 0.03 * ridge - rough) * nail
     rough = rough + (0.78 - rough) * np.clip(dirt * 0.85, 0, 1)
     thin = np.clip(0.16 + finger * 0.34 + finger * step(s, 26, 2) * 0.5 + nail * 0.1, 0, 1) * (1 - 0.8 * dirt)
     high = (vein * back * 0.9 - fold + grain - scar * 0.05 + scar * n4 * 0.02 - stitch * 0.10) * skin
