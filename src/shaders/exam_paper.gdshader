@@ -20,7 +20,7 @@ void fragment() {
 	vec2 q = wpos.xy + wpos.zz * vec2(0.7, 0.9);
 	float n1 = texture(noise_tex, q * 2.3).r;
 	float n3 = texture(noise_tex, q * 31.0).r;
-	vec3 col = texture(sheet_tex, UV).rgb;
+	vec3 col = texture(sheet_tex, UV).rgb * vec3(0.66, 0.64, 0.60);
 	col = mix(vec3(0.24, 0.205, 0.145) * (0.8 + 0.4 * n3), col, FRONT_FACING ? 1.0 : 0.0);
 	col *= mix(1.0, 0.6, COLOR.g * smoothstep(0.4, 0.7, n1));
 	float dust = smoothstep(0.5, 0.98, up_n.y) * COLOR.b * smoothstep(0.35, 0.7, n1 * 0.6 + n3 * 0.4);

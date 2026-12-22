@@ -43,7 +43,7 @@ void fragment() {
 		float order = cz.g * 0.6 + smoothstep(0.28, 0.72, n2) * 0.4;
 		float soft = 0.02 + (length(dx) + length(dy)) * 9.0;
 		float bare = 1.0 - smoothstep(gone - soft, gone + soft, order);
-		vec3 suede = mix(vec3(0.125, 0.071, 0.037), vec3(0.235, 0.155, 0.088), n3 * 0.6 + n2 * 0.4);
+		vec3 suede = mix(vec3(0.082, 0.05, 0.029), vec3(0.158, 0.107, 0.064), n3 * 0.6 + n2 * 0.4);
 		col = mix(col, suede, bare * 0.92);
 		float line = cz.r * near * smoothstep(0.0, 0.35, COLOR.g + n1 - 0.35);
 		col = mix(col, mix(vec3(0.02, 0.011, 0.007), suede * 0.9, 0.35), line * 0.8);
@@ -82,7 +82,7 @@ void fragment() {
 		m = (vec2(n3, n2) - 0.5) * mix(0.15, 0.7, raw_) + (texture(craze_normal, UV / 0.33).rg * 2.0 - 1.0) * 0.6 * (1.0 - raw_);
 	}
 	float dust = smoothstep(0.4, 0.97, up_n.y) * COLOR.b * smoothstep(0.2, 0.62, n2 * 0.45 + n3 * 0.2 + n1 * 0.55 - 0.1) * (kind == 4 ? 0.3 : 1.0);
-	col = mix(col, mix(vec3(0.115, 0.1, 0.076), vec3(0.225, 0.202, 0.158), n3), dust * 0.55);
+	col = mix(col, mix(vec3(0.07, 0.061, 0.047), vec3(0.14, 0.125, 0.098), n3), dust * 0.55);
 	rough = mix(rough, 0.97, dust);
 	m *= 1.0 - 0.35 * dust;
 	float shut = COLOR.r;

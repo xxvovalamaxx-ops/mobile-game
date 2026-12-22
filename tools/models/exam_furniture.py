@@ -828,6 +828,11 @@ def sink():
     tray(s, move(0.185, 0.8245, 0.056, 0.1), 0.1, 0.07, 0.014, CHINA, 0.1)
     box(s, (0.158, 0.829, 0.036), (0.21, 0.842, 0.074), 0.006, CLOTH, 2, 0.02, 0.6, 0.6, None, 0.004, 7.0)
     # Tiles, 15 cm, each set by hand; some have let go and show the ribs of the bed they lay in.
+    # The bed they lie in: combed mortar with a ragged edge, lost in places down to the wall.
+    ragged = lambda x, y: np.minimum(np.minimum(x + 0.622, 0.622 - x), np.minimum(y - 0.838, 1.779 - y)) + 0.012 * field(x, y, 9.0, 51) + 0.006 * field(x, y, 40.0, 52, 2)
+    bitten = lambda x, y: np.maximum(np.maximum(0.10 - np.hypot(x + 0.62, (y - 1.62) * 0.8), 0.13 - np.hypot(x - 0.56, (y - 1.70) * 0.9)), 0.07 - np.hypot(x - 0.62, y - 1.02)) + 0.03 * field(x, y, 12.0, 53) + 0.008 * field(x, y, 45.0, 54, 2)
+    s.torn(ragged, bitten, lambda x, y, d: Vector((x, y, 0.0024 + 0.0011 * math.sin(y * TAU / 0.0118) + 0.0008 * float(field(x, y, 18.0, 55)))), 0.006, lambda x, y: (x, y), 0.05, lambda x, y, d: (0.35 + 0.4 * math.exp(-d / 0.02), 0.6, CARD),
+           tol=0.0016, step=0.003, bounds=(-0.66, 0.80, 0.66, 1.82), rim=(0.8, 0.0, CARD), seed=12)
     r = random.Random(23)
     pitch = 0.1512
     gone = {(0, 4), (1, 4), (0, 5), (6, 0), (6, 1), (5, 0), (7, 2), (3, 5), (7, 5), (7, 4)}
@@ -837,11 +842,11 @@ def sink():
             x, y = (i - 4) * pitch, 0.855 + j * pitch
             if 0.95 < y and j >= 2 and abs(x + pitch / 2) < 0.2 and j <= 4:
                 continue                     # behind the mirror
-            a = Matrix.Translation((x + pitch / 2, y + pitch / 2, r.uniform(0.0035, 0.0055))) @ Matrix.Rotation(r.gauss(0, 0.006), 4, 'Z') @ Matrix.Rotation(r.gauss(0, 0.005), 4, 'X') @ Matrix.Rotation(r.gauss(0, 0.005), 4, 'Y')
+            a = Matrix.Translation((x + pitch / 2, y + pitch / 2, r.uniform(0.0070, 0.0088))) @ Matrix.Rotation(r.gauss(0, 0.006), 4, 'Z') @ Matrix.Rotation(r.gauss(0, 0.005), 4, 'X') @ Matrix.Rotation(r.gauss(0, 0.005), 4, 'Y')
             if (i, j) in gone:
                 for k in range(6):          # mortar, combed
                     yy = y + 0.018 + k * 0.0235
-                    pipe(s, [(x + 0.012 + 0.01 * r.random(), yy + r.gauss(0, 0.002), 0.0005), (x + 0.075, yy + r.gauss(0, 0.003), 0.002), (x + 0.138 - 0.03 * r.random(), yy + r.gauss(0, 0.002), 0.0005)], 0.0042, CARD, 5, 0.6)
+                    pipe(s, [(x + 0.012 + 0.01 * r.random(), yy + r.gauss(0, 0.002), 0.0015), (x + 0.075, yy + r.gauss(0, 0.003), 0.003), (x + 0.138 - 0.03 * r.random(), yy + r.gauss(0, 0.002), 0.0015)], 0.0036, CARD, 5, 0.45)
                 continue
             if (i, j) in half:               # snapped across, the rest of it on the floor
                 c = half[i, j]
@@ -869,7 +874,7 @@ def sink():
                 off = Matrix.Translation((0, 0, r.gauss(0, 0.0006))) if len(parts) > 1 else Matrix.Identity(4)
                 chip(s, poly, 0.0035, 0.0075, 0.0012, a @ off, (i * 1.3 + n, j * 0.7), 0.10 + 0.32 * r.random() ** 2)
     # A mirror in a nickel frame, hung by two clips; it has slipped off one.
-    m = Matrix.Translation((0.0, 1.43, 0.016)) @ Matrix.Rotation(-0.05, 4, 'Z') @ Matrix.Rotation(0.035, 4, 'X')
+    m = Matrix.Translation((0.0, 1.43, 0.021)) @ Matrix.Rotation(-0.05, 4, 'Z') @ Matrix.Rotation(0.035, 4, 'X')
     mw, mh = 0.19, 0.265
     for lo, hi in (((-mw, -mh, -0.008), (-mw + 0.016, mh, 0.006)), ((mw - 0.016, -mh, -0.008), (mw, mh, 0.006)), ((-mw, -mh, -0.008), (mw, -mh + 0.016, 0.006)), ((-mw, mh - 0.016, -0.008), (mw, mh, 0.006))):
         box(s, lo, hi, 0.004, CHROME, 2, 0.12, 0.35, 0.4, m)

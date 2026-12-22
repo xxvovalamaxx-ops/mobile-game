@@ -84,11 +84,24 @@ func _ready() -> void:
 	await view("11_kitchen_fridge", Vector3(13.95, 0.05, 11.1), -0.85, -0.1, true, 1.0)
 	await view("12_kitchen_wide", Vector3(10.0, 0.05, 8.8), -2.3, -0.08, true, 1.0)
 	await view("13_exam", Vector3(4.05, 0.05, 4.1), 0.35, -0.1, true, 1.0)
-	await view("x_exam_door", Vector3(3.55, 0.05, 5.6), 0.08, -0.05, true, 1.0)
-	await view("x_exam_left", Vector3(4.0, 0.05, 3.2), 1.35, -0.12, true, 1.0)
-	await view("x_exam_back", Vector3(1.6, 0.05, 1.75), -2.35, -0.08, true, 1.0)
-	await view("x_exam_corner", Vector3(2.6, 0.05, 1.6), 0.85, 0.12, true, 1.0)
-	await view("x_exam_right", Vector3(3.4, 0.05, 1.6), -0.75, -0.05, true, 1.0)
+	# The exam room from everywhere a player stands. Close to a wall the torch turns itself down, which takes a second.
+	for v: Array in [["x_exam_door", Vector3(3.55, 0.05, 5.6), 0.08, -0.05],
+			["x_exam_left", Vector3(4.0, 0.05, 3.2), 1.35, -0.12],
+			["x_exam_back", Vector3(1.6, 0.05, 1.75), -2.35, -0.08],
+			["x_exam_corner", Vector3(2.6, 0.05, 1.6), 0.85, 0.12],
+			["x_exam_right", Vector3(3.4, 0.05, 1.6), -0.75, -0.05],
+			["x_exam_desk", Vector3(1.75, 0.05, 2.6), 2.05, -0.42],
+			["x_exam_sink", Vector3(4.95, 0.05, 2.75), -2.2, -0.25],
+			["x_exam_heap", Vector3(1.9, 0.05, 1.9), 0.62, -0.38],
+			["x_exam_cabinet", Vector3(3.6, 0.05, 0.75), -0.2, -0.16],
+			["x_exam_scale", Vector3(4.75, 0.05, 0.6), -0.45, -0.1]]:
+		if wants(v[0]):
+			player.place(v[1], v[2])
+			player._head.rotation.x = v[3]
+			player._pitch = v[3]
+			player._set_flashlight(true, true)
+			await wait(80)
+			await view(v[0], v[1], v[2], v[3], true, 1.0)
 	await view("14_stairs", Vector3(7.15, 0.05, 5.6), 0.0, 0.2, true, 1.0)
 	await view("15_upper_hall", Vector3(9.6, Building.UP + 0.05, 6.8), PI * 0.5, -0.05, true, 1.0)
 	await view("16_balcony_down", Vector3(4.5, Building.UP + 0.05, 7.4), PI, -0.6, false, 1.0)

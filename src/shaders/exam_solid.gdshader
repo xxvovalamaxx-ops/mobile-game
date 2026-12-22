@@ -10,7 +10,7 @@ shader_type spatial;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D rust_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D craze_tex : repeat_enable, filter_linear_mipmap;          // r cracks, g order of falling, b chance
-uniform vec3 coat = vec3(0.43, 0.42, 0.35);      // the enamel, once white
+uniform vec3 coat = vec3(0.285, 0.275, 0.222);      // the enamel, once white
 uniform float wear = 0.0;                        // more or less gone than the mesh says
 
 varying vec3 wpos;
@@ -72,7 +72,7 @@ void fragment() {
 			col = mix(mix(rust, primer, bare), skin, hold);
 			spec = mix(0.25, 0.5, hold);
 		} else {
-			vec3 plate = kind == 1 ? vec3(0.42, 0.41, 0.385) : vec3(0.33, 0.215, 0.085);
+			vec3 plate = kind == 1 ? vec3(0.33, 0.32, 0.3) : vec3(0.27, 0.175, 0.07);
 			vec3 dull = kind == 1 ? vec3(0.13, 0.115, 0.09) : vec3(0.07, 0.048, 0.024);
 			float haze = clamp(weep * 0.8 + smoothstep(0.38, 0.7, n1) * 0.55 + run * 0.3, 0.0, 1.0);
 			col = mix(kind == 1 ? rust : dull * 0.7, mix(plate, dull, haze * 0.85), hold);
@@ -93,7 +93,7 @@ void fragment() {
 		spec = 0.3;
 	} else if (kind == 4) {
 		// Glaze: fine cracks gone brown, and where water stood a crust of lime and iron.
-		col = vec3(0.42, 0.405, 0.345) * mix(vec3(1.0), vec3(0.9, 0.84, 0.68), n1);
+		col = vec3(0.285, 0.272, 0.225) * mix(vec3(1.0), vec3(0.9, 0.84, 0.68), n1);
 		col *= 1.0 - 0.55 * cz.r * near * smoothstep(0.35, 0.65, n1);
 		// What water left behind: brown film everywhere, rust where it ran, sludge where it stood.
 		float stain = smoothstep(0.10, 0.80, COLOR.g * (0.45 + 0.75 * n2 + 0.5 * n1) + run * 0.30 * (0.3 + n1));
@@ -123,7 +123,7 @@ void fragment() {
 		rough = 0.95;
 		spec = 0.2;
 	} else {
-		col = mix(vec3(0.33, 0.295, 0.21), vec3(0.45, 0.425, 0.345), n2);
+		col = mix(vec3(0.22, 0.195, 0.14), vec3(0.3, 0.282, 0.228), n2);
 		col = mix(col, vec3(0.13, 0.09, 0.05), smoothstep(0.45, 0.8, n1 * 0.6 + g * 0.45) * 0.7);
 		col *= 1.0 - 0.5 * cz.r * near;
 		m = (vec2(n3, n2) - 0.5) * 0.7;
@@ -132,7 +132,7 @@ void fragment() {
 	}
 	// What the air has laid on it since, thinner where a draught gets at it.
 	float dust = smoothstep(0.35, 0.95, up_n.y) * COLOR.b * smoothstep(0.12, 0.62, n2 * 0.55 + n3 * 0.25 + n1 * 0.45 - 0.12);
-	col = mix(col, mix(vec3(0.155, 0.135, 0.1), vec3(0.29, 0.262, 0.205), n3), dust * 0.86);
+	col = mix(col, mix(vec3(0.115, 0.1, 0.075), vec3(0.2, 0.18, 0.14), n3), dust * 0.86);
 	rough = mix(rough, 0.97, dust);
 	metal *= 1.0 - dust;
 	spec *= 1.0 - 0.6 * dust;

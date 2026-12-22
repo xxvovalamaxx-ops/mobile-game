@@ -124,7 +124,7 @@ void fragment() {
 		m.xy += (textureGrad(craze_normal, cq, dx / 0.8, dy / 0.8).rg * 2.0 - 1.0) * 0.9;
 		vec3 dirt = pattern(textureGrad(stone_albedo, q2, dx / 0.71, dy / 0.71).rgb, STONE_MEAN, 0.3);
 		col = mix(vec3(0.205, 0.178, 0.122), vec3(0.262, 0.235, 0.172), noise.z);
-		col = mix(col, vec3(0.45, 0.435, 0.38), smoothstep(0.5, 0.62, noise.y * 0.6 + noise.x * 0.4));
+		col = mix(col, vec3(0.315, 0.3, 0.25), smoothstep(0.5, 0.62, noise.y * 0.6 + noise.x * 0.4));
 		col = mix(col, vec3(0.19, 0.165, 0.13), smoothstep(0.3, 0.05, cz.g) * 0.7);
 		col *= scan * mix(vec3(1.0), dirt, 0.55) * (1.0 - 0.45 * cz.r);
 		float grit = texture(noise_tex, p * 11.0).r;

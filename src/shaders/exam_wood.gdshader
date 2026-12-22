@@ -48,7 +48,7 @@ void fragment() {
 	vec2 m = vec2(-slope.x, slope.y) * lip * 5.0 * near + vec2(0.0, (grain - 0.5) * mix(1.3, 0.25, hold));
 	float rough = mix(0.93, 0.36 + 0.3 * n1, hold);
 	float dust = smoothstep(0.35, 0.95, up_n.y) * COLOR.b * smoothstep(0.15, 0.6, n2 * 0.5 + n3 * 0.25 + n1 * 0.45 - 0.1);
-	col = mix(col, mix(vec3(0.13, 0.112, 0.085), vec3(0.26, 0.235, 0.185), n3), dust * 0.8);
+	col = mix(col, mix(vec3(0.085, 0.073, 0.055), vec3(0.165, 0.148, 0.115), n3), dust * 0.8);
 	rough = mix(rough, 0.97, dust);
 	float shut = COLOR.r;
 	col *= mix(0.3, 1.0, smoothstep(0.08, 0.8, shut));
