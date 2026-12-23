@@ -5,10 +5,11 @@ extends RefCounted
 ## own shape through a second UV (shape.jpg, folds.jpg), small things share one atlas.
 
 const DIR := "res://assets/models/own/bedroom/"
-const FILES := ["still", "furniture", "keepsakes", "frame"]
+const FILES := ["still", "furniture", "keepsakes", "frame", "webs"]
 const HOME := preload("res://src/shaders/bed_wood.gdshader")
 const CLOTH := preload("res://src/shaders/bed_cloth.gdshader")
-const NET := preload("res://src/shaders/bed_net.gdshader")
+const WEB := preload("res://src/shaders/bed_web.gdshader")
+const GLASS := preload("res://src/shaders/bed_glass.gdshader")
 const MARK := preload("res://src/shaders/bed_mark.gdshader")
 const SHADE := preload("res://src/shaders/bed_shade.gdshader")
 const MIRROR := preload("res://src/shaders/bed_mirror.gdshader")
@@ -45,8 +46,10 @@ static func piece(id: String, shadows: bool = true) -> MeshInstance3D:
 	for i in mi.mesh.get_surface_count():
 		var own := mi.mesh.surface_get_material(i)
 		var key := own.resource_name.trim_prefix("m_") if own != null else ""
-		if id == "shade" or file == "keepsakes" or file == "frame":
-			key = id if id == "shade" else file
+		if id in ["shade", "tumbler", "webs"]:
+			key = id
+		elif file == "keepsakes" or file == "frame":
+			key = file
 		mi.set_surface_override_material(i, mat(StringName(key)))
 	mi.visibility_range_end = SIGHT
 	if not shadows:
@@ -92,7 +95,7 @@ static func mat(id: StringName) -> Material:
 	var m: Material
 	match id:
 		&"wood":
-			m = _home(veneer.merged({"tint": Color(0.86, 0.80, 0.74), "bare": Color(0.33, 0.265, 0.19), "wear": 0.52, "cloud": 0.22, "dust": 1.0, "rough": 0.46}))
+			m = _home(veneer.merged({"tint": Color(0.60, 0.535, 0.50), "bare": Color(0.25, 0.195, 0.135), "wear": 0.52, "cloud": 0.22, "dust": 1.0, "rough": 0.46}))
 		&"inside":
 			m = _home(deal.merged({"tint": Color(0.92, 0.84, 0.72), "wear": 0.0, "cloud": 0.0, "dust": 0.8, "rough": 0.9}))
 		&"paint":
@@ -106,9 +109,9 @@ static func mat(id: StringName) -> Material:
 		&"cushion":
 			m = Mats._shader_mat(HOME, {"shape_tex": _tex("shape.jpg"), "albedo_tex": _tex("quilt_print.jpg"), "normal_tex": _tex("weave_nor_gl.png"), "tex_size": Vector2(0.45, 0.45), "tint": Color(0.80, 0.70, 0.62), "wear": 0.3, "cloud": 0.0, "dust": 0.8, "rough": 0.95})
 		&"sheet":
-			m = _cloth({"tint": Color(0.47, 0.435, 0.355), "stain": 0.9})
+			m = _cloth({"tint": Color(0.52, 0.485, 0.40), "stain": 0.9})
 		&"quilt":
-			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.7, "tint": Color(0.68, 0.60, 0.52), "stain": 0.8})
+			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.7, "tint": Color(0.80, 0.70, 0.58), "stain": 0.75, "quilted": 1.0, "fade": 0.05})
 		&"spread":
 			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.7, "tint": Color(0.62, 0.575, 0.485), "stain": 0.75, "fade": 0.35})
 		&"dress":
@@ -118,13 +121,15 @@ static func mat(id: StringName) -> Material:
 		&"cream":
 			m = _cloth({"tint": Color(0.46, 0.41, 0.32), "stain": 0.7})
 		&"shirt":
-			m = _cloth({"tint": Color(0.44, 0.46, 0.47), "stain": 0.5})
+			m = _cloth({"tint": Color(0.36, 0.385, 0.40), "stain": 0.6, "dusty": 0.7})
 		&"stripe":
-			m = _cloth({"tint": Color(0.48, 0.45, 0.38), "stain": 0.85, "stripes": 1.0})
+			m = _cloth({"tint": Color(0.50, 0.455, 0.36), "stain": 0.85, "stripes": 1.0})
 		&"rug":
-			m = _cloth({"albedo_tex": _tex("rug_print.jpg"), "print_size": 1.0, "tint": Color(0.66, 0.58, 0.51), "stain": 0.6, "weave": 1.8, "fade": 0.1})
-		&"net":
-			m = Mats._shader_mat(NET, {})
+			m = _cloth({"albedo_tex": _tex("rug_print.jpg"), "print_size": 1.0, "tint": Color(0.46, 0.36, 0.30), "stain": 0.9, "weave": 1.8, "fade": 0.05, "dusty": 0.45})
+		&"webs":
+			m = Mats._shader_mat(WEB, {"web_tex": _tex("web.png")})
+		&"tumbler":
+			m = Mats._shader_mat(GLASS, {})
 		&"keepsakes":
 			m = Mats._shader_mat(Mats.MODEL, {"albedo_tex": _tex("keepsakes_diff.jpg"), "normal_tex": _tex("keepsakes_nor_gl.jpg"), "arm_tex": _tex("keepsakes_arm.jpg"), "roughness": 1.0, "metallic": 1.0, "tint": Color(0.74, 0.715, 0.655)})
 		&"frame":

@@ -6,7 +6,7 @@ extends RefCounted
 
 const DIR := "res://assets/models/own/bedroom/shell_%s.glb"
 const SHADER := preload("res://src/shaders/bed_shell.gdshader")
-const LOD := {"walls": 0.24, "ceiling": 0.2, "heap": 0.3, "floor": 0.25}
+const LOD := {"walls": 0.24, "ceiling": 0.2, "floor": 0.25}
 
 static var _material: ShaderMaterial
 
@@ -16,7 +16,7 @@ static func material() -> ShaderMaterial:
 		return _material
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
-	m.set_shader_parameter(&"gain", 0.60)
+	m.set_shader_parameter(&"gain", 0.54)
 	m.set_shader_parameter(&"noise_tex", Mats.noise())
 	for part: Array in [["paint", "blue_plaster_weathered_2k"], ["stone", "plastered_stone_wall_2k"], ["plank", "weathered_brown_planks"]]:
 		m.set_shader_parameter(part[0] + "_albedo", Mats.tex(part[1], "diff"))
@@ -51,6 +51,5 @@ static func build(b: Building) -> void:
 			mi.transform = p.xform
 			mi.material_override = material()
 			mi.lod_bias = LOD[set_name]
-			if set_name != "heap":
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the flat box behind throws it
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the flat box behind throws it
 			b._put(mi)

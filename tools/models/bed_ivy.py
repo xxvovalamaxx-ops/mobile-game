@@ -2,8 +2,7 @@
 
     python tools/models/bed_ivy.py
 
-Two ways in: a corner of the window where the putty went, and the hole over the north-east
-corner. It keeps to where there is water. None near the small bed, none near the door.
+One way in: a corner of the window where the putty went. It went round the frame, and dried.
 Grown as if the floor were at 0; DressFlatBed lifts it to the upper storey.
 Writes assets/models/own/bedroom/ivy.tres (leaves) and ivy.glb (stems).
 """
@@ -38,16 +37,10 @@ ivy.in_doorway = lambda p: p[2] > 2.2 or p[0] < 12.2
 ivy.CORNER = np.array([9.6, -0.1, -1.3])
 ivy.ROOM = (6.8, 3.6, 6.4)
 ivy.crowd = np.zeros([int(v / ivy.GRID) for v in ivy.ROOM], np.float32)
-BEDS = [
-    # up the right side of the window and over its head
-    ((13.80, 1.25, -0.74), (0.14, 0.75, 0.07), 0.95, 0.26, (0.10, 0.45)),
-    ((13.45, 2.38, -0.73), (0.55, 0.13, 0.08), 0.95, 0.30, (0.12, 0.60)),
-    # from the hole: along the top of the north wall, and down the corner
-    ((14.85, 2.70, -0.72), (0.65, 0.22, 0.09), 1.00, 0.40, (0.20, 1.10)),
-    ((15.70, 2.10, -0.66), (0.20, 0.75, 0.14), 1.00, 0.36, (0.15, 0.80)),
-    ((15.55, 0.55, -0.70), (0.32, 0.50, 0.10), 0.55, 0.20, (0.05, 0.25)),
-    # and out over the top of the wardrobe
-    ((15.60, 2.16, 0.55), (0.25, 0.07, 0.30), 0.70, 0.20, (0.10, 0.50)),
+BEDS = [      # it came in where the putty went, went once round the glass, and died there one dry summer
+    ((13.86, 1.35, -0.745), (0.10, 0.80, 0.05), 0.60, 0.16, (0.05, 0.22)),
+    ((13.00, 2.44, -0.735), (0.85, 0.09, 0.06), 0.60, 0.18, (0.06, 0.30)),
+    ((12.14, 1.65, -0.745), (0.10, 0.70, 0.05), 0.50, 0.14, (0.04, 0.20)),
 ]
 ivy.BEDS = BEDS
 ivy.BED_C, ivy.BED_R, ivy.BED_A = (np.array([b[k] for b in BEDS]) for k in range(3))
@@ -63,13 +56,10 @@ def drop(p, out, length, lush=1.0, clear=None):
 
 
 def grow():
-    for x, z, count in [(13.83, -0.76, 3), (15.80, -0.74, 5)]:      # old wood
+    for x, count in [(13.86, 4), (12.14, 3)]:      # old wood, up both sides
         for _ in range(count):
-            s = ivy.creep([x + rng.normal(0, 0.04), 0.60 if x < 14 else 0.0, z], [0, 1, 0], rng.uniform(1.4, 3.0), rng.uniform(0.0028, 0.0062), 0, 0.42, 0.0, "climb")
+            s = ivy.creep([x + rng.normal(0, 0.03), 0.60, -0.76], [0, 1, 0], rng.uniform(1.6, 2.6), rng.uniform(0.0022, 0.0044), 0, 0.40, 0.0, "climb")
             s.wood = 1.0
-    for x, z, count in [(13.8, -0.76, 5), (15.6, -0.76, 8)]:
-        for _ in range(count):
-            ivy.creep([x + rng.normal(0, 0.12), 0.61 if x < 14 else 0.02, z], [0, 1, 0], rng.uniform(0.6, 2.0), rng.uniform(0.0016, 0.0024), 0, 0.40, 0.0, "young")
     for c, r, strength, _, _ in BEDS:
         room = (r[0] * r[2] + r[0] * r[1] + r[1] * r[2]) * 9.0
         for _ in range(int(2 + room * strength * 3.2)):
@@ -81,31 +71,31 @@ def grow():
                 continue
             a = rng.uniform(0, math.tau)
             ivy.creep(p, [math.cos(a), 0.2, math.sin(a)], rng.uniform(0.35, 0.95) * (0.5 + 0.5 * strength), rng.uniform(0.0018, 0.0032), 0, 0.0)
-    for i in range(15):      # over the window
-        x = 12.95 + 0.95 * (i + rng.random()) / 15
-        drop((x, 2.40 + rng.uniform(-0.04, 0.05), NORTH + rng.uniform(0.02, 0.06)), (0, 0.1, 0.6), 0.10 + 0.75 * rng.random() ** 1.8 * (0.35 + 0.65 * (x > 13.4)))
-    for i in range(20):      # out of the hole, down the wet wall
-        x = 14.35 + 1.45 * (i + rng.random()) / 20
-        drop((x, TOP - rng.uniform(0.02, 0.2), NORTH + rng.uniform(0.01, 0.08)), (0, 0.1, 0.6), 0.18 + 1.25 * math.exp(-((x - 15.0) / 0.5) ** 2) * rng.uniform(0.3, 1.0))
-    for i in range(12):      # and straight down from its edge
-        x, z = 14.5 + 1.2 * rng.random(), -0.5 + 0.85 * rng.random()
-        drop((x, TOP - 0.02, z), (rng.normal(0, 0.3), -0.4, rng.normal(0, 0.3)), 0.15 + 1.0 * rng.random() ** 2.0, 0.9, 0.0)
-    for x, y, z, length in [(14.6, 2.95, 0.2, 0.7), (13.75, 2.3, -0.7, 0.5), (15.3, 2.2, 0.35, 0.4)]:
-        p = np.array([x, y, z])
+    for i in range(11):      # bare shoots over the glass
+        x = 12.35 + 1.30 * (i + rng.random()) / 11
+        drop((x, 2.36 + rng.uniform(-0.04, 0.05), NORTH + rng.uniform(0.03, 0.06)), (rng.normal(0, 0.3), 0.1, 0.5), 0.12 + 1.0 * rng.random() ** 1.7 * (0.35 + 0.65 * abs(x - 13.0) / 0.65), 0.55)
+    for x, y, length in [(13.72, 2.2, 0.8), (12.28, 2.1, 0.7), (13.6, 1.9, 0.9), (12.5, 2.3, 0.5), (13.9, 1.2, 0.5)]:
+        p = np.array([x, y, -0.72])
         dist, n = ivy.surface(p)
-        ivy.hang(p + n * max(0.008 - dist, 0), [rng.normal(0, 0.4), -0.2, rng.normal(0, 0.4)], n, length, rng.uniform(0.0016, 0.0024), rng.uniform(0, math.tau), dead=True)
+        ivy.hang(p + n * max(0.008 - dist, 0), [rng.normal(0, 0.5), -0.2, rng.normal(0, 0.3)], n, length, rng.uniform(0.0014, 0.0022), rng.uniform(0, math.tau), dead=True)
 
 
 ivy.CHUNK = 4.0      # x 12 to 16: the whole plant is one clump, and one set of draws
 grow()
 ivy.put_leaves()
+# Every leaf that is left is brown, curled, and smaller than it was; most have dropped.
+ivy.leaves = [l for l in ivy.leaves if rng.random() < 0.85]
+for l in ivy.leaves:
+    l["kind"], l["young"] = 6 if rng.random() < 0.7 else 7, 0.0
+    l["size"] *= rng.uniform(0.55, 0.85)
+    l["tone"] = float(np.clip(l["tone"] * 0.75, 0.4, 1.0))
 ivy.shade_leaves()
 parts = {}
 for s in ivy.strands:
     if len(s.pts) > 2:
         pts = ivy.weathered(np.array(s.pts), s)
         key = int(np.clip(pts[:, 0].mean() // ivy.CHUNK, 0, 7))
-        fine = s.thick > 0.0024 or s.kind == "dead" or pts[:, 1].min() < 1.4
+        fine = s.thick > 0.0036
         ivy.tube(parts, s, pts, not fine, "near_%d" % key)
         ivy.tube(parts, s, pts, True, "far_%d" % key)
 ivy.write_glb(os.path.join(OUT, "ivy.glb"), parts)

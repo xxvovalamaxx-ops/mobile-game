@@ -2,7 +2,7 @@ extends RefCounted
 ## Checks for the bedroom (dress_flat_bed.gd), the music box (music_box.gd) and what the
 ## hunter does when it hears it. Called by run_tests.gd (`t`) after the playthrough.
 
-const TABLE := Vector3(14.75, Building.UP + 0.05, 2.95)      # where you stand to reach the box
+const TABLE := Vector3(14.75, Building.UP + 0.05, 0.47)      # where you stand to reach the box
 
 var t: Node
 var b: Building
@@ -71,8 +71,8 @@ func _room() -> void:
 				stuck += " " + d.name
 			d.value = was
 			d._apply()
-	t.check(opened == 8, "two wardrobe doors and six drawers move", "%d%s" % [opened, stuck])
-	for id: StringName in [&"music_box", &"silver_locket", &"winter_gloves", &"torch_battery", &"hairbrush", &"small_shoe", &"toy_doll"]:
+	t.check(opened == 12, "two wardrobe doors and ten drawers move", "%d%s" % [opened, stuck])
+	for id: StringName in [&"music_box", &"silver_locket", &"winter_gloves", &"torch_battery", &"hairbrush", &"small_shoe", &"toy_doll", &"toy_bear"]:
 		t.check(Loose.item_mass(id) < 0.7 and Items.build_visual(id).find_children("*", "MeshInstance3D", true, false).size() > 0, "%s has a weight and a shape of its own" % id, "%.3f kg" % Loose.item_mass(id))
 
 
@@ -108,9 +108,29 @@ func _wound() -> void:
 	await t.sim(0.8)
 	t.check(m.playing, "let go, and it plays")
 	var from := Game.now()
-	while m.sounding() and Game.now() - from < 40.0:
+	while not m.over() and Game.now() - from < 50.0:
 		await t.frames(6)
-	t.check(Game.now() - from > 14.0 and Game.now() - from < 27.0, "for about twenty seconds", "%.1f s" % (Game.now() - from))
+	t.check(Game.now() - from > 12.0 and Game.now() - from < 38.0, "for twenty seconds or so", "%.1f s" % (Game.now() - from))
+	# Nobody can count on when it is over.
+	var long: Array[float] = []
+	var afters := 0
+	m.set_physics_process(false)
+	for k in 12:
+		m.dice.seed = 100 + k
+		m.notches = 3
+		m._start()
+		var went := 0.0
+		var after := false
+		while not m.over() and went < 60.0:
+			m._physics_process(0.05)
+			went += 0.05
+			after = after or m._hush > 0.0
+		long.append(snappedf(went, 0.1))
+		afters += 1 if after else 0
+	m.set_physics_process(true)
+	t.check(long.max() - long.min() > 3.0 and long.max() < 45.0 and long.min() > 11.0, "it never runs down the same way twice", str(long))
+	t.check(afters > 1 and afters < 11, "and sometimes there is one more note", "%d of 12" % afters)
+	h.tune_until = -1.0
 	t.deafen(false)
 
 
@@ -126,7 +146,7 @@ func _lured() -> void:
 	h.global_position = Vector3(11.6, Building.UP + 0.02, 6.3)
 	h.enraged = 0.0
 	h.tune_until = -1.0      # it stood still through the last tune and may not know that it is over
-	p.place(Vector3(14.70, Building.UP + 0.05, 2.35), -PI * 0.5)
+	p.place(Vector3(14.70, Building.UP + 0.05, 0.10), -PI * 0.5)
 	await t.frames(3)
 	h.last_heard_pos = p.global_position
 	h.last_heard_time = Game.now()
@@ -157,8 +177,8 @@ func _lured() -> void:
 	await t.frames(20)
 	t.check(Game.catches == caught and h.state == Hunter.State.LISTEN and Game.playing(), "it lets you stand beside it while there is music", "state %d" % h.state)
 	p.place(Vector3(12.4, Building.UP + 0.05, 0.7), 0.0)
-	while m.sounding():
-		await t.frames(3)
+	while not m.over():
+		await t.frames(1)
 	var quiet := Game.now()
 	while h.tune_until > 0.0 and Game.now() - quiet < 8.0:
 		await t.frames(1)

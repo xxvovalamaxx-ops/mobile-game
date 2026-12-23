@@ -2,8 +2,10 @@
 
   blender -b --factory-startup -P tools/models/bed_frame.py -- [--look DIR] [--maps]
 
-A child was stood against the lock-side board and measured, in pencil, from 0.78 m to
-1.20 m. The marks above those are cut, not drawn. The paint and the wood under it are
+A child was stood in the doorway, back to the lock side of the frame, and measured, in
+pencil, from 0.78 m to 1.20 m. The marks above those are cut, not drawn. They are on the
+inside of the frame, where a light held in the right hand slides along them on the way in,
+and so faint that from straight in front there is next to nothing. The paint and the wood under it are
 worked out as heights in metres (numpy), so the edge of a flake, a pencil line and the
 burr of a scratch all light the way they would; the scratches are cut in the mesh too.
 
@@ -127,7 +129,7 @@ def board(seed, lost, marks=False, shape=None):
         # Cut wood was white once; since then it has browned and filled with dust.
         cut = step(deep, 0.0001, 0.0012)
         raw = mix((0.30, 0.215, 0.13), (0.155, 0.105, 0.065), step(deep, 0.0006, 0.0034)) * (0.75 + 0.5 * fibre[..., None])
-        col = mix(col, raw, cut)
+        col = mix(col, raw, cut * 0.72)
         rough = rough * (1 - cut) + 0.95 * cut
         col, height = pencil(u, v, col, height, coat, seed)
     # Hands on the edge you push past, feet at the bottom, dust on every ledge.
@@ -170,8 +172,8 @@ def pencil(u, v, col, height, coat, seed):
             p = q
     rubbed = step(fbm(u, v, 0.05, 0.02, 4, seed + 73), 0.72, 0.5)
     ink = np.clip(ink * tooth * (0.45 + 0.55 * rubbed), 0, 1) * coat
-    col = mix(col, (0.052, 0.053, 0.056), ink * 0.92)
-    return col, height - ink * 0.00012
+    col = mix(col, (0.135, 0.132, 0.122), ink * 0.62)      # rubbed by every sleeve that went past
+    return col, height - ink * 0.00034                  # but a hard pencil dents soft paint, and that stays
 
 
 HEIGHTS = {}
@@ -320,7 +322,7 @@ def plank(m, which, corner, along, across, out, length, wide, thick, n, shift=0.
                 pts.append(V(*q))
                 su = s + shift
                 su = min(su, n / 2 * TX - 1e-5) if mid < n / 2 * TX else max(su, n / 2 * TX + 1e-5)
-                uvs.append(uv_of(which, su, (p / wide) * BOARD, n))
+                uvs.append(uv_of(which, su, (p / wide) * BOARD if wide > BOARD else 0.034 + p, n))      # a lath is cut from a board, not a board pressed into a lath
             m.quad(pts, uvs)
     for s in (0.0, length):
         pts = [V(*(c + l * s + w * p + o * h)) for p, h in ((0, 0), (0, thick), (wide, thick), (wide, 0))]
@@ -360,11 +362,30 @@ def skirting(m, n, bedroom):
             at += run
 
 
-def lining(m, n):
+def jamb(m, n, rel, rows):
+    """The inside of the frame on the lock side, from the bedroom's edge to the stop: the marked board."""
+    acrosses = [0.0, 0.002] + list(np.arange(0.014, 0.128, 0.0045)) + [0.132]
+    grid = []
+    for y in rows:
+        row = []
+        for a in acrosses:
+            i, j = int(np.clip(y / TX, 0, rel.shape[0] - 1)), int(np.clip(a / BOARD * COL, 0, COL - 1))
+            deep = min(rel[i, j] - 0.0006, 0.0) if rel[i, j] < -0.0004 and 0.02 < a < 0.128 else 0.0
+            row.append((V(X1 - 0.006 - deep + (0.002 if a == 0.0 else 0.0), UP + y, ZB + a), np.clip(y, 0.0, LONG - 0.002), a))
+        grid.append(row)
+    for i in range(len(grid) - 1):
+        for j in range(len(acrosses) - 1):
+            c = [grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]]
+            low = (c[0][1] + c[2][1]) / 2 < n / 2 * TX
+            m.quad([p for p, _, _ in c], [uv_of(0, min(su, n / 2 * TX - 1e-5) if low else max(su, n / 2 * TX + 1e-5), a, n) for _, su, a in c])
+
+
+def lining(m, n, bedroom):
     """The lining of the opening and the stop the door shuts against."""
     deep = ZH - ZB
     plank(m, 1, (X0 - 0.006, UP, ZB), (0, 1, 0), (0, 0, 1), (1, 0, 0), TOP, deep, 0.012, n, 0.05)
-    plank(m, 1, (X1 + 0.006, UP, ZB), (0, 1, 0), (0, 0, 1), (-1, 0, 0), TOP, deep, 0.012, n, 0.12)
+    if not bedroom:      # the bedroom's part of it is the marked board
+        plank(m, 1, (X1 + 0.006, UP, 4.640), (0, 1, 0), (0, 0, 1), (-1, 0, 0), TOP, ZH - 4.640, 0.012, n, 0.12)
     plank(m, 1, (X0, UP + TOP + 0.006, ZB), (1, 0, 0), (0, 0, 1), (0, -1, 0), X1 - X0, deep, 0.012, n, 0.7)
     for x, s in ((X0 + 0.004, 1), (X1 - 0.004, -1)):
         plank(m, 1, (x, UP, 4.632), (0, 1, 0), (0, 0, 1), (s, 0, 0), TOP, 0.034, 0.010, n, 0.15)
@@ -376,11 +397,12 @@ def build(n):
     rel = HEIGHTS["marked"]
     fold = n / 2 * TX
     rows = sorted(set([0.0, 0.35, 0.7, fold, 1.35, TOP - 0.02, TOP] + list(np.arange(CUT[0] - 0.024, CUT[0] + 0.026, 0.0012)) + list(np.arange(CUT[1] - 0.036, CUT[1] + 0.046, 0.0012))))
-    # Bedroom side. The lock-side board is the one they were measured against.
-    casing(m, 0, lambda a, y, p: (X1 + a, UP + y, ZB - p), TOP, (0, 1), n, rows=rows, relief=rel)
+    # Bedroom side.
+    jamb(m, n, rel, rows)
+    casing(m, 1, lambda a, y, p: (X1 + a, UP + y, ZB - p), TOP, (0, 1), n, shift=0.06)
     casing(m, 1, lambda a, y, p: (X0 - a, UP + y, ZB - p), TOP, (0, 1), n)
     casing(m, 1, lambda a, y, p: (X0 + y, UP + TOP + a, ZB - p), X1 - X0, (1, 1), n, shift=0.32, flip=True)
-    lining(m, n)
+    lining(m, n, True)
     skirting(m, n, True)
     bed = solid(m, "frame_bed")
     m = Mesh()
@@ -388,7 +410,7 @@ def build(n):
     casing(m, 1, lambda a, y, p: (X1 + a, UP + y, ZH + p), TOP, (0, 1), n, shift=0.04, flip=True)
     casing(m, 1, lambda a, y, p: (X0 - a, UP + y, ZH + p), TOP, (0, 1), n, shift=0.1)
     casing(m, 1, lambda a, y, p: (X0 + y, UP + TOP + a, ZH + p), X1 - X0, (1, 1), n, shift=0.9)
-    lining(m, n)
+    lining(m, n, False)
     skirting(m, n, False)
     return [bed, solid(m, "frame_hall")]
 
@@ -517,6 +539,6 @@ if not A.maps:
         dress(s, "scar", True)
         L = lambda f: os.path.join(A.look, f)
         look(L("frame_far.jpg"), (12.35, UP + 1.6, 3.0), (12.55, UP + 1.55, ZB), 24, (640, 860), 24)
-        look(L("frame_pencil.jpg"), (12.55, UP + 1.15, ZB - 0.5), (12.68, UP + 1.02, ZB), 35, (640, 640), 24)
-        look(L("frame_cut.jpg"), (12.50, UP + 1.95, ZB - 0.45), (12.67, UP + 1.98, ZB), 35, (640, 640), 24)
+        look(L("frame_pencil.jpg"), (12.18, UP + 1.25, ZH + 0.30), (12.59, UP + 1.00, ZB + 0.06), 32, (640, 640), 24)
+        look(L("frame_cut.jpg"), (12.15, UP + 1.75, ZH + 0.25), (12.59, UP + 1.80, ZB + 0.06), 32, (640, 640), 24)
         look(L("frame_wall.jpg"), (12.1, UP + 1.7, ZB - 1.1), (12.15, UP + 2.3, ZB), 32, (640, 640), 24)

@@ -208,18 +208,21 @@ def main():
     obs = []
     B, C = BED, COT
     floor = ((8.0, -0.2, -3.0), (18.0, 0.0, 7.0))
-    # The big bed: a sheet pulled half off its mattress.
+    # The big bed, made that morning: a sheet, and her mother's quilt over it, straight.
     mattress = ((B['x0'], 0.33, B['z0']), (B['x1'], B['top'], B['z1']))
-    sheet = fell("sheet", mats["sheet"], 2.35, 1.95, (11.10, 0.64, 2.33), [mattress, floor], frames=70, res=74, faces=5200, squeeze=0.93, grow=0.05, stiff=0.06, seed=3)
+    sheet = fell("sheet", mats["sheet"], 2.02, 1.86, (11.12, 0.62, 2.27), [mattress, floor], frames=45, res=60, faces=2200, squeeze=0.99, grow=0.01, stiff=0.10, seed=3)
     obs.append(sheet)
-    # The quilt, thrown back over the foot and off the side they got out of.
-    pile = lambda x, y: 0.12 + 0.30 * max(0.0, math.sin(x * 8.0 + 1.2 + y * 2.0)) + 0.10 * math.sin(y * 11 + x * 4)
-    over = ((B['x0'], 0.33, B['z0'] - 0.02), (B['x1'], B['top'] + 0.034, B['z1'] + 0.024))      # the sheet lies on the mattress already
-    quilt = fell("quilt", mats["quilt"], 2.10, 1.85, (11.58, 0.76, 2.50), [over, ((10.10, 0.0, 1.55), (12.17, 0.33, 2.99)), ((12.11, 0.0, 1.55), (12.165, 0.70, 2.99)), floor], frames=95, res=78, faces=6400, squeeze=0.58, turn=0.30, grow=0.03, stiff=0.7, start=pile, seed=5)
-    thicken(quilt, 0.013)
+    over = ((B['x0'], 0.33, B['z0'] - 0.012), (B['x1'], B['top'] + 0.020, B['z1'] + 0.012))      # the sheet lies on the mattress already
+    frame = [((10.10, 0.0, 1.55), (12.17, 0.33, 2.99)), ((12.11, 0.0, 1.55), (12.165, 0.70, 2.99)), floor]
+    slept = lambda x, y: 0.030 * max(0.0, math.sin(x * 5.0 + 0.8 + y * 1.3)) + 0.022 * math.sin(y * 7 + x * 3)
+    quilt = fell("quilt", mats["quilt"], 1.50, 2.16, (11.345, 0.66, 2.27), [over, *frame], frames=80, res=92, faces=6800, squeeze=0.965, turn=0.018, grow=0.012, stiff=0.55, start=slept, seed=5)
+    thicken(quilt, 0.015)
     obs.append(quilt)
-    obs.append(pillow("pillow_a", mats, "stripe", (10.40, B['top'] + 0.012, 1.96), 0.42, 0.64, 0.115, 0.06, 1.0, (0.1, 0.1, 0.055)))
-    obs.append(pillow("pillow_b", mats, "stripe", (10.45, B['top'] + 0.012, 2.62), 0.42, 0.62, 0.10, -0.20, 2.0, (-0.1, -0.2, 0.04)))
+    # His trousers, over the side since the ironing.
+    lies = ((B['x0'], 0.33, B['z0'] - 0.03), (B['x1'], B['top'] + 0.046, B['z1'] + 0.040))
+    obs.append(fell("throw", mats["wool"], 0.40, 0.98, (11.66, 0.70, 2.80), [lies, *frame], frames=60, res=44, faces=1500, squeeze=0.97, turn=0.10, stiff=0.35, seed=8))
+    obs.append(pillow("pillow_a", mats, "stripe", (10.385, B['top'] + 0.012, 1.95), 0.42, 0.64, 0.135, 0.015, 1.0, (0.0, 0.05, 0.030)))
+    obs.append(pillow("pillow_b", mats, "stripe", (10.390, B['top'] + 0.012, 2.61), 0.42, 0.63, 0.130, -0.025, 2.0, (0.05, 0.0, 0.028)))
     # The small bed, made. Hospital corners, a fold turned down.
     small = ((C['x0'], 0.31, C['z0']), (C['x1'], C['top'], C['z1']))
     spread = fell("spread", mats["spread"], 1.36, 1.14, (11.03, 0.535, -0.33), [small, ((10.12, 0.0, C['z0'] - 0.0), (11.74, 0.31, C['z1']))], frames=45, res=60, faces=3000, squeeze=0.99, stiff=0.3, seed=7)
@@ -227,31 +230,59 @@ def main():
     fold = lambda u, v: (10.345 + 0.13 * u + 0.004 * math.sin(v * 9), C['top'] + 0.016 + 0.012 * math.sin(math.pi * min(1.0, u * 1.0)) ** 0.5 + 0.002 * wob(u, 0, v * 2, 3, 2), C['z1'] + 0.012 - (C['z1'] - C['z0'] + 0.024) * v)
     obs.append(sheet_ob("turndown", mats, "sheet", fold, 8, 18, (0.14, 0.72)))
     obs.append(pillow("pillow_c", mats, "sheet", (10.285, C['top'] + 0.006, -0.34), 0.27, 0.50, 0.085, 0.0, 3.0))
-    # Net at the window: one side still hangs, the other has come off its rings.
-    def net(u, v):
-        fall = 1 - v
-        x = 11.99 + 0.80 * u * (1.0 - 0.12 * math.sin(fall * 2.6))
-        z = -0.700 + 0.034 * math.sin(u * 38 + 0.6 * math.sin(fall * 5)) * (0.55 + 0.6 * fall) + 0.02 * fall + 0.012 * wob(u * 3, fall, 0, 2, 1)
-        return (x, 2.478 - 0.006 * abs(math.sin(u * 19)) - fall * 1.62, z)
-    obs.append(sheet_ob("net_a", mats, "net", net, 84, 16, (1.9, 1.62)))
-    def torn(u, v):
-        hang = [2.476, 2.476, 2.30, 2.05, 1.98, 2.20, 2.474][int(min(u, 0.999) * 6)] * (1 - (u * 6) % 1) + [2.476, 2.30, 2.05, 1.98, 2.20, 2.474, 2.474][int(min(u, 0.999) * 6)] * ((u * 6) % 1)
-        fall = 1 - v
-        x = 12.84 + 1.12 * u - 0.10 * fall * math.sin(u * 3)
-        z = -0.690 + 0.030 * math.sin(u * 44) * (0.4 + 0.8 * fall) + 0.03 * fall + 0.05 * math.exp(-((u - 0.6) / 0.2) ** 2) * (1 - fall)
-        return (x, hang - fall * (1.05 + 0.35 * math.sin(u * 7 + 1)), z)
-    obs.append(sheet_ob("net_b", mats, "net", torn, 84, 14, (1.9, 1.3)))
-    # In the wardrobe: what was not worth the room in a suitcase.
+    # In the wardrobe (built where it used to stand; bed_still.py takes it to its wall).
     rail = 1.585
     for name, mat, z, long, wide, deep, seed, sl, waist, flare in (("coat", "wool", 0.415, 1.08, 0.47, 0.060, 11, 0.55, 0.05, 1.10), ("frock", "dress", 0.555, 1.02, 0.42, 0.045, 12, 0.14, 0.28, 1.55),
                                                             ("blouse", "cream", 0.665, 0.66, 0.41, 0.036, 13, 0.50, 0.06, 1.05)):
         obs.append(garment(name, mats, mat, 15.60, z, rail, long, wide, deep, seed, sl, waist, flare))
-    # And what was pulled out of it and dropped.
-    plinth = [((15.30, 0.0, 0.30), (15.90, 0.125, 1.86)), floor]
-    for name, mat, w, d, at, turn, sq, seed in (("heap_a", "dress", 1.25, 0.92, (14.92, 0.34, 0.70), 0.5, 0.50, 21), ("heap_b", "wool", 1.20, 0.86, (15.02, 0.36, 1.36), -0.7, 0.49, 22), ("heap_c", "shirt", 1.05, 0.80, (15.46, 0.44, 0.98), 0.35, 0.50, 23),
-                                                ("heap_d", "cream", 0.95, 0.70, (14.34, 0.26, 1.02), 1.2, 0.51, 24)):
-        obs.append(fell(name, mats[mat], w, d, at, plinth, frames=80, res=50, faces=1900, squeeze=sq, turn=turn, stiff=0.40, seed=seed,
-                        start=lambda x, y: 0.16 * abs(math.sin(x * 6 + y * 2.5)) + 0.05 * math.sin(y * 9) + 0.08))
+    # A tablecloth over the sewing cabinet, more to one side than she would have left it.
+    (kx0, kx1), (kz0, kz1) = F.KX, F.KZ
+    top = [((kx0 - 0.012, 0.0, kz0 - 0.010), (kx1 + 0.012, F.KH, kz1 + 0.012)), floor]
+    obs.append(fell("cloth", mats["cream"], 0.74, 0.66, (15.43, F.KH + 0.06, -0.42), top, frames=60, res=52, faces=2000, squeeze=0.97, turn=0.12, stiff=0.10, seed=24))
+    # The ironing, on the quilt; and what is in the open drawer. Each thing is folded in three.
+    r = np.random.default_rng(77)
+    FOLD = [(0.0, 0.012), (0.16, 0.002), (0.33, 0.008), (0.50, 0.001), (0.66, 0.008), (0.84, 0.002), (1.0, 0.014)]
+    def one(s, x0, x1, z0, z1, y, h, mat, k):
+        """A folded cloth: soft corners, three thicknesses to be seen at its edge, a top that is not flat."""
+        cx, cz, hx, hz = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+        n, rings = 22, []
+        slump = r.uniform(0.004, 0.010)
+        def ring(at, inset, much=1.0, up=0.0):
+            out = []
+            for i in range(n):
+                a = -math.tau * i / n
+                c, d = math.cos(a), math.sin(a)
+                ex, ez = math.copysign(abs(c) ** 0.24, c), math.copysign(abs(d) ** 0.24, d)
+                x = cx + ex * (hx - inset + 0.007 * wob(c * 2, k * 3.1, d * 2, 1.4, 5)) * much
+                z = cz + ez * (hz - inset + 0.007 * wob(c * 2, k * 1.7 + 9, d * 2, 1.4, 6)) * much
+                corner = abs(ex * ez) ** 3 * much
+                out.append(V(x, y + h * at - slump * corner * at + up * wob(x, k * 2.3, z, 11, 7), z))
+            return out
+        for at, inset in FOLD:
+            rings.append(ring(at, inset))
+        for much, dome in ((0.80, 0.07), (0.48, 0.12), (0.16, 0.10)):
+            rings.append(ring(1.0 + dome, 0.014, much, 0.004))
+        s.loft(rings, mat, False, True)
+    def folded(name, stacks, kinds):
+        s = Shape(name, sorted(set(kinds)))
+        n = 0
+        for x0, x1, z0, z1, y, many in stacks:
+            for k in range(many):
+                e = r.uniform(-0.016, 0.016, 4)
+                h = r.uniform(0.030, 0.041)
+                one(s, x0 + e[0], x1 + e[1], z0 + e[2], z1 + e[3], y, h, kinds[n % len(kinds)], n)
+                n += 1
+                y += h * 0.97
+        ob = s.finish(mats, 50)
+        uv = ob.data.uv_layers.new(name="metres").data
+        for f in ob.data.polygons:
+            for li in f.loop_indices:
+                co = ob.data.vertices[ob.data.loops[li].vertex_index].co
+                uv[li].uv = (co.x + co.z, -co.y + co.z * 0.3)
+        return ob
+    lay = B['top'] + 0.050
+    obs.append(folded("laundry", [(11.50, 11.78, 2.20, 2.55, lay, 5)], ["shirt", "stripe", "sheet", "cream", "sheet"]))
+    obs.append(folded("folded_in", [(0.055, 0.345, -39.60, -39.34, 0.022, 3), (-0.40, -0.09, -39.61, -39.33, 0.022, 4)], ["shirt", "cream", "wool", "stripe", "sheet", "dress"]))
     # Folded linen on the wardrobe's shelves.
     pile_ = Shape("linen", ["sheet", "cream", "stripe"])
     r = np.random.default_rng(31)
@@ -268,11 +299,11 @@ def main():
             co = ob.data.vertices[ob.data.loops[li].vertex_index].co
             uv[li].uv = (co.x + co.z, -co.y + co.z * 0.3)
     obs.append(ob)
-    # The carpet: one corner kicked over and never put straight.
+    # The carpet, with the one ruck in it that always came back.
     def rug(u, v):
         x, z = 12.55 + 1.65 * u, 3.05 - 2.4 * v
         y = 0.007 + 0.010 * max(0.0, wob(u * 1.5, 0, v * 2, 2.0, 6)) + 0.016 * math.exp(-((v - 0.62 + 0.12 * u) / 0.022) ** 2) * (0.4 + 0.6 * math.sin(u * 2.6))
-        k = max(0.0, (u - 0.86) / 0.14 + (0.12 - v) / 0.12 - 0.7)
+        k = 0.0
         if k > 0:
             a = min(k * 1.9, 2.7)
             y += 0.030 * (1 - math.cos(a))
@@ -284,9 +315,9 @@ def main():
         if o.data.uv_layers.active is None or "metres" not in o.data.uv_layers:
             print("no metres on", o.name)
     # Stand-ins for the furniture, so the folds know what they lie on.
-    stands = [q.finish({m: bpy.data.materials.new(m) for m in F.MATS}, 35) for q in (F.big_bed(), F.small_bed(), F.wardrobe())]
+    stands = [q.finish({m: bpy.data.materials.new(m) for m in F.MATS}, 35) for q in (F.big_bed(), F.small_bed(), F.wardrobe(), F.cabinet())]
     F.ground()
-    F.atlas(obs, {"rug": 0.35, "net_a": 0.25, "net_b": 0.25, "sheet": 0.9, "linen": 0.7, "coat": 0.8, "blouse": 0.8}, 0.002)
+    F.atlas(obs, {"rug": 0.35, "sheet": 0.7, "laundry": 1.2, "folded_in": 1.1, "linen": 0.7, "coat": 0.8, "blouse": 0.8}, 0.002)
     bake_folds(obs, stands)
     F.export(obs, os.path.join(F.WORK, "bed_cloth.glb"))
     if A.look:

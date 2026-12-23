@@ -17,6 +17,8 @@ uniform float stain = 0.6;
 uniform float fade = 0.35;
 uniform float weave = 1.0;
 uniform float stripes = 0.0;
+uniform float dusty = 1.0;
+uniform float quilted = 0.0;      // stitched through in squares, wadding between
 
 varying vec3 wpos;
 varying float up;
@@ -52,10 +54,18 @@ void fragment() {
 	col *= 1.0 - 0.62 * smoothstep(0.12, 0.85, deep);
 	col *= 1.0 + 0.16 * form.g;
 	float face_up = FRONT_FACING ? up : -up;
-	float dust = clamp(smoothstep(0.15, 0.95, face_up) * form.b * (0.26 + 0.20 * smoothstep(0.3, 0.8, mid * 0.6 + broad * 0.4)) + 0.05, 0.0, 0.6);
+	float dust = clamp(smoothstep(0.15, 0.95, face_up) * form.b * (0.26 + 0.20 * smoothstep(0.3, 0.8, mid * 0.6 + broad * 0.4)) + 0.05, 0.0, 0.6) * dusty;
 	col = mix(col, vec3(0.200, 0.178, 0.142) * (0.78 + 0.4 * fine), dust);
-	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 n = NORMAL;      // (the engine has turned it already where a back is showing)
 	vec2 rg = (texture(weave_tex, UV / 0.04).rg * 2.0 - 1.0) * weave * (1.0 - 0.6 * dust);
+	if (quilted > 0.0) {
+		vec2 cell = UV / 0.135 + (vec2(mid, broad) - 0.5) * 0.45;
+		vec2 s = abs(sin(PI * cell));
+		vec2 slope = cos(PI * cell) * sign(sin(PI * cell)) * s.yx / (0.30 + s);
+		rg += slope * 0.20 * quilted * (0.6 + 0.8 * mid);
+		float seam = min(s.x, s.y);
+		col *= 1.0 - 0.24 * quilted * smoothstep(0.16, 0.0, seam) * (0.4 + fine);
+	}
 	rg += (vec2(texture(noise_tex, UV * 6.1).r, texture(noise_tex, UV * 6.1 + 0.37).r) - 0.5) * 0.35;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + n * sqrt(max(1.0 - dot(rg, rg), 0.04)));
 	ALBEDO = col;

@@ -33,8 +33,16 @@ WEST, EAST, NORTH, SOUTH = 10.1, 15.9, -0.8, 4.5
 ward.WEST, ward.EAST, ward.TRAIL = WEST, EAST, [(12.05, 4.6), (12.2, 3.7), (12.75, 2.9), (13.3, 2.1), (13.6, 1.2), (13.2, 0.3)]
 KINDS = dict(ceiling=0, paper=1, coat=2, lath=3, dark=4, board=5, plank=6, joist=7)
 ROLL = 0.53
-LEAK = (15.9, -0.8)
+LEAK = (15.9, -0.8)      # damp comes through the flat roof here; the ceiling is stained and shelling, and holds
 SHEET = 0.0013          # a paper, a little thicker than paper, so that its edge can be seen
+
+
+def hole(g, holes):
+    """How far every point of the sheet is from the nearest opening; below 0 inside one."""
+    out = np.full(g.x.shape, 9.0, np.float32)
+    for x0, y0, x1, y1 in holes:
+        out = np.minimum(out, np.maximum(np.maximum(x0 - g.x, g.x - x1), np.maximum(y0 - g.y, g.y - y1)))
+    return out
 
 
 def fallen(x, z):
@@ -50,7 +58,7 @@ def sheet_wall(name, origin, along, length, holes, seed, blown=(), wet=None, tea
     at = flat(origin, along, (0, 1, 0))
     g = Grid(0.0, 0.0, length, H, 0.004)
     wx, wy = jag(g.x, g.y, seed, 1.0)
-    whole = np.minimum(g.inside(0.0) + 0.0005, ward.hole(g, holes))
+    whole = np.minimum(g.inside(0.0) + 0.0005, hole(g, holes))
     soak = np.clip(wet(g.x, g.y) if wet else np.zeros(g.x.shape), 0, 1).astype(np.float32)
 
     def ragged(cx, cy, rx, ry, k, rough=0.75):
@@ -92,7 +100,7 @@ def sheet_wall(name, origin, along, length, holes, seed, blown=(), wet=None, tea
         away = np.maximum(away, smooth(-0.004, 0.004, k))
     layers = [(hold + 0.075, 0.0), (hold + 0.040 + 0.02 * fbm(wx, wy, 2.6, 3, seed + 55), 1.0), (hold, 2.0)]
     # A paperhanger cuts to the casing, not to the hole in the wall.
-    cased = ward.hole(g, [(h[0] - 0.150, h[1] - 0.10, h[2] + 0.150, h[3] + 0.150) if h[1] < 0 else (h[0] - 0.10, h[1] - 0.05, h[2] + 0.10, h[3] + 0.10) for h in holes]) if holes else 9.0
+    cased = hole(g, [(h[0] - 0.150, h[1] - 0.10, h[2] + 0.150, h[3] + 0.150) if h[1] < 0 else (h[0] - 0.10, h[1] - 0.05, h[2] + 0.10, h[3] + 0.10) for h in holes]) if holes else 9.0
     for n, (F, code) in enumerate(layers):
         F = np.minimum(np.minimum(np.minimum(F, coat - 0.004 - 0.004 * n), whole), cased)
         lie = 0.0122 + n * SHEET
@@ -178,14 +186,14 @@ def walls():
     # North, seen from the room: the small bed at its left end, the window, the leak in its right corner.
     sill = lambda u, v: smooth(0.42, 0.10, np.maximum(np.maximum(2.05 - u, u - 3.75), 0)) * smooth(0.85, 0.45, v)
     n_wet = lambda u, v: np.maximum(np.maximum(smooth(4.1, 5.5, u + 0.35 * np.sin(v * 2.1)) * (0.55 + 0.45 * smooth(0.4, 2.8, v)), 0.92 * sill(u, v)), 0.45 * smooth(0.30, 0.05, np.minimum(np.abs(u - 2.2), np.abs(u - 3.6))) * smooth(2.5, 1.9, v))
-    out = [sheet_wall("north", (WEST, UP, NORTH), (1, 0, 0), 5.8, [(2.2, 0.6, 3.6, 2.3)], 611, blown=[(5.28, 2.05, 0.42, 0.66), (2.75, 0.30, 0.42, 0.17), (4.85, 0.62, 0.22, 0.26)], wet=n_wet,
-                      tears=[("top", 1.06, 1.78, 0.53, 0.95), ("side", 4.24, 0.95, 0.24, 1.05), ("top", 3.71, 2.42, 0.40, 0.7)], bald=[(5.2, 2.2, 0.62, 0.95), (4.7, 0.6, 0.5, 0.45), (2.9, 0.35, 0.72, 0.24)])]
+    out = [sheet_wall("north", (WEST, UP, NORTH), (1, 0, 0), 5.8, [(2.2, 0.6, 3.6, 2.3)], 611, blown=[(2.75, 0.30, 0.34, 0.13)], wet=n_wet,
+                      tears=[("top", 1.06, 1.78, 0.53, 0.95), ("side", 4.24, 1.05, 0.30, 1.15), ("top", 4.77, 1.72, 0.50, 0.85), ("top", 3.71, 2.42, 0.40, 0.7)], bald=[(5.25, 2.2, 0.50, 0.75), (4.35, 0.75, 0.34, 0.62), (2.9, 0.35, 0.72, 0.24), (1.75, 2.35, 0.24, 0.42)])]
     # West: the bed heads. Dry; it only grew old.
     out.append(sheet_wall("west", (WEST, UP, SOUTH), (0, 0, -1), 5.3, [], 637, wet=lambda u, v: 0.35 * smooth(2.65, 3.0, v) * smooth(-0.1, 0.4, fbm(u, v * 0, 1.7, 3, 3)),
                           blown=[(0.42, 2.45, 0.20, 0.22)], tears=[("top", 3.18, 1.98, 0.53, 1.0), ("side", 1.06, 1.35, 0.22, 1.15), ("top", 0.0, 2.10, 0.42, 0.8), ("top", 4.77, 2.36, 0.45, 0.6)], bald=[(0.45, 2.5, 0.34, 0.36)], dry=0.8))
     # East: the leak comes down its left end, behind the wardrobe.
-    out.append(sheet_wall("east", (EAST, UP, NORTH), (0, 0, 1), 5.3, [], 653, wet=lambda u, v: smooth(1.55, 0.25, u + 0.3 * np.sin(v * 1.7)) * (0.5 + 0.5 * smooth(0.3, 2.6, v)), blown=[(0.45, 1.95, 0.36, 0.72), (0.95, 0.42, 0.26, 0.2)],
-                          tears=[("top", 2.65, 2.26, 0.53, 0.85), ("top", 4.24, 1.86, 0.53, 0.95), ("side", 3.71, 1.75, 0.18, 0.85)], bald=[(0.45, 2.1, 0.6, 1.0), (4.9, 0.5, 0.3, 0.25)], dry=0.45))
+    out.append(sheet_wall("east", (EAST, UP, NORTH), (0, 0, 1), 5.3, [], 653, wet=lambda u, v: smooth(1.55, 0.25, u + 0.3 * np.sin(v * 1.7)) * (0.5 + 0.5 * smooth(0.3, 2.6, v)), blown=[(3.30, 1.62, 0.15, 0.20)],
+                          tears=[("top", 0.53, 1.90, 0.50, 0.9), ("top", 2.65, 2.10, 0.53, 0.95), ("side", 2.12, 1.25, 0.26, 1.2), ("top", 3.71, 1.95, 0.53, 0.85)], bald=[(0.35, 1.7, 0.42, 0.80), (2.35, 2.35, 0.50, 0.45), (3.45, 1.55, 0.48, 0.70), (1.55, 1.05, 0.30, 0.34)], dry=0.40))
     # South: the door; above its head somebody cut the paper (bed_frame.py lays that on).
     out.append(sheet_wall("south", (EAST, UP, SOUTH), (-1, 0, 0), 5.8, [(3.3, -1, 4.4, 2.1)], 667, blown=[(0.9, 1.25, 0.24, 0.34)], tears=[("top", 2.12, 2.12, 0.45, 0.85), ("side", 1.06, 1.1, 0.2, 1.1), ("top", 5.30, 2.0, 0.48, 0.9)],
                           bald=[(0.9, 1.25, 0.42, 0.5)], dry=0.7))
@@ -198,11 +206,10 @@ def ceiling():
     g = Grid(0.0, 0.0, 5.8, 5.3, 0.0045)
     wx, wy = jag(g.x, g.y, 705, 0.6, 1.4)
     WX, WZ = wx + WEST, wy + NORTH
-    gone = fallen(WX, WZ) + 0.16 * fbm(wx, wy, 1.6, 4, 77) + 0.05 * fbm(wx, wy, 6.0, 3, 78)
-    lost = np.minimum(-gone, (np.hypot((WX - 11.45) / 0.34, (WZ - 3.55) / 0.26) - 1) * 0.28 + 0.05 * fbm(wx, wy, 3.0, 3, 79))
+    lost = (np.hypot((WX - 11.45) / 0.34, (WZ - 3.55) / 0.26) - 1) * 0.28 + 0.05 * fbm(wx, wy, 3.0, 3, 79)
     whole = g.inside(0.0) - 0.002
-    soaked = 1 - smooth(0.0, 0.75, -fallen(WX, WZ) + 0.12 * fbm(wx, wy, 1.4, 3, 81))
-    sag = (0.055 * np.exp(-np.clip(lost, 0, 1) / 0.20) * smooth(-0.3, 0.4, fbm(g.x, g.y, 0.9, 2, 80))).astype(np.float32)
+    soaked = 0.62 * (1 - smooth(0.0, 0.75, -fallen(WX, WZ) + 0.12 * fbm(wx, wy, 1.4, 3, 81)))
+    sag = (0.030 * np.exp(-np.clip(lost, 0, 1) / 0.20) * smooth(-0.3, 0.4, fbm(g.x, g.y, 0.9, 2, 80))).astype(np.float32)
     b.sheet(np.minimum(whole, lost), g, at, 0.014, "coat", depth=lambda p: 0.001 + g.read(sag, p) + 0.0012 * perlin(p[:, 0] * 17, p[:, 1] * 17, 5), step=0.26, tol=0.008, small=0.004, ring=0, wob=0.005)
     rng = np.random.default_rng(705)
     ward.laths(b, at, (1, 0, 0), (0, 0, 1), 1.0, 1.75, 4.0, 4.7, rng, 0.62)
@@ -217,39 +224,14 @@ def ceiling():
     way = own * 47.0
     free = smooth(0.70, 0.74, own)
     out_ = np.clip((wx - cx) * np.cos(way) + (wy - cz) * np.sin(way) + 0.13, 0, 0.5)
-    hang = np.clip(out_ * 0.012 * (1 - free) + free * (0.10 + 1.4 * np.mod(own * 13.7, 1.0)) * out_ ** 1.7, 0, 0.20).astype(np.float32)
+    hang = np.clip(out_ * 0.004 * (1 - free) + free * (0.03 + 0.30 * np.mod(own * 13.7, 1.0)) * out_ ** 1.7, 0, 0.045)      # paint shells off a ceiling; the ceiling stays level
+    hang = hang.astype(np.float32)
     soft = smooth(0.2, 0.8, fbm(g.x, g.y, 2.6, 2, 764))
 
     def droop(p):
         k = 1 - np.clip(g.read(near, p) / 0.13, 0, 1)
-        return 0.0162 + g.read(sag, p) + g.read(hang, p) + (0.0035 + 0.020 * g.read(soft, p)) * k ** 2.0
+        return 0.0162 + g.read(sag, p) + g.read(hang, p) + (0.0025 + 0.0085 * g.read(soft, p)) * k ** 2.0
     b.sheet(F, g, at, 0.003, "ceiling", depth=droop, step=0.16, tol=0.0105, small=0.016, ring=(0.026,), own=lambda p: g.read(own, p), under="coat", lift=lambda p: np.clip((droop(p) - 0.016) / 0.08, 0, 1), wob=0.0008)
-    # Inside the hole: joists, the boards of the roof, black with wet, and laths snapped at the joists.
-    x0, x1, z0, z1 = 13.9, 15.9, -0.8, 0.75
-    top = UP + H
-    v = np.array([(x0, -z1), (x1, -z1), (x1, -z0), (x0, -z0)])
-    b.add(np.stack([v[:, 0], np.full(4, top - 0.0012), -v[:, 1]], 1), [(0, 2, 1), (0, 3, 2)], "dark", v)
-    for i, z in enumerate((-0.62, -0.18, 0.26, 0.70)):
-        b.block((x0 - 0.1, top - 0.034, z - 0.026), (x1, top - 0.0015, z + 0.026), "joist", 0.004, grain=0, wob=0.005, seed=20 + i, step=0.25, mask=(0, 0, float(rng.random()), 0))
-    for i in range(46):
-        x = x1 - 0.02 - i * 0.043
-        z = z0 + rng.uniform(0.0, 0.05)
-        while z < z1:
-            ln = rng.uniform(0.35, 0.95)
-            c = min(z + ln, z1)
-            mid = (x, (z + c) / 2)
-            edge = float(fallen(mid[0], mid[1]))
-            if rng.random() < (0.22 if edge > 0.25 else 0.66):
-                loose = rng.random() < 0.42
-                dip = rng.uniform(0.15, 1.15) if loose else rng.normal(0, 0.012)
-                m = turned(dip * (1 if rng.random() < 0.5 else -1), rng.normal(0, 0.05) + (rng.normal(0, 0.12) if loose else 0), 0)
-                k = len(b.parts)
-                h = (c - z) / 2 * (0.62 if loose else 1.0)
-                b.block((-0.0145, -0.0036, -h), (0.0145, 0.0036, h), "lath", 0.001, grain=2, wob=0.0018, seed=i % 90, step=0.14)
-                q, t, mat, flow, _ = b.parts[k]
-                pivot = np.array((0.0, 0.0, -h if dip > 0 else h))
-                b.parts[k] = (np.array((x, top - 0.040, mid[1])) + pivot * 0 + (q - pivot) @ m.T + pivot, t, mat, flow, np.broadcast_to(np.array((0, 0, float(rng.random()), 0)), (len(q), 4)))
-            z = c + rng.uniform(0.0, 0.05)
     return [b]
 
 
@@ -313,7 +295,7 @@ def heap():
 
 def eaten(x, z):
     """Above 0 the boards have rotted through: only right under the leak, and a little below the window."""
-    a = 0.20 - np.hypot((x - 15.55) / 1.05, (z + 0.55) / 0.72) * 0.30
+    a = -0.06 - np.hypot((x - 15.55) / 1.05, (z + 0.55) / 0.72) * 0.30
     c = 0.03 - np.hypot((x - 13.0) / 0.9, (z + 0.72) / 0.22) * 0.07
     return np.maximum(a, c)
 
@@ -334,7 +316,7 @@ def floor():
     return [body]
 
 
-for name, make, angle, keep_ in (("walls", walls, 40, 0.62), ("ceiling", ceiling, 62, 0.62), ("heap", heap, 45, 0.7), ("floor", floor, 40, 0.30)):
+for name, make, angle, keep_ in (("walls", walls, 40, 0.62), ("ceiling", ceiling, 62, 0.62), ("floor", floor, 40, 0.30)):
     if ONLY in ("", name):
         ward.KINDS = KINDS
         ward.ship("shell_" + name, make(), angle, keep_)

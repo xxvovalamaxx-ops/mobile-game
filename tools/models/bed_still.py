@@ -7,18 +7,20 @@ The phone's renderer has no ambient occlusion, and without it furniture floats. 
 at all of it and paints how little sky reaches
 the boards, the west wall and the east wall round it: three sheets, one small picture, one draw.
 """
+import math
 import os
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bed_furniture as F      # noqa: E402
 from bed_kit import OUT      # noqa: E402
 from bed_forms import V, pick, reset      # noqa: E402
 
-NETS = {"net_a", "net_b"}
+LIFTED = {"laundry", "folded_in"}      # a hand can take these: they stay pieces of their own
+WARDROBE = {"wardrobe", "coat", "frock", "blouse", "linen", "hanger"}
 FLAT = {"rug", "turndown"}          # too thin to throw any
 # Where along the rail each hanger is, and how it was left turned: three still carry something.
 RAIL = [(0.415, 0.0), (0.555, 0.0), (0.665, 0.0), (0.78, 0.5), (0.835, 0.18), (0.955, -0.42), (1.02, 0.75), (1.135, -0.2)]
@@ -51,7 +53,13 @@ for o in bring(os.path.join(OUT, "keepsakes.glb")):
         sc.collection.objects.link(c)
         still.append(c)
     bpy.data.objects.remove(o)
-hidden = [o for o in still if o.name.split(".")[0] in NETS | FLAT]
+# The wardrobe was modelled against the east wall; it stands against the south one, in the corner.
+to_south = Matrix.Translation((16.18, 11.4, 0.0)) @ Matrix.Rotation(-math.pi / 2, 4, 'Z')
+bpy.context.view_layer.update()
+for o in still:
+    if o.name.split(".")[0] in WARDROBE:
+        o.matrix_world = to_south @ o.matrix_world
+hidden = [o for o in still if o.name.split(".")[0] in LIFTED | FLAT]
 for o in hidden:
     o.hide_render = True
 W, E, N, S = 10.1, 15.9, -0.8, 4.5
@@ -96,8 +104,8 @@ img.file_format = 'PNG'
 img.save()
 for o in hidden:
     o.hide_render = False
-nets = [o for o in still if o.name.split(".")[0] in NETS]
-still = [o for o in still if o not in nets]
+lifted = {o.name.split(".")[0]: [o] for o in still if o.name.split(".")[0] in LIFTED}
+still = [o for o in still if o.name.split(".")[0] not in LIFTED]
 
 def middle(o):
     c = [o.matrix_world @ Vector(q) for q in o.bound_box]
@@ -106,7 +114,7 @@ def middle(o):
 
 # Three neighbourhoods, so what is behind you is not drawn: the beds, the window, the wardrobe side.
 PARTS = {"still_beds": [o for o in still if middle(o) < 12.25], "still_window": [o for o in still if 12.25 <= middle(o) < 14.0], "still_east": [o for o in still if middle(o) >= 14.0]}
-for name, group in [*PARTS.items(), ("nets", nets)]:
+for name, group in [*PARTS.items(), *lifted.items()]:
     pick(group)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.object.join()
@@ -126,7 +134,15 @@ for name, group in [*PARTS.items(), ("nets", nets)]:
         if i not in plain.values():
             o.active_material_index = i
             bpy.ops.object.material_slot_remove()
-pick([*(sc.objects[n] for n in PARTS), sc.objects["nets"], ob])
+# The ironing's own middle, so that it can be picked up by it.
+for v in sc.objects["laundry"].data.vertices:
+    v.co -= Vector((11.64, -2.375, 0.0))
+low = min(v.co.z for v in sc.objects["laundry"].data.vertices)
+for v in sc.objects["laundry"].data.vertices:
+    v.co.z -= low
+for v in sc.objects["folded_in"].data.vertices:
+    v.co.y -= 39.22      # a drawer's own frame: the middle of the foot of its front
+pick([*(sc.objects[n] for n in (*PARTS, *lifted)), ob])
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "still.glb"), export_format='GLB', use_selection=True, export_materials='EXPORT', export_image_format='NONE', export_vertex_color='NONE', export_yup=True)
-for n in (*PARTS, "nets"):
+for n in (*PARTS, *lifted):
     print(n, "total", len(sc.objects[n].data.polygons), "tris", [q.material.name for q in sc.objects[n].material_slots])

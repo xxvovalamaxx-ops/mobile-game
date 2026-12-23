@@ -10,7 +10,7 @@ const AIM := {
 	"toy_dog": [Vector3(0.0, 0.11, 0.03), Vector3(0.35, 0.25, 0.9)], "toy_rabbit": [Vector3(0.0, 0.12, 0.03), Vector3(-0.35, 0.25, 0.9)], "toy_elephant": [Vector3(0.0, 0.07, 0.05), Vector3(0.5, 0.3, 0.8)],
 	"toy_doll": [Vector3(0.0, 0.12, 0.03), Vector3(0.25, 0.25, 0.9)], "music_box": [Vector3(0.0, 0.05, 0.0), Vector3(-0.3, 0.6, 0.75)], "jewel_box": [Vector3(0.0, 0.05, 0.04), Vector3(0.35, 0.6, 0.75)],
 	"shoe_l": [Vector3(0.0, 0.03, 0.0), Vector3(0.6, 0.6, 0.55)], "dolls_house": [Vector3(0.0, 0.17, 0.08), Vector3(0.4, 0.3, 0.85)], "lamp": [Vector3(0.0, 0.22, 0.0), Vector3(0.3, 0.2, 0.9)],
-	"frame_bed": [Vector3(12.68, 4.22, 4.48), Vector3(-0.25, 0.05, -1.0)], "door_a": [Vector3(-0.02, 1.0, 0.6), Vector3(-0.9, 0.1, -0.35)],
+	"frame_bed": [Vector3(12.59, 4.22, 4.56), Vector3(-0.75, 0.15, 0.65)], "door_a": [Vector3(-0.02, 1.0, 0.6), Vector3(-0.9, 0.1, -0.35)],
 }
 
 

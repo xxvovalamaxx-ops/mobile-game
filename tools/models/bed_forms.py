@@ -184,6 +184,8 @@ class Shape:
         if fix:
             bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         bmesh.ops.triangulate(self.bm, faces=self.bm.faces)
+        if fix:
+            turn_out(self.bm)
         assert all(math.isfinite(c) for v in self.bm.verts for c in v.co), self.name + " has a point nowhere"
         me = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(me)
@@ -195,6 +197,29 @@ class Shape:
         ob = bpy.data.objects.new(self.name, me)
         bpy.context.scene.collection.objects.link(ob)
         return ob
+
+
+def turn_out(bm):
+    """recalc_face_normals guesses, and guesses wrong for thin boxes: half of them came out inside
+    out and showed their far side. The volume of a closed shell does not guess."""
+    seen = set()
+    for first in bm.faces:
+        if first in seen:
+            continue
+        seen.add(first)
+        shell, todo, shut = [], [first], True
+        while todo:
+            f = todo.pop()
+            shell.append(f)
+            for e in f.edges:
+                shut = shut and len(e.link_faces) == 2
+                for q in e.link_faces:
+                    if q not in seen:
+                        seen.add(q)
+                        todo.append(q)
+        o = shell[0].verts[0].co
+        if shut and sum((f.verts[0].co - o).dot((f.verts[1].co - o).cross(f.verts[2].co - o)) for f in shell) < 0:
+            bmesh.ops.reverse_faces(bm, faces=shell)
 
 
 def rounded(x0, y0, x1, y1, radii, z, seg=6):

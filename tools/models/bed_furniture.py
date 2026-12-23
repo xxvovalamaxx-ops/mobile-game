@@ -305,7 +305,44 @@ def wardrobe_door(name, wide, side):
     return p
 
 
-DZ0, DZ1, DX, DH = 2.60, 3.74, 15.43, 0.755        # the dressing table
+DZ0, DZ1, DX, DH = 0.15, 1.29, 15.43, 0.755        # the dressing table
+CZ0, CZ1, CX, CH = 1.80, 2.86, 15.40, 0.920        # the chest of drawers
+CROWS = [0.092 + 0.2010 * k for k in range(4)]      # the foot of each drawer
+KX, KZ, KH = (15.16, 15.84), (-0.70, -0.24), 0.640  # the sewing cabinet in the corner
+
+
+def chest():
+    """Four wide drawers, a heavy top. What was hers for thirty years lies on it."""
+    p = Piece("chest")
+    xb = 15.885
+    for z in (CZ0, CZ1 - 0.022):
+        p.along('y').box((CX, 0.06, z), (xb, CH - 0.022, z + 0.022), "wood", 0.002)
+        for x in (CX, xb - 0.05):      # bracket feet
+            p.along('y').box((x + 0.004, 0.0, z - 0.002), (x + 0.050, 0.066, z + 0.024), "wood", 0.004)
+    for y in [0.072] + [q + 0.1845 for q in CROWS]:
+        p.along('z').box((CX + 0.004, y, CZ0 + 0.02), (CX + 0.060, y + 0.016, CZ1 - 0.02), "wood", 0.001)
+        for z in (CZ0 + 0.022, CZ1 - 0.040):      # what the drawers run on
+            p.along('x').box((CX + 0.05, y, z), (xb - 0.02, y + 0.015, z + 0.018), "inside")
+    p.along('z').box((xb - 0.052, 0.06, CZ0 + 0.02), (xb - 0.044, CH - 0.02, CZ1 - 0.02), "inside")
+    p.along('z').box((CX - 0.022, CH - 0.024, CZ0 - 0.020), (xb, CH, CZ1 + 0.020), "wood", 0.007)
+    p.along('z').box((CX - 0.008, 0.052, CZ0 - 0.006), (CX + 0.012, 0.074, CZ1 + 0.006), "wood", 0.003)
+    return p
+
+
+def cabinet():
+    """A sewing cabinet in the corner by the window, a cloth over it."""
+    p = Piece("cabinet")
+    (x0, x1), (z0, z1) = KX, KZ
+    for x in (x0 + 0.004, x1 - 0.040):
+        for z in (z0 + 0.004, z1 - 0.040):
+            p.along('y').box((x, 0.0, z), (x + 0.036, KH - 0.02, z + 0.036), "wood", 0.003)
+    p.along('x').box((x0 + 0.03, 0.10, z1 - 0.026), (x1 - 0.03, KH - 0.02, z1 - 0.014), "wood", 0.001)
+    p.along('x').box((x0 + 0.09, 0.16, z1 - 0.016), (x1 - 0.09, KH - 0.09, z1 - 0.008), "wood", 0.004)
+    for x in (x0 + 0.012, x1 - 0.024):
+        p.along('z').box((x, 0.10, z0 + 0.03), (x + 0.012, KH - 0.02, z1 - 0.03), "wood", 0.001)
+    p.along('x').box((x0 + 0.03, 0.10, z0 + 0.012), (x1 - 0.03, KH - 0.02, z0 + 0.020), "inside")
+    p.along('x').box((x0 - 0.012, KH - 0.020, z0 - 0.010), (x1 + 0.012, KH, z1 + 0.012), "wood", 0.006)
+    return p
 
 
 def dressing_table():
@@ -332,13 +369,13 @@ def dressing_table():
     p.along('z').box((DX - 0.018, DH - 0.022, DZ0 - 0.018), (xb, DH, DZ1 + 0.018), "wood", 0.006)
     # Uprights for the mirror, and the mirror itself, tipped back a little.
     mid = (DZ0 + DZ1) / 2
-    for z in (mid - 0.375, mid + 0.375):
+    for z in (mid - 0.345, mid + 0.345):
         p.along('y')
-        p.lathe([(0.024, 0.0), (0.026, 0.008), (0.016, 0.016), (0.013, 0.04), (0.018, 0.06), (0.013, 0.08), (0.011, 0.20), (0.013, 0.32), (0.019, 0.34), (0.013, 0.36), (0.012, 0.42), (0.018, 0.435), (0.014, 0.455), (0.0, 0.462)], "wood", 12, (xb - 0.085, DH, z))
-        p.tube([(xb - 0.085, DH + 0.345, z), (xb - 0.085, DH + 0.345, z - 0.045 * (1 if z > mid else -1))], 0.007, "brass", 8)
+        p.lathe([(0.024, 0.0), (0.026, 0.008), (0.016, 0.016), (0.013, 0.04), (0.018, 0.06), (0.013, 0.08), (0.011, 0.20), (0.013, 0.365), (0.019, 0.390), (0.013, 0.415), (0.012, 0.455), (0.018, 0.470), (0.014, 0.490), (0.0, 0.497)], "wood", 12, (xb - 0.085, DH, z))
+        p.tube([(xb - 0.085, DH + 0.395, z), (xb - 0.085, DH + 0.395, z - 0.062 * (1 if z > mid else -1))], 0.007, "brass", 8)
     start = len(p.bm.verts)
-    w, h, seg = 0.64, 0.86, 22
-    out = arch(w, h, 0.17, seg)
+    w, h, seg = 0.58, 0.72, 40      # an oval, hung at its waist
+    out = [(w / 2 * math.cos(math.tau * k / seg), h / 2 + h / 2 * math.sin(math.tau * k / seg)) for k in range(seg)]
     y0, x = DH + 0.035, xb - 0.085
     inner = [(q[0] * (1 - 0.062 / (w / 2)), 0.031 + q[1] * (1 - 0.062 / h)) for q in out]
     p.along('y')
@@ -347,15 +384,15 @@ def dressing_table():
     mid_line = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(out, inner)]
     p.loft([ring(grow, x + 0.010), ring(grow, x - 0.006), ring(mid_line, x - 0.017), ring(inner, x - 0.009), ring(inner, x - 0.002)], "wood", True, False)
     p.face([v for v in (p.bm.verts.new(c) for c in ring(inner, x - 0.0035))], "mirror")
-    p.turned((x, DH + 0.345, mid), (0, 0, 1), -0.10, start)
+    p.turned((x, DH + 0.395, mid), (0, 0, 1), -0.10, start)
     return p
 
 
 def drawer(name, wide, high, deep, knobs):
     """Origin: the middle of the foot of its front, which looks along +z (Building._drawer's frame)."""
     p = Piece(name)
-    p.along('x').box((-wide / 2, 0.0, 0.0), (wide / 2, high, 0.019), "wood", 0.0025)
-    p.along('x').box((-wide / 2 + 0.012, 0.012, 0.0185), (wide / 2 - 0.012, high - 0.012, 0.0215), "wood", 0.002)
+    p.along('x').box((-wide / 2, 0.0, 0.0), (wide / 2, high, 0.0163), "wood", 0.0025)
+    p.along('x').box((-wide / 2 + 0.012, 0.012, 0.002), (wide / 2 - 0.012, high - 0.012, 0.0215), "wood", 0.002)      # a raised field, not a slip of veneer: thin things are taken for worn ones
     iw = wide / 2 - 0.006
     for x in (-iw, iw - 0.010):
         p.along('z').box((x, 0.004, -deep), (x + 0.010, high * 0.80, 0.0), "inside", 0.001)
@@ -422,20 +459,16 @@ def radiator():
     # The window's own joinery: casing, two sashes, their bars, and putty gone hard.
     for lo, hi in (((12.20, 0.592, -0.80), (12.305, 2.40, -0.738)), ((13.695, 0.592, -0.80), (13.80, 2.40, -0.738)), ((12.20, 2.295, -0.80), (13.80, 2.405, -0.736)), ((12.17, 2.405, -0.80), (13.83, 2.430, -0.722))):
         p.along('y' if hi[1] - lo[1] > 0.5 else 'x').box(lo, hi, "paint", 0.004)
-    for x0, x1, z in ((12.305, 12.345, -0.746), (12.962, 13.038, -0.740), (13.655, 13.695, -0.746), (12.634, 12.666, -0.750), (13.334, 13.366, -0.750)):
-        p.along('y').box((x0, 0.592, -0.80), (x1, 2.295, z), "paint", 0.005)
-    for y in (0.612, 0.919, 1.45, 1.981, 2.278):
-        p.along('x').box((12.345, y - 0.016, -0.80), (13.655, y + 0.016, -0.751), "paint", 0.005)
-    p.tube([(13.0, 1.30, -0.738), (13.0, 1.30, -0.712), (13.0, 1.22, -0.706), (13.0, 1.20, -0.708)], [0.008, 0.007, 0.0065, 0.008], "brass", 8)
-    # And the rail for the curtain.
-    p.along('x').tube([(11.98, 2.500, -0.700), (12.6, 2.492, -0.700), (13.3, 2.488, -0.700), (14.02, 2.500, -0.700)], 0.0105, "brass", 10)
-    for x in (11.98, 14.02):
-        p.lathe([(0.010, 0.0), (0.016, 0.004), (0.022, 0.016), (0.018, 0.030), (0.0, 0.036)], "brass", 12, (0, 0, 0))
-        p.turned((0, 0, 0), (0, 0, 1), -math.pi / 2 if x > 13 else math.pi / 2, len(p.bm.verts) - 5 * 12)
-        for v in list(p.bm.verts)[-5 * 12:]:
-            v.co += V(x, 2.50, -0.70)
-        s = 0.06 if x < 13 else -0.06
-        p.tube([(x + s, 2.50, -0.80), (x + s, 2.478, -0.75), (x + s, 2.482, -0.70)], 0.006, "brass", 8)
+    # A sash window: four panes above, one below, the lower sash a finger nearer the room.
+    for x0, x1, y0, y1, z in ((12.305, 12.352, 1.43, 2.295, -0.762), (13.648, 13.695, 1.43, 2.295, -0.762), (12.986, 13.014, 1.47, 2.26, -0.766),
+                              (12.305, 12.356, 0.592, 1.47, -0.742), (13.644, 13.695, 0.592, 1.47, -0.742)):
+        p.along('y').box((x0, y0, -0.80), (x1, y1, z), "paint", 0.004)
+    for y0, y1, z in ((2.255, 2.295, -0.762), (1.848, 1.876, -0.766), (1.430, 1.468, -0.762), (0.592, 0.650, -0.742), (1.432, 1.474, -0.742)):
+        p.along('x').box((12.345, y0, -0.80), (13.655, y1, z), "paint", 0.004)
+    p.along('x').box((12.962, 1.472, -0.772), (13.038, 1.482, -0.738), "brass", 0.002)      # the catch, shut
+    p.tube([(12.978, 1.486, -0.752), (13.000, 1.492, -0.744), (13.034, 1.488, -0.740)], [0.007, 0.005, 0.006], "brass", 8)
+    for x in (12.66, 13.34):      # and two hooks to lift it by
+        p.along('x').box((x - 0.022, 0.612, -0.744), (x + 0.022, 0.632, -0.722), "brass", 0.004)
     return p
 
 
@@ -590,9 +623,9 @@ def main():
     reset()
     veneer()
     mats = preview_materials()
-    standing = [big_bed(), small_bed(), bedside(), wardrobe(), dressing_table(), radiator()]
+    standing = [big_bed(), small_bed(), bedside(), wardrobe(), dressing_table(), radiator(), chest(), cabinet()]
     moving = [wardrobe_door("door_a", (WZ1 - WZ0) / 2 - 0.004, 1), wardrobe_door("door_b", (WZ1 - WZ0) / 2 - 0.004, -1),
-              drawer("drawer_night", 0.342, 0.140, 0.30, [0.0]), drawer("drawer_side", 0.268, 0.176, 0.38, [0.0]), drawer("drawer_wide", 0.400, 0.124, 0.38, [-0.11, 0.11]), stool()]
+              drawer("drawer_night", 0.342, 0.140, 0.30, [0.0]), drawer("drawer_side", 0.268, 0.176, 0.38, [0.0]), drawer("drawer_wide", 0.400, 0.124, 0.38, [-0.11, 0.11]), drawer("drawer_chest", 1.010, 0.180, 0.42, [-0.30, 0.30]), stool()]
     standing = [p.finish(mats, 35) for p in standing]
     moving = [p.finish(mats, 35) for p in moving]
     ground()

@@ -478,6 +478,42 @@ def torch_battery():
     return s
 
 
+def spectacles():
+    """Folded and put down beside the clock, by somebody who would be back for them."""
+    s = Thing("spectacles", ["dark", "brass"])
+    for k in (-1, 1):
+        ring = [(k * 0.0335 + 0.0225 * math.cos(a) * (1 + 0.05 * math.cos(2 * a)), 0.0215 + 0.0195 * math.sin(a), 0.0) for a in np.linspace(0, math.tau, 25)]
+        s.tube(ring, 0.0016, "dark", 6, caps=False)
+        x = k * 0.0595
+        s.tube([(x - k * 0.004, 0.030, 0.0), (x, 0.031, -0.001), (x + k * 0.001, 0.031, -0.004)], 0.0016, "brass", 6)
+        # The arms, folded in behind, one over the other.
+        a = 0.004 if k > 0 else 0.0085
+        s.tube([(x, 0.031, -0.004), (x - k * 0.008, 0.0305, -a - 0.002), (x - k * 0.060, 0.029, -a - 0.004), (x - k * 0.092, 0.026, -a - 0.004), (x - k * 0.112, 0.012, -a - 0.003)], [0.0014, 0.0013, 0.0012, 0.0014, 0.0017], "dark", 6)
+    s.tube([(-0.0115, 0.026, 0.0), (-0.006, 0.0305, 0.001), (0.006, 0.0305, 0.001), (0.0115, 0.026, 0.0)], 0.0015, "dark", 6)
+    # Lying on their arms, tipped back.
+    s.turned((0, 0.002, 0), (1, 0, 0), -1.12, 0)
+    return s
+
+
+def tumbler():
+    """A water glass. The water went in the first month and left its ring."""
+    s = Thing("tumbler", ["glass"])
+    s.lathe([(0.0, 0.0), (0.0275, 0.0), (0.0290, 0.0016), (0.0345, 0.104), (0.0340, 0.1052), (0.0328, 0.104), (0.0272, 0.0085), (0.0, 0.0075)], "glass", 26)
+    return s
+
+
+def comb():
+    s = Thing("comb", ["amber"])
+    s.box((-0.075, 0.0, -0.016), (0.075, 0.0034, -0.004), "amber", 0.001)
+    r = np.random.default_rng(4)
+    for i in range(38):
+        if i in (9, 10, 25):      # it had lost a few already
+            continue
+        x = -0.073 + i * 0.00395
+        s.box((x - 0.0010, 0.0006, -0.005), (x + 0.0010, 0.0028, 0.017 - 0.002 * r.random()), "amber")
+    return s
+
+
 def hairbrush():
     s = Thing("hairbrush", ["silver", "bristle", "hair"])
     out = [(0.0, -0.062), (0.022, -0.052), (0.031, -0.028), (0.030, -0.002), (0.018, 0.018), (0.008, 0.030), (0.0065, 0.060), (0.009, 0.090), (0.0075, 0.106), (0.0, 0.110)]
@@ -752,7 +788,7 @@ def main():
     }
     mats = {k: material(k, v, 0.06) for k, v in r.items()}
     shapes = [dog(), rabbit(), elephant(), doll(), shoe(-1), shoe(1), music_box(), turns(), key(), jewel_box(), locket(), folded_drawing(), gloves(), torch_battery(), hairbrush(), lamp(), photo_frame(), wall_picture(), scent("a"), scent("b"),
-              powder(), clock(), dolls_house(), carton_box(), hat_box(), hanger(), pot(), book("book_a", 0.19, 0.25, 0.018, "blue"), book("book_b", 0.14, 0.20, 0.026, "green")]
+              powder(), clock(), spectacles(), tumbler(), comb(), dolls_house(), carton_box(), hat_box(), hanger(), pot(), book("book_a", 0.19, 0.25, 0.018, "blue"), book("book_b", 0.14, 0.20, 0.026, "green")]
     obs = [s.finish(mats, 100 if s.name.startswith("toy_") else 48) for s in shapes]
     for o in obs:
         bpy.context.view_layer.objects.active = o

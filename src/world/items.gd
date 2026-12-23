@@ -77,6 +77,7 @@ const DB := {
 	&"bedside_photo": {"name": "Framed photograph", "material": &"glass", "tags": [&"rare", &"throwable"], "piece": "photo_frame", "mass": 0.31, "value": 2},
 	&"alarm_clock": {"name": "Alarm clock", "material": &"metal", "tags": [&"throwable"], "piece": "alarm_clock", "mass": 0.34, "value": 2},
 	&"scent": {"name": "Scent bottle", "material": &"glass", "tags": [&"throwable"], "piece": "scent_a", "mass": 0.12, "value": 1},
+	&"toy_bear": {"name": "Bear", "material": &"cloth", "tags": [&"throwable"], "ward": "toy", "mass": 0.25, "value": 1},
 	&"toy_dog": {"name": "Toy dog", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_dog", "mass": 0.28, "value": 1},
 	&"toy_rabbit": {"name": "Rabbit", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_rabbit", "mass": 0.21, "value": 1},
 	&"toy_elephant": {"name": "Elephant", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_elephant", "mass": 0.17, "value": 1},
@@ -134,6 +135,13 @@ static func build_visual(id: StringName) -> Node3D:
 		return _tin()
 	if def(id).has("piece"):
 		return BedKit.thing(def(id).piece)
+	if def(id).has("ward"):
+		var holder := Node3D.new()
+		holder.name = String(id)
+		var body := DressWard.piece(def(id).ward)
+		body.mesh = _coarser(body.mesh)
+		holder.add_child(body)
+		return holder
 	var root := Node3D.new()
 	root.name = String(id)
 	if _pieces.is_empty():
@@ -149,6 +157,27 @@ static func build_visual(id: StringName) -> Node3D:
 	if of.is_empty():
 		_mesh(root, BoxMesh.new(), Vector3(0, 0.05, 0), Mats.flat(Color(1, 0, 1))).scale = Vector3.ONE * 0.1
 	return root
+
+
+## The ward's own things are modelled for a face a hand's breadth away. In a pack, a hand or the air half will do.
+static var _coarse := {}
+
+
+static func _coarser(mesh: Mesh) -> Mesh:
+	if mesh == null or _coarse.has(mesh):
+		return _coarse.get(mesh)
+	var whole := ImporterMesh.new()
+	for s in mesh.get_surface_count():
+		whole.add_surface(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(s))
+	whole.generate_lods(25.0, 60.0, [])
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		if whole.get_surface_lod_count(s) > 0:
+			arrays[Mesh.ARRAY_INDEX] = whole.get_surface_lod_indices(s, 0)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_coarse[mesh] = out
+	return out
 
 
 ## The same thing for the player's own hand: lit by the light that is there for

@@ -678,7 +678,7 @@ func _build_body() -> void:
 
 ## Its fields as they are, by the names they have here.
 const KEPT: Array[StringName] = [&"state_time", &"enraged", &"last_heard_time", &"last_heard_pos", &"staged_until", &"_dest", &"_idle_time",
-	&"_listen_len", &"_listen_level", &"_pending_pos", &"_search_center", &"_search_left", &"_search_pause", &"_stun_pos"]
+	&"_listen_len", &"_listen_level", &"_pending_pos", &"_search_center", &"_search_left", &"_search_pause", &"_stun_pos", &"tune_until", &"_tune_pos"]
 
 
 func to_save() -> Dictionary:

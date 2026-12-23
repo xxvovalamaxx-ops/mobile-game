@@ -45,7 +45,7 @@ void vertex() {
 // walls beside it and onto the boards; and what ran off the window, down the wall below it.
 float rained(vec3 w) {
 	vec2 q = (w.xz - LEAK) / vec2(1.95, 1.45);
-	float corner = 1.0 - smoothstep(0.55, 1.35, length(q));
+	float corner = 0.52 * (1.0 - smoothstep(0.35, 1.35, length(q)));      // damp, not a hole
 	float under = 1.0 - smoothstep(0.62, 1.10, abs(w.x - 13.0));
 	float sill = under * (1.0 - smoothstep(-0.70, -0.45, w.z)) * (1.0 - smoothstep(3.75, 4.05, w.y));
 	float jambs = (1.0 - smoothstep(0.05, 0.30, abs(abs(w.x - 13.0) - 0.74))) * (1.0 - smoothstep(-0.74, -0.6, w.z)) * (1.0 - smoothstep(5.2, 5.6, w.y));
@@ -96,11 +96,14 @@ void fragment() {
 		float mine = fract(own * 4.0);
 		vec2 q = vec2(UV.x, -UV.y) / ROLL;
 		vec3 print = layer == 2 ? texture(print_new, q).rgb : (layer == 1 ? texture(print_mid, q).rgb : texture(print_old, q).rgb);
+		// Printed in distemper: it has rubbed and bled away in clouds, and in places there is only the ground left.
+		vec3 ground = layer == 2 ? textureLod(print_new, q, 7.0).rgb : (layer == 1 ? textureLod(print_mid, q, 7.0).rgb : textureLod(print_old, q, 7.0).rgb);
+		print = mix(print, ground, 0.30 + 0.62 * smoothstep(0.40, 0.62, noise.x * 0.45 + noise.y * 0.55));
 		m = normal_from_rg(texture(paint_normal, p / 2.1).rg, layer == 2 ? 0.55 : 0.35);
 		m.xy += (texture(noise_tex, UV * 19.0).r - texture(noise_tex, UV * 19.0 + vec2(0.012, 0.0)).r) * vec2(2.4, 2.0) * close;     // rag paper, not card
 		// Bleached where the window reached it; its own strip a little darker or lighter than the next.
 		float grey = dot(print, vec3(0.3, 0.59, 0.11));
-		float bleach = 0.22 + 0.45 * smoothstep(0.38, 0.62, noise.x * 0.6 + noise.y * 0.4);
+		float bleach = 0.34 + 0.45 * smoothstep(0.38, 0.62, noise.x * 0.6 + noise.y * 0.4);
 		// Where a picture hung over the big bed the roses are as they were bought.
 		vec2 frame = abs(vec2(wpos.z - 2.30, wpos.y - room_floor - 1.70)) - vec2(0.235, 0.185);
 		float hung = (1.0 - smoothstep(-0.004, 0.006, max(frame.x, frame.y))) * (1.0 - step(10.2, wpos.x)) * float(layer == 2);
@@ -117,7 +120,8 @@ void fragment() {
 		float reek = smoothstep(0.95, 0.02, room_top - wpos.y + (noise.x - 0.5) * 1.1);
 		float low_ = smoothstep(0.80, 0.0, wpos.y - room_floor + (noise.y - 0.5) * 0.7);
 		col *= mix(vec3(1.0), vec3(0.50, 0.43, 0.33), reek) * mix(vec3(1.0), vec3(0.58, 0.50, 0.38), low_);
-		col *= vec3(0.93, 0.835, 0.665) * mix(1.0, 0.70 + 0.55 * smoothstep(0.25, 0.7, noise.x), 0.8);
+		col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 1.0, 0.90), 0.38);
+		col *= vec3(0.80, 0.745, 0.625) * mix(1.0, 0.70 + 0.55 * smoothstep(0.25, 0.7, noise.x), 0.8);
 		// Drops that ran, dried, and ran again: narrow brown tracks from the ceiling down, some all the way.
 		float track = smoothstep(0.60, 0.70, texture(noise_tex, vec2(p.x * 3.7, p.y * 0.045) + 0.37).r) * (1.0 - smoothstep(0.3, 2.6, room_top - wpos.y + (noise.x - 0.5) * 3.0));
 		col *= mix(vec3(1.0), vec3(0.60, 0.46, 0.29), track * (0.45 + 0.5 * noise.z));
@@ -157,6 +161,11 @@ void fragment() {
 		// Dirt settles along a tear; the broken side itself is chalk under grey dust.
 		col *= 1.0 - 0.3 * smoothstep(0.2, 0.7, edge) * (1.0 - lift) * (1.0 - torn);
 		col = mix(col, mix(vec3(0.15, 0.135, 0.105), older, cz.b * 0.5 + noise.z * 0.5), 0.75 * torn);
+		if (over) {      // lamp smoke, and the brown tide marks of every leak there ever was
+			col *= vec3(0.70, 0.635, 0.515) * mix(0.72, 1.12, smoothstep(0.3, 0.7, noise.x));
+			float mark = smoothstep(0.50, 0.53, noise.y * 0.6 + noise.x * 0.4) * smoothstep(0.60, 0.54, noise.y * 0.6 + noise.x * 0.4);
+			col *= mix(vec3(1.0), vec3(0.66, 0.50, 0.33), mark * 0.8);
+		}
 		rough = 0.62 + 0.3 * (noise.z - 0.5) + 0.25 * gone + 0.1 * lift;
 		if (!FRONT_FACING) {
 			// Seen from behind, a tongue of paint shows the plaster dust it took with it.
