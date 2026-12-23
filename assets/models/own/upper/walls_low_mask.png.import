@@ -3,22 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqkvjtc4bt4a6"
-path.bptc="res://.godot/imported/walls_low_mask.png-b87a966d26393a531d0161cd840b007c.bptc.ctex"
-path.astc="res://.godot/imported/walls_low_mask.png-b87a966d26393a531d0161cd840b007c.astc.ctex"
+path="res://.godot/imported/walls_low_mask.png-b87a966d26393a531d0161cd840b007c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/models/own/upper/walls_low_mask.png"
-dest_files=["res://.godot/imported/walls_low_mask.png-b87a966d26393a531d0161cd840b007c.bptc.ctex", "res://.godot/imported/walls_low_mask.png-b87a966d26393a531d0161cd840b007c.astc.ctex"]
+dest_files=["res://.godot/imported/walls_low_mask.png-b87a966d26393a531d0161cd840b007c.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

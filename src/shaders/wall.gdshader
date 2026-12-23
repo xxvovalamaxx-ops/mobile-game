@@ -79,7 +79,7 @@ void fragment() {
 	// Indoors the damage has causes: tools/bake/age.py followed the rain in and
 	// wrote down where it ran. x water, y plaster lost, z growth, w dust.
 	bool aged = indoors && light_levels.w > 0.5;
-	vec4 age = aged ? textureLod(shell_age, shell_uv(UV2), 0.0) : vec4(0.0);
+	vec4 age = aged ? textureLod(shell_age, UV2, 0.0) : vec4(0.0);
 
 	// Blown plaster: in patches, more of it low down and under the ceiling.
 	vec3 hurt = texture(paint_albedo, tuv * 0.9 + vec2(0.31, 0.17)).rgb;
