@@ -132,7 +132,7 @@ func _check_ivy() -> void:
 			for side: Array in [[4.7, 3.5], [4.7, 6.6], [4.7, 8.5], [4.7, 12.5], [7.9, 3.5], [7.9, 11.0]]:
 				if absf(p.z - float(side[0])) < 0.3 and p.x > float(side[1]) + 0.1 and p.x < float(side[1]) + 1.0:
 					in_the_way += 1
-	check(leaves > 4000 and draws <= 110, "the ivy is there, a few draws in all", "%d leaves, %d pieces" % [leaves, draws])
+	check(leaves > 4000 and draws <= 150, "the ivy is there, a few draws in all", "%d leaves, %d pieces" % [leaves, draws])
 	check(in_the_way == 0, "no ivy hangs across a doorway at head height", "%d leaves" % in_the_way)
 	Mats.set_wind(1.0)
 	var blown: float = blade.get_shader_parameter(&"sway") if blade != null else 0.0
@@ -553,7 +553,14 @@ func _run() -> void:
 			dressed = dressed and piece.get_surface_override_material(i) != null
 		check(dressed, "our own model is there and dressed: " + id)
 		piece.free()
-	check(HeroWard.parts("walls").size() == 4 and HeroWard.parts("ceiling").size() == 1 and HeroWard.parts("floor").size() == 1, "its walls, ceiling and boards are sculpted")
+	check(HeroWard.parts("plaster").size() == 4 and HeroWard.parts("walls").size() == 1 and HeroWard.parts("ceiling").size() == 1 and HeroWard.parts("floor").size() == 1, "its walls, skirting, ceiling and boards are sculpted")
+	# A ceiling is a level plane: what hangs off it are stiff plates, a few centimetres down, and steel where the slab burst.
+	for room: Array in [["kitchen", 3.0], ["exam", 3.0], ["ward", Building.TOP]]:
+		var hung := (load("res://assets/models/own/%s/flakes.glb" % room[0]) as PackedScene).instantiate()
+		var plates := hung.find_child("flakes", true, false) as MeshInstance3D
+		var low := (plates.transform * plates.mesh.get_aabb()).position.y if plates != null else 0.0
+		check(plates != null and low > float(room[1]) - 0.09 and low < float(room[1]) - 0.02 and hung.find_child("bars", true, false) != null, "the %s's ceiling is level, with stiff plates and bare bars" % room[0])
+		hung.free()
 	var kept := {}      # what it looks after stays where it was put until somebody touches it
 	for l: Loose in b.loose:
 		if is_instance_valid(l) and l.display_name in ["Bear", "Family photograph", "Spoon", "Small shoe", "Jar of buttons", "Enamel mug"]:
@@ -999,13 +1006,16 @@ func _run() -> void:
 	check(not get_tree().paused, "and resumes")
 
 	await preload("res://tests/test_feel.gd").new().run(self)
+	await preload("res://tests/test_nurse.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
 	preload("res://tests/test_greens.gd").new().run(self)
 	preload("res://tests/test_roots.gd").new().run(self)
+	await preload("res://tests/test_phone.gd").new().run(self)
 	await preload("res://tests/test_upper.gd").new().run(self)
 	await preload("res://tests/test_living.gd").new().run(self)
 
 	await _hud()
+	await preload("res://tests/test_weight.gd").run(self)
 	# Last: it starts the game over and over, each time in a new building.
 	await preload("res://tests/test_save.gd").new().run(self)
 

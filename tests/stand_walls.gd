@@ -4,6 +4,8 @@ extends Node3D
 ##
 ##   godot --rendering-method mobile res://tests/stand_walls.tscn -- [--only=name,name] [--far]
 ##
+## With --room=store|ward|lobby the same for that room's walls (tools/models/room_walls.py), from where one stands.
+##
 ## Saves tests/shots/obj_<name>_torch.png and _day.png.
 
 const OUT := "res://tests/shots/"
@@ -24,6 +26,27 @@ const VIEWS := {
 	"end": [Vector3(15.9, 1.4, 5.3), 0.9, 0.3, 0.0, 1.0],
 }
 
+## room: its files, then what to look at: [from, to]
+const ROOMS := {
+	"store": [["plaster", "partition"], {
+		"west": [Vector3(13.9, 1.6, 2.6), Vector3(11.8, 1.7, 1.5)],
+		"west_near": [Vector3(12.55, 1.75, 1.75), Vector3(11.8, 1.95, 1.35)],
+		"east": [Vector3(14.2, 1.6, 2.2), Vector3(15.9, 1.4, 1.3)],
+		"back": [Vector3(13.9, 1.6, 1.6), Vector3(14.3, 1.4, -0.8)]}],
+	"ward": [["plaster", "walls"], {
+		"west": [Vector3(3.0, 4.8, 2.9), Vector3(0.1, 4.55, 2.8)],
+		"west_near": [Vector3(1.05, 4.75, 3.2), Vector3(0.1, 4.75, 2.9)],
+		"north": [Vector3(3.6, 4.8, 1.9), Vector3(3.8, 4.6, -0.8)],
+		"east": [Vector3(3.4, 4.8, 2.6), Vector3(5.9, 4.7, 2.0)],
+		"south": [Vector3(3.6, 4.8, 1.9), Vector3(3.6, 4.6, 4.5)]}],
+	"lobby": [["plaster", "shell_walls"], {
+		"right": [Vector3(5.0, 1.6, 11.9), Vector3(8.9, 2.3, 11.2)],
+		"right_near": [Vector3(7.4, 1.7, 12.9), Vector3(8.9, 1.9, 12.3)],
+		"left": [Vector3(3.6, 1.6, 12.2), Vector3(0.1, 2.0, 11.6)],
+		"back": [Vector3(4.6, 1.6, 11.7), Vector3(5.0, 1.6, 8.1)],
+		"back_near": [Vector3(5.1, 1.6, 9.6), Vector3(5.75, 1.5, 8.1)]}],
+}
+
 var _cam := Camera3D.new()
 var _torch := SpotLight3D.new()
 var _day := DirectionalLight3D.new()
@@ -37,7 +60,15 @@ func _ready() -> void:
 			only = a.trim_prefix("--only=").split(",")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	BakedLight.set_levels(1.0, 0.0, 0.0, false)
+	var room := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--room="):
+			room = a.trim_prefix("--room=")
 	var mat := HeroWalls.material()
+	if room != "":
+		await _show_room(room, only)
+		get_tree().quit()
+		return
 	var root := (load(HeroWalls.DIR + "walls.glb") as PackedScene).instantiate() as Node3D
 	add_child(root)
 	var far := OS.get_cmdline_user_args().has("--far")
@@ -53,6 +84,43 @@ func _ready() -> void:
 	floor_box.position = Vector3(8, -0.05, 6.3)
 	floor_box.material_override = Mats.get_mat(&"concrete")
 	add_child(floor_box)
+	_lights()
+	for key: String in VIEWS:
+		if not only.is_empty() and not only.has(key):
+			continue
+		var v: Array = VIEWS[key]
+		var at: Vector3 = v[0]
+		var n := Vector3.LEFT if at.x > 15.5 else (Vector3.BACK if at.z < 6.0 else Vector3.FORWARD)
+		var along := Vector3.BACK if at.x > 15.5 else Vector3.RIGHT
+		_cam.position = at + (n * cos(v[2]) + along * sin(v[2])).normalized() * float(v[1]) + Vector3.UP * float(v[3]) * float(v[1])
+		_cam.look_at(at)
+		_torch.position = at + along * float(v[4]) * 0.68 + n * 0.42 + Vector3.UP * 0.22
+		_torch.look_at(at - along * float(v[4]) * 0.05)
+		await _take(key)
+	get_tree().quit()
+
+
+func _show_room(room: String, only: PackedStringArray) -> void:
+	for file: String in ROOMS[room][0]:
+		var root := (load("res://assets/models/own/%s/%s.glb" % [room, file]) as PackedScene).instantiate() as Node3D
+		add_child(root)
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).set_surface_override_material(0, HeroWalls.of(room) if file != "walls" and file != "shell_walls" else (HeroWard.material() if room == "ward" else KitchenSet.material("walls")))
+	_lights()
+	_cam.fov = 62.0
+	_torch.spot_range = 9.0
+	for key: String in ROOMS[room][1]:
+		if not only.is_empty() and not only.has(key):
+			continue
+		var v: Array = ROOMS[room][1][key]
+		_cam.position = v[0]
+		_cam.look_at(v[1])
+		_torch.position = _cam.position + _cam.global_basis * Vector3(0.45, -0.25, 0.0)
+		_torch.look_at(v[1])
+		await _take(key)
+
+
+func _lights() -> void:
 	_cam.fov = 48.0
 	_cam.near = 0.03
 	add_child(_cam)
@@ -80,25 +148,16 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
-	for key: String in VIEWS:
-		if not only.is_empty() and not only.has(key):
-			continue
-		var v: Array = VIEWS[key]
-		var at: Vector3 = v[0]
-		var n := Vector3.LEFT if at.x > 15.5 else (Vector3.BACK if at.z < 6.0 else Vector3.FORWARD)
-		var along := Vector3.BACK if at.x > 15.5 else Vector3.RIGHT
-		_cam.position = at + (n * cos(v[2]) + along * sin(v[2])).normalized() * float(v[1]) + Vector3.UP * float(v[3]) * float(v[1])
-		_cam.look_at(at)
-		_torch.position = at + along * float(v[4]) * 0.68 + n * 0.42 + Vector3.UP * 0.22
-		_torch.look_at(at - along * float(v[4]) * 0.05)
-		for torch: bool in [true, false]:
-			_torch.visible = torch
-			_torch.light_energy = 1.7
-			_day.visible = not torch
-			_env.ambient_light_energy = 0.05 if torch else 0.22
-			for i in 8:
-				await get_tree().process_frame
-			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png(OUT + "obj_%s_%s.png" % [key, "torch" if torch else "day"])
-		print("saved obj_", key)
-	get_tree().quit()
+
+
+func _take(key: String) -> void:
+	for torch: bool in [true, false]:
+		_torch.visible = torch
+		_torch.light_energy = 1.7
+		_day.visible = not torch
+		_env.ambient_light_energy = 0.05 if torch else 0.22
+		for i in 8:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(OUT + "obj_%s_%s.png" % [key, "torch" if torch else "day"])
+	print("saved obj_", key)

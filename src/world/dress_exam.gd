@@ -117,9 +117,11 @@ static func _stand(b: Building, file: String, spot: Array, id: String = "") -> M
 	return mi
 
 
-## The walls and the ceiling, each stretch twice: fine for your nose, coarse for across the room.
+## The walls, each stretch twice: fine for your nose, coarse for across the room.
 static func _shell(b: Building) -> void:
-	var placed := Hero.place(b, "exam", "shell", {"walls": material(&"walls"), "lid": material(&"lid")}, &"exam", [&"wall", &"ceiling"])
+	var placed := Hero.place(b, "exam", "shell", {"walls": material(&"walls"), "lid": material(&"lid")}, &"exam", [&"wall"])
+	HeroCeiling.room(b, "exam", &"exam", Vector4(0.0, -0.9, 6.0, 5.5))
+	b._zone = &"exam"
 	var boxes := {}
 	for mi in placed:
 		var stretch := String(mi.name).trim_suffix("_far")
@@ -274,6 +276,7 @@ static func _ivy(b: Building) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.custom_aabb = AABB(Vector3(int(bits[2]) * 2.0 - 0.2, 0.0, -0.9), Vector3(2.4, 3.1, 5.5))
 		if bits[1] == "near":
+			HeroIvy.lighter(mi)
 			mi.visibility_range_end = 3.0
 		else:
 			mi.visibility_range_begin = 3.0

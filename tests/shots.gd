@@ -10,11 +10,13 @@ extends Node
 ## standing still it settles lower.
 
 const OUT := "res://tests/shots/"
+const Weigh := preload("res://tests/weigh.gd")
 
 var main: Node
 var player: Player
 var hunter: Hunter
 var only: PackedStringArray = []
+var _over := 0
 
 
 func _ready() -> void:
@@ -61,6 +63,7 @@ func _ready() -> void:
 		(main.get_node("Lens") as CanvasLayer).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+		print("shade bodies: %d ms to make" % ShadeBody.took)
 	# --without=corridor,lobby takes rooms out of the picture, to see what each one costs a view.
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--without="):
@@ -255,6 +258,11 @@ func _ready() -> void:
 	await view("x_lobby_up", Vector3(3.6, 0.05, 13.0), -0.45, 0.85, false, 1.0)
 	await view("x_lobby_behind", Vector3(6.1, 0.05, 8.75), -PI * 0.5 - 0.1, -0.3, true, 1.0)
 	await view("x_lobby_south", Vector3(4.2, 0.05, 9.2), PI + 0.35, -0.12, true, 1.0)
+	# The foot of the walls, where the dirt and the leaves lie.
+	for corner: Array in [["x_drift_lobby", Vector3(1.9, 0.05, 9.9), 0.785], ["x_drift_corridor", Vector3(4.9, 0.05, 6.1), -0.75], ["x_drift_exam", Vector3(1.7, 0.05, 0.8), 0.785],
+			["x_drift_kitchen", Vector3(10.6, 0.05, 12.3), 2.356], ["x_drift_store", Vector3(14.5, 0.05, 3.1), -2.356], ["x_drift_ward", Vector3(4.4, Building.UP + 0.05, 0.8), -0.785],
+			["x_drift_upper", Vector3(1.6, Building.UP + 0.05, 6.3), 0.785], ["x_drift_flat", Vector3(14.3, Building.UP + 0.05, 1.0), -0.785]]:
+		await view(corner[0], corner[1], corner[2], -0.5, true, 1.0)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
 	kitchen_door.value = -1.72
 	kitchen_door._apply()
@@ -348,6 +356,11 @@ func _ready() -> void:
 		await view("x_creature_asleep", Vector3(2.7, Building.UP + 0.05, 2.7), 0.83, -0.42, true, 1.0)
 	# Its parts, each alone, with a lamp raking from the side: name, joint, offset
 	# from it, where the lens stands from there (direction, metres), jaw or not.
+	# How it sinks into the corridor: 4 and 10 m off without the torch, 10 m with it.
+	for o: Array in [["x_creature_dark4", 4.6, false], ["x_creature_dark10", 1.4, false], ["x_creature_torch4", 4.6, true], ["x_creature_torch10", 1.4, true]]:
+		if wants(o[0]):
+			place_hunter(Vector3(float(o[1]) + (4.0 if String(o[0]).ends_with("4") else 10.0), 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+			await view(o[0], Vector3(o[1], 0.05, 6.3), -PI * 0.5, -0.02, o[2], 1.0)
 	# Its head, framed as in the owner's close-up (the whole picture is 0.97 m wide at
 	# the face), in that picture's light; from its right; and by the torch at 0.3 m.
 	for o: Array in [["x_head_pair", Vector3(0.0, -0.03, -1.0), 1.4, Vector3(0.15, 1.35, -0.15), 5.0, 1.6], ["x_head_side", Vector3(1.0, 0.05, -0.12), 1.4, Vector3(0.3, 1.35, -0.4), 5.0, 1.6],
@@ -366,7 +379,13 @@ func _ready() -> void:
 			if not wants("obj_creature_" + String(o[0])):
 				continue
 			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4], -0.12 if o[1] == "head" else 0.55)     # the torch is held lower than its face
+	# From the lobby into the corridor and on into the exam room, half a metre at a time: nothing may jump.
+	# Run it once more with --no-cull and compare.
+	for i in 16:
+		await view("x_walk_%02d" % i, Vector3(4.05, 0.05, 10.6 - i * 0.5), 0.0, -0.05, true, 1.0)
 	get_tree().paused = false
+	print("all shots done", "" if _over == 0 else ", %d OVER their limit" % _over)
+	get_tree().quit(0 if _over == 0 else 1)
 	print("all shots done")
 	# Closing the window politely can hang for minutes while the driver still compiles; the pictures are on disk.
 	OS.kill(OS.get_process_id())
@@ -418,6 +437,11 @@ func _store_views() -> void:
 	await view("x_store_west", Vector3(13.75, 0.05, 2.5), 0.95, -0.12, true, 1.0)
 	await view("x_store_back", Vector3(13.35, 0.05, 1.6), -0.35, -0.2, true, 1.0)
 	await view("x_store_up", Vector3(13.2, 0.05, 2.9), -0.15, 0.42, true, 1.0)
+	# The three rooms' ceilings, as you see them when you look up from the floor.
+	await view("x_lid_kitchen", Vector3(10.2, 0.05, 9.6), -2.45, 0.38, true, 1.0)
+	await view("x_lid_exam", Vector3(4.6, 0.05, 3.9), 0.62, 0.42, true, 1.0)
+	await view("x_lid_store", Vector3(12.6, 0.05, 4.0), -0.30, 0.36, true, 1.0)
+	await view("x_lid_ward", Vector3(4.6, Building.UP + 0.05, 3.9), 0.72, 0.42, true, 1.0)
 	await view("x_store_floor", Vector3(13.45, 0.05, 3.2), -0.25, -0.6, true, 1.0)
 	await view("x_store_shelf", Vector3(14.05, 0.05, 2.15), -PI * 0.5, -0.62, true, 1.0)
 	door.value = 0.0
@@ -528,39 +552,37 @@ func _stats() -> void:
 		print(line)
 
 
-## `--who`: what the camera's frustum holds in this view, dearest first (before levels of detail).
+## `--who`: what is really drawn in this view, dearest first (tests/weigh.gd).
 func _who() -> void:
-	var frustum := get_viewport().get_camera_3d().get_frustum()
-	var rows: Dictionary = {}
-	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
-		var g := n as GeometryInstance3D
-		if not g.is_visible_in_tree():
-			continue
-		var box := g.global_transform * g.get_aabb()
-		var out := false
-		for p: Plane in frustum:
-			var near := box.position + Vector3(0.0 if p.normal.x > 0.0 else box.size.x, 0.0 if p.normal.y > 0.0 else box.size.y, 0.0 if p.normal.z > 0.0 else box.size.z)
-			out = out or p.distance_to(near) > 0.0
-		if out:
-			continue
-		var tris := 0
-		var surfaces := 1
-		if g is MeshInstance3D and (g as MeshInstance3D).mesh != null:
-			tris = _faces((g as MeshInstance3D).mesh)
-			surfaces = (g as MeshInstance3D).mesh.get_surface_count()
-		elif g is MultiMeshInstance3D:
-			tris = _faces((g as MultiMeshInstance3D).multimesh.mesh) * (g as MultiMeshInstance3D).multimesh.instance_count
-			surfaces = (g as MultiMeshInstance3D).multimesh.mesh.get_surface_count()
-		var top: Node = g
-		while top.get_parent() != null and not String(top.get_parent().name).begins_with("Zone_") and top.get_parent().get_parent() != null and top.get_parent() != Game.building:
-			top = top.get_parent()
-		var key := "%s/%s" % [top.get_parent().name if top.get_parent() else &"", top.name if not String(top.name).begins_with("@") else StringName(String(top.name).get_slice("@", 1))]
-		var row: Array = rows.get(key, [0, 0, 0])
-		rows[key] = [row[0] + tris, row[1] + surfaces, row[2] + (surfaces if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 0)]
-	var keys := rows.keys()
-	keys.sort_custom(func(a: String, b: String) -> bool: return rows[a][0] + rows[a][1] * 800 > rows[b][0] + rows[b][1] * 800)
-	for k: String in keys.slice(0, 60):
-		print("   who %-46s tris %6d  draws %3d  cast %3d" % [k, rows[k][0], rows[k][1], rows[k][2]])
+	for g: GeometryInstance3D in Game.building.find_children("*", "MeshInstance3D", true, false):
+		if g.has_meta(&"lump"):
+			var th: Array = (Game.building.get_node("PortalCull") as PortalCull)._things.filter(func(x: PortalCull.Thing) -> bool: return x.g == g)
+			if not th.is_empty() and not th[0].off:
+				print("   lump %s %d triangles %.1f m off, of %s" % [g.get_parent().name, (g as MeshInstance3D).mesh.surface_get_array_index_len(0) / 3, (Game.building.get_node("PortalCull") as PortalCull).gap_to(th[0].box), g.get_meta(&"lump")])
+	print(Weigh.table(Weigh.view(get_tree(), get_viewport().get_camera_3d(), player._light)))
+	var cull := Game.building.get_node("PortalCull") as PortalCull
+	# `--at=x,y`: what lies under that pixel, nearest first, and how plain it is drawn.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--at="):
+			var cam := get_viewport().get_camera_3d()
+			var spot := arg.trim_prefix("--at=").split_floats(",")
+			var from := cam.project_ray_origin(Vector2(spot[0], spot[1]))
+			var along := cam.project_ray_normal(Vector2(spot[0], spot[1]))
+			var under: Array = []
+			for t: PortalCull.Thing in cull._things:
+				if is_instance_valid(t.g) and t.g.is_visible_in_tree():
+					var hit: Variant = t.box.intersects_ray(from, along)
+					if hit != null:
+						under.append([from.distance_to(hit), "%s/%s plain %d off %s bias %.2f rows %s" % [t.g.get_parent().name, t.g.name, t.plain, t.off, t.now, t.rows]])
+			under.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+			for u: Array in under:
+				print("   at %.1f m  %s" % u)
+	# And what the light edition leaves out though it is in sight.
+	for t: PortalCull.Thing in cull._things:
+		if is_instance_valid(t.g) and t.off and t.chosen and t.drawer == null and t.g.is_visible_in_tree() and not t.dark:
+			print("   out %s/%s  %.2f m wide, %.1f m off, %d triangles" % [t.g.get_parent().name, t.g.name, t.box.get_longest_axis_size(), cull.gap_to(t.box), t.full])
+
+
 ## What this view asks for, before detail levels: triangles by kind of thing, for the
 ## picture and for the torch's shadow, heaviest first.
 func _weigh() -> void:
@@ -795,4 +817,18 @@ func snap(shot: String) -> void:
 		_weigh()
 	print("saved ", shot, "  tris ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"  draws ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-		"  objects ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)))
+		"  objects ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), "  ", _parts())
+	# In the light edition (--light) the numbered views are held to what a phone can draw.
+	if Edition.light() and shot.left(2).is_valid_int() and (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) > Weigh.TRIANGLES or Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > Weigh.DRAWS):
+		_over += 1
+		print("OVER ", shot, ": the limit is ", Weigh.TRIANGLES, " triangles and ", Weigh.DRAWS, " draws")
+
+
+## The same counters apart: what the picture itself draws, and what the shadow maps redraw for it.
+func _parts() -> String:
+	var rid := get_viewport().get_viewport_rid()
+	var out := ""
+	for part: Array in [["picture", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadow", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]:
+		out += "%s %d/%d  " % [part[0], RenderingServer.viewport_get_render_info(rid, part[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+			RenderingServer.viewport_get_render_info(rid, part[1], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)]
+	return out

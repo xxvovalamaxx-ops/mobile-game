@@ -122,6 +122,7 @@ func assemble() -> void:
 	_build_upstairs()
 	_build_flat()
 	_build_outside()
+	CornerDrift.build(self)
 	if not for_baking:
 		baked = BakedLight.load_for(shell_layout())
 	if baked != null:
@@ -138,6 +139,8 @@ func assemble() -> void:
 	Greens.dress(self)
 	Greens.flush(self)
 	_flush_leaves()
+	if not for_baking:
+		ShadeBody.gather(self)
 	_bake_nav()
 
 
@@ -1371,7 +1374,7 @@ func _update_zones() -> void:
 			if zone == &"corridor":
 				on = on and DressUpper.corridor_from(self, room, Game.player.global_position)
 		_show(zone, on)
-	_shut_the_dark(front_open and not graph.rooms.has(room))
+	_shut_the_dark(front_open and not inside)
 
 
 ## From the yard only the lobby and the corridor are drawn. What lies beyond them is dark, not sky:
@@ -1656,6 +1659,20 @@ func _flush_leaves() -> void:
 
 # ---------------------------------------------------------------- effects
 
+## A grain is round and soft, not a square.
+static func _speck() -> GradientTexture2D:
+	var t := GradientTexture2D.new()
+	t.width = 16
+	t.height = 16
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.gradient = Gradient.new()
+	t.gradient.set_color(0, Color.WHITE)
+	t.gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	return t
+
+
 func dust_emitter(amount: int, extents: Vector3, lifetime: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.amount = amount
@@ -1673,10 +1690,11 @@ func dust_emitter(amount: int, extents: Vector3, lifetime: float) -> CPUParticle
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.4
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.009, 0.009)
+	quad.size = Vector2(0.006, 0.006)
 	var mat := StandardMaterial3D.new()
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_color = Color(0.85, 0.82, 0.74, 0.42)
+	mat.albedo_color = Color(0.85, 0.82, 0.74, 0.5)
+	mat.albedo_texture = _speck()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.roughness = 1.0
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED

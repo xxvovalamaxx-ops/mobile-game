@@ -45,7 +45,7 @@ static func build(b: Building) -> void:
 	var stones := {"stone": stone(), "iron": iron(), "zinc": zinc(), "moss": moss(), "glass": _simple("glass", "hero_front_glass"), "void": Mats._shader_mat(load("res://src/shaders/street_void.gdshader"), {}), "sign": _sign()}
 	for mi in Hero.place(b, "front", "stone", stones, &"outside"):
 		_plain(mi)
-		if mi.name == &"stone" or mi.name == &"moss":
+		if mi.name.begins_with("stone") or mi.name.begins_with("moss"):       # cut into squares by tools/split_large.gd
 			mi.lod_bias = 0.45
 	var green := wood(Color(0.128, 0.156, 0.098), Color(0.175, 0.158, 0.105))
 	var pale := wood(Color(0.235, 0.228, 0.175), Color(0.150, 0.148, 0.110))
@@ -224,7 +224,7 @@ static func _ground(b: Building) -> void:
 	leaf.set_shader_parameter("pools", false)      # the corridor's water is not out here
 	leaf.set_shader_parameter("bright", 2.1)
 	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
-	var far := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
+	var far := HeroFloor.far_leaf()
 	for mi in Hero.place(b, "front", "ground", {"ground": near, "forest": forest, "twigs": bark("bark")}, &"outside"):
 		_plain(mi)
 		var bits := String(mi.name).split("_")
