@@ -16,7 +16,8 @@ decay has a cause, sizes and construction are real. In short: it must look like 
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
-- No raw AI-generated meshes or textures in the shipped game.
+- AI-made models (Tripo, Meshy and the like) may be in the game once we have cleaned them up and they pass the gate in docs/PIPELINE.md
+  (owner, 23 December; before that: none). Never raw. No AI-made textures on walls, floors, ceilings or doors: those stay real scans.
 - HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
 - Solo first, then async friend layer, then optional live co-op.
 - No forced ads, timers, energy or pay-to-win.
@@ -113,7 +114,7 @@ A run ends when you walk away carrying something worth having.
 ## How the building is made to look and move
 - **Surfaces and props are real.** Photo-scanned materials and scanned or artist-made models, all
   CC0 from Poly Haven (`assets/CREDITS.md`; `tools/fetch_assets.py` downloads the exact set).
-  No generated meshes or textures. Shaders add what a scan cannot know about this building:
+  Where an AI-made model is used it is listed in the credits. Shaders add what a scan cannot know about this building:
   where the damp runs, where paint let go, where leaves drift, which tiles are under water.
 - **Light.** Daylight only gets in where there is a hole for it: gaps between window boards
   (with branches moving behind them), the skylight, the front door as far as it is open. The
