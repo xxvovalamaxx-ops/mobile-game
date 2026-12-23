@@ -70,6 +70,34 @@ static func _seal(b: Building) -> void:
 	b._put(mi)
 
 
+## The same material for the walls of tools/models/room_walls.py: each room's own maps, and what its air did to them.
+const ROOMS := {
+	# Shut for fifty years: greyer, and as dark over the hung ceiling as just under it.
+	"store": {"file": "plaster", "tint": Vector3(0.66, 0.61, 0.53), "air_top": 2.25, "smear": 0.9},
+	# Greasy by the nest and round the door, where it has felt its way for years.
+	"ward": {"file": "plaster", "tint": Vector3(0.77, 0.83, 0.8), "foot": Building.UP, "DADO": 1.28, "dado": 1.0, "smear": 0.75, "verdure": 0.6,
+		"grease": [Vector4(0.9, 3.95, -0.1, 1.25), Vector4(2.2, 4.45, 4.5, 0.6), Vector4(3.8, 4.45, 4.5, 0.6)]},
+	# One colour from the floor to the glass, washed pale by the rain.
+	"lobby": {"file": "plaster", "tint": Vector3(0.76, 0.76, 0.75), "dado": 0.0, "DADO": -9.0, "smear": 0.7, "verdure": 0.55},
+}
+
+
+static var _of: Dictionary = {}
+
+
+static func of(room: String) -> ShaderMaterial:
+	if _of.has(room):
+		return _of[room]
+	var m := material()
+	_of[room] = m
+	for key: String in ROOMS[room]:
+		if key != "file":
+			m.set_shader_parameter(key, ROOMS[room][key])
+	for part: String in ["mask", "relief"]:
+		m.set_shader_parameter(part + "_tex", load("res://assets/models/own/%s/%s_%s.png" % [room, ROOMS[room].file, part]))
+	return m
+
+
 static func material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/shaders/hero_walls.gdshader")
