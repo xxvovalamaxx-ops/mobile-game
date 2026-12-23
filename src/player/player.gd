@@ -114,7 +114,7 @@ func _ready() -> void:
 	_light.position.z = -0.012
 	_light.spot_range = 19.0
 	_light.rotation.x = AIM_DOWN     # nobody holds a torch dead level: it falls on the floor ahead
-	_light.spot_angle = 40.0
+	_light.spot_angle = 36.0
 	_light.spot_angle_attenuation = 0.9
 	_light.spot_attenuation = 0.85
 	_light.light_energy = TORCH
