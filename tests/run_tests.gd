@@ -554,7 +554,6 @@ func _run() -> void:
 		check(dressed, "our own model is there and dressed: " + id)
 		piece.free()
 	check(HeroWard.parts("plaster").size() == 4 and HeroWard.parts("walls").size() == 1 and HeroWard.parts("ceiling").size() == 1 and HeroWard.parts("floor").size() == 1, "its walls, skirting, ceiling and boards are sculpted")
-	check(HeroWard.parts("walls").size() == 4 and HeroWard.parts("ceiling").size() == 1 and HeroWard.parts("floor").size() == 1, "its walls, ceiling and boards are sculpted")
 	# A ceiling is a level plane: what hangs off it are stiff plates, a few centimetres down, and steel where the slab burst.
 	for room: Array in [["kitchen", 3.0], ["exam", 3.0], ["ward", Building.TOP]]:
 		var hung := (load("res://assets/models/own/%s/flakes.glb" % room[0]) as PackedScene).instantiate()
