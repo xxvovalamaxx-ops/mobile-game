@@ -52,7 +52,23 @@ static func dress(b: Building) -> void:
 	_hall_litter(b)
 	hall.build()
 	b._put(hall)
+	_thrift(b)
 	b._rng.state = kept
+
+
+## The torch draws everything that casts a shadow a second time. A fork's shadow is a smear under it,
+## which the marks already draw; a curtain's is the wall it hangs on.
+static func _thrift(b: Building) -> void:
+	for zone: StringName in [&"flat_living", &"flat_hall"]:
+		for n in (b._zones[zone] as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh == null or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				continue
+			var long := mi.mesh.get_aabb().get_longest_axis_size()
+			if long < 0.22 or String(mi.name).begins_with("curtain"):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if long < 0.13 and mi.visibility_range_end == 0.0:
+				mi.visibility_range_end = 6.0
 
 
 static func _materials() -> void:
@@ -512,12 +528,12 @@ static func _fridge(b: Building, marks: Home.Marks) -> void:
 static func _rain(b: Building) -> void:
 	_shards(b, Rect2(13.62, 13.64, 1.4, 0.2), F + 0.606, 14)
 	_shards(b, Rect2(13.5, 12.95, 1.7, 0.9), F + 0.007, 34)
-	for i in 13:
+	for i in 6:         # the green between them is in the boards' own shader
 		var near := pow(b._rng.randf(), 1.8)
 		Greens.moss(b, Vector3(BROKEN + b._rng.randfn(0.0, 0.42), F + 0.002, SOUTH - 0.05 - near * 1.05), Vector3.UP)
-	for i in 6:
+	for i in 3:
 		Greens.moss(b, Vector3(BROKEN + b._rng.randf_range(-0.75, 0.75), F + 0.05 + b._rng.randf() * 0.42, SOUTH - 0.014), Vector3.FORWARD)
-	for i in 4:
+	for i in 2:
 		Greens.moss(b, Vector3(BROKEN + b._rng.randf_range(-0.7, 0.7), F + 0.604, 13.78), Vector3.UP, "b" if i % 2 else "a")
 	Greens.ledge(b, Vector3(14.62, F + 0.604, 13.662), Vector3.FORWARD)
 	Greens.ledge(b, Vector3(14.05, F + 0.604, 13.662), Vector3.FORWARD, "moss_d", 0.8)

@@ -258,6 +258,7 @@ void fragment() {
 		bed *= 0.25 + 0.75 * max(clamp(n.y * 3.0, 0.0, 1.0), smoothstep(1.0, 0.15, wpos.y - room_floor));
 	}
 	float moss = smoothstep(0.42, 0.72, bed + (noise.z - 0.5) * 0.6 + (tuft - 0.16) * 1.5 + (noise.y - 0.5) * 0.5);
+	moss *= smoothstep(0.03, 0.26, bed);      // the scan's own light and dark must not grow any where it is dry
 	col = mix(col, mix(vec3(0.024, 0.026, 0.012), vec3(0.078, 0.078, 0.034), smoothstep(0.05, 0.42, tuft + (noise.z - 0.5) * 0.35)) * (underfoot ? 1.5 : 1.0), moss * 0.9);
 	rough = mix(rough, 0.97, moss);
 	m.xy *= 1.0 - 0.45 * moss;

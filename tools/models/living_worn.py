@@ -417,7 +417,7 @@ pieces = [build_coat("coat_man", 'man', 1.06, 1.0, 1.3, 5), build_coat("coat_wom
           build_shoe("shoe_l", 'black', 0.245, 0.0, 0.034, 3.0, 1, laces=False), build_shoe("shoe_r", 'black', 0.245, 0.0, 0.034, 4.2, -1, laces=False),
           build_shoe("small_l", 'tan', 0.215, 0.012, 0.018, 5.0, 1), build_shoe("small_r", 'tan', 0.215, 0.012, 0.018, 6.1, -1), build_rabbit(), build_small_scarf()]
 for o in pieces:
-    lighter(o, 8200 if o.name.startswith("coat") else 6000)
+    lighter(o, 5400 if o.name.startswith("coat") else 6000)
 kit.unwrap(pieces, {"coat_man": 0.62, "coat_woman": 0.62, "coat_boy": 0.62, "scarf": 0.62, "rabbit": 1.7, "small_scarf": 1.1, "boot_l": 0.95, "boot_r": 0.95}, 0.002, 62)
 kit.bake(pieces, os.path.join(OUT, "worn"), 512 if "--draft" in ARGS else 1024, 12, arm=512)
 kit.export(pieces, os.path.join(OUT, "worn.glb"))
