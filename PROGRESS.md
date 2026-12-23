@@ -23,6 +23,11 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
+## TWO EDITIONS (owner, 2026-12-23) - never mix them
+- **This branch is the full-quality game.** Nothing that lowers quality to save size, memory or triangles is ever merged here. Bookmark: tag `full-quality-2026-12-23`.
+- **Branch `phone-edition`, folder `.claude/worktrees/phone-test`, is the phone copy.** Everything shrunk goes there: smaller textures, packed light and meshes, lower detail. It takes new work from this branch by merging this branch into it, never the other way.
+- Experiments happen in a copy of their own. A build that works is stored as a finished product in `D:\GitHub Projects\AFTERWARD builds\<date> <name>\`, with a note of what it is.
+
 ## THE ORDER (owner with Gemini, 2026-12-23, 15:15) - nothing outside it
 No new content. One heavy job at a time on the PC (`docs/swarm/heavy.sh`). Strictly in this order:
 1. **Phone.** Every view, corridor (07_, 24_) and open front door (03_) first, at or under 350,000 triangles; rooms behind shut doors not drawn; static debris and ivy merged. Then the APK on a **real Android phone**: frames a second, memory, heat, what holds it back. No visual polish before those numbers.
