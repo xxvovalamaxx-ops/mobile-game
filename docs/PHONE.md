@@ -39,6 +39,29 @@ big card and nothing more. **Nothing here has been measured on a phone.** Two eq
 "Picture sharpness" in the pause menu changes the first one for the player who moves it.
 If a phone is too slow: 540 lines first, then MSAA off. The rest gave next to nothing here.
 
+## Size and memory
+23 December 2026, before and after: the APK went from 669 to 362 MB. Graphics memory (the readout's figure, on this PC, 1600x900):
+
+| | before | after |
+|---|---|---|
+| with the computer's picture settings | 1269 MB | 668 MB |
+| with a phone's picture settings | 1087 MB | 615 MB, and 591 MB at 720 lines |
+
+A phone also keeps two of the light maps in ASTC, which a PC unpacks: about 20 MB less again (worked out, not measured).
+
+- **Pictures** are kept at the size they are seen. Someone at half a metre from a wall sees about 1500 dots a metre at 1600x900, a floor
+  shows 470 standing and 830 crouched. A picture with more than that, or one that loses nothing when halved, has a `size_limit` in its `.import`.
+  Everything on a surface is compressed (normals ETC2 RG, masks that matter ASTC, the rest ETC2). Godot 4.6 cannot choose other ASTC blocks than 4x4 at import.
+- **Left out of the package** (`exclude_filter`), nothing in `src/` uses them: fern_02, weed_plant_02, shrub_03, shrub_sorrel_01, nettle_plant,
+  steel_frame_shelves_01, small_plastic_torch, plastic_monobloc_chair_01, modular_industrial_pipes_01, metal_office_desk, medical_box,
+  hanging_picture_frame_01, electric_stove, Television_01, street/foliage.png, street/sign_arm.jpg, ward/frill.png. **Placing one of these again means taking it off that list.**
+  `plastered_wall_2k_nor_gl` is handed to two shaders that never read it: kept, at 64 pixels.
+- **Models:** `tools/pack_meshes.gd` (an import script) packs the surfaces Godot leaves at full precision. The extra shadow meshes are off: same shadows,
+  a few more corners to work out in the torch's shadow.
+- **Baked light:** `tools/bake/repack.gd`, the last step of every bake.
+- Room for reflections is 12 probes (there are 11); the sun's shadow map is as small as it goes, because the sun casts none. **Give the sun a shadow and
+  `directional_shadow/size` has to go up again.**
+
 ## Numbers on the screen
 Pause menu, bottom right: **Numbers**. Off by default, remembered once on. On a computer also `-- --numbers`.
 Frame time and the worst frame of the last two seconds, processor and graphics chip, draws, triangles, memory, and the picture settings in force.
