@@ -10,7 +10,7 @@ render_mode cull_back;
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.33, 0.325, 0.31);
+uniform vec3 tint = vec3(0.30, 0.29, 0.275);
 uniform vec3 shade = vec3(0.44, 0.48, 0.54);      // what daylight leaves of it
 uniform float relief = 1.15;
 

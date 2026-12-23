@@ -366,7 +366,7 @@ def slime(table):
         P = frills.skin(s, np.linspace(-1 + 2 * at - 0.12, -1 + 2 * at + 0.12, 9), np.array([1.6]), False)[:, 0]
         rims.append((P[P[:, 2].argmin()], long, rad))
     def on(n, at, w=1.6):
-        return frills.skin(next(x for x in SHELVES if x["name"] == n), np.array([-1 + 2 * at]), np.array([w]), False)[0, 0]
+        return frills.skin(next(x for x in SHELVES if x["name"] == n), np.linspace(-1.1 + 2 * at, -0.9 + 2 * at, 9).clip(-1, 1), np.array([w]), False)[4, 0]
     webs = [(on("r3", 0.24), on("r1", 0.42, 0.86), 0.010, 0.0006), (on("l2", 0.20), on("l1", 0.55, 0.80), 0.012, 0.0007), (on("l4", 0.22), on("l2", 0.66, 0.88), 0.014, 0.0005), (on("r4", 0.30), on("r3", 0.70, 0.86), 0.010, 0.0005)]
     return cords("spit", face.threads(rims, webs), 3, table["cord"])
 
