@@ -40,6 +40,9 @@ func _ready() -> void:
 	Game.reset_run()
 	Extras.choose()
 	if Extras.on(&"heavens"):
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--cover="):      # so much cloud and no other, for pictures: 0 clear .. 1 closed
+				Heavens.forced = arg.get_slice("=", 1).to_float()
 		Heavens.begin(_hour())
 	else:
 		Heavens.on = false

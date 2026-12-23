@@ -6,7 +6,7 @@
 Writes into SCENE_DIR/heavens/:
   walls.bin   six pictures of the lightmap at half size (side0..4, ground), shared-exponent RGB (4 bytes)
   spots.bin   for each of those texels where on the building it lies and which way it faces, 4 half floats
-  air.bin     the light grid of every layer, cells x, then y, then z, then the six ways; shared-exponent RGB
+  air.bin     the light grid of every layer, cells x, then y, then z, then the six ways; `rgbe` below
   seen.bin    how bright each layer makes the air in blocks of 4 cells, half floats: what the eye asks
   heavens.json  sizes, directions
 """
@@ -35,6 +35,16 @@ def rgb9e5(c):
     return q[..., 0] | q[..., 1] << 9 | q[..., 2] << 18 | power.astype(np.uint32) << 27
 
 
+def rgbe(c, bits):
+    """Three fractions and a power, a byte each: value = rgb / 256 * 2^(a - 128). With fewer `bits` it packs to a third on the disk."""
+    c = np.where(c.max(axis=-1, keepdims=True) < 2e-5, 0.0, c)
+    most = np.maximum(c.max(axis=-1), 1e-9)
+    power = np.ceil(np.log2(most))
+    drop = 2 ** (8 - bits)
+    q = np.minimum(np.floor(c / 2.0 ** (power - bits)[..., None] + 0.5), 2 ** bits - 1) * drop
+    return np.concatenate([q, np.where(q.max(axis=-1) > 0, power + 128, 0)[..., None]], axis=-1).astype(np.uint8)
+
+
 def main():
     folder = sys.argv[1]
     draft = "--draft" in sys.argv       # parts not traced yet are black
@@ -58,10 +68,11 @@ def main():
             air = np.zeros((6, nz, ny, nx, 3))
             for k, d in enumerate(pack.DIRS):
                 air[k][open_air] = px[:, k]
-                air[k] = calm(air[k], open_air)
+                for _ in range(2 if layer.startswith("sun") else 1):
+                    air[k] = calm(air[k], open_air)
                 air[k] = pack.fill_walls(air[k], open_air, d)
             air = np.minimum(air, np.percentile(air[:, open_air], 99.95))
-            f.write(rgb9e5(air).tobytes())
+            f.write(rgbe(air, 6 if layer.startswith("sun") else 8).tobytes())
             level = (air.mean(axis=0) @ LUM) * open_air
             pad = [(0, -s % 4) for s in level.shape]
             level, there = np.pad(level, pad), np.pad(open_air.astype(float), pad)

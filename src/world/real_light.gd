@@ -145,7 +145,7 @@ func _tell() -> void:
 	var eye := Eye.open
 	var by_sun := Heavens.sun_beam.length() * 0.2 > Heavens.moon_beam.length()
 	var dir := Heavens.sun_dir if by_sun else Heavens.moon_dir
-	var lit := (Heavens.sun_beam if by_sun else Heavens.moon_beam) * eye
+	var lit := Eye.held((Heavens.sun_beam if by_sun else Heavens.moon_beam) * eye)
 	var most := maxf(lit.x, maxf(lit.y, lit.z))
 	beam.visible = most > 0.002 and dir.y > -0.02
 	if beam.visible:
@@ -193,6 +193,8 @@ func _make_sky() -> void:
 	_sky = Heavens.sky_material()
 	if _sky != null:
 		_env.sky.sky_material = _sky
+		_env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+		_env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	else:
 		_plain = _env.sky.sky_material as ProceduralSkyMaterial
 		_plain.sun_angle_max = 1.0

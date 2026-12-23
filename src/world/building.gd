@@ -1077,7 +1077,8 @@ func _build_lobby() -> void:
 	leaf_quad.size = Vector2(0.085, 0.085)
 	# They are only ever seen in the beam, so they carry its light with them.
 	var lit := (Mats.get_mat(&"falling_leaf") as StandardMaterial3D).duplicate() as StandardMaterial3D
-	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if not Heavens.on:      # under the real sky they fall through sun and moon as well, and are as dark as the room without them
+		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lit.albedo_color = Color(0.66, 0.5, 0.25)
 	leaf_quad.material = lit
 	_leaf_fall.mesh = leaf_quad

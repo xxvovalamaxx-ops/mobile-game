@@ -56,7 +56,7 @@ func build(old_walls: RID, old_air: RID) -> void:
 	var s_near := _hold(_rd.sampler_create(near))
 	var s_soft := _hold(_rd.sampler_create(soft))
 	var tall := cells.y * cells.z * 6
-	var air_in := _layers(cells.x, tall, SKY + ways.size(), RenderingDevice.DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32, air)
+	var air_in := _layers(cells.x, tall, SKY + ways.size(), RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, air)
 	var walls_in := _layers(size, size, SKY, RenderingDevice.DATA_FORMAT_E5B9G9R9_UFLOAT_PACK32, walls)
 	var spots_in := _layers(size, size, 1, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT, spots, RenderingDevice.TEXTURE_TYPE_2D)
 	_air_out = _out(Vector3i(cells.x, cells.y, cells.z * 6))

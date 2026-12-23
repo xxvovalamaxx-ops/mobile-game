@@ -30,10 +30,10 @@ void fragment() {
 	col.b = texture(screen, SCREEN_UV - off).b;
 	col = col * balance * (1.0 - air) + air;
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
-	col = mix(col, vec3(0.93, 1.0, 1.10) * dot(col, vec3(0.12, 0.60, 0.28)), rods * 0.85 * smoothstep(0.35, 0.05, lum));
+	col = mix(col, vec3(0.93, 1.0, 1.10) * dot(col, vec3(0.12, 0.60, 0.28)), rods * 0.92);
 	col *= mix(shadow_tint, light_tint, smoothstep(0.05, 0.6, lum));
 	col *= 1.0 - smoothstep(0.3, 0.95, length(c * vec2(1.0, 0.82)) * 1.35) * vignette;
 	float g = hash(floor(FRAGCOORD.xy * 0.8) + floor(TIME * 24.0) * 17.0) - 0.5;
-	col += g * grain * (1.0 - smoothstep(0.0, 0.7, lum)) * (0.35 + lum * 2.0);
+	col += g * grain * (1.0 + 1.2 * rods) * (1.0 - smoothstep(0.0, 0.7, lum)) * (0.35 + lum * 2.0);
 	COLOR = vec4(col, 1.0);
 }

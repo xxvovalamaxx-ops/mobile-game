@@ -866,6 +866,9 @@ func snap(shot: String) -> void:
 				hours = a.trim_prefix("--hours=").split(",")
 			elif a == "--torch=off":
 				player._set_flashlight(false, true)
+			elif a.begins_with("--lapse="):      # from,to,pictures: a whole day in a film, from one spot
+				await _lapse(shot, a.trim_prefix("--lapse=").split_floats(","))
+				return
 		for h in hours:
 			main.real_light.set_hour(h.to_float())
 			await wait(30)
@@ -877,6 +880,27 @@ func snap(shot: String) -> void:
 		main.real_light.settle()
 		await wait(20)
 	await _snap(shot)
+
+
+func _lapse(shot: String, how: PackedFloat64Array) -> void:
+	var seen := -1.0
+	for i in int(how[2]):
+		var at := lerpf(how[0], how[1], i / (how[2] - 1.0))
+		Heavens.day = int(at / 24.0)
+		main.real_light.set_hour(fposmod(at, 24.0))
+		# The eye follows as it would if the hours really passed so fast, and does not twitch with every cloud.
+		seen = main.real_light.seen if seen < 0.0 else exp(lerpf(log(seen), log(main.real_light.seen), 0.12))
+		Eye.settle(seen)
+		main.real_light._tell()
+		await RenderingServer.frame_post_draw
+		await get_tree().process_frame
+		Eye.settle(seen)
+		main.real_light._tell()
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.resize(1280, 720, Image.INTERPOLATE_BILINEAR)
+		img.save_jpg(OUT + "%s_lapse_%04d.jpg" % [shot, i], 0.92)
+	print("saved ", shot, " as a film of ", int(how[2]), " pictures")
 
 
 func _snap(shot: String) -> void:
