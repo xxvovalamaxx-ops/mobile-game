@@ -125,7 +125,15 @@ def sculpted(folder, img):
     rest = t[~whole]
     if len(rest):
         bake.mesh_object("between", rest[:, :9].reshape(-1, 3), 3, rest[:, 15:18], mat=bake.surface("between"))
-    t = t[whole]
+    t, of = t[whole], of[whole][:, 0]
+    # Plaster over laths, tiles over a bed of mortar: where several lie over one spot of the picture the last one written stays, so
+    # the one that is seen comes last. What looks away from the room comes first of all.
+    p = t[:, :9].reshape(-1, 3, 3).astype(np.float64)
+    n = faces[of][:, 9:12]
+    high = ((p.mean(axis=1) - faces[of][:, 0:3]) * n).sum(axis=1)
+    towards = (np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]) * n).sum(axis=1) > 0.0
+    print(f"          {100 * towards.mean():.0f}% of them look into the room", flush=True)
+    t = t[np.lexsort((high, towards))]
     return bake.mesh_object("hero", t[:, :9].reshape(-1, 3), 3, t[:, 15:18], t[:, 9:15].reshape(-1, 2), bake.surface("hero", img))
 
 

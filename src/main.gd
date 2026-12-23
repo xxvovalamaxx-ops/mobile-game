@@ -249,7 +249,6 @@ func _update_mix(delta: float) -> void:
 	var m := smoothstep(0.0, 1.0, _inside_mix)
 	var door := building.entry_door.open_fraction() if building.entry_door != null else 0.0
 	if Heavens.on:      # real_light.gd sets the air and the lamps
-		_env.fog_density = lerpf(STREET_FOG_DENSITY, 0.03, m)
 		Sfx.set_outside_mix(m, door)
 		_room_tone.volume_db = lerpf(-60.0, -15.0, m)
 		return
