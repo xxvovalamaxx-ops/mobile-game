@@ -247,7 +247,7 @@ static func _untouched(was: Dictionary, now: Dictionary) -> bool:
 		return false
 	var a: Transform3D = was.at
 	var b: Transform3D = now.at
-	return was.hangs == now.hangs and now.blame < 0.0 and (now.move as Vector3).length() < 0.3 and a.origin.distance_to(b.origin) < NUDGE \
+	return was.hangs == now.hangs and was.get("wound", 0) == now.get("wound", 0) and now.blame < 0.0 and (now.move as Vector3).length() < 0.3 and a.origin.distance_to(b.origin) < NUDGE \
 			and a.basis.x.distance_to(b.basis.x) < 0.03 and a.basis.y.distance_to(b.basis.y) < 0.03
 
 
@@ -369,7 +369,9 @@ func _room_to_stand(at: Vector3) -> bool:
 
 static func read_loose(l: Loose) -> Dictionary:
 	var rests := l.sleeping or l.freeze
+	var works := l.get_node_or_null(^"MusicBox") as MusicBox
 	return {
+		"wound": works.notches if works != null else 0,
 		"item": l.item_id, "at": l.global_transform, "still": rests, "hangs": l.freeze, "blame": l._player_until if l.blamed() else -1.0,
 		"move": Vector3.ZERO if rests else l.linear_velocity, "turn": Vector3.ZERO if rests else l.angular_velocity,
 	}
@@ -388,6 +390,9 @@ static func put_loose(l: Loose, d: Dictionary) -> void:
 	l._prev_velocity = l.linear_velocity
 	l._prev_spin = l.angular_velocity
 	l._player_until = SaveFile.field(d, "blame", -1.0)
+	var works := l.get_node_or_null(^"MusicBox") as MusicBox
+	if works != null:
+		works.notches = clampi(SaveFile.field(d, "wound", 0), 0, MusicBox.NOTCHES)      # it takes up the tune by itself
 	l.sleeping = SaveFile.field(d, "still", false)
 	l.set_physics_process(not l.sleeping)
 

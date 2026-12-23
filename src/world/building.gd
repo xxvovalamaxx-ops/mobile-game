@@ -811,7 +811,7 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 			[Vector3(-width * 0.5 - 0.04, 0, 0.02), Vector3(0.08, height, 0.04)], [Vector3(width * 0.5 + 0.04, 0, 0.02), Vector3(0.08, height, 0.04)]]:
 		if plain:
 			_trim_at(place * Transform3D(Basis.IDENTITY, edge[0]), edge[1], &"door")
-	if not boards:
+	if not boards and plain:
 		# A plain casement: two leaves of three panes each.
 		for x: float in [-width * 0.25, 0.0, width * 0.25]:
 			_trim_at(place * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0.022)), Vector3(0.07 if x == 0.0 else 0.028, height, 0.036), &"casing")
@@ -919,7 +919,6 @@ func _build_shell() -> void:
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
 	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
-	_frame_x(4.6, 11.5, 12.6, 2.1, UP)
 	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
@@ -1055,7 +1054,8 @@ func _build_flat() -> void:
 	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
 	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, true, false)
 	_zone = &"flat_bed"
-	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false)
+	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false, true)
+	DressFlatBed.dress(self)
 
 
 func _build_corridor() -> void:

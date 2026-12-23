@@ -14,6 +14,7 @@ const BASE_THRESHOLD := 8.0
 const WIND_COVER := 7.0            # what a gust at its height adds to what it cannot hear
 const DROWSY := 90.0               # seconds until it is wide awake after stirring by itself
 const GROGGY := 2.2                # how much louder you may be right at the start of them
+const TUNE_SILENCE := 3.0          # how long it goes on standing there when the music box has stopped
 const SPEED_WANDER := 0.85
 const SPEED_INVESTIGATE := 1.7
 const SPEED_HUNT := 3.3
@@ -28,6 +29,8 @@ var last_heard_time := -100.0
 var last_heard_pos := Vector3.ZERO
 var staged_until := 0.0            # until then it stays upstairs (the opening beat)
 var drowsy := 0.0                  # seconds until it is wide awake: it stirred by itself, and fifty years of sleep wear off slowly
+var tune_until := -1.0             # the music box: until then it comes to it, and listens, and does nothing else
+var _tune_pos := Vector3.ZERO
 var grace := 0.0                   # seconds it stands still and hears nothing: you have only just come back
 
 var _path := PackedVector3Array()
@@ -159,6 +162,8 @@ func _notice(pos: Vector3, where: Vector3, level: float, thr: float) -> void:
 	_recent.append(now)
 	while _recent.size() > 0 and now - _recent[0] > 6.0:
 		_recent.remove_at(0)
+	if tune_until > 0.0:
+		return      # not now; but it has heard, and it will remember
 	var strong := level >= thr + 20.0
 	var repeated := _recent.size() >= 3
 	match state:
@@ -252,6 +257,42 @@ func _begin_search(center: Vector3) -> void:
 	_path_i = 0
 
 
+## The music box calls this again and again while it plays (music_box.gd). If the
+## tune reaches it, it lets go of whatever it was doing.
+func hear_tune(pos: Vector3, loudness: float) -> void:
+	if state == State.CATCHING or state == State.STUNNED or not Game.playing():
+		return
+	if NoiseBus.perceive({"pos": pos, "loudness": loudness}, ear_position()).level < threshold():
+		return
+	if tune_until <= 0.0 or _tune_pos.distance_to(pos) > 0.5:
+		_set_state(State.WANDER)
+		_recent.clear()
+		_go(pos)
+	_tune_pos = pos
+	tune_until = Game.now() + 0.6 + TUNE_SILENCE
+
+
+## It comes slowly, stops within reach of the box, and stands listening. It touches
+## nobody. Three seconds after the last note it knows again that you are there.
+func _follow_tune(delta: float) -> void:
+	var away := _tune_pos - global_position
+	var over := Game.now() > tune_until - TUNE_SILENCE
+	if Game.now() >= tune_until:
+		tune_until = -1.0
+		if Game.now() - last_heard_time < 60.0:
+			_begin_hunt(last_heard_pos)
+		else:
+			_begin_search(global_position)
+	elif over or (absf(away.y) < 1.6 and Vector2(away.x, away.z).length() < 1.25) or _move(delta, SPEED_WANDER * 0.9 * genes.speed):
+		if state != State.LISTEN:
+			_set_state(State.LISTEN)
+		_stand(delta)
+		if not over and Vector2(away.x, away.z).length() > 0.1:
+			rotation.y = lerp_angle(rotation.y, atan2(-away.x, -away.z), clampf(delta * 1.5, 0.0, 1.0))
+	elif state != State.WANDER:
+		state = State.WANDER      # not _set_state: that would drop the door it is opening
+
+
 ## It loses the thread and turns away (the director calls this, see there).
 func give_up() -> void:
 	_recent.clear()
@@ -278,6 +319,7 @@ func after_catch() -> void:
 	global_position = Vector3(5.2, 0.05, 11.4)
 	velocity = Vector3.ZERO
 	_recent.clear()
+	tune_until = -1.0
 	_set_state(State.WANDER)
 	_idle_time = 2.5
 	_path = PackedVector3Array()
@@ -300,7 +342,9 @@ func _physics_process(delta: float) -> void:
 	enraged = maxf(0.0, enraged - delta)
 	drowsy = maxf(0.0, drowsy - delta)
 	_moving = false
-	if Game.playing() or state == State.DORMANT:
+	if tune_until > 0.0 and state != State.STUNNED and state != State.CATCHING:
+		_follow_tune(delta)
+	elif Game.playing() or state == State.DORMANT:
 		match state:
 			State.WANDER:
 				_tick_wander(delta)
@@ -558,7 +602,7 @@ func _update_audio(delta: float) -> void:
 			breath = -22.0
 			breath_pitch = 0.75
 		State.WANDER:
-			hum = -6.0
+			hum = -6.0 if tune_until <= 0.0 else -80.0      # it does not hum over the music box
 			if _moving:
 				nails = -15.0
 		State.LISTEN:
@@ -641,7 +685,7 @@ func _build_body() -> void:
 
 ## Its fields as they are, by the names they have here.
 const KEPT: Array[StringName] = [&"state_time", &"enraged", &"last_heard_time", &"last_heard_pos", &"staged_until", &"drowsy", &"_dest", &"_idle_time",
-	&"_listen_len", &"_listen_level", &"_pending_pos", &"_search_center", &"_search_left", &"_search_pause", &"_stun_pos"]
+	&"_listen_len", &"_listen_level", &"_pending_pos", &"_search_center", &"_search_left", &"_search_pause", &"_stun_pos", &"tune_until", &"_tune_pos"]
 
 
 func to_save() -> Dictionary:

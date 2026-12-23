@@ -52,7 +52,7 @@ func _act() -> void:
 	_say("the front door, not slowly")
 	var door := Game.building.entry_door
 	await gaze(door.handle_world(), 0.9)
-	await pull(door, 1.25, 2.6)
+	await pull(door, 1.25, 1.2)
 	door.held = true                     # the other hand keeps it from falling shut
 	await go(Vector3(4.55, 0.0, 12.4), 0.62)
 	door.end_grab()
