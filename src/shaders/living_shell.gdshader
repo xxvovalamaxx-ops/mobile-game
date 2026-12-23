@@ -138,7 +138,8 @@ void fragment() {
 		m = vec3(0.0, 0.0, 1.0);
 		// The plaster's unevenness and the paste's blisters come through it.
 		m.xy += (texture(stone_normal, p / 0.8).rg * 2.0 - 1.0) * 0.30;
-		m.xy += vec2(texture(noise_tex, p * 1.9 + vec2(0.006, 0.0)).r - noise.z, texture(noise_tex, p * 1.9 + vec2(0.0, 0.006)).r - noise.z) * 1.2;
+		float hill = texture(noise_tex, p * 1.9).r;
+		m.xy += vec2(texture(noise_tex, p * 1.9 + vec2(0.006, 0.0)).r - hill, texture(noise_tex, p * 1.9 + vec2(0.0, 0.006)).r - hill) * 4.0;
 		// Browned at every edge, foxed, greasy where hands and heads were.
 		col *= mix(vec3(1.0), vec3(0.62, 0.50, 0.34), smoothstep(0.05, 0.75, edge + (noise.z - 0.5) * 0.35) * 0.75);
 		float fox = smoothstep(0.66, 0.74, texture(noise_tex, p * 4.7).r * 0.7 + grit * 0.3);

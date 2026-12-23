@@ -580,7 +580,7 @@ static func _hall(b: Building, marks: Home.Marks) -> void:
 	b._deco(Home.part("living/hall", "mat"), Transform3D(Basis(Vector3.UP, PI + 0.022), Vector3(12.82, F + 0.002, 7.625)))
 	marks.add(Vector3(12.82, F, 7.63), Vector3.UP, Vector2(1.3, 0.62), Color(0, 0, 0, 0.55), 0.35, false)
 	var old := Home.skin("living/worn").duplicate() as ShaderMaterial      # a second pair of hers, browner
-	old.set_shader_parameter(&"tint", Color(0.80, 0.62, 0.44))
+	old.set_shader_parameter(&"tint", Color(0.33, 0.24, 0.165).linear_to_srgb())
 	for s: Array in [["boot_r", 13.255, 0.04, Vector3(0.105, 0.17, 0.30)], ["boot_l", 13.130, -0.07, Vector3(0.105, 0.17, 0.30)], ["shoe_r", 12.955, 0.03, Vector3(0.085, 0.085, 0.25)], ["shoe_l", 12.858, -0.02, Vector3(0.085, 0.085, 0.25)],
 			["shoe_r", 12.700, 0.16, Vector3(0.085, 0.085, 0.25), old], ["shoe_l", 12.590, 0.05, Vector3(0.085, 0.085, 0.25), old], ["small_r", 12.435, -0.06, Vector3(0.075, 0.09, 0.22)], ["small_l", 12.350, 0.10, Vector3(0.075, 0.09, 0.22)]]:
 		var look := Home.build("living/worn", [s[0]])

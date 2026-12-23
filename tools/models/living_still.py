@@ -163,7 +163,7 @@ def stack(name, n, seed):
 def coffee_table():
     s = Shape("coffee_table", ['mx', 'my', 'mz'])
     w, d, h = 1.16 / 2, 0.60 / 2, 0.43
-    s.loft([[V(p.x * (1 + o / w), y + 0.0012 * wob(p.x * 3, 0, p.y * 3, 1.0), p.y * (1 + o / d)) for p in kit.rounded(-w, -d, w, d, 0.012, 0, 3)] for o, y in ((-0.006, h - 0.030), (0.0, h - 0.026), (0.0, h - 0.006), (-0.005, h))], 'mx')
+    s.loft([[V(p.x * (1 + o / w), y + 0.0012 * wob(p.x * 3, 0, p.z * 3, 1.0), p.z * (1 + o / d)) for p in kit.rounded(-w, -d, w, d, 0.012, 0, 3)] for o, y in ((-0.006, h - 0.030), (0.0, h - 0.026), (0.0, h - 0.006), (-0.005, h))], 'mx')
     for sx in (-1, 1):
         for sz in (-1, 1):
             x, z = sx * (w - 0.045), sz * (d - 0.045)
@@ -212,7 +212,7 @@ def tv():
     s.loft([kit.rounded(-w * k, 0.075 + h * (0.5 - 0.5 * k), w * k, 0.075 + h * (0.5 + 0.5 * k), 0.03, z, 4) for k, z in ((1.0, -0.014), (0.86, -0.045), (0.55, -0.062))][::-1], 'black')
     s.box((-w + 0.026, 0.075 + 0.034, 0.0185), (w - 0.026, 0.075 + h - 0.026, 0.0206), 'screen', 0.0)
     s.box((-0.045, 0.012, -0.035), (0.045, 0.10, -0.010), 'black', 0.004)
-    s.loft([[V(p.x, y, p.y) for p in kit.rounded(-0.17 * k, -0.11 * k, 0.17 * k, 0.10 * k, 0.05, 0, 5)] for k, y in ((1.0, 0.0), (1.0, 0.008), (0.94, 0.013))], 'black')
+    s.loft([[V(p.x, y, p.z) for p in kit.rounded(-0.17 * k, -0.11 * k, 0.17 * k, 0.10 * k, 0.05, 0, 5)] for k, y in ((1.0, 0.0), (1.0, 0.008), (0.94, 0.013))], 'black')
     return s.finish(M, 40)
 
 
@@ -247,7 +247,7 @@ def open_book():
 
 def remote():
     s = Shape("remote", ['black', 'key'])
-    s.loft([[V(p.x, y, p.y) for p in kit.rounded(-0.0235 * k, -0.084 * k, 0.0235 * k, 0.084 * k, 0.009, 0, 4)] for k, y in ((0.93, 0.0), (1.0, 0.004), (1.0, 0.013), (0.95, 0.017))], 'black')
+    s.loft([[V(p.x, y, p.z) for p in kit.rounded(-0.0235 * k, -0.084 * k, 0.0235 * k, 0.084 * k, 0.009, 0, 4)] for k, y in ((0.93, 0.0), (1.0, 0.004), (1.0, 0.013), (0.95, 0.017))], 'black')
     for r in range(8):
         for c in (-1, 0, 1):
             if (r, c) == (3, 1):
@@ -266,12 +266,14 @@ def slipper(name, side):
     ring = lambda k, y: [V(edge(math.tau * i / 28)[0] * k, y, edge(math.tau * i / 28)[1] * k) for i in range(28)]
     s.loft([ring(0.94, 0.0), ring(1.0, 0.003), ring(1.0, 0.010), ring(0.95, 0.012)], 'sole')
     def upper(u, v):
-        # u across the foot, v from the toe back to the instep
-        z = 0.132 - 0.135 * v
-        half = 0.050 * math.sqrt(max(1 - ((z - 0.02) / 0.118) ** 2, 0.0)) if z > 0.02 else 0.050
-        a = math.pi * u
-        high = 0.010 + (0.018 + 0.040 * v ** 0.7) * (math.sin(math.pi * min(v * 0.5 + 0.12, 0.5)))
-        return side * 0.006 + math.cos(a) * -half * (1 + 0.04 * math.sin(a)), 0.009 + max(math.sin(a), 0) ** 0.75 * high * (1 - 0.18 * math.exp(-((v - 0.75) / 0.2) ** 2) * math.sin(a)) + 0.002 * wob(u * 4, v * 4, side, 1.0), z
+        # across the foot by u, by v from the toe back to the instep; as wide as the sole is there
+        z = 0.1325 - 0.150 * v
+        a = math.acos(max(min(z / 0.135, 1.0), -1.0))
+        half, mid = abs(edge(a)[0] - edge(-a)[0]) / 2 + 0.0015, (edge(a)[0] + edge(-a)[0]) / 2
+        high = 0.010 + 0.046 * min(v / 0.75, 1.0) ** 0.55 + 0.006 * v
+        t = math.pi * u
+        tread = 1 - 0.16 * math.exp(-((v - 0.8) / 0.22) ** 2) * math.sin(t)          # flat where nobody's foot is
+        return mid - math.cos(t) * half * (1 + 0.05 * math.sin(t)), 0.009 + max(math.sin(t), 0) ** 0.62 * high * tread + 0.0015 * wob(u * 4, v * 4, side, 1.0), z
     s.sheet(lambda u, v: upper(1 - u, v), 16, 12, 'felt', 0.005)
     s.tube([upper(i / 16, 1.0) for i in range(17)], 0.0042, 'felt', 6)
     s.sheet(lambda u, v: ((u - 0.5) * 0.085 * (1 - 0.35 * v * v), 0.012 + 0.018 * math.sin(v * 1.5) * abs(2 * u - 1) ** 2 + 0.014 * v ** 3, -0.02 - 0.108 * v), 8, 8, 'felt', 0.003)

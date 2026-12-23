@@ -6,6 +6,7 @@ render_mode unshaded, shadows_disabled;
 
 uniform sampler2D far_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D near_tex : source_color, repeat_enable, filter_linear_mipmap;
+global uniform vec3 sky_left;             // night.gd: 1 by day
 uniform float energy = 2.1;
 
 varying vec3 wpos;
@@ -31,4 +32,5 @@ void fragment() {
 	col = mix(col, bough.rgb * 0.9, bough.a);
 	// The mist takes the green out of it, and the whole of it is brighter than anything in the room.
 	ALBEDO = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.92) * energy * vec3(1.0, 1.0, 0.97) + vec3(0.045);
+	ALBEDO *= sky_left * mix(0.45, 1.0, step(0.9, sky_left.g));      // at two in the morning the leaves are only a darker dark
 }

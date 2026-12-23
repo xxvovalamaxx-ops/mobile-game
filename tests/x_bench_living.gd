@@ -45,7 +45,7 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--bare"):       # as after a bake: no stand-in lamps, so the counts mean something
 		for lamp: Array in b._day_lights:
 			(lamp[0] as Light3D).visible = false
-	if OS.get_cmdline_user_args().has("--day"):        # roughly what the bake will put there
+	if OS.get_cmdline_user_args().has("--day") and Night.is_day():        # roughly what the bake will put there
 		BakedLight.set_levels(1.0, 0.0, 0.10, false)
 		for w: Array in HeroLiving.WINDOWS:
 			for off: float in [0.5, 1.7]:
