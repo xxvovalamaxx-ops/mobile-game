@@ -55,11 +55,11 @@ static func parts(set_name: String) -> Dictionary:
 
 
 static func build(b: Building) -> void:
+	if b.for_baking:        # the light still has to land on something
+		return
 	for room in ROOMS:
 		for kind: StringName in [&"wall", &"ceiling", &"floor"]:
 			b.hero_kinds.append([room, kind])
-	if b.for_baking:        # the light still has to land on something
-		return
 	_drop_flat(b)
 	for set_name: String in ["shell_living", "shell_hall", "shell_ceiling", "shell_floor"]:
 		var got := parts(set_name)

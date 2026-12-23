@@ -21,7 +21,7 @@ const FINE := {
 ## How much of its painted brightness each set keeps: enamel, china and cream wool burn out under
 ## the torch at arm's length if they are as light as they were when new. The rest is dust.
 const TONE := {
-	"fridge/fridge_body": 0.40, "fridge/fridge_door": 0.40, "living/worn": 0.46, "living/things": 0.52, "living/wood": 0.70, "living/case": 0.60,
+	"fridge/fridge_body": 0.40, "fridge/fridge_door": 0.40, "living/worn": 0.46, "living/things": 0.52, "living/wood": 0.70, "living/case": 0.60, "living/hall": 0.66, "living/still": 0.72,
 	"living/sofa": 0.72, "living/prints": 0.70, "cardboard_box/cardboard_box": 0.72,
 }
 ## Cells of living/prints (tools/models/living_prints.py): x, y, w, h of 1024.

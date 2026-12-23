@@ -23,14 +23,12 @@ uniform float room_floor = 3.2;
 uniform sampler2D plank_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D plank_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float gain = 1.0;
+uniform float plain = 0.86;            // how far fifty years have bleached the print out of the last paper
 
 uniform sampler2D paper_top : source_color, repeat_enable, filter_linear_mipmap_anisotropic;   // the roses
 uniform sampler2D paper_old : source_color, repeat_enable, filter_linear_mipmap_anisotropic;   // left half stripes, right half newspaper
 const vec3 PAINT_MEAN = vec3(0.242, 0.371, 0.357);
 const float HALL = 8.0;              // north of this z is the hall
-// Where pictures hung until the last hour: wall (0 west, 1 south, 2 east), along it, height, half size.
-const vec4 GAPS[5] = vec4[](vec4(9.42, 1.86, 0.19, 0.25), vec4(11.02, 1.62, 0.15, 0.12), vec4(11.06, 2.02, 0.13, 0.165), vec4(10.05, 1.78, 0.17, 0.23), vec4(12.28, 1.70, 0.21, 0.17));
-const int GAP_WALL[5] = int[](0, 0, 0, 1, 2);
 const vec3 STONE_MEAN = vec3(0.060, 0.050, 0.042);
 
 varying vec3 wpos;
@@ -123,6 +121,7 @@ void fragment() {
 			// Bleached: the reds went first.
 			float sun = smoothstep(0.25, 0.75, noise.x * 0.6 + noise.y * 0.4);
 			ink = mix(ink, vec3(dot(ink, vec3(0.3, 0.59, 0.11))) * vec3(1.08, 1.0, 0.80), 0.20 + 0.30 * sun);
+			ink = mix(ink, vec3(0.268, 0.236, 0.176) * (0.86 + 0.28 * noise.y), plain);
 		} else {
 			bool news = own > 0.5;
 			vec2 cell = news ? vec2(at.x / 0.30, at.y / 0.60) : vec2(at.x / 0.26, at.y / 0.52);
@@ -145,17 +144,6 @@ void fragment() {
 		float fox = smoothstep(0.66, 0.74, texture(noise_tex, p * 4.7).r * 0.7 + grit * 0.3);
 		col = mix(col, col * vec3(0.60, 0.42, 0.25), fox * 0.7);
 		if (!hall && kind == 1) {
-			vec2 on = abs(n.x) > 0.5 ? vec2(wpos.z, wpos.y - room_floor) : vec2(wpos.x, wpos.y - room_floor);
-			int which = n.x > 0.5 ? 0 : (n.x < -0.5 ? 2 : (n.z < -0.5 ? 1 : 3));
-			for (int i = 0; i < 5; i++) {
-				if (GAP_WALL[i] == which) {
-					// Soot and sun drew round each picture; the paper behind never saw either.
-					vec2 d2 = abs(on - GAPS[i].xy) - GAPS[i].zw;
-					float d = max(d2.x, d2.y) + (noise.z - 0.5) * 0.004;
-					col *= mix(vec3(1.0), vec3(0.72, 0.66, 0.56), smoothstep(0.10, 0.0, abs(d)) * step(0.0, d) * 0.8);
-					col = mix(col, ink * 1.12, smoothstep(0.003, -0.002, d) * 0.85);
-				}
-			}
 			// What fifty suppers did to the wall by the stove.
 			float grease = (1.0 - smoothstep(0.3, 1.5, length(vec2(wpos.z - 9.5, wpos.y - room_floor - 1.35)))) * smoothstep(14.9, 15.6, wpos.x);
 			col *= mix(vec3(1.0), vec3(0.50, 0.38, 0.23), grease * (0.5 + 0.6 * noise.y));

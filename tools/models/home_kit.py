@@ -36,6 +36,34 @@ def reset(samples=24):
 
 # ---------------------------------------------------------------- shapes
 
+def turn_out(bm):
+    """recalc_face_normals guesses, and guesses wrong for thin boxes: they came out inside out, with the
+    dust on their undersides. The volume of a closed shell does not guess (found by the bedroom, bed_forms.py)."""
+    seen = set()
+    for first in bm.faces:
+        if first in seen:
+            continue
+        seen.add(first)
+        shell, todo, shut = [], [first], True
+        while todo:
+            f = todo.pop()
+            shell.append(f)
+            for e in f.edges:
+                shut = shut and len(e.link_faces) == 2
+                for q in e.link_faces:
+                    if q not in seen:
+                        seen.add(q)
+                        todo.append(q)
+        o = shell[0].verts[0].co.copy()
+        vol = 0.0
+        for f in shell:
+            a = f.verts[0].co - o
+            for k in range(1, len(f.verts) - 1):
+                vol += a.dot((f.verts[k].co - o).cross(f.verts[k + 1].co - o))
+        if shut and vol < 0:
+            bmesh.ops.reverse_faces(bm, faces=shell)
+
+
 class Shape:
     """A mesh under construction. `mat` is an index into the names in `mats`."""
 
@@ -212,6 +240,7 @@ class Shape:
         self.bm.normal_update()
         if fix:
             bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+            turn_out(self.bm)
         bmesh.ops.triangulate(self.bm, faces=self.bm.faces)
         assert all(math.isfinite(c) for v in self.bm.verts for c in v.co), self.name + " has a point nowhere"
         me = bpy.data.meshes.new(self.name)

@@ -339,7 +339,7 @@ func _dress_shell() -> void:
 		var zone := StringName(baked.zones[i])
 		if hero_covers(zone, f.normal):
 			part = _under_the_flat(f)
-			if not part.has_area():
+			if not part.has_area() or hero_covers(&"flat_hall", f.normal):      # it has boards and a ceiling of its own
 				continue
 			zone = &"flat_hall"
 		var key := [zone, f.material]

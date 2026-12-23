@@ -21,7 +21,7 @@ const TABLE := Vector3(12.98, F, 12.32)
 const TABLE_TOP := F + 0.762
 const SOFA := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.60, F, 10.36))
 const DRESSER := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.345, F, 12.58))
-const RACK := Transform3D(Basis(Vector3.UP, PI), Vector3(12.74, F + 1.66, 7.882))
+const HOOKS := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.012), Vector3(12.80, F + 1.68, 7.882))
 const W_WINDOW := 11.35      # still whole
 const BROKEN := 14.35        # and the one the rain comes through
 const HUSH := Color(0.0, 0.0, 0.0, 0.55)
@@ -40,7 +40,6 @@ static func dress(b: Building) -> void:
 	_supper(b, marks)
 	_sofa(b, marks)
 	_dresser(b, marks)
-	_packing(b, marks)
 	_kitchenette(b, marks)
 	_rain(b)
 	_litter(b)
@@ -565,25 +564,109 @@ static func _shards(b: Building, rect: Rect2, y: float, count: int) -> void:
 
 # ---------------------------------------------------------------- the hall
 
+## By the front door (owner_17_hall_untouched.jpg): the coats they did not need that day, the shoes
+## they did not put on, the keys nobody took because somebody was at home.
 static func _hall(b: Building, marks: Home.Marks) -> void:
-	b._deco(Home.part("living/wood", "rack"), RACK)
-	for c: Array in [[&"coat_man", Vector3(-0.285, 0.0, 0.018)], [&"scarf", Vector3(-0.09, 0.01, 0.075)], [&"coat_woman", Vector3(0.075, 0.0, 0.020)], [&"coat_small", Vector3(0.315, 0.0, 0.018)]]:
-		_hang(b, c[0], RACK * Transform3D(Basis.IDENTITY, c[1]))
-	# The low one, put up at the height of somebody of five. Nothing has hung there for fifty years.
+	b._deco(Home.part("living/hall", "hooks"), HOOKS)
+	for c: Array in [[&"coat_man", Vector3(-0.195, 0.002, 0.030)], [&"scarf", Vector3(0.0, 0.020, 0.088)], [&"coat_woman", Vector3(0.165, 0.002, 0.032)]]:
+		_hang(b, c[0], HOOKS * Transform3D(Basis.IDENTITY, c[1]))
+	# The low one, put up at the height of somebody of five. That coat was never needed again.
 	var faded := Home.skin("living/wood").duplicate() as ShaderMaterial
 	faded.set_shader_parameter(&"tint", Color(0.66, 0.50, 0.44))        # it was the blue of a toy
-	b._deco(Home.part("living/wood", "low_hook", faded), Transform3D(Basis(Vector3.UP, PI), Vector3(12.42, F + 0.93, 7.882)))
-	# Shoes in a row, toes out: a man's, a woman's, a bigger child's.
-	for s: Array in [["boot_r", 13.09, 0.05, Vector3(0.105, 0.17, 0.30)], ["boot_l", 12.97, -0.12, Vector3(0.105, 0.17, 0.30)], ["shoe_r", 12.835, 0.03, Vector3(0.085, 0.085, 0.25)], ["shoe_l", 12.745, 0.0, Vector3(0.085, 0.085, 0.25)],
-			["small_r", 12.635, -0.06, Vector3(0.075, 0.09, 0.22)], ["small_l", 12.555, 0.08, Vector3(0.075, 0.09, 0.22)]]:
-		var shoe := _stand(b, Home.build("living/worn", [s[0]]), s[3], Vector3(s[1], F, 7.715 - (0.03 if s[0] == "shoe_l" else 0.0)), PI + float(s[2]), &"cloth", 0.4, true, "Shoe")
-		shoe.material = &"wood"
-		marks.under(shoe, F, 0.6, 1.25)
-	# And where the last pair stood: two clean places in the dust.
-	for x: float in [12.44, 12.372]:
-		marks.add(Vector3(x, F + 0.001, 7.74), Vector3.UP, Vector2(0.058, 0.165), Color(0.075, 0.052, 0.034, 0.6), 0.35, true, 0.04)
-	var rabbit := _thing(b, &"rabbit", Vector3(10.96, F, 6.36), 0.9)
-	marks.under(rabbit, F, 0.62, 1.05)
+	var low := Transform3D(Basis(Vector3.UP, PI), Vector3(13.42, F + 1.10, 7.882))
+	b._deco(Home.part("living/wood", "low_hook", faded), low)
+	_hang(b, &"coat_small", low * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.003, 0.002)))
+	# The mat, and on it everybody's other shoes, heels to the wall.
+	b._deco(Home.part("living/hall", "mat"), Transform3D(Basis(Vector3.UP, PI + 0.022), Vector3(12.82, F + 0.002, 7.625)))
+	marks.add(Vector3(12.82, F, 7.63), Vector3.UP, Vector2(1.3, 0.62), Color(0, 0, 0, 0.55), 0.35, false)
+	var old := Home.skin("living/worn").duplicate() as ShaderMaterial      # a second pair of hers, browner
+	old.set_shader_parameter(&"tint", Color(0.80, 0.62, 0.44))
+	for s: Array in [["boot_r", 13.255, 0.04, Vector3(0.105, 0.17, 0.30)], ["boot_l", 13.130, -0.07, Vector3(0.105, 0.17, 0.30)], ["shoe_r", 12.955, 0.03, Vector3(0.085, 0.085, 0.25)], ["shoe_l", 12.858, -0.02, Vector3(0.085, 0.085, 0.25)],
+			["shoe_r", 12.700, 0.16, Vector3(0.085, 0.085, 0.25), old], ["shoe_l", 12.590, 0.05, Vector3(0.085, 0.085, 0.25), old], ["small_r", 12.435, -0.06, Vector3(0.075, 0.09, 0.22)], ["small_l", 12.350, 0.10, Vector3(0.075, 0.09, 0.22)]]:
+		var look := Home.build("living/worn", [s[0]])
+		if s.size() > 4:
+			(look.get_child(0) as MeshInstance3D).material_override = s[4]
+		var shoe := _stand(b, look, s[3], Vector3(s[1], F + 0.011, 7.665 - (0.02 if s[0] == "shoe_l" else 0.0)), PI + float(s[2]), &"wood", 0.4, true, "Shoe")
+		marks.under(shoe, F + 0.011, 0.55, 1.2)
+	_chest(b, marks)
+	# The lamp, the switch by the door, a view of somewhere over the chest.
+	b._deco(Home.part("living/hall", "lamp", _glass_lamp()), Transform3D(Basis(Vector3.UP, 0.5), Vector3(11.90, Building.TOP - 0.021, 6.30)))
+	b._deco(Home.part("living/hall", "switch"), Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.02), Vector3(10.322, F + 1.22, 7.56)))
+	_hung(b, "photo_big", &"landscape", Vector2(0.15, 0.1125), Transform3D(Basis(Vector3.BACK, -0.03).scaled(Vector3(2.1, 2.1, 1.2)), Vector3(10.86, F + 1.60, 4.728)))
+	# Somebody small sat down behind the door, out of the draught, and waited. The dust was thinner there once.
+	marks.add(Vector3(10.52, F + 0.001, 5.62), Vector3.UP, Vector2(0.26, 0.30), Color(0.075, 0.052, 0.034, 0.5), 0.6, true, 0.10)
+	marks.under(_thing(b, &"rabbit", Vector3(10.47, F, 5.95), PI * 0.5 - 0.2), F, 0.62, 1.05)
+	const S := 7.884
+	const N := 4.716
+	const T := Building.TOP - 0.03
+	_webs(b, [
+		# where walls meet the ceiling, and across the doors nobody has opened
+		[1, Vector3(10.32, T, S), Vector3(10.32, T, 7.0), Vector3(11.05, T, S), 0.10], [0, Vector3(10.32, T, S), Vector3(10.32, 5.45, S), Vector3(10.95, T, S), 0.03], [1, Vector3(10.32, T, N), Vector3(10.95, T, N), Vector3(10.32, T, 5.45), 0.12],
+		[0, Vector3(10.32, T, N), Vector3(10.32, 5.35, N), Vector3(10.33, T, 5.40), 0.03], [0, Vector3(12.10, 5.24, S), Vector3(12.10, 4.72, S - 0.02), Vector3(11.55, 5.26, S), 0.02], [1, Vector3(13.35, T, S), Vector3(12.62, T, S), Vector3(13.35, T, 7.20), 0.10],
+		# from the hooks to the wall, from the coats to each other
+		[0, Vector3(12.54, F + 1.72, 7.87), Vector3(12.54, F + 2.12, S), Vector3(12.22, F + 1.70, S), 0.02], [1, Vector3(13.07, F + 1.74, 7.82), Vector3(13.40, F + 1.96, S), Vector3(13.09, F + 1.40, 7.80), 0.05],
+		# the chest: to the wall, under its top, round the bowl
+		[1, Vector3(11.14, F + 0.80, 4.74), Vector3(11.14, F + 0.80, 5.06), Vector3(11.17, F + 1.34, N), 0.06], [0, Vector3(11.145, F + 0.02, 4.74), Vector3(11.145, F + 0.62, 4.76), Vector3(11.44, F + 0.02, N), 0.04], [0, Vector3(10.70, F + 0.885, 4.80), Vector3(10.60, F + 1.28, N), Vector3(10.90, F + 0.82, 4.74), 0.02],
+		# the lamp
+		[1, Vector3(11.90, T - 0.02, 6.30), Vector3(12.09, T - 0.05, 6.30), Vector3(12.55, T + 0.01, 6.85), 0.10], [0, Vector3(11.74, T - 0.05, 6.22), Vector3(11.30, T + 0.01, 5.95), Vector3(11.78, T - 0.09, 6.42), 0.05]])
+
+
+## Beside the door, with what people empty out of their pockets.
+static func _chest(b: Building, marks: Home.Marks) -> void:
+	var at := Transform3D(Basis(Vector3.UP, 0.012), Vector3(10.86, F, 4.930))
+	var body := _fixed(b, Home.part("living/hall", "chest"), at, [[Vector3(-0.28, 0.0, -0.20), Vector3(0.28, 0.632, 0.20)], [Vector3(-0.294, 0.772, -0.214), Vector3(0.294, 0.80, 0.214)], [Vector3(-0.28, 0.6, -0.20), Vector3(-0.262, 0.79, 0.19)], [Vector3(0.262, 0.6, -0.20), Vector3(0.28, 0.79, 0.19)]])
+	marks.add(at.origin + Vector3(0.0, 0.0, 0.05), Vector3.UP, Vector2(0.82, 0.66), Color(0, 0, 0, 0.68), 0.5, false)
+	marks.add(Vector3(10.86, F + 0.50, 4.708), Vector3.BACK, Vector2(0.9, 1.3), Color(0, 0, 0, 0.45), 0.5, false)
+	var tray := _slide(b, body, Home.part("living/hall", "chest_drawer"), Vector3(0.0, 0.644, 0.199), Vector3(0.50, 0.105, 0.33), "Drawer")
+	tray.value = 0.035
+	b._item(&"road_map", Vector3(-0.04, 0.014, -0.16), 0.08, tray)
+	b._item(&"candles", Vector3(0.17, 0.014, -0.10), 1.35, tray)
+	var bowl := _stand(b, Home.build("living/hall", ["bowl"]), Vector3(0.235, 0.088, 0.235), at * Vector3(-0.115, 0.802, -0.045), 0.6, &"glass", 0.9, true, "Bowl of keys", true)
+	bowl.loud_scale = 0.9
+	_stand(b, Home.build("living/hall", ["sunglasses"]), Vector3(0.145, 0.03, 0.055), at * Vector3(0.045, 0.802, 0.115), -0.22, &"wood", 0.04, true, "Sunglasses")
+	_stand(b, Home.build("living/hall", ["keyring"]), Vector3(0.10, 0.010, 0.075), at * Vector3(0.190, 0.802, 0.055), 0.5, &"metal", 0.06, true, "House keys")
+
+
+static func _glass_lamp() -> ShaderMaterial:
+	if not Home._mats.has("bowl"):
+		var m := Home.skin("living/hall").duplicate() as ShaderMaterial
+		m.set_shader_parameter(&"through", 0.35)
+		Home._mats["bowl"] = m
+	return Home._mats["bowl"]
+
+
+## Cobwebs with the bedroom's picture (tools/models/bed_webs.py): [0 a wheel or 1 a felted sheet, the
+## corner it was begun in, the two ends it is held by, how far it sags]. One mesh for each zone.
+static func _webs(b: Building, hung: Array) -> void:
+	if b.for_baking:
+		return
+	const N := 6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for w: Array in hung:
+		var o: Vector3 = w[1]
+		var a := (w[2] as Vector3) - o
+		var c := (w[3] as Vector3) - o
+		var point := func(i: int, k: int) -> void:
+			var u := float(i) / N
+			var v := float(k) / N
+			st.set_uv(Vector2((u * 0.995 + float(w[0])) * 0.5, 1.0 - v))
+			st.set_normal(a.cross(c).normalized())
+			st.add_vertex(o + a * u + c * v + Vector3.DOWN * float(w[4]) * 4.0 * u * v + a.cross(c).normalized() * 0.02 * sin(u * 5.0 + v * 3.0) * u * v)
+		for i in N:
+			for k in N - i:
+				for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+					point.call(i + q.x, k + q.y)
+				if i + k < N - 1:
+					for q: Vector2i in [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+						point.call(i + q.x, k + q.y)
+	var mi := MeshInstance3D.new()
+	mi.name = "Webs"
+	mi.mesh = st.commit()
+	mi.material_override = BedKit.mat(&"webs")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = Building.PLANT_LAYER
+	b._put(mi)
 
 
 ## Hanging: it stays where it is until a hand takes it.
