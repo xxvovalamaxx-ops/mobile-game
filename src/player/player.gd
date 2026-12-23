@@ -10,7 +10,7 @@ const TORCH := 17.0            # the torch at full strength, a few metres off
 const SPILL := 0.60            # what leaves its glass sideways: it only hints at the walls beside you
 const BULB := Color(1.0, 0.955, 0.905)      # an old bulb, as a phone that sets its white by it would show it
 const AIM_DOWN := -0.13
-const WIDE_OPEN := 1.7        # how much more the camera sees when it looks into depth
+const WIDE_OPEN := 1.3        # how much more the camera sees when it looks into depth
 const HAND_REST := Vector3(0.144, -0.157, -0.365)     # the lens, seen from the eye; LENS in build_hand_torch.py
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
@@ -276,7 +276,7 @@ func _update_bounce(delta: float) -> void:
 		if not hit.is_empty():
 			var far := from.distance_to(hit.position)
 			# How much light should land there, against how much would.
-			most = clampf(lerpf(2.0, 5.6, smoothstep(0.6, 6.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, WIDE_OPEN)
+			most = clampf(lerpf(1.7, 4.0, smoothstep(0.6, 6.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, WIDE_OPEN)
 			if side == Vector2.ZERO:
 				var off := minf(0.7, far * 0.4)
 				at = (hit.position as Vector3) + (hit.normal as Vector3) * off
