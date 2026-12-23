@@ -1,6 +1,7 @@
 # Sound: how it works and what to record
 
-Every file in `assets/audio` is still a synthesized placeholder. This page is for replacing them by hand.
+Nearly every file in `assets/audio` is a real recording since 23 December 2026 (`assets/CREDITS.md`); only `heartbeat`, `pickup` and the two
+`dread` loops are still synthesized. **Nobody has listened to them yet.** This page is for replacing any of them by hand.
 `python tools/gen_audio.py --check` lists what is recorded and what is not.
 
 ## Putting a recording in
@@ -81,18 +82,19 @@ The six that change the game most: **step_tile, hum_loop, music_box_loop, breath
 | dread_loop | 1 | The low layer under everything: a cello string barely bowed, slowed to a quarter | Record, F "drone dark" |
 | dread_near_loop | 1 | The same, thin and high: a wine glass or cymbal bowed | Record, F "bowed metal" |
 
-## The lullaby
-Written for this game, so it is ours: 12 bars of 3/4 in A minor. The music box in the family's apartment plays it; their child still hums it.
-The notes live in `LULLABY` in `tools/gen_audio.py`, and all four clips are made from them.
+## The tune
+A woman humming, CC0, five semitones lower and a third slower. The music box in the family's apartment plays her notes; their child still hums them.
+Eight bars of 6/8 as the box plays it, `-` holds, `(` `)` is one pulse split in two. The hum is two octaves lower.
 
-`E - D | C - E | B - - | G# B D | C - A | F - E | D F a | g# - - | a - E | F D B | C - B | A - -`   (one letter per beat, `-` holds, small letters are the octave above)
+`C# F# A | C# E C# | A F# (G F#) | (G F#) D# - || C F A | C F C# | F# A# A# | G# - - || D G D | A# F# E | D C E | G E - || C# G B | C# E C | F G# - | - F# -`
 
-- **Box:** one tooth (the high g#) is worn and hardly sounds, another (D) is bent flat. The mechanism drags once a turn.
-- **It winds down on the B**, one note short of home. It always did.
-- **So the hum is wrong in the same places.** It guesses the worn note too low (g instead of g#), and it never sings the last A, because it never
-  heard it. Where that note should be there is only a breath. Keep those two mistakes in any recording: they are how a player who has
-  found the box knows what is humming.
-- Whoever places the box: `Sfx.make_loop(box, &"music_box_loop", 2.5)`, then stop it and `Sfx.play_at(&"music_box_stop", ...)`.
+- **Hum and box are one tune:** within half a semitone on 37 of 42 notes, measured.
+- **The box winds down on the G#**, one note short of home. It always did.
+- **So the hum is wrong in the same place:** it never sings the last F#, because it never heard it. Where that note should be there is only a breath.
+  The low F (second note of the second line) is a worn tooth and hardly sounds; the hum slides up into it. Keep these in any new recording: they are how
+  a player who has found the box knows what is humming.
+- **To stop the box**, start `music_box_stop` when `music_box_loop` is at **15.27 s**: there it goes on at the same pitch, place and level.
+- `LULLABY` in `tools/gen_audio.py` is the older tune, for its placeholders only.
 
 ## How the engine works
 `src/core/sfx.gd` plays, `src/core/acoustics.gd` holds the numbers, `src/core/dread.gd` holds the mood.

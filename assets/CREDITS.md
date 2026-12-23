@@ -108,12 +108,12 @@ Modelled, posed and baked in Blender by the scripts in `tools/models`.
 
 ## Sounds
 
-Real recordings since 23 December 2026, cut and levelled by us. `hum_loop`, `heartbeat`, `pickup`, `step_glass`, `hunter_step`, the two `dread` loops
-and the music box are still made by `tools/gen_audio.py`. Lines marked CC BY need their credit wherever the game shows its credits.
+Real recordings since 23 December 2026, cut and levelled by us. Only `heartbeat`, `pickup` and the two `dread` loops are still made by
+`tools/gen_audio.py`. Lines marked CC BY need their credit where the game shows its credits: the corner of the pause screen.
 
 | Clip | Recording | Licence | Credit |
 | --- | --- | --- | --- |
-| breath_loop | [usc_heavy_breathing](https://archive.org/details/Red_Library_Voices_Mixed) | CC0 1.0 |  |
+| breath_loop | [usc_heavy_breathing](https://archive.org/details/Red_Library_Voices_Mixed), [pd_slime_wet_saliva](https://commons.wikimedia.org/wiki/File:Slime_wet_saliva.ogg), [pd_slime_wet_smacking](https://commons.wikimedia.org/wiki/File:Slime_wet_smacking.ogg), a little [pd_slimy_gurgling](https://commons.wikimedia.org/wiki/File:Slimy_gurgling_and_retc.ogg) | CC0; public domain |  |
 | caught | [usc_body_fall_wood](https://archive.org/details/GOLD_TAPE_24_Body_Falls) [usc_man_in_out](https://archive.org/details/Red_Library_Voices_Men_1) | CC0 1.0 |  |
 | clink | [usc_bottles_on_wood](https://archive.org/details/Red_Library_Foley_Props_5) | CC0 1.0 |  |
 | clunk | [pd_hardcover_books_dropped](https://commons.wikimedia.org/wiki/File:Hardcover_books_dropped.ogg) | Public domain |  |
@@ -122,22 +122,27 @@ and the music box are still made by `tools/gen_audio.py`. Lines marked CC BY nee
 | flashlight_click | [usc_metal_clicks](https://archive.org/details/SSE_Library_MECHANICAL) | CC0 1.0 |  |
 | glass_smash | [usc_bottles_break](https://archive.org/details/Red_Library_Crashes) [usc_glass_many_takes](https://archive.org/details/SSE_Library_GLASS) | CC0 1.0 |  |
 | gust | [wind_door_slit](https://archive.org/details/aporee_44314_50392) [wind_house](https://archive.org/details/aporee_58635_67282) | Public Domain Mark 1.0 |  |
+| hum_loop | [hum_woman_ps](https://commons.wikimedia.org/wiki/File:Woman_humming_a_nondescript_tune.wav) | CC0 |  |
+| hunter_step | [pd_softcover_books_dropped](https://commons.wikimedia.org/wiki/File:Softcover_books_dropped.ogg), [usc_fist_face](https://archive.org/details/SSE_Library_FIGHT), [usc_drag_body](https://archive.org/details/Red_Library_Foley_Props_2), [usc_walking_in_water](https://archive.org/details/Red_Library_Footsteps_2), pd_slime_wet_saliva | CC0; public domain |  |
 | knock | [usc_wooden_thuds](https://archive.org/details/Red_Library_Doors) | CC0 1.0 |  |
 | latch | [usc_short_latch](https://archive.org/details/SSE_Library_DOORS) [usc_door_hardware](https://archive.org/details/Red_Library_Doors) | CC0 1.0 |  |
+| music_box_loop | [pd_musical_box_boheme](https://commons.wikimedia.org/wiki/File:Musical_box_la_boheme.ogg) (single teeth only), whir from [pd_music_box_prinzchen](https://commons.wikimedia.org/wiki/File:Lullaby_wound_up_clock.ogg) | Public domain |  |
+| music_box_stop | the same | Public domain |  |
 | music_box_wind | [pd_winding_a_music_box](https://commons.wikimedia.org/wiki/File:Winding_a_music_box.ogg) | Public domain |  |
 | nails_loop | [gs_scratching_metal_door](https://commons.wikimedia.org/wiki/File:Scratching_metal_door_(Gravity_Sound).wav) | CC BY 4.0 | "Scratching metal door" by Gravity Sound, CC BY 4.0, cut |
-| outside_loop | [wind_dry_oak_leaves](https://archive.org/details/aporee_26999_31125) | Public Domain Mark 1.0 |  |
+| outside_loop | [rain_on_leaves_langeland](https://archive.org/details/aporee_58350_66941) and [nps_wind_trees](https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm) | Public Domain Mark 1.0; public domain (US National Park Service, credit is a courtesy) |  |
 | paper | [pd_turning_a_page](https://commons.wikimedia.org/wiki/File:Turning_a_page.ogg) [pd_book_paper_pages_assorted](https://commons.wikimedia.org/wiki/File:Book_paper_pages_assorted.ogg) | Public domain |  |
 | pop | [pd_freezer_box_opening_closing](https://commons.wikimedia.org/wiki/File:Freezer_box_opening_closing.ogg) [pd_metal_box_springs_open](https://commons.wikimedia.org/wiki/File:Metal_box_springs_open.ogg) | Public domain |  |
 | rattle | [usc_door_hardware](https://archive.org/details/Red_Library_Doors) | CC0 1.0 |  |
-| roll_loop | [usc_bottles_roll_break](https://archive.org/details/Red_Library_Crashes) | CC0 1.0 |  |
-| room_tone_loop | [warehouse_drops_wind](https://archive.org/details/aporee_54097_61831) | Public Domain Mark 1.0 |  |
+| roll_loop | [usc_bottles_roll_break](https://archive.org/details/Red_Library_Crashes), ticks from [usc_bottles_on_wood](https://archive.org/details/Red_Library_Foley_Props_5) | CC0 |  |
+| room_tone_loop | [warehouse_drops_wind](https://archive.org/details/aporee_54097_61831), [rain_abandoned_building](https://archive.org/details/aporee_54187_61950), and the same rain as outside | Public Domain Mark 1.0 |  |
 | rustle | [usc_leaves_twigs](https://archive.org/details/Red_Library_Foley_Props_3) | CC0 1.0 |  |
 | scrape | [gs_drag_chair_1](https://commons.wikimedia.org/wiki/File:Drag_chair_(Gravity_Sound).wav) [gs_drag_chair_6](https://commons.wikimedia.org/wiki/File:Drag_chair_6_(Gravity_Sound).wav) [gs_drag_chair_5](https://commons.wikimedia.org/wiki/File:Drag_chair_5_(Gravity_Sound).wav) | CC BY 4.0 | "Drag chair" by Gravity Sound, CC BY 4.0, cut; "Drag chair 6" by Gravity Sound, CC BY 4.0, cut; "Drag chair 5" by Gravity Sound, CC BY 4.0, cut |
 | screech_loop | [usc_metal_scrape_screech](https://archive.org/details/Red_Library_Metal) | CC0 1.0 |  |
 | settle | [usc_wood_floor_creaks](https://archive.org/details/Red_Library_Creaks) [door_cracking_abandoned](https://archive.org/details/aporee_54096_61830) | CC0 1.0; Public Domain Mark 1.0 |  |
 | shriek | [cc0_demonic_scream](https://commons.wikimedia.org/wiki/File:Nick121087_-_Demonic_Woman_Scream_(cc0)_(freesound).mp3) | CC0 |  |
 | slide_loop | [usc_drag_wood_box](https://archive.org/details/Red_Library_Foley_Props_2) | CC0 1.0 |  |
+| step_glass | [usc_glass_many_takes](https://archive.org/details/SSE_Library_GLASS), usc_bottles_break, [usc_steps_hard_tile](https://archive.org/details/Red_Library_Footsteps_1) | CC0 |  |
 | step_leaves | [walking_leaves_dorset](https://archive.org/details/aporee_30121_34649) | Public Domain Mark 1.0 |  |
 | step_tile | [usc_steps_hard_tile](https://archive.org/details/Red_Library_Footsteps_1) | CC0 1.0 |  |
 | step_water | [usc_walking_in_water](https://archive.org/details/Red_Library_Footsteps_2) | CC0 1.0 |  |
