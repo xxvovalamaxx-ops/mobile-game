@@ -16,8 +16,8 @@ decay has a cause, sizes and construction are real. In short: it must look like 
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
-- AI-made models (Tripo, Meshy and the like) may be in the game once we have cleaned them up and they pass the gate in docs/PIPELINE.md
-  (owner, 23 December; before that: none). Never raw. No AI-made textures on walls, floors, ceilings or doors: those stay real scans.
+- No AI-made models or textures in the game: free scans, artists' work and our own Blender work only (the owner's master plan, 23 December, evening;
+  a permission given earlier that day is withdrawn, and nothing AI-made was ever in). AI pictures may serve as references.
 - HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
 - Solo first, then async friend layer, then optional live co-op.
 - No forced ads, timers, energy or pay-to-win.
