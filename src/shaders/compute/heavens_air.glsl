@@ -26,7 +26,8 @@ void main() {
 	vec3 sky = vec3(0.0);
 	vec3 beam = vec3(0.0);
 	for (int i = 0; i < now.count.x; i++) {
-		vec3 got = texelFetch(layers, ivec3(where, int(now.part[i].a)), 0).rgb * now.part[i].rgb;
+		vec4 kept = texelFetch(layers, ivec3(where, int(now.part[i].a)), 0) * 255.0;      // heavens_pack.py, rgbe()
+		vec3 got = kept.rgb * exp2(kept.a - 136.0) * now.part[i].rgb;
 		if (i < now.count.y) {
 			sky += got;
 		} else {

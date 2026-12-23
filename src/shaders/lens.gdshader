@@ -34,6 +34,6 @@ void fragment() {
 	col *= mix(shadow_tint, light_tint, smoothstep(0.05, 0.6, lum));
 	col *= 1.0 - smoothstep(0.3, 0.95, length(c * vec2(1.0, 0.82)) * 1.35) * vignette;
 	float g = hash(floor(FRAGCOORD.xy * 0.8) + floor(TIME * 24.0) * 17.0) - 0.5;
-	col += g * grain * (1.0 - smoothstep(0.0, 0.7, lum)) * (0.35 + lum * 2.0);
+	col += g * grain * (1.0 + 1.2 * rods) * (1.0 - smoothstep(0.0, 0.7, lum)) * (0.35 + lum * 2.0);
 	COLOR = vec4(col, 1.0);
 }
