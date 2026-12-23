@@ -319,6 +319,10 @@ func _ready() -> void:
 		main.overlays.show_summary({"time": 312.0, "loudest_label": "the fridge door", "catches": 1,
 			"items": [&"tin_antibiotics", &"jar_peaches", &"jar_peaches", &"bandage"], "notes": 2})
 		await snap("22_summary")
+	if wants("x_save_start"):      # the start screen, with a run to go back to
+		main.overlays._summary.visible = false
+		main.overlays.play_intro(true)
+		await snap("x_save_start")
 	# The hunter, state by state, then its face at an arm's length.
 	for v: Array in [["x_creature_face", Vector3(5.72, 0.02, 6.28), Hunter.State.LISTEN, 0.10], ["x_creature_face3", Vector3(5.72, 0.02, 6.28), Hunter.State.CATCHING, 0.02],
 			["x_creature_wander", Vector3(7.2, 0.02, 7.0), Hunter.State.WANDER, 0.0], ["x_creature_search", Vector3(6.9, 0.02, 6.3), Hunter.State.SEARCH, 0.0],
@@ -362,7 +366,8 @@ func _ready() -> void:
 			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4], -0.12 if o[1] == "head" else 0.55)     # the torch is held lower than its face
 	get_tree().paused = false
 	print("all shots done")
-	get_tree().quit()
+	# Closing the window politely can hang for minutes while the driver still compiles; the pictures are on disk.
+	OS.kill(OS.get_process_id())
 
 
 ## Things that have been broken, thrown and pushed (src/world/shatter.gd, door_leaf.gd).

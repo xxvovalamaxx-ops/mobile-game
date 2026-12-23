@@ -346,3 +346,9 @@ func _sound(k: float) -> void:
 func _emit(loud: float, kind: StringName) -> void:
 	if blamed():
 		NoiseBus.emit_noise(global_position, loud, kind, self, true)
+
+
+# Kept between sessions: src/core/save_game.gd knows how.
+func _init() -> void: add_to_group(SaveGame.GROUP)
+func to_save() -> Dictionary: return SaveGame.read_loose(self)
+func from_save(d: Dictionary) -> void: SaveGame.put_loose(self, d)

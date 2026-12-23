@@ -14,10 +14,10 @@ const vec3 STREET_LIGHT = vec3(0.93, 1.0, 0.95);
 vec3 layers_to_light(vec4 baked) {
 	vec3 light = baked.rgb * light_levels.x + STREET_LIGHT * (baked.a * light_levels.y) + vec3(0.8, 1.0, 0.95) * light_levels.z;
 	// Under an open roof things get a hundred times the light the room gets. The eye holds that back: nothing
-	// changes in the dim, and beyond 0.45 it climbs ever slower, never past 1.35.
+	// changes in the dim, and beyond 0.3 it climbs ever slower, never past 0.8.
 	float most = max(light.r, max(light.g, light.b));
-	float over = max(most - 0.45, 0.0);
-	return light * ((min(most, 0.45) + over / (1.0 + over / 0.9)) / max(most, 1e-4));
+	float over = max(most - 0.3, 0.0);
+	return light * ((min(most, 0.3) + over / (1.0 + over / 0.5)) / max(most, 1e-4));
 }
 
 // Light arriving at a point in the building's air on a surface facing `n`.

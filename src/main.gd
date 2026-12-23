@@ -15,6 +15,9 @@ var hunter: Hunter
 var director: Director
 var hud: Hud
 var overlays: Overlays
+var saver: SaveGame
+## Where this run is kept. Set it before the scene starts, or leave it empty.
+var save_path := ""
 
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -27,17 +30,27 @@ var _loudest_kind: StringName = &""
 var _loudest := 0.0
 var _hint_time := 0.0
 var _hint_shown := false
+var _caught_at := Vector3.INF     # while it has you: where it got you
 
 
 func _ready() -> void:
 	get_tree().paused = false
 	Game.reset_run()
+	var skip_intro := OS.get_cmdline_user_args().has("--skip-intro")
+	# Only the game itself keeps runs. Tests and screenshots build this scene
+	# too, inside their own, and must never touch a player's.
+	if save_path == "" and get_tree().current_scene == self and not skip_intro:
+		save_path = SaveGame.PATH
+	saver = SaveGame.new(self, save_path)
 	_build_environment()
 
 	building = Building.new()
 	building.name = "Building"
+	building.seeds = saver.seeds(building.seeds)
 	add_child(building)
 	building.assemble()
+	add_child(saver)
+	saver.know(building)
 	Game.building = building
 	Game.graph = building.graph
 
@@ -93,10 +106,13 @@ func _ready() -> void:
 	overlays.intro_finished.connect(_on_intro_finished)
 	overlays.restart_requested.connect(_restart)
 	overlays.continue_requested.connect(_on_continue)
+	overlays.resume_requested.connect(func() -> void: saver.restore(saver.kept))
 	_apply_settings()
 	_update_mix(1.0)
 
-	if OS.get_cmdline_user_args().has("--skip-intro"):
+	if not saver.kept.is_empty():
+		overlays.play_intro(true)
+	elif skip_intro:
 		overlays.fade_to(0.0, 0.1)
 		_on_intro_finished()
 	else:
@@ -281,6 +297,7 @@ func _escape() -> void:
 		"items": _loot(),
 		"notes": Game.notes_read.size(),
 	}
+	saver.save()
 	Game.escaped.emit(summary)
 	overlays.show_summary(summary)
 
@@ -291,6 +308,7 @@ func _on_continue() -> void:
 
 
 func _restart() -> void:
+	saver.forget()
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -301,28 +319,16 @@ func _on_caught(count: int) -> void:
 		return
 	Game.state = Game.State.CAUGHT
 	Game.catches = count
+	_caught_at = player.global_position
+	saver.save()      # closing the game is no way out of this
 	player.input_locked = true
 	player.release_grab()
 	player.shake(1.0)
 	Sfx.play(&"caught", 0.0)
 	Game.vibrate(450, 1.0)
 	overlays.fade_to(1.0, 0.22)
-	var caught_at := player.global_position
 	await get_tree().create_timer(1.9, false).timeout
-	var had_pack := player.has_pack
-	var lost := player.take_pack()
-	if had_pack:
-		var pack := Pickup.create_pack(lost)
-		building.add_child(pack)
-		pack.global_position = building.pack_spot(count, Vector3(caught_at.x, caught_at.y + 0.02, caught_at.z))
-	building.entry_door.force_closed()
-	player.place(WAKE_SPOT, 0.0)
-	if player.flashlight_on:
-		player._set_flashlight(false, true)
-	hunter.after_catch()
-	director.on_caught()
-	_been_inside = false
-	_inside_mix = 0.0
+	var had_pack := _put_out(count)
 	Sfx.play(&"thud", -4.0, 0.7)
 	await get_tree().create_timer(1.3, false).timeout
 	overlays.fade_to(0.0, 2.6)
@@ -332,3 +338,57 @@ func _on_caught(count: int) -> void:
 		Game.say("It kept your pack.")
 	elif count >= 3:
 		Game.say("It knows you now.")
+
+
+## Outside, without the pack. True if there was one to lose.
+func _put_out(count: int) -> bool:
+	var had_pack := player.has_pack
+	var lost := player.take_pack()
+	if had_pack:
+		var pack := Pickup.create_pack(lost)
+		building.add_child(pack)
+		pack.global_position = building.pack_spot(count, _caught_at + Vector3(0.0, 0.02, 0.0))
+	building.entry_door.force_closed()
+	player.place(WAKE_SPOT, 0.0)
+	if player.flashlight_on:
+		player._set_flashlight(false, true)
+	hunter.after_catch()
+	director.on_caught()
+	_been_inside = false
+	_inside_mix = 0.0
+	_caught_at = Vector3.INF
+	return had_pack
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func to_save() -> Dictionary:
+	var d := {
+		"been_inside": _been_inside, "inside_mix": _inside_mix, "loudest": _loudest, "loudest_kind": _loudest_kind,
+		"hint_time": _hint_time, "hint_shown": _hint_shown, "over": Game.state == Game.State.ESCAPED,
+	}
+	if _caught_at.is_finite():
+		d["caught_at"] = _caught_at
+	return d
+
+
+## The last step of taking a run up again: the world is back, and stands still
+## until you say so.
+func from_save(d: Dictionary) -> void:
+	_been_inside = SaveFile.field(d, "been_inside", false)
+	_inside_mix = SaveFile.field(d, "inside_mix", 0.0)
+	_loudest = SaveFile.field(d, "loudest", 0.0)
+	_loudest_kind = SaveFile.field(d, "loudest_kind", &"")
+	_hint_time = SaveFile.field(d, "hint_time", 0.0)
+	_hint_shown = SaveFile.field(d, "hint_shown", false)
+	_caught_at = SaveFile.field(d, "caught_at", Vector3.INF)
+	Game.state = Game.State.PLAYING
+	player.input_locked = false
+	if _caught_at.is_finite():
+		_put_out(Game.catches)
+	_update_mix(0.0)
+	if SaveFile.field(d, "over", false):
+		_escape()
+	else:
+		overlays.open_pause()
+	overlays.fade_to(0.0, 1.2)
