@@ -194,4 +194,9 @@ func _cost() -> void:
 	for i in 1000:
 		Heavens.look(Vector3(0.6, 0.3, 0.74))
 	var glance := (Time.get_ticks_usec() - began) / 1000.0
-	t.check(each < 200.0 and glance < 20.0, "working it all out is cheap", "%.0f microseconds, and %.1f for a look in one direction" % [each, glance])
+	var sky := Heavens.sky_material()
+	began = Time.get_ticks_usec()
+	for i in 200:
+		Heavens.show(sky, 1.0 + i * 0.01)
+	var told := (Time.get_ticks_usec() - began) / 200.0
+	t.check(each < 200.0 and glance < 20.0 and told < 300.0, "working it all out is cheap", "%.0f microseconds, %.1f for a look in one direction, %.0f to tell the shader" % [each, glance, told])

@@ -61,7 +61,7 @@ const WIND_LOW := Vector2(0.0088, -0.0031)        # km a second, world x and z: 
 const WIND_HIGH := Vector2(0.023, -0.002)
 static var ice := 0.0                             # share of the sky with high streaks
 static var cut := Vector2(2.0, 2.0)               # where the pattern is cut: heaps, ice
-static var drifts: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+static var drifts: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 static var light_dir := Vector3.UP                # what lights the clouds: the sun until it is gone for them too, then the moon
 static var light_low := Vector3.ZERO              # its light at 2 km and at 8 km
 static var light_high := Vector3.ZERO
@@ -390,21 +390,22 @@ static func _weather() -> void:
 	var h := day * 24.0 + hour
 	# Three slow swings that never fall in step. The first evening is fair with some cloud, the night clears, rain comes the next morning.
 	cover = clampf(0.47 + 0.30 * sin(h * TAU / 41.0 + 2.518) + 0.20 * sin(h * TAU / 17.3 + 2.202) + 0.10 * sin(h * TAU / 6.1 + 5.890), 0.0, 1.0)
-	ice = clampf(0.45 + 0.35 * sin(h * TAU / 29.0 + 0.2) + 0.20 * sin(h * TAU / 9.7 + 1.0), 0.0, 1.0)
+	ice = clampf(0.45 + 0.35 * sin(h * TAU / 29.0 + 5.810) + 0.20 * sin(h * TAU / 9.7 + 2.210), 0.0, 1.0)
 	if forced >= 0.0:
 		cover = forced
 		ice = minf(forced, ice)
 	rain = smoothstep(0.90, 1.0, cover) * clampf(0.55 + 0.6 * sin(h * TAU / 2.3), 0.0, 1.0)
 	cut.x = 0.9 + (0.1 - cover) * 4.2 if cover < 0.1 else (1.0 - cover if cover < 0.9 else 0.1 - (cover - 0.9) * 7.0)
-	cut.y = lerpf(1.0, 0.15, ice)
+	cut.y = 0.97 - 0.85 * ice
 	var t := h * HOUR_LASTS
 	var a := WIND_LOW * t
 	var b := WIND_HIGH * t
 	drifts[0] = (-a / 14.0).posmod(1.0)
 	drifts[1] = (-a * 1.10 / 3.1).posmod(1.0)
 	drifts[2] = (Vector2(a.y, -a.x) * 1.25 / 0.83).posmod(1.0)
-	drifts[3] = (-b / 46.0).posmod(1.0)
-	drifts[4] = (-Vector2(b.y, b.x) * 1.12 / 17.0).posmod(1.0)
+	drifts[3] = (-b / 58.0).posmod(1.0)
+	drifts[4] = (-Vector2(b.x * 0.94 + b.y * 0.342, b.y * 0.94 - b.x * 0.342) * 1.12 / 21.0).posmod(1.0)
+	drifts[5] = (-b * 1.20 / 6.1).posmod(1.0)
 	if sun_dir.y > -0.0785:
 		light_dir = sun_dir
 		light_low = _through(sun_dir.y, 1)
@@ -445,8 +446,9 @@ static func _passes(d: Vector3) -> float:
 	if ice > 0.001:
 		var t := 102000.0 / (6371.0 * up + sqrt(6371.0 * 6371.0 * up * up + 102000.0))
 		var p := Vector2(d.x, d.z) * t
-		var n := _pattern(p / 46.0 + drifts[3], 2) * 0.68 + _pattern(Vector2(p.y, p.x) / 17.0 + drifts[4], 2) * 0.32
-		left *= exp(-maxf(n - cut.y, 0.0) * 2.2 * 1.1)
+		var x := maxf(_pattern(p / 58.0 + drifts[3], 2) * 0.60 + _pattern(Vector2(p.x * 0.94 + p.y * 0.342, p.y * 0.94 - p.x * 0.342) / 21.0 + drifts[4], 2) * 0.27
+				+ _pattern(p / 6.1 + drifts[5], 2) * 0.13 - cut.y, 0.0)
+		left *= exp(-2.6 * x * x / (x + 0.16) * 1.1)
 	return left
 
 
@@ -462,13 +464,14 @@ static func _ring(c: float, g: float) -> float:
 ## The same as cloud_light in the shader.
 static func _cloud_light(beam: Vector3, nu: float, sun_up: float, look_up: float, tau: float, before: float, peak: float) -> Vector3:
 	var thin := exp(-0.30 * tau)
-	var through := 1.0 / (1.0 + 0.11 * tau)
+	var through := 1.0 / (1.0 + 0.14 * tau)
+	var body := 1.0 - 0.65 * thin
 	var level := lerpf(1.0, 0.43 + 0.86 * look_up, 1.0 - through)
 	var share := (PI * peak * exp(-0.45 * before) * thin
-			+ 0.62 * maxf(0.5 - 0.5 * nu, 0.0) * exp(-0.09 * before) * (1.0 - 0.75 * look_up)
-			+ 0.20 * (1.0 - smoothstep(0.02, 0.20, sun_up)) * exp(-0.03 * before)
+			+ 0.50 * body * maxf(0.5 - 0.5 * nu, 0.0) * exp(-0.09 * before) * (1.0 - 0.75 * look_up)
+			+ 0.20 * body * (1.0 - smoothstep(0.02, 0.20, sun_up)) * exp(-0.03 * before)
 			+ maxf(sun_up, 0.0) * through * (1.0 - thin) * level)
-	return beam * share + over * (0.85 * through * level) + ground * (0.55 * (1.0 - thin))
+	return (beam * share + over * (0.85 * through * level)) * Vector3(0.94, 1.0, 1.08).lerp(Vector3.ONE, through) + ground * (0.55 * (1.0 - thin))
 
 
 const _TOWARDS: Array[Vector3] = [Vector3(0.906, 0.423, 0.0), Vector3(-0.906, 0.423, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.423, 0.906), Vector3(0.0, 0.423, -0.906)]
@@ -481,7 +484,7 @@ static var _lit := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
 static func _cloud_sides() -> void:
 	# measured on the pattern: this much water gives the light of all its lumps together, to about a fifth
 	var tau := 0.7 * ((1.0 - cut.x) * 28.0 if cut.x > 0.0 else 28.0 - cut.x * 62.0)
-	var veil := ice * ice * 0.62
+	var veil := 0.75 * pow(ice, 3.2)
 	for i in 5:
 		var up := _TOWARDS[i].y
 		var nu := _TOWARDS[i].dot(light_dir)
@@ -491,7 +494,7 @@ static func _cloud_sides() -> void:
 		if a > 0.0:
 			lit = _cloud_light(light_high, nu, light_dir.y + 0.05, up, veil, veil, _ring(nu, 0.80) * 0.75 + 0.02) * (a * (1.0 - b))
 		if b > 0.0:
-			lit += _cloud_light(light_low, nu, light_dir.y, up, tau, tau, _ring(nu, 0.84) * 0.8 + 0.02) * b
+			lit += _cloud_light(light_low, nu, light_dir.y, up, tau, tau, _ring(nu, 0.84) * 0.68 + 0.02) * b
 		_lit[i] = lit
 		_gaps[i] = (1.0 - a) * (1.0 - b)
 		sides[i] = sides[i] * _gaps[i] + lit
@@ -499,12 +502,8 @@ static func _cloud_sides() -> void:
 
 # --- the sky on the screen ---------------------------------------------------------------------------------------
 
-const PAINTED := false          # not yet looked at: a plain sky stands in
-
 ## The material for a Sky. Give that Sky a radiance size of 32: this one changes every frame, and nothing reads its reflections.
 static func sky_material() -> ShaderMaterial:
-	if not PAINTED:
-		return null
 	if _suns.is_empty():
 		_load()
 	var air: Resource = load("res://assets/baked/sky/air.res")
@@ -566,6 +565,7 @@ static func show(m: ShaderMaterial, eye_open: float) -> void:
 	m.set_shader_parameter(&"drift_2", drifts[2])
 	m.set_shader_parameter(&"drift_3", drifts[3])
 	m.set_shader_parameter(&"drift_4", drifts[4])
+	m.set_shader_parameter(&"drift_5", drifts[5])
 
 
 ## How flat the air presses a disc that stands here: 1 high up, 0.83 on the horizon.

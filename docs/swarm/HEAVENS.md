@@ -14,6 +14,10 @@ where they really stand, and every surface gets the light that would really reac
 - Unit: 1.0 = a white card under the overcast the game was built with (2500 cd/m2). Clear noon sun about 10, blue sky about 1, full moon about 0.00003, stars and airglow about 0.0000001.
   **Never brighten one of them to look nice.** `Eye.open` is the only thing that decides how bright a picture is, and it is one number for everything on the screen, the torch included.
 
+- Weather runs by itself: `Heavens.cover` (0..1), `Heavens.ice` (high veils), `Heavens.rain` (only under thick cover; first on the morning of the 6th). `Heavens.forced = 0.4` sets the
+  cover by hand, -1 gives it back. `sun_beam` / `moon_beam` fall at the very moment a cloud on the screen passes before the sun or the moon: both read the same pattern.
+- The sky alone: `tests/x_bench_sky.tscn` (`--hour=`, `--check`, `--agree`). How its data is made: `tools/sky/README.md`.
+
 ## Who sets what (`src/world/real_light.gd`, the lead)
 | shader global | meaning |
 |---|---|
