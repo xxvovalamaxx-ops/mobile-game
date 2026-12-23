@@ -120,22 +120,29 @@ void fragment() {
 
 	// Fifty years: dirt that ran down, dirt nobody reached, rust from nails, damp from the floor.
 	float grime = smoothstep(0.42, 0.74, runs) * 0.2 + 0.1;
+	grime += 0.10 * board.y * paint * (0.4 + 1.2 * broad);              // doors were handled, casings were not
 	col *= 1.0 - grime * vec3(0.8, 0.85, 0.95);
+	// Chalk: paint that has let go of its oil is matt and pale in the grain, and has no colour left to speak of.
+	float chalk = paint * board.y * smoothstep(0.35, 0.7, specks * 0.5 + runs * 0.5);
+	col = mix(col, vec3(1.03, 1.0, 0.90) * dot(col, vec3(0.3, 0.59, 0.11)) * 1.12, (street ? 0.25 : 0.55) * chalk);
 	col *= 1.0 - told_.g * vec3(0.72, 0.76, 0.8);
-	col = mix(col, vec3(0.17, 0.058, 0.015) * (0.3 + 1.2 * broad), iron * smoothstep(0.34, 0.56, runs) * 0.9);
+	col = mix(col, vec3(0.078, 0.042, 0.0235) * (0.4 + 1.2 * broad), iron * smoothstep(0.34, 0.56, runs) * 0.9);
 	float wet = told_.b;
 	float moss = smoothstep(0.56, 0.8, wet * (0.18 + 0.75 * broad + 0.55 * runs) + (1.0 - paint) * 0.08 * wet);
 	col *= 1.0 - 0.6 * wet * (0.4 + 0.6 * broad);
 	col = mix(col, vec3(0.036, 0.043, 0.016) * (0.35 + 1.3 * runs), moss * mix(0.7, 0.4, board.y));
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(0.88, mix(0.5, 0.72, clamp(grime + 1.0 - coat.b * 2.0, 0.0, 1.0)), paint) + told_.g * 0.15 + moss * 0.2 - wet * 0.1 * (1.0 - moss), 0.3, 1.0);
+	ROUGHNESS = clamp(mix(0.88, mix(0.5 + 0.18 * board.y, 0.72 + 0.12 * board.y, clamp(grime + 1.0 - coat.b * 2.0, 0.0, 1.0)), paint) + told_.g * 0.15 + moss * 0.2 - wet * 0.1 * (1.0 - moss), 0.3, 1.0);
 	SPECULAR = mix(0.25, 0.28, paint);       // old paint is chalk: more than this and the torch burns it white
 	AO = (1.0 - told_.g * 0.7) * (1.0 - 0.4 * shade);
 	AO_LIGHT_AFFECT = 0.45;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 wb = (INV_VIEW_MATRIX * vec4(bumped, 0.0)).xyz;
 	IRRADIANCE = hero_light(vec2(0.0), wpos, wn, wb);
+	// The light in the air is the sky's, and colder than what the walls beside a door are baked with:
+	// left as it is, grey paint turns blue in the shade. Some of the cold comes off here.
+	IRRADIANCE.rgb = mix(IRRADIANCE.rgb, vec3(1.06, 1.0, 0.86) * dot(IRRADIANCE.rgb, vec3(0.3, 0.59, 0.11)), 0.6);
 	if (street) {
 		float open = texture(street_data, vec2((wpos.x + 0.15) / 16.384, 1.0 - (wpos.y + 0.12) / 6.656)).r;
 		open = mix(open, 0.8, smoothstep(14.35, 14.8, wpos.z));      // away from the wall its map says nothing
