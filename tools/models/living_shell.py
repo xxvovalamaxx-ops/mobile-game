@@ -490,7 +490,27 @@ def ship(name, bodies, angle=35, keep=1.0):
     obs = [b.bare(KINDS, angle) for b in bodies]
     if keep < 1.0:      # fewer cuts where nothing bends
         for ob in obs:
+            # Not where the paper is torn: a long triangle would carry the brown of its edge across a whole length.
+            me = ob.data
+            g = np.zeros(len(me.color_attributes[0].data) * 4, np.float32)
+            me.color_attributes[0].data.foreach_get("color", g)
+            g = g.reshape(-1, 4)[:, 1]
+            if me.color_attributes[0].domain == 'CORNER':
+                on = np.zeros(len(me.loops), np.int32)
+                me.loops.foreach_get("vertex_index", on)
+                top = np.zeros(len(me.vertices), np.float32)
+                np.maximum.at(top, on, g)
+                g = top
+            tri = np.zeros(len(me.polygons) * 3, np.int32)
+            me.polygons.foreach_get("vertices", tri)
+            tri = tri.reshape(-1, 3)
+            held = g > 0.02
+            for _ in range(1):          # and the ring round it, where the brown has just ended
+                held[np.unique(tri[held[tri].any(1)])] = True
+            free = ob.vertex_groups.new(name="free")
+            free.add([int(i) for i in np.nonzero(~held)[0]], 1.0, 'REPLACE')
             m = ob.modifiers.new("fewer", "DECIMATE")
+            m.vertex_group = "free"
             m.ratio = keep
             bpy.context.view_layer.objects.active = ob
             with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):

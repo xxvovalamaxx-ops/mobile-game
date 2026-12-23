@@ -21,7 +21,7 @@ const FINE := {
 ## How much of its painted brightness each set keeps: enamel, china and cream wool burn out under
 ## the torch at arm's length if they are as light as they were when new. The rest is dust.
 const TONE := {
-	"fridge/fridge_body": 0.40, "fridge/fridge_door": 0.40, "living/worn": 0.46, "living/things": 0.52, "living/wood": 0.70, "living/case": 0.72,
+	"fridge/fridge_body": 0.40, "fridge/fridge_door": 0.40, "living/worn": 0.46, "living/things": 0.52, "living/wood": 0.70, "living/case": 0.60,
 	"living/sofa": 0.72, "living/prints": 0.70, "cardboard_box/cardboard_box": 0.72,
 }
 ## Cells of living/prints (tools/models/living_prints.py): x, y, w, h of 1024.
@@ -58,7 +58,7 @@ static func skin(set_name: String) -> ShaderMaterial:
 	else:
 		m.set_shader_parameter(&"arm_tex", _plain(Color(1.0, 0.8, 0.0)))
 	var tone := float(TONE.get(set_name, 1.0))
-	m.set_shader_parameter(&"tint", Color(tone, tone, tone).linear_to_srgb())
+	m.set_shader_parameter(&"tint", (Color(tone, tone * 0.93, tone * 0.78) if set_name.begins_with("fridge") else Color(tone, tone, tone)).linear_to_srgb())
 	var fine: Array = FINE.get(set_name, ["detail_grain", 12.0, 0.4])
 	m.set_shader_parameter(&"detail_tex", load(OWN + "living/%s.png" % fine[0]))
 	m.set_shader_parameter(&"detail_repeats", fine[1])

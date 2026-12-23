@@ -118,7 +118,7 @@ void fragment() {
 		vec2 at = vec2(UV.x, UV.y);
 		vec3 ink;
 		if (kind == 1) {
-			ink = texture(paper_top, at / 0.27 + vec2(0.0, floor(own * 7.0) * 0.5)).rgb * vec3(0.86, 0.80, 0.72);
+			ink = texture(paper_top, at / 0.27 + vec2(0.0, floor(own * 7.0) * 0.5)).rgb * vec3(0.70, 0.63, 0.545);
 			ink = hall ? ink * vec3(0.84, 0.86, 0.82) : ink;
 			// Bleached: the reds went first.
 			float sun = smoothstep(0.25, 0.75, noise.x * 0.6 + noise.y * 0.4);
@@ -153,7 +153,7 @@ void fragment() {
 					vec2 d2 = abs(on - GAPS[i].xy) - GAPS[i].zw;
 					float d = max(d2.x, d2.y) + (noise.z - 0.5) * 0.004;
 					col *= mix(vec3(1.0), vec3(0.72, 0.66, 0.56), smoothstep(0.10, 0.0, abs(d)) * step(0.0, d) * 0.8);
-					col = mix(col, ink * 1.02, smoothstep(0.003, -0.002, d) * 0.85);
+					col = mix(col, ink * 1.12, smoothstep(0.003, -0.002, d) * 0.85);
 				}
 			}
 			// What fifty suppers did to the wall by the stove.
@@ -244,8 +244,8 @@ void fragment() {
 	float green = smoothstep(0.46, 0.9, wet * 0.8 + (noise.y - 0.5) * 0.7 + noise.x * 0.32) * float(kind < 3 || kind == 8);
 	col = mix(col, over ? col * vec3(0.32, 0.31, 0.26) : col * vec3(0.52, 0.51, 0.36) + vec3(0.010, 0.0100, 0.005), green * 0.62 * (1.0 - 0.5 * torn));
 	// Mould starts as pinpricks at the edge of the damp and runs together in the middle of it.
-	float colony = smoothstep(0.25, 0.95, wet * 0.55 + (noise.x - 0.45) * 0.9 + (noise.y - 0.5) * 0.25 + rain * 0.35) * float(kind < 3 || kind == 8);
-	float speck = texture(noise_tex, p * 6.1 + 0.4).r * 0.50 + texture(noise_tex, p * 17.0).r * 0.32 + texture(noise_tex, p * 41.0).r * 0.18;
+	float colony = smoothstep(0.30, 1.10, wet * 0.85 + rain * 0.45 + (noise.x - 0.5) * 0.55) * float(kind < 3 || kind == 8);
+	float speck = texture(noise_tex, p * 5.3 + 0.4).r * 0.22 + texture(noise_tex, p * 24.0).r * 0.46 + texture(noise_tex, p * 57.0).r * 0.32;
 	float mould = smoothstep(0.64 - 0.13 * colony, 0.72 - 0.12 * colony, speck) * smoothstep(0.0, 0.25, colony);
 	col *= mix(vec3(1.0), vec3(0.27, 0.275, 0.245), mould * 0.80) * (1.0 - 0.30 * colony);
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));

@@ -27,8 +27,8 @@ void fragment() {
 	vec3 col = texture(far_tex, vec2(far.x + 0.17 + far.y * air * 0.003, clamp(0.40 - far.y, 0.02, 0.98)), 1.0).rgb;
 	vec2 near = (here + slope * 0.9) / 2.0;
 	near.x += air * 0.006 * (near.y + 0.6);
-	vec4 bough = texture(near_tex, vec2(near.x + 0.55, clamp(0.36 - near.y, 0.02, 0.98)));
-	col = mix(col, bough.rgb * 0.8, bough.a);
+	vec4 bough = texture(near_tex, vec2(near.x + 0.55, clamp(0.36 - near.y, 0.02, 0.98)), 1.2);
+	col = mix(col, bough.rgb * 0.9, bough.a);
 	// The mist takes the green out of it, and the whole of it is brighter than anything in the room.
-	ALBEDO = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.72) * energy * vec3(1.0, 1.0, 0.97) + vec3(0.045);
+	ALBEDO = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.92) * energy * vec3(1.0, 1.0, 0.97) + vec3(0.045);
 }
