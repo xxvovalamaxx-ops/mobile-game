@@ -8,6 +8,7 @@ render_mode cull_disabled;
 
 #include "res://src/shaders/baked.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/joint.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -135,6 +136,7 @@ void fragment() {
 	m.xy *= min(1.0, 0.8 / max(length(m.xy), 0.001));
 	vec3 bumped = normalize(t * m.x + b * m.y + n * max(m.z, 0.25));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
+	col *= mix(vec3(1.0), JOINT, joint_dirt(wpos.y, 0.138, kind == 5, noise));
 	ALBEDO = col * gain;
 	ROUGHNESS = clamp(rough, 0.08, 1.0);
 	SPECULAR = 0.35;

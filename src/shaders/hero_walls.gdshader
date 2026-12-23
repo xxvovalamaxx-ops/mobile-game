@@ -11,6 +11,7 @@ render_mode cull_disabled;
 
 #include "res://src/shaders/hero_light.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/joint.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -36,6 +37,8 @@ uniform vec4 grease[3];              // places darkened by years of hands: xyz, 
 uniform vec3 tint = vec3(1.0);       // a room's own soot and light
 uniform float air_top = 99.0;        // above this (a hung ceiling) the air is as dark as just under it
 uniform float smear = 0.0;           // how much of the render has stayed on the bricks, and how sooty they are
+uniform float chalk = 0.0;           // how pale a broken edge is: lime that saw no dirt until it fell
+uniform float skirt = 0.14;          // height of the skirting
 uniform float foot = 0.0;           // the height of the floor these walls stand on
 uniform float verdure = 1.0;        // how much of the green there is
 uniform vec4 climb = vec4(0.0);      // or of the stairs: rise per metre of z, z where they start, z where they end, 1 = there are any
@@ -144,7 +147,7 @@ void fragment() {
 		col = mix(col, vec3(0.19, 0.165, 0.13), smoothstep(0.3, 0.05, cz.g) * 0.7);
 		col *= scan * mix(vec3(1.0), dirt, 0.55) * (1.0 - 0.45 * cz.r);
 		float grit = texture(noise_tex, p * 11.0).r;
-		col = mix(col, mix(vec3(0.085, 0.074, 0.056), vec3(0.24, 0.215, 0.17), smoothstep(0.35, 0.68, grit)), 0.9 * vcol.g);
+		col = mix(col, mix(vec3(0.085, 0.074, 0.056), vec3(0.24, 0.215, 0.17), smoothstep(0.35, 0.68, grit)) * (1.0 + 0.6 * chalk * smoothstep(0.42, 0.66, noise.z)), 0.9 * vcol.g);
 		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * vcol.g;
 		rough = 0.92;
 	} else if (kind == 2) {
@@ -158,6 +161,7 @@ void fragment() {
 		col = mix(vec3(0.17, 0.15, 0.12), vec3(0.245, 0.22, 0.178), noise.y) * mix(vec3(1.0), scan, 0.75);
 		float grit = texture(noise_tex, p * 9.0).r;
 		col *= mix(1.0, 0.45 + 1.0 * smoothstep(0.3, 0.7, grit), vcol.g);
+		col = mix(col, vec3(0.345, 0.32, 0.262) * (0.45 + 1.1 * smoothstep(0.3, 0.7, grit)), 0.65 * chalk * vcol.g * smoothstep(0.3, 0.6, noise.z));
 		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * vcol.g;
 		rough = 0.95;
 	} else if (kind == 5) {
@@ -290,6 +294,9 @@ void fragment() {
 	m.xy *= min(1.0, 0.8 / max(length(m.xy), 0.001));      // no ledges sharper than a scan can hold
 	vec3 bumped = normalize(t * m.x + b * m.y + n * max(m.z, 0.25));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
+	float joint = joint_dirt(high, skirt, kind == 9, noise);
+	col *= mix(vec3(1.0), JOINT, joint);
+	shade *= 1.0 - 0.45 * joint;
 	ALBEDO = col * tint * mix(1.0, shade, 0.55);
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;

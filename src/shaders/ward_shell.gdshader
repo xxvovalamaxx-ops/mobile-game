@@ -9,6 +9,7 @@ render_mode cull_disabled;
 
 #include "res://src/shaders/baked.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/joint.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -205,6 +206,7 @@ void fragment() {
 		rough = mix(rough, 0.30, smoothstep(0.55, 1.0, rain + (noise.z - 0.5) * 0.8) * (1.0 - moss));      // it has not dried since the last rain
 	}
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
+	col *= mix(vec3(1.0), JOINT, kind == 5 ? joint_dirt(wpos.y - room_floor, 0.146, true, noise) : 0.0);
 	ALBEDO = col * gain;
 	ROUGHNESS = clamp(rough, 0.08, 1.0);
 	SPECULAR = 0.35;
