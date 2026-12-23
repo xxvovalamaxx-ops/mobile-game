@@ -151,3 +151,14 @@ Real recordings since 23 December 2026, cut and levelled by us. Only `heartbeat`
 | tin | [gs_can_hits_3](https://commons.wikimedia.org/wiki/File:Can_hits_3_(Gravity_Sound).wav) [gs_can_hits_2](https://commons.wikimedia.org/wiki/File:Can_hits_2_(Gravity_Sound).wav) | CC BY 4.0 | "Can hits 3" by Gravity Sound, CC BY 4.0, cut; "Can hits 2" by Gravity Sound, CC BY 4.0, cut |
 | unlock | [usc_unlock_inside](https://archive.org/details/Red_Library_Doors) | CC0 1.0 |  |
 | whoosh | [usc_swishes](https://archive.org/details/SSE_Library_SWOOSHES) | CC0 1.0 |  |
+
+## The sky (extra "Real sun and moon")
+
+| What | From | Licence |
+| --- | --- | --- |
+| The stars in `assets/baked/sky/air.res`: place, brightness, colour of 9 700 stars down to magnitude 6.6 | [Wikidata](https://www.wikidata.org/), read through [QLever](https://qlever.dev/wikidata) on 23 December 2026 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| The face of the moon in the same file | Clementine UVVIS 750 nm mosaic, version 2: NASA, US Naval Research Laboratory, [USGS Astrogeology](https://astrogeology.usgs.gov/search/map/moon_clementine_uvvis_global_mosaic_118m), through its map server | public domain |
+
+Everything else in the sky is worked out by the scripts in `tools/sky`: the air from published physical constants, the clouds from
+painted noise, and the faint band of the Milky Way from a small model of the galaxy (it is not a photograph). Positions of sun and moon
+follow J. Meeus, *Astronomical Algorithms*; they were checked against [NASA/JPL Horizons](https://ssd.jpl.nasa.gov/horizons/).
