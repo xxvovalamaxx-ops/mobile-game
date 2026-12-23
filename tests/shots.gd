@@ -334,6 +334,10 @@ func _ready() -> void:
 	if wants("21_pause"):
 		main.overlays.open_pause()
 		await snap("21_pause")
+		main.overlays._pause.visible = false
+		main.overlays._extras.visible = true
+		await snap("21_pause_extras")
+		main.overlays._extras.visible = false
 		main.overlays.close_pause()
 	if wants("22_summary"):
 		main.overlays.show_summary({"time": 312.0, "loudest_label": "the fridge door", "catches": 1,

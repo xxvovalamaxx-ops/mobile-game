@@ -36,6 +36,7 @@ var _caught_at := Vector3.INF     # while it has you: where it got you
 func _ready() -> void:
 	get_tree().paused = false
 	Game.reset_run()
+	Extras.choose()
 	Night.choose()
 	var skip_intro := OS.get_cmdline_user_args().has("--skip-intro")
 	# Only the game itself keeps runs. Tests and screenshots build this scene
