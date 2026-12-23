@@ -96,6 +96,7 @@ func _ready() -> void:
 	overlays.name = "Overlays"
 	overlays.hud = hud
 	ui.add_child(overlays)
+	ui.add_child(Readout.new(hud))
 
 	_outside_amb = _ambience(&"outside_loop", &"Outside", -4.0)
 	_room_tone = _ambience(&"room_tone_loop", &"Body", -60.0)
