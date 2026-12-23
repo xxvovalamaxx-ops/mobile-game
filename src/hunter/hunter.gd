@@ -572,6 +572,8 @@ func _footsteps(step: float, speed: float) -> void:
 	var k := clampf(speed / SPEED_HUNT, 0.0, 1.0)
 	Sfx.play_at(&"hunter_step", global_position + Vector3.UP * 0.1, lerpf(-15.0, -3.0, k), Sfx.rpitch(lerpf(0.9, 1.15, k), 0.1), 3.0)
 	Game.building.ceiling_dust(global_position)
+	if Extras.on(&"fallen"):
+		Fallen.under_its_feet(Game.building, global_position, k)
 
 
 func _check_touch() -> void:

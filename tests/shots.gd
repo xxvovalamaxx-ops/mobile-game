@@ -271,6 +271,7 @@ func _ready() -> void:
 	# The foot of the walls, where the dirt and the leaves lie.
 	for corner: Array in [["x_drift_lobby", Vector3(1.9, 0.05, 9.9), 0.785], ["x_drift_corridor", Vector3(4.9, 0.05, 6.1), -0.75], ["x_drift_exam", Vector3(1.7, 0.05, 0.8), 0.785],
 			["x_drift_kitchen", Vector3(10.6, 0.05, 12.3), 2.356], ["x_drift_store", Vector3(14.5, 0.05, 3.1), -2.356], ["x_drift_ward", Vector3(4.4, Building.UP + 0.05, 0.8), -0.785],
+			["x_fallen_side", Vector3(4.7, 0.05, 6.6), 0.9], ["x_fallen_east", Vector3(10.9, 0.05, 6.2), -2.0], ["x_fallen_stairs", Vector3(7.05, 0.05, 5.0), 0.0],
 			["x_drift_upper", Vector3(1.6, Building.UP + 0.05, 6.3), 0.785], ["x_drift_flat", Vector3(14.3, Building.UP + 0.05, 1.0), -0.785]]:
 		await view(corner[0], corner[1], corner[2], -0.5, true, 1.0)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
