@@ -11,6 +11,7 @@ render_mode cull_disabled;
 
 #include "res://src/shaders/hero_light.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/joint.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -30,7 +31,14 @@ const vec3 PAINT_MEAN = vec3(0.242, 0.371, 0.357);
 const vec3 PLASTER_MEAN = vec3(0.423, 0.402, 0.319);
 const vec3 STONE_MEAN = vec3(0.060, 0.050, 0.042);
 
-const float DADO = 1.25;
+uniform float DADO = 1.25;           // height of the darker paint
+uniform float dado = 0.65;           // and how much darker it is
+uniform vec4 grease[3];              // places darkened by years of hands: xyz, and how far it reaches
+uniform vec3 tint = vec3(1.0);       // a room's own soot and light
+uniform float air_top = 99.0;        // above this (a hung ceiling) the air is as dark as just under it
+uniform float smear = 0.0;           // how much of the render has stayed on the bricks, and how sooty they are
+uniform float chalk = 0.0;           // how pale a broken edge is: lime that saw no dirt until it fell
+uniform float skirt = 0.14;          // height of the skirting
 uniform float foot = 0.0;           // the height of the floor these walls stand on
 uniform float verdure = 1.0;        // how much of the green there is
 uniform vec4 climb = vec4(0.0);      // or of the stairs: rise per metre of z, z where they start, z where they end, 1 = there are any
@@ -97,8 +105,13 @@ void fragment() {
 		float band = smoothstep(DADO + 0.006, DADO - 0.006, high + (noise.z - 0.5) * 0.02);
 		vec3 upper = mix(vec3(0.185, 0.187, 0.148), vec3(0.272, 0.268, 0.217), smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5));
 		vec3 lower = mix(vec3(0.12, 0.126, 0.095), vec3(0.185, 0.184, 0.142), smoothstep(0.36, 0.66, noise.y * 0.6 + noise.x * 0.4));
-		col = mix(upper, lower, band * 0.65) * mix(vec3(1.0), scan * scan, 0.8);
+		col = mix(upper, lower, band * dado) * mix(vec3(1.0), scan * scan, 0.8);
 		col *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(high - DADO + 0.045)) * band;
+		float hands = 0.0;
+		for (int i = 0; i < 3; i++) {
+			hands = max(hands, clamp((grease[i].w - distance(wpos, grease[i].xyz)) / max(grease[i].w * 0.7, 0.001), 0.0, 1.0));
+		}
+		col *= mix(vec3(1.0), vec3(0.42, 0.36, 0.29), clamp(hands * (0.55 + 0.9 * (noise.y - 0.2)), 0.0, 0.9));
 		// Chips have dropped out of the top coat, most of them near a tear, and an older coat shows.
 		vec2 cq = p / 0.8;
 		vec2 cx = dx / 0.8;
@@ -134,7 +147,7 @@ void fragment() {
 		col = mix(col, vec3(0.19, 0.165, 0.13), smoothstep(0.3, 0.05, cz.g) * 0.7);
 		col *= scan * mix(vec3(1.0), dirt, 0.55) * (1.0 - 0.45 * cz.r);
 		float grit = texture(noise_tex, p * 11.0).r;
-		col = mix(col, mix(vec3(0.085, 0.074, 0.056), vec3(0.24, 0.215, 0.17), smoothstep(0.35, 0.68, grit)), 0.9 * vcol.g);
+		col = mix(col, mix(vec3(0.085, 0.074, 0.056), vec3(0.24, 0.215, 0.17), smoothstep(0.35, 0.68, grit)) * (1.0 + 0.6 * chalk * smoothstep(0.42, 0.66, noise.z)), 0.9 * vcol.g);
 		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * vcol.g;
 		rough = 0.92;
 	} else if (kind == 2) {
@@ -148,6 +161,7 @@ void fragment() {
 		col = mix(vec3(0.17, 0.15, 0.12), vec3(0.245, 0.22, 0.178), noise.y) * mix(vec3(1.0), scan, 0.75);
 		float grit = texture(noise_tex, p * 9.0).r;
 		col *= mix(1.0, 0.45 + 1.0 * smoothstep(0.3, 0.7, grit), vcol.g);
+		col = mix(col, vec3(0.345, 0.32, 0.262) * (0.45 + 1.1 * smoothstep(0.3, 0.7, grit)), 0.65 * chalk * vcol.g * smoothstep(0.3, 0.6, noise.z));
 		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * vcol.g;
 		rough = 0.95;
 	} else if (kind == 5) {
@@ -170,9 +184,9 @@ void fragment() {
 		rough = 0.62 + 0.3 * r;
 		shade = 1.0;
 	} else if (kind == 6) {
-		// Laths: grey split wood.
+		// Laths: grey split wood; with alpha, the dark behind them.
 		float g = texture(noise_tex, vec2(p.x * 0.8, p.y * 30.0) + vcol.b).r;
-		col = mix(vec3(0.07, 0.055, 0.042), vec3(0.2, 0.17, 0.135), smoothstep(0.3, 0.7, g)) * mix(1.0, 0.35, step(vcol.a, -1.0));
+		col = mix(vec3(0.07, 0.055, 0.042), vec3(0.2, 0.17, 0.135), smoothstep(0.3, 0.7, g)) * mix(1.0, 0.1, vcol.a);
 		m = vec3(0.0, (g - 0.5) * 0.8, 1.0);
 		rough = 0.9;
 	} else if (kind == 9) {
@@ -221,16 +235,32 @@ void fragment() {
 		vec3 scan = pattern(textureGrad(stone_albedo, q, dx / 0.9, dy / 0.9).rgb, STONE_MEAN, 0.6);
 		m = normal_from_rg(textureGrad(stone_normal, q, dx / 0.9, dy / 0.9).rg, 1.25);
 		vec3 base = vec3(0.215, 0.205, 0.18);
+		if (kind == 3 && vcol.a > 0.01) {
+			// Broken concrete: crushed stone of three quarries in dirty sand. The chips of the craze map are the stones.
+			vec2 gq = p / 0.31 + 0.13;
+			vec3 gz = textureGrad(craze_tex, gq, dx / 0.31, dy / 0.31).rgb;
+			vec2 gn = textureGrad(craze_normal, gq, dx / 0.31, dy / 0.31).rg * 2.0 - 1.0;
+			float sand = texture(noise_tex, p * 15.0).r;
+			vec3 stones = gz.b < 0.45 ? vec3(0.150, 0.150, 0.142) : (gz.b < 0.75 ? vec3(0.098, 0.097, 0.092) : vec3(0.185, 0.142, 0.100));
+			vec3 paste = mix(vec3(0.075, 0.066, 0.052), vec3(0.165, 0.150, 0.122), smoothstep(0.3, 0.7, sand));
+			vec3 raw = mix(stones * (0.75 + 0.5 * sand), paste, max(smoothstep(0.1, 0.5, gz.r), smoothstep(0.46, 0.56, noise.z)));
+			base = mix(base, raw, vcol.a);
+			m.xy += (gn * 2.2 + (vec2(sand, texture(noise_tex, p * 15.0 + 0.37).r) - 0.5) * 2.0) * vcol.a;
+		}
 		if (kind == 4) {
 			// Bricks: one fired harder than the next, sooty in front, raw red where a corner broke.
 			base = mix(vec3(0.15, 0.074, 0.048), vec3(0.088, 0.056, 0.045), fract(vcol.b * 7.0));
 			base = mix(base, vec3(0.16, 0.122, 0.086), 0.5 * step(0.8, vcol.b));
 			base = mix(base, vec3(0.135, 0.12, 0.096), 0.75 * smoothstep(0.42, 0.62, noise.z * 0.6 + noise.y * 0.4) * (1.0 - vcol.g));
 			base = mix(base, vec3(0.2, 0.082, 0.047), 0.7 * vcol.g);
-			m.xy *= 0.45;
-			shade = mix(shade, 1.0, 0.5);
+			// Plaster never comes away clean: its grey skin stays in the pores and over whole bricks.
+			float skin = smoothstep(0.62, 0.38, noise.z * 0.45 + noise.y * 0.35 + texture(noise_tex, p * 9.0).r * 0.35 - 0.05 + 0.12 * fract(vcol.b * 13.0));
+			base = mix(base * mix(1.0, 0.8, smear), vec3(0.185, 0.168, 0.135) * (0.7 + 0.6 * noise.z), skin * smear * (1.0 - 0.4 * vcol.g));
+			m.xy *= 0.45 + 0.4 * smear * skin;
+			shade = mix(shade, 1.0, 0.5 * (1.0 - smear));
 		} else if (kind == 10) {
 			base = mix(vec3(0.15, 0.138, 0.112), vec3(0.27, 0.255, 0.21), noise.z);         // lime mortar, dirty
+			base *= 1.0 - 0.45 * smear;
 			m.xy *= 0.6;
 		}
 		col = base * mix(vec3(1.0), scan, kind == 3 ? 0.8 : 0.5);
@@ -264,10 +294,13 @@ void fragment() {
 	m.xy *= min(1.0, 0.8 / max(length(m.xy), 0.001));      // no ledges sharper than a scan can hold
 	vec3 bumped = normalize(t * m.x + b * m.y + n * max(m.z, 0.25));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
-	ALBEDO = col * mix(1.0, shade, 0.55);
+	float joint = joint_dirt(high, skirt, kind == 9, noise);
+	col *= mix(vec3(1.0), JOINT, joint);
+	shade *= 1.0 - 0.45 * joint;
+	ALBEDO = col * tint * mix(1.0, shade, 0.55);
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.5;
-	IRRADIANCE = hero_light(UV2, wpos, n, bumped);
+	IRRADIANCE = hero_light(UV2, vec3(wpos.x, min(wpos.y, foot + air_top), wpos.z), n, bumped);
 }

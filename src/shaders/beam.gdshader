@@ -5,7 +5,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.93, 0.98, 0.95);
-uniform float strength = 0.24;
+uniform float strength = 0.10;       // a hint of damp air, not fog: more than this turns the blacks grey
 
 varying float along;
 varying vec3 wpos;

@@ -265,6 +265,18 @@ func _build_pause() -> void:
 		Game.render_scale = v
 		Game.save_settings())
 	_button(box, "Start over", func() -> void: restart_requested.emit())
+	# In the corner, because the column is full, and it is for whoever tests the phone.
+	var numbers := CheckButton.new()
+	numbers.text = "Numbers"
+	numbers.button_pressed = Game.show_numbers
+	numbers.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 28)
+	numbers.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	numbers.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	numbers.modulate.a = 0.6
+	numbers.toggled.connect(func(on: bool) -> void:
+		Game.show_numbers = on
+		Game.save_settings())
+	_pause.add_child(numbers)
 	if not Game.is_mobile():
 		box.add_theme_constant_override(&"separation", 5)     # one more line to fit
 		_label(box, "WASD move · mouse look · hold left button and drag to move a door · F light · C crouch · G throw", 15, 0.5)

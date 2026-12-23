@@ -20,9 +20,18 @@ const NEAR := 3.0            ## folded ones up to here, two triangles beyond.
 const STEMS := 2.0           ## Knotted stems are drawn up to here.
 ## Leaves are sorted by how much you see of them, so the buried ones get the cheap mesh.
 const CLOSE_SHARE := 0.25    ## Up close: curled up to here in the order,
-const NEAR_SHARE := 0.65     ## folded up to here, two triangles for the rest.
+const NEAR_SHARE := 0.65     ## folded up to here, two triangles for the rest;
 const FAR_SHARE := 0.7       ## Far off the last ones are left out,
 const SHADOW_SHARE := 0.38   ## and a good third throw the shadow of all. (Shadows ignore visibility ranges.)
+## The light edition: curled leaves only with your face to the wall, one more step between folded and flat,
+## and from OFF on fewer than half, two chunks to a draw.
+const LIGHT_CLOSE := 0.8
+const MIDDLE := 1.9
+const MIDDLE_SHARE := 0.19
+const LAST_SHARE := 0.07
+const OFF := 7.5
+const OFF_SHARE := 0.42
+const LIGHT_SHADOW := 0.28
 const FEW := 150             ## Fewer leaves than this on one side are not worth more than one draw.
 const SWAY := 0.03
 const FLOATS := 20           ## Per leaf: transform 12, colour 4, custom 4.
@@ -62,6 +71,9 @@ static func build(b: Building) -> void:
 	var near := _near_mesh(table)
 	var far := _far_mesh(table)
 	var shade := PackedFloat32Array()
+	var fewest := PackedFloat32Array()
+	var singles: Array[MultiMeshInstance3D] = []
+	var light := Edition.light()
 	for c in plant.chunks.size() / 4:
 		var at := Vector3(plant.middles[c * 3], plant.middles[c * 3 + 1], plant.middles[c * 3 + 2])
 		var most := PackedFloat32Array()
@@ -72,7 +84,11 @@ static func build(b: Building) -> void:
 				continue
 			var floats := _creeping(plant.unpack(first, count), at)
 			most.append_array(_part(floats, 0.0, FAR_SHARE))
-			var some := _part(floats, 0.0, SHADOW_SHARE)
+			var sparse := _part(floats, 0.0, OFF_SHARE)
+			for i in sparse.size() / FLOATS:
+				sparse[i * FLOATS + 3] += (c % 2) * 2.0      # two chunks are one, that far off
+			fewest.append_array(sparse)
+			var some := _part(floats, 0.0, LIGHT_SHADOW if light else SHADOW_SHARE)
 			for i in some.size() / FLOATS:
 				some[i * FLOATS + 3] += (c % 2) * 2.0      # two chunks share one shadow
 			shade.append_array(some)
@@ -80,11 +96,26 @@ static func build(b: Building) -> void:
 			if count < FEW:
 				_show(b, near, floats, blade, at, room, 0.0, NEAR)
 				continue
-			_show(b, close, _part(floats, 0.0, CLOSE_SHARE), blade, at, room, 0.0, CLOSE)
-			_show(b, near, _part(floats, CLOSE_SHARE, NEAR_SHARE), blade, at, room, 0.0, CLOSE)
-			_show(b, near, _part(floats, 0.0, NEAR_SHARE), blade, at, room, CLOSE, NEAR)
-			_show(b, far, _part(floats, NEAR_SHARE, 1.0), blade, at, room, 0.0, NEAR)
-		_show(b, far, most, blade, at, AABB(Vector3(-1.2, -1.7, -1.75), Vector3(2.4, 3.6, 3.5)), NEAR, 0.0)
+			var close_to := LIGHT_CLOSE if light else CLOSE
+			_show(b, close, _part(floats, 0.0, CLOSE_SHARE), blade, at, room, 0.0, close_to)
+			_show(b, near, _part(floats, CLOSE_SHARE, NEAR_SHARE), blade, at, room, 0.0, close_to)
+			if not light:
+				_show(b, near, _part(floats, 0.0, NEAR_SHARE), blade, at, room, CLOSE, NEAR)
+				_show(b, far, _part(floats, NEAR_SHARE, 1.0), blade, at, room, 0.0, NEAR)
+				continue
+			_show(b, far, _part(floats, NEAR_SHARE, 1.0), blade, at, room, 0.0, close_to)
+			_show(b, near, _part(floats, 0.0, MIDDLE_SHARE), blade, at, room, LIGHT_CLOSE, MIDDLE)
+			_show(b, far, _part(floats, MIDDLE_SHARE, 1.0), blade, at, room, LIGHT_CLOSE, MIDDLE)
+			_show(b, near, _part(floats, 0.0, LAST_SHARE), blade, at, room, MIDDLE, NEAR)
+			_show(b, far, _part(floats, LAST_SHARE, 1.0), blade, at, room, MIDDLE, NEAR)
+		singles.append(_show(b, far, most, blade, at, AABB(Vector3(-1.2, -1.7, -1.75), Vector3(2.4, 3.6, 3.5)), NEAR, 0.0))
+		if c % 2 == 1 and light:
+			var pair := _show(b, far, fewest, blade, at - Vector3(2, 0, 0), AABB(Vector3(-1.2, -1.7, -1.75), Vector3(4.4, 3.6, 3.5)), OFF, 0.0)
+			for one in singles:
+				if one != null and pair != null:
+					one.visibility_parent = one.get_path_to(pair)      # drawn exactly while the pair is not
+			singles.clear()
+			fewest.clear()
 		if c % 2 == 1:
 			var dark := _show(b, far, shade, blade, at - Vector3(2, 0, 0), AABB(Vector3(-1.2, -1.7, -1.75), Vector3(4.4, 3.6, 3.5)), 0.0, 0.0)
 			if dark != null:
@@ -97,14 +128,32 @@ static func build(b: Building) -> void:
 		mi.add_to_group(GROUP)
 		if bits[1] == "shade":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			lighter(mi)
 			continue
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# The same box for both, so one goes exactly where the other comes.
 		mi.custom_aabb = AABB(Vector3(int(bits[2]) * 2.0 - 0.2, 0.0, 4.6), Vector3(2.4, 3.4, 3.4))
 		if bits[1] == "near":
+			lighter(mi)
 			mi.visibility_range_end = STEMS
 		else:
 			mi.visibility_range_begin = STEMS
+
+
+## You stand inside the box of a stretch of stems, so the engine never takes a simpler version of
+## them. The first one has half the triangles and strays by a millimetre or two (tools/stray).
+static func lighter(mi: MeshInstance3D) -> void:
+	if not Edition.light():
+		return
+	var out := ArrayMesh.new()
+	for s in mi.mesh.get_surface_count():
+		var arrays := mi.mesh.surface_get_arrays(s)
+		var levels: Array = RenderingServer.mesh_get_surface(mi.mesh.get_rid(), s).get("lods", [])
+		if not levels.is_empty():
+			arrays[Mesh.ARRAY_INDEX] = ShadeBody.unpack(levels[0].index_data, (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(s, mi.mesh.surface_get_material(s))
+	mi.mesh = out
 
 
 ## The image class turns half floats into floats all at once.

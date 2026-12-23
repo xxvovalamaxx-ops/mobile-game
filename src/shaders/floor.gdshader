@@ -24,6 +24,7 @@ uniform float wet_amount = 0.6;
 uniform float litter_amount = 0.5;
 uniform float base_roughness = 1.0;
 uniform bool indoors = true;         // false: the yard, lit by the sun
+uniform bool by_air = false;         // true: it lies under other slabs, so it is lit by the air above it, not by its own lightmap
 // x0, z0, x1, z1 of the room: dirt gathers along its edges.
 uniform vec4 room_rect = vec4(-1000.0, -1000.0, 1000.0, 1000.0);
 
@@ -33,10 +34,9 @@ uniform vec4 puddles[6];             // x, z, radius x, radius z (radius 0 = unu
 uniform vec4 ripples[6];             // x, z, age in seconds (negative = none), strength
 uniform vec4 spring = vec4(0.0);     // x, z, strength of water that keeps falling in one place
 uniform float draught = 0.0;         // a gust moving through, 0..1
-uniform vec3 murk = vec3(2.3, 1.7, 2.1);           // what standing water swallows of each colour
 uniform float room_top = 3.0;
-uniform vec3 band_tone = vec3(0.55, 0.72, 0.55);   // and the painted band along the lower half of them
-uniform vec3 wall_tone = vec3(0.34, 0.36, 0.27);   // what the walls look like in a mirror
+uniform vec3 band_tone = vec3(0.82, 0.84, 0.74);   // and the painted band along the lower half of them
+uniform vec3 wall_tone = vec3(0.240, 0.230, 0.185);   // what the walls look like in a mirror
 uniform vec4 torch_at = vec4(0.0);   // position, energy (0 = off)
 uniform vec4 torch_to = vec4(0.0, 0.0, -1.0, 0.77);
 uniform vec4 walker = vec4(0.0);     // x, z, height of the one who stayed, 1 = in this room
@@ -115,10 +115,7 @@ void fragment() {
 			}
 		}
 		if (spring.z > 0.0) {
-			vec2 d = p - spring.xy;
-			float r = max(length(d), 0.004);
-			float turn = r * 88.0 - TIME * 15.0;
-			wave += vec3(d / r * cos(turn), sin(turn)) * exp(-r * 4.2) * spring.z * 0.4;
+			wave += drip_rings(p - spring.xy, TIME, spring.z);
 		}
 		// Looking down through a tilted skin, the tile below shifts.
 		tuv -= wave.xy * min(level, 1.0) * 0.045 / tex_size;
@@ -155,6 +152,7 @@ void fragment() {
 	// Leaf litter: the scan's own brightness breaks up the edge of each drift.
 	vec3 lit_col = texture(litter_albedo, tuv * 1.25).rgb;
 	float lum = dot(lit_col, vec3(0.33));
+	lit_col = mix(lit_col, lum * vec3(1.10, 1.0, 0.84), kept * 0.72);      // years under a roof: dull
 	float drift = n_drift * 0.62 + n_fine * 0.2 + near_wall * mix(0.26, 0.34, kept) + (lum - 0.2) * 0.5;
 	float bank = 0.66 - litter_amount * 0.34 + kept * 0.09;
 	float litter = smoothstep(bank, bank + 0.08, drift);
@@ -165,38 +163,30 @@ void fragment() {
 	// The joints fill first, then the sunk tiles; what is just above the water
 	// has drawn it up and is dark with it.
 	float depth = level - bed;
-	float grain = fwidth(depth);
-	float pool = smoothstep(0.0, 0.025 + grain, depth) * step(0.001, level);
-	float damp = smoothstep(-0.42, -0.02, depth) * smoothstep(0.03, 0.2, level);
-	col *= mix(1.0, 0.5, damp);
-	col *= mix(vec3(1.0), exp(-max(depth, 0.0) * murk) * (1.0 + wave.z * 1.6), pool);
+	float mm = depth * 7.5;
+	float pool = pool_cover(mm, fwidth(mm)) * step(0.001, level);
+	float damp = smoothstep(-0.46, -0.10, depth + (n_fine - 0.5) * 0.25) * smoothstep(0.02, 0.16, level);
+	col *= mix(vec3(1.0), vec3(0.50, 0.475, 0.44), damp);
+	// Leaves that lie in it or by it have lost their colour.
+	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.10, 0.99, 0.81), max(pool, damp) * 0.88);
+	col = mix(col, pool_colour(col, mm, wave.z), pool);
 
 	vec3 m = normal_from_rg(nrg, 1.0 + damp * 0.4);
 	m.xy += vec2(-lean.x, lean.y) * (1.0 - litter);
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
-	// The water's lip: where it stops it bends down to the tile, and that bend
-	// is what draws its outline.
-	vec3 px = dFdx(wpos);
-	vec3 py = dFdy(wpos);
-	vec3 r1 = cross(py, n);
-	vec3 r2 = cross(n, px);
-	float det = dot(px, r1);
-	vec3 rise = sign(det) * (dFdx(depth) * r1 + dFdy(depth) * r2) / max(abs(det), 1e-7);
-	float lip = pool * (1.0 - smoothstep(0.03, 0.1 + grain, depth)) * (1.0 - smoothstep(0.08, 0.3, grain));
-	rise *= lip * 0.3 / max(length(rise), 0.5);       // more than this and every pool wears a white rim
-	bumped = normalize(mix(bumped, vec3(-wave.x - rise.x, 1.0, -wave.y - rise.z), pool));
+	// The grain still stands up through the thin of it.
+	bumped = normalize(mix(bumped, vec3(-wave.x, 1.0, -wave.y), pool));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 
 	float contact = mix(0.5, 1.0, smoothstep(0.0, 0.55, edge));
 	ALBEDO = col * contact;
-	ROUGHNESS = mix(mix(arm.g * base_roughness, 0.27, damp), 0.09, pool);
+	ROUGHNESS = mix(mix(arm.g * base_roughness, 0.42, damp), pool_rough(n_drift), pool);
 	AO = mix(arm.r, 1.0, pool) * contact;
 	AO_LIGHT_AFFECT = 0.5;
-	SPECULAR = mix(mix(0.45, 0.65, damp), 1.0, pool);
+	SPECULAR = mix(mix(0.45, 0.5, damp), POOL_SPECULAR, pool);
 	if (pool > 0.01 && torch_at.w > 0.0) {
 		vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
-		float grazing = 1.0 - clamp(dot(eye, bumped), 0.0, 1.0);
-		EMISSION = mirror(wpos, reflect(-eye, bumped)) * (0.045 + 0.955 * grazing * grazing * grazing * grazing) * pool;
+		EMISSION = mirror(wpos, reflect(-eye, bumped)) * pool_mirror(dot(eye, bumped)) * pool * (1.0 - ROUGHNESS);
 	}
-	IRRADIANCE = indoors ? shell_light_at(UV2, n, bumped) : vec4(0.0);
+	IRRADIANCE = indoors ? (by_air ? air_light_at(wpos, n) : shell_light_at(UV2, n, bumped)) : vec4(0.0);
 }
