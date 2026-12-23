@@ -11,6 +11,7 @@ class_name Extras
 const LIST: Array[Dictionary] = [
 	{"id": &"night", "name": "Night", "tells": "Two in the morning, rain, and only your torch", "at_first": false},
 	{"id": &"heavens", "name": "Real sun and moon", "tells": "The day goes by: evening, dark, moonlight, morning", "at_first": false},
+	{"id": &"water", "name": "Standing water", "tells": "Deep puddles that mirror the house and the torch, and give your steps away", "at_first": false},
 ]
 
 static var _on: Dictionary = {}         # what this start was begun with

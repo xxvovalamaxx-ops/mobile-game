@@ -149,6 +149,15 @@ func _ready() -> void:
 					Game.building.water._splash_age[i] = held[0]
 		await low_view("x_water_splash", Vector3(6.2, 0.05, 6.3), -PI * 0.5, -0.75)
 		Game.building.set_physics_process(true)
+	# The extra "water": from where the owner's pictures stand, and the torch turned down into it.
+	await view("x_pool_path", Vector3(4.45, 0.05, 21.4), 0.02, -0.16, not Night.is_day(), 0.0)
+	await view("x_pool_steps", Vector3(3.6, 0.05, 18.3), -0.22, -0.30, not Night.is_day(), 0.0)
+	await view("x_pool_corridor", Vector3(1.6, 0.05, 6.3), -PI * 0.5 - 0.10, -0.20, true, 1.0)
+	await view("x_pool_lobby", Vector3(4.05, 0.05, 13.75), -0.22, -0.20, true, 1.0)
+	await view("x_pool_lobby_off", Vector3(4.05, 0.05, 13.75), -0.22, -0.20, false, 1.0)
+	await view("x_pool_kitchen", Vector3(10.1, 0.05, 8.75), -2.35, -0.36, true, 1.0)
+	await view("x_pool_store", Vector3(13.2, 0.05, 4.1), 0.0, -0.30, true, 1.0)
+	await view("x_pool_thrown", Vector3(5.6, 0.05, 6.0), -PI * 0.5 - 0.25, -0.42, true, 1.0)
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
 	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
 
