@@ -30,11 +30,17 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 
 ## THE ORDER: the owner's master plan with Gemini (2026-12-23, 18:50) - nothing outside it
 One heavy job at a time on the PC. No quests, no scripts, no AI-made models or textures. Strictly:
-1. **Phone:** every view at or under 350,000 triangles (done in the light edition except 06_, 17_, 10_), package running on Android. A real phone is still missing: the owner wants the emulator, which says nothing about speed or heat.
-2. **Visual fixes:** water, haze, ceilings, plaster, creature are in the main game. Left: frills still orange in direct torchlight, exam door too blue, a few wet glints on the kitchen floor.
-3. **Real sound and five minutes with headphones:** rain and a loud door; lobby silence and a far hum; the hum stops on a rushed drawer; it passes close, blind; then the clues upstairs (height marks the torch grazes, a music box that stalls, a toy sunk in the nest).
+1. **Phone:** phone edition 2 runs on Android (Google's emulator, 23 Dec 19:30): 25 of 25 spots, most at the 30 a second limit, 617 MB of pictures and meshes on a real chip,
+   about 300 MB for the game. First start 68 s, later ones 25 to 29 s. Two faults: **the creature's head is not drawn on Android**, and about one start in nine freezes on the title
+   (a race while files are read). Both with PHONE for edition 3. Still over 350,000 triangles: 06_, 17_, and the lobby seen from the corridor door. A real phone is still missing; the emulator says nothing about speed or heat.
+2. **Visual fixes: done**, in the main game (fadb67c, 517 checks, 0 failed). Pictures in `AFTERWARD builds\2026-12-23 full quality 3`.
+3. **Real sound and five minutes with headphones:** 42 of 46 sounds are recordings now, the hum and the music box share one tune, rain falls on the street. **Nobody has listened yet.**
+   Left: the clues upstairs (height marks the torch grazes, a music box that stalls, a toy sunk in the nest), then someone with headphones.
 4. **Paper only:** `docs/PHASE4.md`. No code for it before 1 to 3 are done and tested on a real phone.
-- Working now: weight afed2c055ff8cb2ef, phone ad1e4e72b177340da. Everyone else is stopped.
+- Working now: phone ad1e4e72b177340da (edition 3), weight afed2c055ff8cb2ef (light edition only), bedroom a7d80fd622733f92d (the clues).
+- Finished but NOT in the game, wait until 1 to 3 are done: MATTER `worktree-agent-a099a26aee5ada2e3` (4a18c2c: hold, stack, wedge a chair under a handle; its own 77 checks pass, the full run was never made),
+  LIVING ROOM `worktree-agent-a2ec7fe589e8263d9` (54fc5b8: half done, models with faults, still the old "packing" story).
+- Android tools: `docs/PHONE.md` on `phone-edition`.
 - Parked: the night nurse. Her hunting is in the game but off; her body is unfinished on `worktree-agent-a48937e8edb4aeb49` (e085ddb; start at `tools/models/nurse_build.py`). The CC0 base meshes are kept in `%LOCALAPPDATA%\AfterwardCache\base_meshes`.
 - New owner pictures 16 to 22 in `look_targets/`. All show a **gloved** hand; ours is bare, as in picture 11. Ask before changing it.
 - Waiting for the owner: a phone on the cable; whether the apartment's story becomes "they only went to the shop" (`docs/FUTURE_VARIETY.md`).
