@@ -145,7 +145,7 @@ func _tell() -> void:
 	var eye := Eye.open
 	var by_sun := Heavens.sun_beam.length() * 0.2 > Heavens.moon_beam.length()
 	var dir := Heavens.sun_dir if by_sun else Heavens.moon_dir
-	var lit := (Heavens.sun_beam if by_sun else Heavens.moon_beam) * eye
+	var lit := Eye.held((Heavens.sun_beam if by_sun else Heavens.moon_beam) * eye)
 	var most := maxf(lit.x, maxf(lit.y, lit.z))
 	beam.visible = most > 0.002 and dir.y > -0.02
 	if beam.visible:
@@ -175,9 +175,13 @@ func _tell() -> void:
 		Game.player._held.dim(strength)
 	_show_sky(eye)
 	# The air: outside it shines with the light in it, inside with what there is in the room.
-	var m: float = smoothstep(0.0, 1.0, _main._inside_mix)
+	# Not the slow mix of main.gd: an eye that opens for the room would see the street's bright air hang in it.
+	var p := Game.player.global_position if Game.player != null else Vector3(4.5, 0.0, 18.0)
+	var m := smoothstep(14.4, 13.3, p.z) if p.x > 0.0 and p.x < 16.0 else 0.0
 	var far := (Heavens.look(Vector3(0.0, 0.08, 1.0).normalized()) + Heavens.look(Vector3(1.0, 0.08, 0.0).normalized()) + Heavens.look(Vector3(-1.0, 0.08, 0.0).normalized())) / 3.0
 	var fog := (far * eye).lerp(Vector3.ONE * here * eye * 0.12, m)
+	# Clear air, as it is: in a real room nobody sees any between himself and the wall. The yard's mist is yard_sky.gd's.
+	_env.fog_density = lerpf(0.0035, 0.007, m)
 	_env.fog_light_color = Color(minf(fog.x, 2.0), minf(fog.y, 2.0), minf(fog.z, 2.0)).linear_to_srgb()
 	_env.ambient_light_color = Color(card.x, card.y, card.z).linear_to_srgb()
 	_env.ambient_light_energy = lerpf(0.55, 0.0, m)
@@ -193,6 +197,8 @@ func _make_sky() -> void:
 	_sky = Heavens.sky_material()
 	if _sky != null:
 		_env.sky.sky_material = _sky
+		_env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+		_env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	else:
 		_plain = _env.sky.sky_material as ProceduralSkyMaterial
 		_plain.sun_angle_max = 1.0

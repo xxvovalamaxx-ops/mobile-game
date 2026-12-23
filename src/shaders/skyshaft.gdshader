@@ -8,6 +8,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
 global uniform float as_day;          // 1 the dull day, 0 the night
+#include "res://src/shaders/open_sky.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.7, 0.75, 0.66);
 uniform float strength = 0.2;
@@ -38,4 +39,7 @@ void fragment() {
 	float near = smoothstep(0.3, 1.8, length(VERTEX));
 	ALBEDO = color * sky_left * mix(0.30, 1.0, as_day);
 	ALPHA = power * across * across * along * near * (0.35 + 1.1 * dust * (0.55 + 0.9 * fine));
+	if (real_sky > 0.5) {
+		ALPHA = 0.0;      // no light stands in the air but the sun's and the moon's own (yard_beam.gdshader)
+	}
 }

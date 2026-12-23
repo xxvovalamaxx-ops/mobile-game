@@ -423,7 +423,12 @@ func _footsteps(distance: float) -> void:
 	if Game.building != null:
 		surface = Game.building.surface_at(global_position)
 	var clip: StringName = &"step_tile"
+	var pitch := 1.0
 	match surface:
+		&"plaster":           # strewn by the extra `fallen`
+			loud += Fallen.CRUNCH
+			clip = &"step_glass"
+			pitch = Fallen.GRIT
 		&"glass":
 			loud += 16.0
 			clip = &"step_glass"
@@ -435,7 +440,7 @@ func _footsteps(distance: float) -> void:
 			clip = &"step_water"
 			Game.building.ripple_at(global_position, clampf(hspeed / 2.0, 0.5, 1.4))
 	loud = maxf(loud, 1.0)
-	Sfx.play(clip, lerpf(-27.0, -3.0, clampf(loud / 45.0, 0.0, 1.0)), Sfx.rpitch(1.0, 0.1))
+	Sfx.play(clip, lerpf(-27.0, -3.0, clampf(loud / 45.0, 0.0, 1.0)), Sfx.rpitch(pitch, 0.1))
 	NoiseBus.emit_noise(global_position + Vector3.UP * 0.1, loud, &"step", self, true)
 
 

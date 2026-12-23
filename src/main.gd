@@ -40,6 +40,9 @@ func _ready() -> void:
 	Game.reset_run()
 	Extras.choose()
 	if Extras.on(&"heavens"):
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--cover="):      # so much cloud and no other, for pictures: 0 clear .. 1 closed
+				Heavens.forced = arg.get_slice("=", 1).to_float()
 		Heavens.begin(_hour())
 	else:
 		Heavens.on = false
@@ -246,7 +249,6 @@ func _update_mix(delta: float) -> void:
 	var m := smoothstep(0.0, 1.0, _inside_mix)
 	var door := building.entry_door.open_fraction() if building.entry_door != null else 0.0
 	if Heavens.on:      # real_light.gd sets the air and the lamps
-		_env.fog_density = lerpf(STREET_FOG_DENSITY, 0.03, m)
 		Sfx.set_outside_mix(m, door)
 		_room_tone.volume_db = lerpf(-60.0, -15.0, m)
 		return
