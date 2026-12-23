@@ -1,6 +1,6 @@
 class_name Night
 ## The game has two times of day, side by side: the dull day it was built and baked for, and two in the morning, in rain,
-## with no moon to speak of. The player chooses ("Night" on the pause screen, from the next start on); the day is what you
+## with no moon to speak of. The player chooses (pause screen, Extras, from the next start on); the day is what you
 ## get if you never touch it. Neither may change the other: whatever is made for one asks `is_day()` first.
 ##
 ## At night this is how much of that day's light is left. Everything that shows sky or daylight multiplies by it: the bake
@@ -23,7 +23,11 @@ static func is_day() -> bool:
 static func choose() -> void:
 	var args := OS.get_cmdline_user_args()
 	var was := _day
-	_day = args.has("--day") or not (Game.night or args.has("--night"))
+	if args.has("--night"):
+		Extras._on[&"night"] = true
+	elif args.has("--day"):
+		Extras._on[&"night"] = false
+	_day = not Extras.on(&"night")
 	if was != _day:
 		Mats._cache.erase(&"beam")      # made once and kept, in the other one's colour
 

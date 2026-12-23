@@ -24,7 +24,7 @@ var rng := RandomNumberGenerator.new()
 var look_sensitivity := 1.0
 var hold_still_enabled := true
 var haptics_enabled := true
-var night := false               # two in the morning instead of the dull day, from the next start on (src/world/night.gd)
+var extras := {}                 # what the player has switched on, by id (src/core/extras.gd)
 var camera_motion := true
 var render_scale := 1.0
 var brightness := 1.0
@@ -123,7 +123,7 @@ func load_settings() -> void:
 	hold_still_enabled = cfg.get_value("controls", "hold_still", hold_still_enabled)
 	haptics_enabled = cfg.get_value("controls", "haptics", haptics_enabled)
 	camera_motion = cfg.get_value("controls", "camera_motion", camera_motion)
-	night = cfg.get_value("look", "night", night)
+	extras = cfg.get_value("look", "extras", extras)
 	render_scale = cfg.get_value("video", "render_scale", render_scale)
 	brightness = cfg.get_value("video", "brightness", brightness)
 	show_numbers = cfg.get_value("video", "show_numbers", show_numbers)
@@ -135,7 +135,7 @@ func save_settings() -> void:
 	cfg.set_value("controls", "hold_still", hold_still_enabled)
 	cfg.set_value("controls", "haptics", haptics_enabled)
 	cfg.set_value("controls", "camera_motion", camera_motion)
-	cfg.set_value("look", "night", night)
+	cfg.set_value("look", "extras", extras)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "brightness", brightness)
 	cfg.set_value("video", "show_numbers", show_numbers)
