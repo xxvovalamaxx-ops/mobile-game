@@ -62,7 +62,7 @@ def pieces():
         out[name] = (lambda: grid_low(fn(lu, lw, False), lu, lw), lambda: fn(line(hi[0]), line(hi[1]), True), bone, share, towards)
     plain("dome", face.dome, (460, 250), (21, 9), "head", 1.0, (0.1, -0.7, 0.7))
     plain("cleft", face.cleft, (380, 460), (13, [0, 0.16, 0.30, 0.38, 0.45, 0.5, 0.55, 0.62, 0.70, 0.84, 1.0]), "head", 0.75, (0, -1, 0.2))
-    plain("mask", face.mask, (960, 460), (45, [0, 0.10, 0.20, 0.27, 0.34, 0.42, 0.50, 0.58, 0.67, 0.77, 0.88, 1.0]), "mask", 1.25, (0, -1, 0))
+    plain("mask", face.mask, (960, 460), (45, [x / face.REACH for x in (0, 0.11, 0.21, 0.28, 0.35, 0.43, 0.54, 0.66, 0.78, 0.89, 1.0, face.REACH)]), "mask", 1.25, (0, -1, 0))
     for lower in (False, True):
         plain("gum%d" % lower, lambda u, w, f, l=lower: face.gum(l, u, w, f), (240, 60), (15, 7), "jaw" if lower else "head", 0.9)
     plain("tongue", face.tongue, (170, 130), (9, 10), "jaw", 0.8)
@@ -365,7 +365,10 @@ def slime(table):
         s = next(x for x in SHELVES if x["name"] == n)
         P = frills.skin(s, np.linspace(-1 + 2 * at - 0.12, -1 + 2 * at + 0.12, 9), np.array([1.6]), False)[:, 0]
         rims.append((P[P[:, 2].argmin()], long, rad))
-    return cords("spit", face.threads(rims), 3, table["cord"])
+    def on(n, at, w=1.6):
+        return frills.skin(next(x for x in SHELVES if x["name"] == n), np.array([-1 + 2 * at]), np.array([w]), False)[0, 0]
+    webs = [(on("r3", 0.24), on("r1", 0.42, 0.86), 0.010, 0.0006), (on("l2", 0.20), on("l1", 0.55, 0.80), 0.012, 0.0007), (on("l4", 0.22), on("l2", 0.66, 0.88), 0.014, 0.0005), (on("r4", 0.30), on("r3", 0.70, 0.86), 0.010, 0.0005)]
+    return cords("spit", face.threads(rims, webs), 3, table["cord"])
 
 
 def scalp_hair(uv, body):
@@ -559,7 +562,7 @@ if __name__ == "__main__":
                 s = next(x for x in SHELVES if x["name"] == n)
                 k = smooth(0.012, 0.055, np.linalg.norm(P - frills.frame_of(s)[0], axis=1))
             elif bone == "mask":
-                bone, k = "jaw", smooth(1.668, 1.600, P[:, 2]) * smooth(-0.045, -0.085, P[:, 1])
+                bone, k = "jaw", smooth(1.668, 1.600, P[:, 2]) * smooth(-0.045, -0.085, P[:, 1]) * smooth(1.466, 1.520, P[:, 2])           # the throat stays with the neck
             else:
                 k = np.full(len(P), float(bone == "jaw"))
                 bone = "jaw"

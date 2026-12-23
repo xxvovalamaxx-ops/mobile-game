@@ -112,9 +112,15 @@ RINGS = [
     [(0, -0.196, 1.692), (0.033, -0.192, 1.686), (0.0515, -0.172, 1.657), (0.0555, -0.153, 1.616), (0.0520, -0.146, 1.576), (0.031, -0.146, 1.549), (0, -0.147, 1.544)],
     [(0, -0.190, 1.702), (0.050, -0.182, 1.696), (0.080, -0.148, 1.670), (0.080, -0.126, 1.612), (0.063, -0.127, 1.561), (0.035, -0.148, 1.536), (0, -0.155, 1.531)],
     [(0, -0.180, 1.715), (0.066, -0.160, 1.716), (0.101, -0.098, 1.690), (0.095, -0.080, 1.606), (0.069, -0.084, 1.549), (0.038, -0.114, 1.519), (0, -0.124, 1.514)],
-    [(0, -0.150, 1.720), (0.062, -0.110, 1.720), (0.090, -0.052, 1.690), (0.084, -0.040, 1.602), (0.060, -0.048, 1.552), (0.034, -0.074, 1.526), (0, -0.082, 1.524)],
+    [(0, -0.160, 1.720), (0.064, -0.130, 1.720), (0.097, -0.070, 1.691), (0.092, -0.054, 1.604), (0.065, -0.070, 1.540), (0.036, -0.100, 1.503), (0, -0.106, 1.500)],
+    [(0, -0.150, 1.720), (0.060, -0.110, 1.720), (0.086, -0.045, 1.690), (0.080, -0.030, 1.600), (0.058, -0.044, 1.508), (0.034, -0.068, 1.466), (0, -0.076, 1.462)],
 ]
-RING_AT = np.array([0.0, 0.10, 0.20, 0.27, 0.34, 0.42, 0.62, 0.88, 1.0])
+REACH = 1.14                            # w runs on past the edge of the jaw (1.0) down the throat, where it sinks into his neck
+RING_AT = np.array([0.0, 0.10, 0.20, 0.27, 0.34, 0.42, 0.62, 0.88, 1.0, REACH])
+
+# Where the cheeks have given way: place (along the cheek from the nose, height), half width, half length, slant
+TEARS = {1: [(0.063, 1.646, 0.0055, 0.022, -0.10), (0.082, 1.650, 0.0085, 0.027, 0.12), (0.102, 1.632, 0.0060, 0.030, 0.16), (0.071, 1.594, 0.0046, 0.021, 0.26), (0.090, 1.588, 0.0072, 0.022, 0.32), (0.057, 1.606, 0.0026, 0.014, 0.10)],
+         -1: [(0.060, 1.640, 0.0040, 0.026, 0.02), (0.078, 1.632, 0.0070, 0.034, 0.18), (0.097, 1.650, 0.0085, 0.022, 0.10), (0.092, 1.592, 0.0050, 0.020, 0.36), (0.068, 1.578, 0.0036, 0.014, 0.30)]}
 
 
 def around(pts, u):
@@ -131,6 +137,7 @@ def around(pts, u):
 def mask(u, w, fine):
     """u once round the mouth from twelve o'clock over his left; w from the throat outwards."""
     from hunter_frills import cubic
+    w = np.asarray(w, float) * REACH
     rings = np.stack([around(r, u) for r in RINGS], 1)
     P = np.einsum("bj,ajk->abk", cubic(RING_AT, w), rings)
     U, Wm = np.meshgrid(u, w, indexing="ij")
@@ -147,7 +154,7 @@ def mask(u, w, fine):
         n = -n
     side = np.abs(np.sin(ang)) ** 0.8
     q0 = P.reshape(-1, 3)
-    swell = 0.0055 * wob * lip * (1 - 0.6 * split) + 0.0030 * wave(ang * 1.9 + 1, 62) * lip - 0.0035 * lip * side * (1 - low * 0.5)
+    swell = 0.0034 * lip * smooth(0.55, 0.95, low) + 0.0055 * wob * lip * (1 - 0.6 * split) + 0.0030 * wave(ang * 1.9 + 1, 62) * lip - 0.0035 * lip * side * (1 - low * 0.5)
     P = P + n * swell[..., None]
     if not fine:
         return P
@@ -156,42 +163,53 @@ def mask(u, w, fine):
     F = lambda x: np.asarray(x).ravel()
     R = lambda x: np.asarray(x).reshape(sh)
     big, mid, small, tiny = R(nz(q, 0.030, 501, 2)), R(nz(q, 0.011, 502, 3)), R(nz(q, 0.0042, 503, 3)), R(nz(q, 0.0016, 504, 2))
-    # strands of flesh: long cells hung between the shelves and the jaw; their walls are what is left
-    hang = np.stack([np.arctan2(q[:, 0], -(q[:, 1] + 0.02)) * 0.115, np.zeros(len(q)), q[:, 2]], 1)
-    lean = hang[:, 0] + 0.30 * (q[:, 2] - 1.60) * -np.sign(q[:, 0])
-    bent = np.stack([lean, np.full(len(q), 0.013), q[:, 2] * 0.30], 1) + 0.0085 * np.stack([F(big), 0 * F(big), F(mid) * 0.4], 1)
-    w1, l1 = cells(bent, 0.0165, 0.21)
-    w2, _ = cells(np.stack([lean, np.full(len(q), 0.004), q[:, 2] * 0.20], 1) + 0.0032 * np.stack([F(mid), 0 * F(mid), F(small) * 0.4], 1), 0.0062, 0.77)
-    w1, l1, w2 = R(w1), R(l1), R(w2)
-    cheek = smooth(0.37, 0.47, Wm) * smooth(1.0, 0.93, Wm) * smooth(0.28, 0.55, side + 0.10 * big)
-    cord = smooth(0.46, 0.08, w1)
-    hole = smooth(0.24, 0.52, w1) * smooth(-0.30, 0.08, l1 + 0.2 * big)
-    fibre = smooth(0.55, 0.08, w2)
+    # skin stretched over the open jaw until it gave: smooth taut sheets, long tears with
+    # rounded edges, dark wet flesh behind them
+    along = np.arctan2(q[:, 0], -(q[:, 1] + 0.02)) * 0.115
+    bx, bz = np.abs(along) + 0.0042 * F(big) + 0.0016 * F(mid), q[:, 2] + 0.006 * F(big)
+    d = np.full(len(q), 9.0)
+    for s, rows in TEARS.items():
+        m = np.sign(along) == s
+        for x, z, hw, hl, slant in rows:
+            t = (bz[m] - z) / hl
+            d[m] = np.minimum(d[m], np.sqrt(((bx[m] - x - slant * (bz[m] - z)) / hw) ** 2 + np.sign(t) * t ** 3 + 1e-9))      # pointed at both ends
+    d = R(d)
+    cheek = smooth(0.37, 0.47, Wm) * smooth(1.14, 1.02, Wm) * smooth(0.28, 0.55, side + 0.10 * big)
+    neck = smooth(0.92, 1.02, Wm)
+    hole = smooth(1.05, 0.62, d) * smooth(0.37, 0.44, Wm)
+    edge = np.exp(-((d - 1.30) / 0.30) ** 2) * smooth(0.37, 0.44, Wm)
+    pull = R(nz(np.stack([along - 0.22 * np.sign(along) * (q[:, 2] - 1.6), np.full(len(q), 0.3), q[:, 2] * 0.11], 1), 0.0072, 508, 2))           # the way it is stretched
+    vein = smooth(0.055, 0.0, np.abs(R(nz(q, 0.026, 509, 3)))) * smooth(-0.1, 0.3, big + 0.5 * mid)
     chin = smooth(0.40, 0.50, Wm) * smooth(0.95, 0.78, Wm) * smooth(0.80, 0.45, side) * smooth(0.6, 0.9, low)
     inside = smooth(0.24, 0.17, Wm)
     crease = np.abs(np.sin(ang * 46 + 2.2 * mid * 3 + big * 4))      # the lips are cracked across
-    h = cheek * (0.0050 * cord ** 1.3 - 0.0130 * hole + 0.0010 * (fibre - 0.4)) + chin * (0.0040 * mid + 0.0008 * small)
-    h = h + lip * (0.0018 * mid + 0.0003 * small - 0.0009 * smooth(0.35, 0.0, crease)) + 0.0004 * small + 0.0002 * tiny + inside * 0.0022 * mid
+    rip = sum(np.exp(-((U - c - 0.10 * (Wm - 0.30)) / wd) ** 2) * k for c, wd, k in ((0.385, 0.0060, 1.0), (0.455, 0.0035, 0.7), (0.565, 0.0080, 1.0), (0.625, 0.0035, 0.6)))      # and torn through
+    h = np.maximum(cheek, neck * 0.7) * (0.0021 * pull + 0.0005 * mid) + 0.0024 * edge - 0.0135 * hole + 0.0007 * vein * cheek + chin * (0.0040 * mid + 0.0008 * small)
+    h = h + lip * (0.0020 * mid + 0.0003 * small - 0.0007 * smooth(0.35, 0.0, crease) - 0.0062 * rip) + 0.00025 * small + 0.00012 * tiny + inside * 0.0022 * mid
     P = P + n * h[..., None]
-    col = mix(np.tile(v3(0.250, 0.145, 0.098), (len(q), 1)), (0.150, 0.066, 0.046), F(smooth(-0.3, 0.45, big + 0.4 * mid)))
-    col = mix(col, (0.355, 0.192, 0.136), F(cheek * smooth(0.40, 0.95, cord) * (0.45 + 0.4 * fibre)))
-    col = mix(col, (0.170, 0.030, 0.030), F(cheek * smooth(0.75, 0.15, cord) * 0.85))
-    col = mix(col, (0.036, 0.004, 0.005), F(cheek * hole * 0.96))
-    col = mix(col, (0.110, 0.035, 0.025), F(cheek * smooth(0.45, 0.10, fibre) * 0.18))
+    col = mix(np.tile(v3(0.385, 0.225, 0.165), (len(q), 1)), (0.250, 0.100, 0.082), F(smooth(-0.25, 0.45, big + 0.4 * mid)))
+    col = mix(col, (0.540, 0.360, 0.265), F(smooth(0.05, 0.55, pull) * 0.55))
+    col = mix(col, (0.215, 0.050, 0.056), F(smooth(-0.05, -0.50, pull) * 0.70))
+    col = mix(col, (0.180, 0.040, 0.066), F(vein * 0.55))
+    col = mix(col, (0.300, 0.075, 0.066), F(edge * 0.60))
+    col = mix(col, (0.150, 0.014, 0.020), F(smooth(1.10, 0.85, d) * smooth(0.37, 0.44, Wm)))
+    col = mix(col, (0.040, 0.003, 0.006), F(hole * 0.92))
+    col = mix(col, (0.190, 0.042, 0.042), F(neck * (0.45 + 0.35 * smooth(0.2, -0.3, pull))))
     raw = mix(np.tile(v3(0.250, 0.034, 0.034), (len(q), 1)), (0.110, 0.012, 0.018), F(smooth(-0.2, 0.45, mid)))
     raw = mix(raw, (0.360, 0.120, 0.095), F(smooth(0.1, 0.6, small) * 0.45))
     col = col + (raw - col) * F(np.clip(chin * smooth(-0.75, -0.05, big + 0.5 * mid), 0, 1) * 0.94)[:, None]
-    red = mix(np.tile(v3(0.310, 0.082, 0.084), (len(q), 1)), (0.135, 0.020, 0.028), F(smooth(-0.3, 0.4, mid + 0.5 * big)))
+    red = mix(np.tile(v3(0.330, 0.085, 0.092), (len(q), 1)), (0.150, 0.020, 0.032), F(smooth(-0.3, 0.4, mid + 0.5 * big)))
     red = mix(red, (0.360, 0.120, 0.105), F(smooth(0.1, 0.6, small + 0.4 * mid) * 0.5))
     red = mix(red, (0.070, 0.008, 0.012), F(smooth(0.30, 0.0, crease) * 0.6))
+    red = mix(red, (0.060, 0.005, 0.010), F(np.clip(rip, 0, 1) * 0.85))
     lipped = np.clip(smooth(0.46, 0.36, Wm + 0.05 * mid + 0.03 * big + 0.10 * side) * smooth(0.14, 0.20, Wm), 0, 1)
     col = col + (red - col) * F(lipped)[:, None]
     col = mix(col, (0.090, 0.010, 0.014), F(smooth(0.22, 0.12, Wm)))
     col = mix(col, (0.004, 0.001, 0.001), F(smooth(0.13, 0.02, Wm)))
     film = R(nz(q, 0.0085, 505, 3)) + 0.3 * small
-    wet = np.clip(smooth(0.04, 0.26, film + 0.55 * lipped + 0.35 * chin + 0.15 * cheek * cord), 0, 1)
-    rough = 0.60 + 0.12 * small - 0.44 * wet
-    thin = 0.12 + 0.25 * cheek * cord + 0.10 * lipped
+    wet = np.clip(smooth(-0.04, 0.20, film + 0.60 * lipped + 0.35 * chin + 0.5 * hole + 0.10 * pull), 0, 1)
+    rough = 0.52 + 0.14 * small - 0.42 * wet
+    thin = 0.16 + 0.30 * cheek * edge + 0.10 * lipped
     return P, col, np.clip(F(rough), 0.08, 1), F(np.clip(thin * (1 - hole), 0, 1))
 
 
@@ -220,7 +238,9 @@ def teeth():
     for lower, row in ((False, UPPER), (True, LOWER)):
         for k, w, d, long, point, lean in row:
             if lower:
-                w, long = w * 1.12, long * 1.26
+                w, long = w * 1.27, long * 1.55
+            else:
+                w, long = w * 1.22, long * 1.28
             p, o, along = arch(k, lower)
             if not lower:                                       # the gum is torn up towards the cleft
                 p = p + v3(0, 0, 0.004 * (1 - abs(k)))
@@ -264,7 +284,7 @@ def gum(lower, u, w, fine):
         p, o, along = arch(k, lower)
         z = v3(0, 0, -1.0 if lower else 1.0)
         torn = 0.0 if lower else math.exp(-(k / 0.15) ** 2)              # the upper one is split too
-        P[i] = p + z * (0.0045 + 0.012 * torn) - o * (0.001 + 0.008 * torn) + o * (np.cos(a[i]) * 0.0066 * (1 - 0.4 * torn))[:, None] + z * (np.sin(a[i]) * 0.0095)[:, None]
+        P[i] = p + z * ((0.0072 if lower else 0.0055) + 0.012 * torn) - o * (0.001 + 0.008 * torn) + o * (np.cos(a[i]) * 0.0066 * (1 - 0.4 * torn))[:, None] + z * (np.sin(a[i]) * 0.0095)[:, None]
     if not fine:
         return jawed(P) if lower else P
     q = P.reshape(-1, 3)
@@ -308,13 +328,14 @@ def cord(u, w, fine, sinew=False, length=0.20, rad=0.0060):
     b, c, d = nz(q * v3(1, 1, 0.30), 0.006, 601, 3), nz(q, 0.0018, 602, 2), nz(q, 0.020, 603, 2)
     fibre = np.abs(nz(q * v3(1, 1, 0.10), 0.0034, 604, 2))
     rings = np.abs(np.sin(t.ravel() * length * 520 + 2.6 * b))
-    h = 0.00080 * b + 0.00020 * c - (0.00045 if sinew else 0.00055) * smooth(0.12, 0.0, fibre) - (0 if sinew else 0.00040) * smooth(0.35, 0.0, rings) * smooth(-0.1, 0.4, d)
+    h = 0.00080 * b + 0.00020 * c - (0.00012 if sinew else 0.00055) * smooth(0.12, 0.0, fibre) - (0 if sinew else 0.00040) * smooth(0.35, 0.0, rings) * smooth(-0.1, 0.4, d)
     P = P + (np.stack([np.cos(a), np.sin(a), np.zeros_like(a)], -1)) * h.reshape(t.shape)[..., None]
     ends = smooth(0.16, 0.0, t.ravel()) + (smooth(0.84, 1.0, t.ravel()) if sinew else 0)
     if sinew:
-        col = mix(np.tile(v3(0.305, 0.172, 0.120), (len(q), 1)), (0.190, 0.072, 0.056), smooth(-0.25, 0.4, d + 0.4 * b))
-        col = mix(col, (0.420, 0.275, 0.195), smooth(0.05, 0.5, b) * 0.55)
-        col = mix(col, (0.100, 0.018, 0.018), np.clip(smooth(0.08, 0.0, fibre) * 0.28 + ends * 0.75 + smooth(0.15, 0.5, nz(q, 0.012, 606, 3)) * 0.45, 0, 1))
+        col = mix(np.tile(v3(0.385, 0.225, 0.165), (len(q), 1)), (0.255, 0.098, 0.082), smooth(-0.25, 0.4, d + 0.5 * b))
+        col = mix(col, (0.520, 0.345, 0.255), smooth(0.05, 0.5, b) * 0.50)
+        col = mix(col, (0.180, 0.040, 0.062), smooth(0.05, 0.0, np.abs(nz(q * v3(1, 1, 0.5), 0.016, 607, 2))) * 0.50)
+        col = mix(col, (0.190, 0.034, 0.036), np.clip(ends * 0.85 + smooth(0.15, 0.5, nz(q, 0.012, 606, 3)) * 0.35, 0, 1))
     else:
         col = mix(np.tile(v3(0.500, 0.325, 0.215), (len(q), 1)), (0.350, 0.165, 0.110), smooth(-0.3, 0.4, d))
         col = mix(col, (0.580, 0.430, 0.300), smooth(0.05, 0.5, b) * 0.6)
@@ -351,7 +372,7 @@ def strands():
     """Real cords in front of the cheeks, from under the shelves to the jaw and the
     corners of the lips, both ends sunk in the flesh: (path, radii, jaw's share)."""
     U, Wm = np.linspace(0, 1, 145), np.linspace(0.30, 1.0, 71)
-    M = mask(U, Wm, False)
+    M = mask(U, Wm / REACH, False)
     n = sheet_normals(M)
     n = n if n[72, 45] @ v3(0, -1, 0) > 0 else -n
     def on(u, w):
@@ -362,8 +383,7 @@ def strands():
         return rd(M), rd(n)
     out = []
     # (from: turn, ring; to: turn, ring; how far it stands off; radius), his left; turn 0 = top, 0.25 = side, 0.5 = chin
-    rows = [(0.118, 0.50, 0.345, 0.47, 0.0034, 0.0042), (0.135, 0.64, 0.375, 0.58, 0.0040, 0.0056), (0.140, 0.72, 0.290, 0.43, 0.0060, 0.0026), (0.150, 0.82, 0.350, 0.76, 0.0046, 0.0060),
-            (0.165, 0.90, 0.410, 0.66, 0.0066, 0.0030), (0.205, 0.44, 0.275, 0.80, 0.0030, 0.0036), (0.225, 0.86, 0.300, 0.46, 0.0044, 0.0024)]
+    rows = [(0.128, 0.54, 0.330, 0.50, 0.0030, 0.0038), (0.146, 0.74, 0.340, 0.62, 0.0030, 0.0048), (0.158, 0.84, 0.300, 0.52, 0.0042, 0.0021), (0.205, 0.48, 0.265, 0.80, 0.0022, 0.0028)]
     r = np.random.default_rng(7)
     for s in (1, -1):
         for i, (u0, w0, u1, w1, off, rad) in enumerate(rows):
@@ -374,8 +394,8 @@ def strands():
             u = u0 + j[0] + (u1 + j[2] - u0 - j[0]) * t + 0.020 * np.sin(np.pi * t * 1.6) * r.normal()
             w = w0 + j[1] + (w1 + j[3] - w0 - j[1]) * t + 0.07 * np.sin(np.pi * t) * r.normal()
             p, m = on(u if s > 0 else 1 - u, np.clip(w, 0.40, 0.97))
-            rr = rad * r.uniform(0.9, 1.15) * (0.55 + 1.15 * np.abs(2 * t - 1) ** 2.4)
-            p = p + m * (off * np.sin(np.pi * t) ** 0.7 - 0.6 * rr * np.abs(2 * t - 1) ** 6)[:, None]
+            rr = rad * r.uniform(0.9, 1.15) * (0.55 + 2.0 * np.abs(2 * t - 1) ** 3.0)
+            p = p + m * (off * np.sin(np.pi * t) ** 0.7 - 0.85 * rr * np.abs(2 * t - 1) ** 4)[:, None]
             out.append((p, rr, smooth(1.668, 1.600, p[:, 2])))
     # loose ends that hang and curl off the lip and the chin
     for a, b, c, d, rad in (((0.040, -0.156, 1.584), (0.050, -0.168, 1.560), (0.046, -0.168, 1.530), (0.043, -0.164, 1.505), 0.0019), ((0.030, -0.158, 1.566), (0.018, -0.174, 1.552), (0.028, -0.174, 1.534), (0.052, -0.150, 1.540), 0.0016),
@@ -385,7 +405,7 @@ def strands():
     return out
 
 
-def threads(rims):
+def threads(rims, webs=()):
     """Slime: from tooth to tooth, never straight, and hanging off the shelves with a
     drop at the end. (path, radii, jaw's share). `rims`: points to hang from."""
     r = np.random.default_rng(12)
@@ -404,9 +424,11 @@ def threads(rims):
     for i, j, sag, sx, rad in ((1, 1, 0.003, 0.003, 0.00040), (3, 3, 0.001, -0.004, 0.00058), (4, 6, 0.001, 0.004, 0.00078), (5, 7, 0.003, -0.002, 0.00034), (6, 8, 0.002, 0.003, 0.00046), (3, 2, 0.005, 0.002, 0.00028)):
         up, lo = teeth()[i], teeth()[len(UPPER) + j]
         string(up[0] + up[3] * (up[6] - 0.003) + up[1] * 0.002, jawed(lo[0] + lo[3] * (lo[6] - 0.004) + lo[1] * 0.003), sag, (sx, -0.002, 0), rad, 0.0, 1.0)
-    for k, long, rad in ((-0.55, 0.045, 0.0008), (0.62, 0.060, 0.0009), (0.10, 0.020, 0.0006)):
+    for k, long, rad in ((-0.55, 0.066, 0.0008), (0.62, 0.092, 0.0010), (0.10, 0.034, 0.0007), (-0.20, 0.050, 0.0006)):
         p, o, _ = arch(k, True)
         drip(jawed(p + o * 0.019 + v3(0, 0, -0.010)), long, rad, 1.0)
     for p, long, rad in rims:
         drip(p, long, rad, 0.0)
+    for a, b, sag, rad in webs:                              # from shelf to shelf
+        string(a, b, sag, (0.0, -0.003, 0), rad, 0.0, 0.0, 8, 0.55)
     return out
