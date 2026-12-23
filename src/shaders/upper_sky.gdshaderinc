@@ -1,6 +1,8 @@
 // Daylight through the torn roof of the upper hall, as one large soft lamp: the light
 // in the air (baked) is too coarse to shape a broken edge an arm's length across.
 
+#include "res://src/shaders/open_sky.gdshaderinc"
+
 uniform vec3 sky_color : source_color = vec3(0.80, 0.92, 1.0);
 uniform float sky_power = 2.2;
 uniform vec4 opening = vec4(8.22, 6.30, 1.5, 1.18);      // x, z, half length, half width of the hole in the roof
@@ -26,5 +28,8 @@ vec3 sky_through(vec3 p, vec3 n) {
 		light *= p.y > 3.0 ? 1.0 : 0.55 * smoothstep(1.3, 0.5, length(p.xz - vec2(7.85, 6.3)));
 	}
 	// The baked air already holds most of it: then this only gives edges their shape.
+	if (real_sky > 0.5) {
+		return sky_card(vec3(0.0, 1.0, 0.0)) * light * 0.30;
+	}
 	return sky_left * sky_color * (sky_power * light * mix(1.0, 0.30, light_levels.w));
 }
