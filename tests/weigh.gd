@@ -21,7 +21,7 @@ static func view(tree: SceneTree, cam: Camera3D, lamp: SpotLight3D) -> Dictionar
 		for t: PortalCull.Thing in cull._things + cull._body:
 			if is_instance_valid(t.g):
 				told[t.g] = t
-				if t.off:
+				if t.unseen:
 					held[t.g] = true
 	var eye := cam.global_position
 	var wide := Vector2(cam.get_viewport().get_texture().get_size())
@@ -31,6 +31,7 @@ static func view(tree: SceneTree, cam: Camera3D, lamp: SpotLight3D) -> Dictionar
 	if lamp != null and lamp.visible:
 		passes.append(_cone(lamp.global_transform, deg_to_rad(lamp.spot_angle), deg_to_rad(lamp.spot_angle), lamp.spot_range))
 	var sums := [0, 0, 0, 0]
+	var once := {}             # the same mesh in the same paint is one draw, however often it stands there
 	var rows := {}
 	for n in tree.root.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
@@ -45,7 +46,7 @@ static func view(tree: SceneTree, cam: Camera3D, lamp: SpotLight3D) -> Dictionar
 			many = (g as MultiMeshInstance3D).multimesh.visible_instance_count
 			many = many if many >= 0 else (g as MultiMeshInstance3D).multimesh.instance_count
 			if told.has(g) and (told[g] as PortalCull.Thing).thin:
-				many = roundi(many * PortalCull.FEWER)
+				many = roundi(many * (PortalCull.FEWER if Edition.light() else 0.4))
 		if mesh == null:
 			continue
 		var box := PortalCull._box(g)
@@ -69,7 +70,10 @@ static func view(tree: SceneTree, cam: Camera3D, lamp: SpotLight3D) -> Dictionar
 			var draws := 0
 			for i in mesh.get_surface_count():
 				tris += _chosen(mesh, i, off * spread, bias) * many
-				draws += 1
+				var same := [step, mesh, i, null if not g is MeshInstance3D else (g as MeshInstance3D).get_active_material(i)]
+				if g is MultiMeshInstance3D or not once.has(same):
+					draws += 1
+				once[same] = true
 			sums[step * 2] += tris
 			sums[step * 2 + 1] += draws
 			var key := _called(g, mesh)
@@ -86,7 +90,7 @@ static func view(tree: SceneTree, cam: Camera3D, lamp: SpotLight3D) -> Dictionar
 	return {"picture": [sums[0], sums[1]], "shadow": [sums[2], sums[3]], "triangles": sums[0] + sums[2], "draws": sums[1] + sums[3], "rows": rows}
 
 
-static func table(found: Dictionary, most := 70) -> String:
+static func table(found: Dictionary, most := 400) -> String:
 	var rows: Dictionary = found.rows
 	var keys := rows.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool: return rows[a][0] + rows[a][2] + (rows[a][1] + rows[a][3]) * 1200 > rows[b][0] + rows[b][2] + (rows[b][1] + rows[b][3]) * 1200)

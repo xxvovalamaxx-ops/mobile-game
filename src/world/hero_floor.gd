@@ -13,6 +13,8 @@ const CRUMB := preload("res://src/shaders/hero_crumb.gdshader")
 const TEX := "res://assets/textures/corridor_floor/%s.png"
 
 const NEAR := 3.6              # metres from which a leaf is only four triangles
+## The light edition: metres from which a leaf is four triangles, from which it is two, and from which every other one will do.
+const LIGHT := [1.9, 3.0, 7.5]
 const CRUMBS_TO := 5.0
 ## Low places the player can step in, beside the ones the building already has.
 ## They match BASINS in corridor_floor.py.
@@ -39,22 +41,61 @@ static func build(b: Building) -> void:
 	leaf.set_shader_parameter("map_tex", load(TEX % "floor_map"))
 	var crumb := Mats._shader_mat(CRUMB, {})
 	var close := _leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
-	var far := _leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
+	var folded := _leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
+	var far := far_leaf()
+	var light := Edition.light()
 	var bit := _crumb_mesh()
+	var twigs: Array[MeshInstance3D] = []
 	for mi in Hero.place(b, "corridor", "debris", mats):
 		var kind := String(mi.name).get_slice("_", 0)
 		if kind == "leaves":
-			_show(b, _leaves(mi.mesh, close), leaf, 0.0, NEAR, false)
-			_show(b, _leaves(mi.mesh, far), leaf, NEAR, 0.0, false)
+			_show(b, _leaves(mi.mesh, close), leaf, 0.0, LIGHT[0] if light else NEAR, false)
+			if light:
+				_show(b, _leaves(mi.mesh, folded), leaf, LIGHT[0], LIGHT[1], false)
+				_show(b, _leaves(mi.mesh, far), leaf, LIGHT[1], LIGHT[2], false)
+				_show(b, _leaves(mi.mesh, far, 2), leaf, LIGHT[2], 0.0, false)
+			else:
+				_show(b, _leaves(mi.mesh, far), leaf, NEAR, 0.0, false)
 			# Shadows pay no heed to those distances: one plain set for all, every second leaf.
-			_show(b, _leaves(mi.mesh, far, 2), leaf, 0.0, 0.0, true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			_show(b, _leaves(mi.mesh, far, 4 if light else 2), leaf, 0.0, 0.0, true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			mi.queue_free()
+		elif kind == "twigs":
+			twigs.append(mi)
 		elif kind == "crumbs":
-			_show(b, _crumbs(mi.mesh, bit), crumb, 0.0, CRUMBS_TO, false)
+			_show(b, _crumbs(mi.mesh, bit), crumb, 0.0, 3.8 if light else CRUMBS_TO, false)
 			mi.queue_free()
 		elif kind == "soil":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_join(b, twigs)
 	_grow(b)
+
+
+## Eight small meshes of twigs, two draws: the near half of the corridor and the far one.
+static func _join(b: Building, twigs: Array[MeshInstance3D]) -> void:
+	for half in 2:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var paint: Material = null
+		for mi in twigs:
+			if int(mi.mesh.get_aabb().get_center().x + mi.position.x > 8.0) == half:
+				st.append_from(mi.mesh, 0, mi.transform)
+				paint = mi.get_surface_override_material(0)
+		if paint == null:
+			continue
+		var one := MeshInstance3D.new()
+		one.name = "bundle_%d" % half
+		one.mesh = st.commit()
+		if Edition.light():
+			var steps := ImporterMesh.new()
+			steps.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+			steps.generate_lods(60.0, 25.0, [])
+			one.mesh = steps.get_mesh()
+			one.lod_bias = 0.3
+		one.material_override = paint
+		b._zone = &"corridor"
+		b._put(one)
+	for mi in twigs:
+		mi.queue_free()
 
 
 ## It takes over from the flat floor's material: the water, the ripples and the
@@ -102,6 +143,24 @@ static func _show(b: Building, mm: MultiMesh, mat: Material, from: float, to: fl
 	mmi.visibility_range_end = to
 	b._put(mmi)
 	return mmi
+
+
+static func far_leaf() -> ArrayMesh:
+	return _kite() if Edition.light() else _leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
+
+
+## The plain leaf: the same outline in two triangles, folded along the midrib.
+static func _kite() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q: Vector2 in [Vector2(0.0, 0.0), Vector2(-0.525, 0.4), Vector2(0.0, 1.0), Vector2(0.0, 0.0), Vector2(0.0, 1.0), Vector2(0.525, 0.4)]:
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(0.5 + q.x, 1.0 - q.y))
+		st.add_vertex(Vector3(q.x, 0.0, q.y))
+	st.index()
+	var mesh := st.commit()
+	mesh.custom_aabb = AABB(Vector3(-0.6, -0.6, -0.6), Vector3(1.2, 1.2, 1.8))
+	return mesh
 
 
 ## Half of the leaf at a time, joined at the midrib: across in x, along in z.

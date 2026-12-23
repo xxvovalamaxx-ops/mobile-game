@@ -20,6 +20,7 @@ const CLOSE := 4.6                        # from the middle of a plot: nearer th
 ## Error in metres that the middle and the far version stand for: with the
 ## project's three pixels they take over at about 1.8 and 4.5 m.
 const STEPS := [0.0085, 0.021]
+const SPARSE := 0.15                      # the same for a whole plot with half its moss left out: some five metres off
 ## These throw no shadow worth drawing.
 const LOW := ["moss_b", "moss_e", "ivy_c", "lichen_a", "lichen_b", "lichen_c"]
 
@@ -187,7 +188,7 @@ static func _plot(b: Building, plot: Dictionary, outside: bool) -> void:
 	far.visibility_range_begin_margin = 0.3
 	far.lod_bias = 0.4 if outside else 1.0      # nobody kneels to the undergrowth in the yard
 	b._put(far)
-	if not outside:
+	if not outside and Edition.light():
 		var tall := {}
 		for kind: String in plot:
 			if not LOW.has(kind):
@@ -220,7 +221,7 @@ static func _plot(b: Building, plot: Dictionary, outside: bool) -> void:
 		bed.multimesh = mm
 		bed.material_override = material()
 		bed.layers = far.layers
-		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if outside or LOW.has(kind) or Edition.light() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		b._put(bed)
 		# Shown exactly while the plot's one mesh is not.
 		bed.visibility_parent = bed.get_path_to(far)
@@ -229,14 +230,19 @@ static func _plot(b: Building, plot: Dictionary, outside: bool) -> void:
 ## A whole plot as one mesh: middle versions, and far ones for a greater distance.
 static func _together(plot: Dictionary, plainest := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
-	var ends := PackedInt32Array([0, 0])
-	for step in 2:
+	var ends := PackedInt32Array([0, 0, 0])
+	for step in (3 if Edition.light() else 2):
 		for kind: String in plot:
 			if mesh(kind) == null:
 				continue
-			var level := 2 if step == 1 or plainest or kind.begins_with("moss") or kind.begins_with("mush") else 1
+			var level := 2 if step >= 1 or plainest or kind.begins_with("moss") or kind.begins_with("mush") else 1
 			var part: Mesh = _parts["%s_%d" % [kind, level]]
-			for at: Transform3D in plot[kind]:
+			var spots: Array = plot[kind]
+			for i in spots.size():
+				# From across a room: no lichen, and every other cushion.
+				if step == 2 and (LOW.has(kind) or (kind.begins_with("moss") and i % 2 == 1)):
+					continue
+				var at: Transform3D = spots[i]
 				st.append_from(part, 0, at)
 				ends[step] += part.surface_get_array_index_len(0)
 	if ends[0] == 0:
@@ -246,7 +252,9 @@ static func _together(plot: Dictionary, plainest := false) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = index.slice(0, ends[0])
 	var lower := {}
 	if ends[1] < ends[0]:
-		lower[STEPS[1]] = index.slice(ends[0])
+		lower[STEPS[1]] = index.slice(ends[0], ends[0] + ends[1])
+	if Edition.light() and ends[2] < ends[1] * 0.8 and ends[2] > 0:
+		lower[SPARSE] = index.slice(ends[0] + ends[1])
 	var out := ArrayMesh.new()
 	out.resource_name = "plot"
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lower)

@@ -53,6 +53,9 @@ func _dump(out: FileAccess, mesh: Mesh, called: String) -> void:
 		var verts := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array()
 		var wide := 2 if (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() <= 65536 else 4
 		var parts: Array[PackedByteArray] = [verts, (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).to_byte_array()]
+		# What the shaders read off the corners: paint and dirt sit in the colours, joints and dents in the normals.
+		for kind: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+			parts.append(arrays[kind].to_byte_array() if arrays[kind] != null else PackedByteArray())
 		var says := []
 		for level: Dictionary in levels:
 			parts.append(level.index_data)

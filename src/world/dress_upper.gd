@@ -80,52 +80,19 @@ static func _casings(b: Building) -> void:
 
 
 ## The corridor is the heaviest room there is. From the hall it only shows through the hole, near the
-## hole, and from the stairs through the door at their foot: so only what stands by those two is
-## drawn, and from further off the hole is plain dark. True if any of it is to be drawn.
+## hole: from further off that is plain dark. True if any of it is to be drawn; which part is for
+## portal_cull.gd to say.
 static func corridor_from(b: Building, room: StringName, p: Vector3) -> bool:
 	var on := true
-	var part := false
 	if room == &"upper_hall":
 		on = p.z < 0.9 or Vector2(p.x - 7.85, p.z - 6.3).length() < 3.9
-		part = true
-	elif room == &"stairs":
-		part = p.y > 1.0
 	if is_instance_valid(_dark):
 		_dark.visible = not on
-	if part != _spared:
-		_spared = part
-		if part:
-			_away.clear()
-			_coarse.clear()
-			_shades.clear()
-			for n in (b._zones[&"corridor"] as Node3D).find_children("*", "GeometryInstance3D", true, false):
-				var g := n as GeometryInstance3D
-				var box := g.global_transform * g.get_aabb()
-				if not g.visible:
-					continue
-				_shades[g] = g.cast_shadow
-				if box.end.x < 6.2 or box.position.x > 9.6 or g.visibility_range_end > 0.0:
-					_away.append(g)          # out of sight, or a copy for noses held against it
-				elif g.visibility_range_begin > 0.0:
-					_coarse[g] = g.visibility_range_begin
-		for g in _away:
-			if is_instance_valid(g):
-				(g as GeometryInstance3D).visible = not part
-		for g: Variant in _shades:
-			if is_instance_valid(g):       # nobody can tell a shadow down there from the dark
-				(g as GeometryInstance3D).cast_shadow = _shades[g] if not part or _shades[g] == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for g: Variant in _coarse:
-			if is_instance_valid(g):
-				(g as GeometryInstance3D).visibility_range_begin = 0.0 if part else float(_coarse[g])
 	if is_instance_valid(_gloom):
 		_gloom.visible = not (b._zones[&"flat_hall"] as Node3D).visible
 	return on
 
 
-static var _away: Array = []         # what of the corridor is hidden while you are upstairs
-static var _coarse: Dictionary = {}   # copies meant for a distance, and where they begin when you are down there
-static var _shades: Dictionary = {}
-static var _spared := false
 static var _gloom: MeshInstance3D     # behind the apartment's door while the apartment is not drawn
 static var _dark: MeshInstance3D
 
@@ -136,8 +103,6 @@ static func _under(b: Building) -> void:
 	quad.size = Vector2(1.9, 1.6)
 	_dark.mesh = quad
 	_dark.material_override = Mats.flat(Color(0.004, 0.005, 0.005), 1.0)
-	_spared = false
-	_away.clear()
 	_dark.position = Vector3(7.85, Building.H - 0.05, 6.3)
 	_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_dark.visible = false

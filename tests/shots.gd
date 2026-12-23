@@ -530,7 +530,33 @@ func _stats() -> void:
 
 ## `--who`: what is really drawn in this view, dearest first (tests/weigh.gd).
 func _who() -> void:
+	for g: GeometryInstance3D in Game.building.find_children("*", "MeshInstance3D", true, false):
+		if g.has_meta(&"lump"):
+			var th: Array = (Game.building.get_node("PortalCull") as PortalCull)._things.filter(func(x: PortalCull.Thing) -> bool: return x.g == g)
+			if not th.is_empty() and not th[0].off:
+				print("   lump %s %d triangles %.1f m off, of %s" % [g.get_parent().name, (g as MeshInstance3D).mesh.surface_get_array_index_len(0) / 3, (Game.building.get_node("PortalCull") as PortalCull).gap_to(th[0].box), g.get_meta(&"lump")])
 	print(Weigh.table(Weigh.view(get_tree(), get_viewport().get_camera_3d(), player._light)))
+	var cull := Game.building.get_node("PortalCull") as PortalCull
+	# `--at=x,y`: what lies under that pixel, nearest first, and how plain it is drawn.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--at="):
+			var cam := get_viewport().get_camera_3d()
+			var spot := arg.trim_prefix("--at=").split_floats(",")
+			var from := cam.project_ray_origin(Vector2(spot[0], spot[1]))
+			var along := cam.project_ray_normal(Vector2(spot[0], spot[1]))
+			var under: Array = []
+			for t: PortalCull.Thing in cull._things:
+				if is_instance_valid(t.g) and t.g.is_visible_in_tree():
+					var hit: Variant = t.box.intersects_ray(from, along)
+					if hit != null:
+						under.append([from.distance_to(hit), "%s/%s plain %d off %s bias %.2f rows %s" % [t.g.get_parent().name, t.g.name, t.plain, t.off, t.now, t.rows]])
+			under.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+			for u: Array in under:
+				print("   at %.1f m  %s" % u)
+	# And what the light edition leaves out though it is in sight.
+	for t: PortalCull.Thing in cull._things:
+		if is_instance_valid(t.g) and t.off and t.chosen and t.drawer == null and t.g.is_visible_in_tree() and not t.dark:
+			print("   out %s/%s  %.2f m wide, %.1f m off, %d triangles" % [t.g.get_parent().name, t.g.name, t.box.get_longest_axis_size(), cull.gap_to(t.box), t.full])
 
 
 ## What this view asks for, before detail levels: triangles by kind of thing, for the
@@ -768,8 +794,8 @@ func snap(shot: String) -> void:
 	print("saved ", shot, "  tris ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"  draws ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"  objects ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), "  ", _parts())
-	# The numbered views are held to what a phone can draw.
-	if shot.left(2).is_valid_int() and (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) > Weigh.TRIANGLES or Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > Weigh.DRAWS):
+	# In the light edition (--light) the numbered views are held to what a phone can draw.
+	if Edition.light() and shot.left(2).is_valid_int() and (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) > Weigh.TRIANGLES or Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > Weigh.DRAWS):
 		_over += 1
 		print("OVER ", shot, ": the limit is ", Weigh.TRIANGLES, " triangles and ", Weigh.DRAWS, " draws")
 

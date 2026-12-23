@@ -224,7 +224,7 @@ static func _ground(b: Building) -> void:
 	leaf.set_shader_parameter("pools", false)      # the corridor's water is not out here
 	leaf.set_shader_parameter("bright", 2.1)
 	var close := HeroFloor._leaf_mesh([0.0, 0.17, 0.42, 0.72, 1.0], [0.0, 0.98, 1.0, 0.76, 0.0])
-	var far := HeroFloor._leaf_mesh([0.0, 0.4, 1.0], [0.0, 1.05, 0.0])
+	var far := HeroFloor.far_leaf()
 	for mi in Hero.place(b, "front", "ground", {"ground": near, "forest": forest, "twigs": bark("bark")}, &"outside"):
 		_plain(mi)
 		var bits := String(mi.name).split("_")
