@@ -266,7 +266,8 @@ def wardrobe():
     xb = 15.885
     p.along('y').box((WX, 0.10, WZ0), (xb, WH, WZ0 + 0.022), "wood", 0.002)
     p.along('y').box((WX, 0.10, WZ1 - 0.022), (xb, WH, WZ1), "wood", 0.002)
-    p.along('y').box((xb - 0.010, 0.10, WZ0 + 0.02), (xb, WH, WZ1 - 0.02), "inside")
+    # Its back stands clear of the wall: four papers and a bulge in the plaster come 4 cm into the room.
+    p.along('y').box((xb - 0.052, 0.10, WZ0 + 0.02), (xb - 0.042, WH, WZ1 - 0.02), "inside")
     p.along('z').box((WX + 0.012, 0.10, WZ0 + 0.02), (xb, 0.122, WZ1 - 0.02), "inside", 0.001)
     p.along('z').box((WX, WH - 0.022, WZ0 + 0.02), (xb, WH, WZ1 - 0.02), "inside", 0.001)
     div = WZ0 + 0.92

@@ -323,18 +323,14 @@ ward.eaten = eaten
 
 def floor():
     body = ward.floor()[0]
-    # The ward's four broken lengths of board belong to the ward: they lie at x 3 to 4.3.
-    body.parts = [p for p in body.parts if p[0][:, 0].mean() > 9.0 or p[2] == "joist"]
-    fixed = []
-    for v, t, mat, flow, mask in body.parts:
-        if mat == "joist":      # its joists are cut at x 2.2; ours run right across
-            if v[:, 0].min() < 9.0:
-                v = v.copy()
-                v[:, 0] = np.where(v[:, 0] < 6.0, WEST, v[:, 0])
-            elif v[:, 0].min() < 10.0:
-                continue
-        fixed.append((v, t, mat, flow, mask))
-    body.parts = fixed
+    # The ward's four broken lengths of board belong to the ward (they lie at x 3 to 4.3),
+    # and so do its joists, cut at x 2.2: ours run right across.
+    body.parts = [p for p in body.parts if p[0][:, 0].mean() > 9.0 and p[2] != "joist"]
+    rng = np.random.default_rng(809)
+    z = NORTH + 0.02
+    while z < SOUTH:
+        body.block((WEST, UP - ward.THICK - 0.185, z - 0.024), (EAST, UP - ward.THICK - 0.002, z + 0.024), "joist", 0.004, grain=0, wob=0.006, seed=int(z * 50) % 90, step=0.32, mask=(0, 0, float(rng.random()), 0))
+        z += ward.BAY
     return [body]
 
 

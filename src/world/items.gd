@@ -81,7 +81,7 @@ const DB := {
 	&"toy_rabbit": {"name": "Rabbit", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_rabbit", "mass": 0.21, "value": 1},
 	&"toy_elephant": {"name": "Elephant", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_elephant", "mass": 0.17, "value": 1},
 	&"toy_doll": {"name": "Rag doll", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_doll", "mass": 0.19, "value": 1},
-	&"small_shoe": {"name": "Small shoe", "material": &"cloth", "tags": [&"throwable"], "piece": "shoe_l", "mass": 0.11, "value": 0},
+	&"small_shoe": {"name": "Child's shoe", "material": &"cloth", "tags": [&"throwable"], "piece": "shoe_l", "mass": 0.11, "value": 0},
 	&"child_drawing": {
 		"name": "Folded drawing", "material": &"paper", "tags": [&"readable", &"flammable"], "piece": "child_drawing", "mass": 0.006, "value": 0,
 		"text": "Wax crayon, folded in four.\n\nA house with a red roof, and a very large sun. Four people stand in front of it holding hands. The smallest has a brown bear in the other hand.",

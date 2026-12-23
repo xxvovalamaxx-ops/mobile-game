@@ -6,7 +6,7 @@ extends RefCounted
 
 const DIR := "res://assets/models/own/bedroom/shell_%s.glb"
 const SHADER := preload("res://src/shaders/bed_shell.gdshader")
-const LOD := {"walls": 0.35, "ceiling": 0.3, "heap": 0.4, "floor": 0.4}
+const LOD := {"walls": 0.24, "ceiling": 0.2, "heap": 0.3, "floor": 0.25}
 
 static var _material: ShaderMaterial
 
@@ -16,7 +16,7 @@ static func material() -> ShaderMaterial:
 		return _material
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
-	m.set_shader_parameter(&"gain", 0.68)
+	m.set_shader_parameter(&"gain", 0.60)
 	m.set_shader_parameter(&"noise_tex", Mats.noise())
 	for part: Array in [["paint", "blue_plaster_weathered_2k"], ["stone", "plastered_stone_wall_2k"], ["plank", "weathered_brown_planks"]]:
 		m.set_shader_parameter(part[0] + "_albedo", Mats.tex(part[1], "diff"))

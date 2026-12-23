@@ -92,11 +92,11 @@ static func mat(id: StringName) -> Material:
 	var m: Material
 	match id:
 		&"wood":
-			m = _home(veneer.merged({"wear": 0.62, "cloud": 0.8, "dust": 0.9, "rough": 0.40}))
+			m = _home(veneer.merged({"tint": Color(0.86, 0.80, 0.74), "bare": Color(0.33, 0.265, 0.19), "wear": 0.52, "cloud": 0.22, "dust": 1.0, "rough": 0.46}))
 		&"inside":
 			m = _home(deal.merged({"tint": Color(0.92, 0.84, 0.72), "wear": 0.0, "cloud": 0.0, "dust": 0.8, "rough": 0.9}))
 		&"paint":
-			m = _home(iron.merged({"tint": Color(0.52, 0.42, 0.36), "coat": Color(0.64, 0.63, 0.56, 1.0), "wear": 0.60, "cloud": 0.0, "dust": 0.75, "rough": 0.45}))
+			m = _home(iron.merged({"tint": Color(0.52, 0.42, 0.36), "coat": Color(0.41, 0.39, 0.325, 1.0), "wear": 0.68, "cloud": 0.0, "dust": 0.75, "rough": 0.45}))
 		&"iron":
 			m = _home(iron.merged({"tint": Color(0.40, 0.33, 0.29), "wear": 0.2, "cloud": 0.0, "rough": 0.9, "metallic": 0.3}))
 		&"brass":
@@ -106,29 +106,29 @@ static func mat(id: StringName) -> Material:
 		&"cushion":
 			m = Mats._shader_mat(HOME, {"shape_tex": _tex("shape.jpg"), "albedo_tex": _tex("quilt_print.jpg"), "normal_tex": _tex("weave_nor_gl.png"), "tex_size": Vector2(0.45, 0.45), "tint": Color(0.80, 0.70, 0.62), "wear": 0.3, "cloud": 0.0, "dust": 0.8, "rough": 0.95})
 		&"sheet":
-			m = _cloth({"tint": Color(0.70, 0.67, 0.59), "stain": 0.75})
+			m = _cloth({"tint": Color(0.47, 0.435, 0.355), "stain": 0.9})
 		&"quilt":
-			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.7, "tint": Color(0.92, 0.84, 0.76), "stain": 0.7})
+			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.7, "tint": Color(0.68, 0.60, 0.52), "stain": 0.8})
 		&"spread":
-			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.7, "tint": Color(0.95, 0.92, 0.84), "stain": 0.45, "fade": 0.55})
+			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.7, "tint": Color(0.62, 0.575, 0.485), "stain": 0.75, "fade": 0.35})
 		&"dress":
-			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.34, "tint": Color(0.88, 0.80, 0.74), "stain": 0.5})
+			m = _cloth({"albedo_tex": _tex("quilt_print.jpg"), "print_size": 0.34, "tint": Color(0.92, 0.76, 0.66), "stain": 0.5, "fade": 0.05})
 		&"wool":
 			m = _cloth({"tint": Color(0.27, 0.27, 0.28), "stain": 0.3, "weave": 1.6})
 		&"cream":
-			m = _cloth({"tint": Color(0.64, 0.59, 0.49), "stain": 0.6})
+			m = _cloth({"tint": Color(0.46, 0.41, 0.32), "stain": 0.7})
 		&"shirt":
 			m = _cloth({"tint": Color(0.44, 0.46, 0.47), "stain": 0.5})
 		&"stripe":
-			m = _cloth({"tint": Color(0.68, 0.65, 0.58), "stain": 0.8, "stripes": 1.0})
+			m = _cloth({"tint": Color(0.48, 0.45, 0.38), "stain": 0.85, "stripes": 1.0})
 		&"rug":
-			m = _cloth({"albedo_tex": _tex("rug_print.jpg"), "print_size": 1.0, "tint": Color(0.86, 0.80, 0.74), "stain": 0.5, "weave": 1.8, "fade": 0.2})
+			m = _cloth({"albedo_tex": _tex("rug_print.jpg"), "print_size": 1.0, "tint": Color(0.66, 0.58, 0.51), "stain": 0.6, "weave": 1.8, "fade": 0.1})
 		&"net":
 			m = Mats._shader_mat(NET, {})
 		&"keepsakes":
-			m = Mats._shader_mat(Mats.MODEL, {"albedo_tex": _tex("keepsakes_diff.jpg"), "normal_tex": _tex("keepsakes_nor_gl.jpg"), "arm_tex": _tex("keepsakes_arm.jpg"), "roughness": 1.0, "metallic": 1.0, "tint": Color(0.93, 0.92, 0.89)})
+			m = Mats._shader_mat(Mats.MODEL, {"albedo_tex": _tex("keepsakes_diff.jpg"), "normal_tex": _tex("keepsakes_nor_gl.jpg"), "arm_tex": _tex("keepsakes_arm.jpg"), "roughness": 1.0, "metallic": 1.0, "tint": Color(0.74, 0.715, 0.655)})
 		&"frame":
-			m = Mats._shader_mat(Mats.MODEL, {"albedo_tex": _tex("frame_diff.jpg"), "normal_tex": _tex("frame_nor_gl.jpg"), "arm_tex": _tex("frame_arm.jpg"), "roughness": 1.0, "metallic": 0.0, "tint": Color(0.88, 0.87, 0.83)})
+			m = Mats._shader_mat(Mats.MODEL, {"albedo_tex": _tex("frame_diff.jpg"), "normal_tex": _tex("frame_nor_gl.jpg"), "arm_tex": _tex("frame_arm.jpg"), "roughness": 1.0, "metallic": 0.0, "tint": Color(0.60, 0.57, 0.49)})
 		&"scar":
 			m = Mats._shader_mat(MARK, {"albedo_tex": _tex("scar_diff.png"), "normal_tex": _tex("scar_nor_gl.png")})
 		&"shade":

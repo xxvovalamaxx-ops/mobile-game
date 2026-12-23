@@ -255,11 +255,12 @@ def main():
     # Folded linen on the wardrobe's shelves.
     pile_ = Shape("linen", ["sheet", "cream", "stripe"])
     r = np.random.default_rng(31)
-    for y, many in ((0.536, 4), (0.916, 3), (1.296, 2)):
+    for y, many in ((0.536, 5), (0.916, 3), (1.296, 2)):
         for k in range(many):
             dz, dx = r.uniform(-0.015, 0.015), r.uniform(-0.01, 0.02)
-            pile_.box((15.42 + dx, y + 0.034 * k, 1.30 + dz), (15.80 + dx, y + 0.034 * k + 0.031, 1.76 + dz), ["sheet", "stripe", "cream"][k % 3], 0.012)
-    pile_.warp(lambda x, y, z: (x + 0.004 * wob(x, y, z, 9, 1), y + 0.005 * wob(x, 0, z, 6, 2) * min(1.0, max(0.0, (y - 0.0))), z + 0.004 * wob(x, y, z, 9, 3)))
+            # Each lies on the last with no air between, its fold to the front, not quite square.
+            pile_.box((15.42 + dx * 1.6, y + 0.040 * k - 0.004, 1.29 + 1.8 * dz + 0.02 * (k % 2)), (15.78 + dx, y + 0.040 * k + 0.041, 1.75 + dz - 0.03 * (k % 3)), ["sheet", "stripe", "cream", "sheet"][k % 4], 0.0195)
+    pile_.warp(lambda x, y, z: (x + 0.004 * wob(x, y, z, 9, 1), y + 0.011 * wob(x, 0, z, 6, 2) * min(1.0, max(0.0, (y - 0.0))), z + 0.004 * wob(x, y, z, 9, 3)))
     ob = pile_.finish(mats, 50)
     uv = ob.data.uv_layers.new(name="metres").data
     for f in ob.data.polygons:

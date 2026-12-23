@@ -113,8 +113,14 @@ void fragment() {
 		float fox = smoothstep(0.60, 0.74, noise.z * 0.62 + grit * 0.38);
 		col = mix(col, col * vec3(0.72, 0.54, 0.34), fox * (0.25 + 0.6 * smoothstep(0.4, 0.65, noise.y)));
 		col *= mix(vec3(1.0), vec3(0.62, 0.50, 0.35), smoothstep(0.42, 0.68, noise.y * 0.55 + noise.x * 0.45) * 0.85);
-		// Lamp smoke high up, hands and beds low down.
-		col *= mix(1.0, 0.70, smoothstep(0.55, 0.05, room_top - wpos.y)) * mix(1.0, 0.74, smoothstep(0.42, 0.0, wpos.y - room_floor));
+		// Lamp smoke high up, hands and beds low down, and fifty years of dust gone brown over all of it.
+		float reek = smoothstep(0.95, 0.02, room_top - wpos.y + (noise.x - 0.5) * 1.1);
+		float low_ = smoothstep(0.80, 0.0, wpos.y - room_floor + (noise.y - 0.5) * 0.7);
+		col *= mix(vec3(1.0), vec3(0.50, 0.43, 0.33), reek) * mix(vec3(1.0), vec3(0.58, 0.50, 0.38), low_);
+		col *= vec3(0.93, 0.835, 0.665) * mix(1.0, 0.70 + 0.55 * smoothstep(0.25, 0.7, noise.x), 0.8);
+		// Drops that ran, dried, and ran again: narrow brown tracks from the ceiling down, some all the way.
+		float track = smoothstep(0.60, 0.70, texture(noise_tex, vec2(p.x * 3.7, p.y * 0.045) + 0.37).r) * (1.0 - smoothstep(0.3, 2.6, room_top - wpos.y + (noise.x - 0.5) * 3.0));
+		col *= mix(vec3(1.0), vec3(0.60, 0.46, 0.29), track * (0.45 + 0.5 * noise.z));
 		float hand = (1.0 - smoothstep(0.02, 0.36, min(abs(wpos.x - 12.80), abs(wpos.x - 11.30)))) * smoothstep(4.35, 4.45, wpos.z) * (1.0 - smoothstep(0.15, 0.55, abs(wpos.y - room_floor - 1.12)));
 		col *= mix(vec3(1.0), vec3(0.50, 0.43, 0.34), hand * (0.35 + 0.8 * (noise.y - 0.2)));
 		// Its torn edge is bare pulp, pale; dirt lies against the step below it.

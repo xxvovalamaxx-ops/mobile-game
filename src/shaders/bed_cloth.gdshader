@@ -52,7 +52,7 @@ void fragment() {
 	col *= 1.0 - 0.62 * smoothstep(0.12, 0.85, deep);
 	col *= 1.0 + 0.16 * form.g;
 	float face_up = FRONT_FACING ? up : -up;
-	float dust = clamp(smoothstep(0.15, 0.95, face_up) * form.b * (0.16 + 0.42 * smoothstep(0.35, 0.7, mid * 0.6 + broad * 0.4)) + 0.05, 0.0, 0.6);
+	float dust = clamp(smoothstep(0.15, 0.95, face_up) * form.b * (0.26 + 0.20 * smoothstep(0.3, 0.8, mid * 0.6 + broad * 0.4)) + 0.05, 0.0, 0.6);
 	col = mix(col, vec3(0.200, 0.178, 0.142) * (0.78 + 0.4 * fine), dust);
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	vec2 rg = (texture(weave_tex, UV / 0.04).rg * 2.0 - 1.0) * weave * (1.0 - 0.6 * dust);

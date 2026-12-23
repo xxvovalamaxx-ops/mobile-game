@@ -96,6 +96,7 @@ def grow():
         ivy.hang(p + n * max(0.008 - dist, 0), [rng.normal(0, 0.4), -0.2, rng.normal(0, 0.4)], n, length, rng.uniform(0.0016, 0.0024), rng.uniform(0, math.tau), dead=True)
 
 
+ivy.CHUNK = 4.0      # x 12 to 16: the whole plant is one clump, and one set of draws
 grow()
 ivy.put_leaves()
 ivy.shade_leaves()

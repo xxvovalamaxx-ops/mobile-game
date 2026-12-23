@@ -125,6 +125,7 @@ func _lured() -> void:
 	h.set_physics_process(true)
 	h.global_position = Vector3(11.6, Building.UP + 0.02, 6.3)
 	h.enraged = 0.0
+	h.tune_until = -1.0      # it stood still through the last tune and may not know that it is over
 	p.place(Vector3(14.70, Building.UP + 0.05, 2.35), -PI * 0.5)
 	await t.frames(3)
 	h.last_heard_pos = p.global_position

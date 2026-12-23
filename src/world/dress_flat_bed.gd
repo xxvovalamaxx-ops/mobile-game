@@ -65,11 +65,11 @@ static func _door_frame(b: Building) -> void:
 	b._put(cut)
 
 
-## Beds, cupboards, bedding and clothes: one mesh, joined by tools/models/bed_still.py,
+## Beds, cupboards, bedding and clothes: three meshes, joined by tools/models/bed_still.py,
 ## and the shade it throws on the boards and the walls behind it.
 static func _standing(b: Building) -> void:
-	for id: String in ["still", "nets", "shade"]:
-		var mi := BedKit.piece(id, id == "still")
+	for id: String in ["still_beds", "still_window", "still_east", "nets", "shade"]:
+		var mi := BedKit.piece(id, id.begins_with("still"))
 		mi.position.y = UP
 		b._put(mi)
 
@@ -132,7 +132,7 @@ static func _swing(b: Building, id: String, hinge: Vector3, side: int, furthest:
 static func _pull(b: Building, id: String, front: Vector3, yaw: float, depth: float, now: float, inside: Array) -> void:
 	var size := BedKit.mesh(id).get_aabb().size if BedKit.mesh(id) != null else Vector3(0.3, 0.15, 0.4)
 	var d := Draggable.new()
-	d.name = "Bed_" + id
+	d.name = "Bed_%s_%d" % [id, b.draggables.size()]      # there are four small ones
 	d.mode = Draggable.Mode.SLIDE
 	d.display_name = "Drawer"
 	d.position = front
@@ -194,10 +194,10 @@ static func _bedside(b: Building) -> void:
 ## A row on the pillow, their backs to the rail. Two, and a gap, and two.
 static func _small_bed(b: Building) -> void:
 	var y := COT + 0.068
-	_lying(b, &"toy_dog", _at(10.262, y, -0.585), PI * 0.5 + 0.12)
-	_lying(b, &"toy_rabbit", _at(10.255, y, -0.452), PI * 0.5 - 0.10)
-	_lying(b, &"toy_elephant", _at(10.275, y, -0.152), PI * 0.5 + 0.06)
-	_lying(b, &"toy_doll", _at(10.262, y, -0.028), PI * 0.5 - 0.16)
+	_lying(b, &"toy_dog", _at(10.262, y, -0.612), PI * 0.5 + 0.12)
+	_lying(b, &"toy_rabbit", _at(10.255, y, -0.486), PI * 0.5 - 0.10)
+	_lying(b, &"toy_elephant", _at(10.275, y, -0.222), PI * 0.5 + 0.06)
+	_lying(b, &"toy_doll", _at(10.262, y, -0.100), PI * 0.5 - 0.16)
 	# Side by side, the way one is taught to.
 	_lying(b, &"small_shoe", _at(12.36, 0.022, 0.985), PI + 0.10)
 	_lying(b, &"small_shoe", _at(12.44, 0.022, 0.980), PI + 0.03, "shoe_r")
@@ -226,10 +226,34 @@ static func _packing(b: Building) -> void:
 	var carton := _thing(b, "carton", "Carton", _at(12.50, 0.010, 1.80), 0.16, &"cloth", 0.9, false)
 	_hollow(carton, Vector3(0.46, 0.27, 0.36))
 	BedKit.ground(carton, 1.0)
-	_thing(b, "dolls_house", "Doll's house", _at(12.505, 0.018, 1.80), 0.24, &"wood", 2.1, false)
+	var deep := _books_under(carton)
+	_thing(b, "dolls_house", "Doll's house", _at(12.505, 0.014 + deep, 1.80), 0.24, &"wood", 2.1, false)
 	_thing(b, "hat_box", "Hat box", _at(15.60, 2.101, 0.78), 0.4, &"cloth", 0.7, false, true)
 	b._item(&"winter_gloves", _at(15.55, 0.124, 1.53), FRONT + 0.4)
 	_thing(b, "dead_plant", "Flower pot", _at(13.42, WINDOW_BOARD, -0.70), 1.1, &"glass", 1.3)
+
+
+## Books went in first, because they are heavy. Gives how high they come.
+static func _books_under(carton: Loose) -> float:
+	var foot := -carton.size.y * 0.5 + 0.005
+	var tall := 0.0
+	for column: Array in [[-0.115, 1.52, ["book_b", "book_a", "book_b", "book_b"]], [0.105, -1.60, ["book_a", "book_b", "book_b", "book_a"]]]:
+		var y := 0.0
+		for id: String in column[2]:
+			var mi := BedKit.piece(id)
+			mi.visibility_range_end = BedKit.SMALL_SIGHT
+			mi.position = Vector3(float(column[0]), foot + y, 0.008 * sin(y * 90.0))
+			mi.rotation.y = float(column[1]) + 0.07 * sin(y * 200.0)
+			carton.add_child(mi)
+			y += mi.mesh.get_aabb().end.y + 0.0008
+		tall = maxf(tall, y)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.44, tall, 0.34)
+	cs.shape = shape
+	cs.position = Vector3(0, foot + tall * 0.5, 0)
+	carton.add_child(cs)
+	return tall
 
 
 ## A box with an inside: five boards instead of one block, so that things can lie in it.

@@ -1,8 +1,8 @@
-"""Everything in the bedroom that never moves, as one mesh, and the shade it throws (assets/models/own/bedroom/still.glb, shade.png).
+"""Everything in the bedroom that never moves, as three meshes, and the shade it throws (assets/models/own/bedroom/still.glb, shade.png).
 
   blender -b --factory-startup -P tools/models/bed_still.py      (after bed_furniture.py, bed_cloth.py and bed_keepsakes.py)
 
-One mesh with a surface for each material: a roomful of furniture in as many draws as it has matter.
+A surface for each material: a roomful of furniture in as many draws as it has matter.
 The phone's renderer has no ambient occlusion, and without it furniture floats. This looks
 at all of it and paints how little sky reaches
 the boards, the west wall and the east wall round it: three sheets, one small picture, one draw.
@@ -11,6 +11,7 @@ import os
 import sys
 
 import bpy
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bed_furniture as F      # noqa: E402
@@ -97,7 +98,15 @@ for o in hidden:
     o.hide_render = False
 nets = [o for o in still if o.name.split(".")[0] in NETS]
 still = [o for o in still if o not in nets]
-for name, group in (("still", still), ("nets", nets)):
+
+def middle(o):
+    c = [o.matrix_world @ Vector(q) for q in o.bound_box]
+    return sum(q.x for q in c) / 8
+
+
+# Three neighbourhoods, so what is behind you is not drawn: the beds, the window, the wardrobe side.
+PARTS = {"still_beds": [o for o in still if middle(o) < 12.25], "still_window": [o for o in still if 12.25 <= middle(o) < 14.0], "still_east": [o for o in still if middle(o) >= 14.0]}
+for name, group in [*PARTS.items(), ("nets", nets)]:
     pick(group)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.object.join()
@@ -111,13 +120,13 @@ for name, group in (("still", still), ("nets", nets)):
     for f in o.data.polygons:
         f.material_index = to[f.material_index]
     for key, i in plain.items():
-        m = bpy.data.materials.new("m_" + key)
+        m = bpy.data.materials.get("m_" + key) or bpy.data.materials.new("m_" + key)
         o.material_slots[i].material = m
     for i in reversed(range(len(o.material_slots))):
         if i not in plain.values():
             o.active_material_index = i
             bpy.ops.object.material_slot_remove()
-pick([sc.objects["still"], sc.objects["nets"], ob])
+pick([*(sc.objects[n] for n in PARTS), sc.objects["nets"], ob])
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "still.glb"), export_format='GLB', use_selection=True, export_materials='EXPORT', export_image_format='NONE', export_vertex_color='NONE', export_yup=True)
-for n in ("still", "nets"):
+for n in (*PARTS, "nets"):
     print(n, "total", len(sc.objects[n].data.polygons), "tris", [q.material.name for q in sc.objects[n].material_slots])

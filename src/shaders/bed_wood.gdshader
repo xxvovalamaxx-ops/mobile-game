@@ -40,14 +40,14 @@ void fragment() {
 	float lum = dot(tex, vec3(0.3, 0.59, 0.11));
 	// Rubbed through first along the edges, then in long patches.
 	float grain = texture(noise_tex, UV * vec2(1.3, 19.0) + 0.7).r;      // it lets go along the grain
-	float w = form.g * 0.95 + (fine - 0.5) * 0.30 + (grain - 0.5) * 0.55 + (broad - 0.5) * 0.62 + wear * 0.5 - 0.1;
+	float w = form.g * 0.95 + (fine - 0.5) * 0.30 + (grain - 0.5) * 0.70 + (broad - 0.5) * 0.22 + wear * 0.5 - 0.1;
 	float aa = clamp(fwidth(w), 0.01, 0.12);
 	float gone = smoothstep(0.62 - aa, 0.62 + aa, w);
 	vec3 finish = mix(tex * tint, coat.rgb * (0.86 + 0.24 * broad), coat.a);
 	vec3 under = mix(bare * (0.55 + 1.9 * lum), tex * tint, coat.a);
 	vec3 col = mix(finish, under, gone);
-	float milky = smoothstep(0.50, 0.66, broad + (fine - 0.5) * 0.25) * cloud * (1.0 - gone) * (1.0 - coat.a);
-	col = mix(col, vec3(0.20, 0.165, 0.125), milky * 0.42);
+	float milky = smoothstep(0.42, 0.88, broad + (grain - 0.5) * 0.30 + (fine - 0.5) * 0.2) * cloud * (1.0 - gone) * (1.0 - coat.a);
+	col = mix(col, vec3(0.20, 0.165, 0.125), milky * 0.34);
 	float lip = smoothstep(0.54, 0.62, w) * (1.0 - gone);
 	col *= 1.0 + 0.25 * lip * coat.a - 0.35 * lip * (1.0 - coat.a);
 	float r = mix(rough + milky * 0.35, 0.92, gone);
