@@ -5,6 +5,7 @@ render_mode unshaded, fog_disabled;
 // torn boards above them and grey daylight beyond, each at its own height.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec2 middle = vec2(13.75, 1.05);
 uniform vec2 half_size = vec2(0.41, 0.31);
@@ -32,7 +33,7 @@ void fragment() {
 	vec2 far = wpos.xz + slide * 2.6;            // the ceiling and the window of the room up there
 	float grit = texture(noise_tex, wpos.xz * 9.0).r;
 	float sky = smoothstep(0.28, 0.72, texture(noise_tex, far * 0.16 + 0.2).r + (far.y - middle.y) * -0.1);
-	vec3 col = day * mix(0.55, 1.5, sky) * sky_left * mix(0.30, 1.0, step(0.99, sky_left.g));
+	vec3 col = day * mix(0.55, 1.5, sky) * sky_left * mix(0.30, 1.0, as_day);
 		float rot = open_at(deck + vec2(0.0, floor(deck.x / 0.14) * 0.37), 1.02, floor(deck.x / 0.14) * 0.31);
 	col = mix(vec3(0.03, 0.026, 0.021) * (0.6 + grit) * sky_left, col, smoothstep(-0.02, 0.05, rot));
 	float beam = abs(fract((joist.y + 0.2) / 0.46) - 0.5) * 0.46;

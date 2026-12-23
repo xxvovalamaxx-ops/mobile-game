@@ -6,6 +6,7 @@ render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, depth_draw_nev
 // ground, UV2.y its own chance.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 uniform vec3 color : source_color = vec3(0.70, 0.76, 0.76);
 uniform float strength = 0.40;
 uniform vec3 box = vec3(13.0, 6.0, 13.0);

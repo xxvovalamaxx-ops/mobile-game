@@ -55,3 +55,4 @@ static func mist(c: Color) -> Color:
 
 static func set_sky() -> void:
 	RenderingServer.global_shader_parameter_set(&"sky_left", sky())
+	RenderingServer.global_shader_parameter_set(&"as_day", 1.0 if is_day() else 0.0)

@@ -4,6 +4,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 // torn by slow noise. Each fades out before you could walk into it.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.98, 0.97, 0.85);
 uniform float strength = 0.5;
@@ -21,6 +22,6 @@ void fragment() {
 	float up = 1.0 - UV.y;
 	float body = smoothstep(0.0, 0.2, up) * smoothstep(1.0, 0.25, up + (n - 0.5) * 0.7);
 	float ends = smoothstep(0.0, 0.22, UV.x) * smoothstep(1.0, 0.78, UV.x);
-	ALBEDO = color * vcol.rgb * sky_left * mix(0.20, 1.0, step(0.99, sky_left.g));
+	ALBEDO = color * vcol.rgb * sky_left * mix(0.20, 1.0, as_day);
 	ALPHA = strength * vcol.a * body * ends * smoothstep(0.3, 0.62, n) * smoothstep(1.5, 5.0, length(VERTEX));
 }
