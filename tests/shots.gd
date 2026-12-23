@@ -482,6 +482,7 @@ func _door_views() -> void:
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
 	await _iron_views()
+	await _pop_views()
 	# The street face: from the gate, and up close.
 	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, not Night.is_day(), 0.0)
 	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, not Night.is_day(), 0.0)
@@ -519,6 +520,40 @@ func _iron_views() -> void:
 		if d != null:
 			d.value = was
 			d._apply()
+
+
+## The exam room's furniture at the very distance where its far copy takes over: each of the two, forced, so that the
+## pictures can be laid over one another. [where from, towards what, turn]
+func _pop_views() -> void:
+	if not wants("x_exam_pop"):
+		return
+	var near: GeometryInstance3D
+	var far: GeometryInstance3D
+	for n in Game.building.find_children("Exam_cabinet*", "MeshInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue
+		if g.visibility_range_begin > 0.0:
+			far = g
+		elif g.visibility_range_end > 0.0:
+			near = g
+	var switch_at := near.visibility_range_end
+	var mid := near.global_transform * near.custom_aabb.get_center()
+	near.visibility_range_end = 0.0
+	far.visibility_range_begin = 0.0
+	for side: float in [0.0, 0.55]:
+		var out := Vector3(sin(-side), 0.0, cos(side))
+		var flat := sqrt(switch_at * switch_at - pow(1.65 - mid.y, 2.0))
+		var eye := Vector3(mid.x, 1.65, mid.z) + out * flat
+		var way := mid - eye
+		for which: Array in [["near", true], ["far", false]]:
+			near.layers = 1 if which[1] else 0
+			far.layers = 0 if which[1] else 1
+			await ladder_view("x_exam_pop_%d_%s" % [roundi(side * 100.0), which[0]], eye, atan2(-way.x, -way.z), asin(way.normalized().y))
+	near.layers = 1
+	far.layers = 1
+	near.visibility_range_end = switch_at
+	far.visibility_range_begin = switch_at
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
