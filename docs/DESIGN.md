@@ -98,6 +98,14 @@ wet orange frills of fungus, tendrils, torn jeans. The brief is docs/swarm/CREAT
 **Director (light touch).** Chooses which ROOM it drifts to when idle. Never your exact spot,
 never your own room, and it backs off after a scare so tension comes in waves.
 
+## Hunter #2: the night nurse (idea, 23 December; not in the game)
+The owner asked for a different monster beside the first, which stays as it is. She is of the staff who chose to stay.
+Tall, grey, no mouth, a torn blue dress and apron, and far too many small milky eyes on her skull and one shoulder.
+- **The opposite of the first:** she sees light and hardly hears. The torch, safe until now, is what brings her.
+- **Counterplay:** torch off, stand in the dark, leave a light somewhere else.
+- One building with both would make every step a choice: light brings her, noise brings the child.
+- Pictures and a test model were made with Meshy on its free plan: for judging only, they may not ship (docs/PIPELINE.md, the gate).
+
 ## Things
 Every prop has a material, tags and a state; rules read those, not item names
 (anything `fragile` + `glass` shatters loudly, bottle or jar).
