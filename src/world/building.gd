@@ -133,6 +133,7 @@ func assemble() -> void:
 		baked.publish()
 		_dress_shell()
 		Hero.light(self)
+	HeroCeiling.open_far_end(self)
 	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
 	Night.set_sky()
 	_build_lights()

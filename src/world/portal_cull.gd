@@ -64,6 +64,7 @@ const CELLS := {
 	&"flat_hall": [AABB(Vector3(10.3, 3.14, 4.7), Vector3(5.6, 3.2, 3.2))],
 	&"flat_living": [AABB(Vector3(9.1, 3.14, 8.1), Vector3(6.8, 3.2, 5.8))],
 	&"flat_bed": [AABB(Vector3(10.1, 3.14, -0.8), Vector3(5.8, 3.2, 5.3))],
+	&"wing": [AABB(Vector3(15.95, -0.5, 4.5), Vector3(3.3, 3.9, 3.6))],      # what has fallen in beyond the corridor's far doorway
 	&"outside": [AABB(Vector3(-60.0, -3.0, 14.1), Vector3(140.0, 40.0, 90.0))],
 }
 ## What lies in no room's air (inside a wall, on the roof) goes with its zone's.
@@ -79,6 +80,7 @@ const GAPS := [
 	[&"store", &"corridor", Vector3(12.5, 0.0, 4.6), Vector3(13.6, 2.1, 4.6), &"store"],
 	[&"corridor", &"kitchen", Vector3(11.0, 0.0, 8.0), Vector3(12.1, 2.1, 8.0), &"kitchen"],
 	[&"kitchen", &"pantry", Vector3(13.4, 0.0, 12.3), Vector3(13.4, 2.1, 13.4), &""],
+	[&"corridor", &"wing", Vector3(15.70, 0.0, 5.45), Vector3(15.70, 2.50, 7.3), &""],
 	[&"stairs", &"nook", Vector3(8.0, 0.0, -0.8), Vector3(8.0, 3.1, 0.25), &""],
 	[&"stairs", &"walkway", Vector3(8.0, 4.2, 0.25), Vector3(8.0, 6.2, 4.5), &""],
 	[&"walkway", &"stairs", Vector3(6.1, 3.2, 0.25), Vector3(8.0, 6.2, 0.25), &""],
