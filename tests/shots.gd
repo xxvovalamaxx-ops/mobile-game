@@ -868,6 +868,11 @@ func snap(shot: String) -> void:
 
 
 func _snap(shot: String) -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--sunray="):
+			for spot in arg.trim_prefix("--sunray=").split(";"):
+				var c := spot.split_floats(",")
+				print("saved from ", spot, ": ", preload("res://tests/sun_ray.gd").ask(main, Vector3(c[0], c[1], c[2]), Heavens.sun_dir))
 	for i in 8:
 		await get_tree().physics_frame      # which rooms are drawn is decided here, not by the picture's own clock
 	await wait(14)     # long enough for the still shadow maps to settle: the counts are steady-state

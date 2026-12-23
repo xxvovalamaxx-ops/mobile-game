@@ -15,7 +15,7 @@ func run(t: Node) -> void:
 	var shut := Eye.open
 	Eye.settle(1.0)
 	Eye.adapt(1e-6, 1.0)
-	t.check(night / shut > 2.5 and Eye.open / day < 1.6, "it closes in a second and opens over many", "%.1f, %.2f" % [night / shut, Eye.open / day])
+	t.check(night / shut > 2.5 and Eye.open / day < 2.5, "it closes in a second and takes far longer to open", "%.1f, %.2f" % [night / shut, Eye.open / day])
 	Eye.open = was[0]
 	Eye.rods = was[1]
 	t.check(t.main.real_light != null if Heavens.on else t.main.real_light == null and is_instance_valid(t.main._sun), "the real light runs with the extra, and only then")

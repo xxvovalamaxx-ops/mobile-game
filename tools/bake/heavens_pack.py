@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Packs what heavens.py traced for the game's own mixer (src/world/real_light.gd).
 
-    python heavens_pack.py SCENE_DIR        (any Python with numpy)
+    python heavens_pack.py SCENE_DIR [--draft]       (any Python with numpy)
 
 Writes into SCENE_DIR/heavens/:
   walls.bin   six pictures of the lightmap at half size (side0..4, ground), shared-exponent RGB (4 bytes)
@@ -37,6 +37,7 @@ def rgb9e5(c):
 
 def main():
     folder = sys.argv[1]
+    draft = "--draft" in sys.argv       # parts not traced yet are black
     at = lambda *n: os.path.join(folder, *n)
     os.makedirs(at("heavens"), exist_ok=True)
     info = json.load(open(at("scene.json")))
@@ -49,6 +50,10 @@ def main():
     # ---- the air
     with open(at("heavens", "air.bin"), "wb") as f, open(at("heavens", "seen.bin"), "wb") as g:
         for layer in layers:
+            if draft and not os.path.exists(at(f"h_air_{layer}.npy")):
+                f.write(bytes(6 * nz * ny * nx * 4))
+                g.write(bytes(4 * int(np.prod([-(-s // 4) for s in (nz, ny, nx)]))))
+                continue
             px = np.load(at(f"h_air_{layer}.npy")).reshape(-1, 3)[:count * 6].reshape(count, 6, 3).astype(np.float64)
             air = np.zeros((6, nz, ny, nx, 3))
             for k, d in enumerate(pack.DIRS):

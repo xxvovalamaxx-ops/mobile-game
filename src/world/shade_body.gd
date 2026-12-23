@@ -59,6 +59,9 @@ static func gather(b: Building) -> void:
 			if box.get_longest_axis_size() >= LEAST[light] and not _doubled(g) and (light == 0 or _counts(g)):
 				var mid := box.get_center()
 				var key := [zone, floori(mid.x / CELL), floori(mid.y / Building.UP), floori(mid.z / CELL)]
+				# The walls are for the torch only: the sun has walls of its own, with holes where the windows are (real_light.gd).
+				if Heavens.on and (g.has_meta(&"shell") or g.has_meta(&"hero")):
+					key.append("walls")
 				if not lumps.has(key):
 					lumps[key] = Lump.new()
 				var had: int = lumps[key].index.size()
@@ -90,6 +93,8 @@ static func gather(b: Building) -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "shade_body"
 		mi.set_meta(&"lump", lump.of)
+		if key.has("walls"):
+			mi.set_meta(&"shell", true)
 		mi.mesh = mesh
 		mi.material_override = paint
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
