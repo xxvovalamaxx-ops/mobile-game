@@ -10,11 +10,13 @@ extends Node
 ## standing still it settles lower.
 
 const OUT := "res://tests/shots/"
+const Weigh := preload("res://tests/weigh.gd")
 
 var main: Node
 var player: Player
 var hunter: Hunter
 var only: PackedStringArray = []
+var _over := 0
 
 
 func _ready() -> void:
@@ -61,6 +63,7 @@ func _ready() -> void:
 		(main.get_node("Lens") as CanvasLayer).visible = false
 	if OS.get_cmdline_user_args().has("--count"):
 		_stats()
+		print("shade bodies: %d ms to make" % ShadeBody.took)
 	# --without=corridor,lobby takes rooms out of the picture, to see what each one costs a view.
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--without="):
@@ -353,9 +356,13 @@ func _ready() -> void:
 			if not wants("obj_creature_" + String(o[0])):
 				continue
 			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4], -0.12 if o[1] == "head" else 0.55)     # the torch is held lower than its face
+	# From the lobby into the corridor and on into the exam room, half a metre at a time: nothing may jump.
+	# Run it once more with --no-cull and compare.
+	for i in 16:
+		await view("x_walk_%02d" % i, Vector3(4.05, 0.05, 10.6 - i * 0.5), 0.0, -0.05, true, 1.0)
 	get_tree().paused = false
-	print("all shots done")
-	get_tree().quit()
+	print("all shots done", "" if _over == 0 else ", %d OVER their limit" % _over)
+	get_tree().quit(0 if _over == 0 else 1)
 
 
 ## Things that have been broken, thrown and pushed (src/world/shatter.gd, door_leaf.gd).
@@ -514,105 +521,9 @@ func _stats() -> void:
 		print(line)
 
 
-## `--who`: what is really drawn in this view, dearest first: after culling, distances and detail levels,
-## for the picture and for the torch's shadow map. Adds up to the engine's own counters within a few percent.
+## `--who`: what is really drawn in this view, dearest first (tests/weigh.gd).
 func _who() -> void:
-	var cam := get_viewport().get_camera_3d()
-	var scenario := cam.get_world_3d().scenario
-	var rows: Dictionary = {}
-	var totals := [0, 0, 0, 0]
-	var told := {}
-	for t: PortalCull.Thing in (Game.building.get_node("PortalCull") as PortalCull)._things:
-		if is_instance_valid(t.g):
-			told[t.g] = t.now
-	var lamp: SpotLight3D = player._light
-	var passes: Array = [Array(cam.get_frustum())]
-	if lamp.visible:
-		var turned := lamp.global_transform
-		var cone: Array = [Plane(-turned.basis.z, turned.origin - turned.basis.z * lamp.spot_range), Plane(turned.basis.z, turned.origin)]
-		var a := deg_to_rad(lamp.spot_angle)
-		for side: Vector3 in [turned.basis.x, -turned.basis.x, turned.basis.y, -turned.basis.y]:
-			cone.append(Plane((side * cos(a) + turned.basis.z * sin(a)).normalized(), turned.origin))
-		passes.append(cone)
-	for step in passes.size():
-		var planes: Array[Plane] = []
-		planes.assign(passes[step])
-		for id in RenderingServer.instances_cull_convex(planes, scenario):
-			var g := instance_from_id(id) as GeometryInstance3D
-			if g == null or not g.is_visible_in_tree():
-				continue
-			var box := g.global_transform * (g.custom_aabb if g.custom_aabb.has_volume() else g.get_aabb())
-			var far := cam.global_position.distance_to(box.get_center())
-			if step == 0 and (g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or far < g.visibility_range_begin or (g.visibility_range_end > 0.0 and far > g.visibility_range_end)):
-				continue
-			if step == 1 and (g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or lamp.light_cull_mask & g.layers == 0):
-				continue
-			var mesh: Mesh = null
-			var many := 1
-			if g is MeshInstance3D:
-				mesh = (g as MeshInstance3D).mesh
-			elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
-				mesh = (g as MultiMeshInstance3D).multimesh.mesh
-				many = RenderingServer.multimesh_get_visible_instances((g as MultiMeshInstance3D).multimesh.get_rid())
-				many = many if many >= 0 else (g as MultiMeshInstance3D).multimesh.instance_count
-			if mesh == null:
-				continue
-			var off := (box.position - cam.global_position).max(cam.global_position - box.end).max(Vector3.ZERO).length()
-			var tris := 0
-			for i in mesh.get_surface_count():
-				tris += _chosen(mesh, i, off, float(told.get(g, g.lod_bias)) * _girth(g), cam) * many
-			var top: Node = g
-			while top.get_parent() != null and not String(top.get_parent().name).begins_with("Zone_") and top.get_parent() != Game.building and top.get_parent() != main:
-				top = top.get_parent()
-			var part := "" if top == g else "/" + String(g.name)
-			if g is MultiMeshInstance3D:
-				part = "/%s" % mesh.resource_name
-			var key := "%s/%s%s" % [String(top.get_parent().name).trim_prefix("Zone_") if top.get_parent() else "", String(top.name).rstrip("0123456789@"), part.rstrip("0123456789@")]
-			var row: Array = rows.get(key, [0, 0, 0, 0, INF, "", 0])
-			if tris > int(row[6]):
-				row[6] = tris
-				row[5] = "x%d bias %.2f " % [many, float(told.get(g, g.lod_bias)) * _girth(g)]
-				for i in mesh.get_surface_count():
-					row[5] += " | " + " ".join((_levels["%d/%d" % [mesh.get_instance_id(), i]] as Array).map(func(l: Array) -> String: return "%.0f:%d" % [float(l[0]) * 1000.0, l[1]]))
-			row[step * 2] += tris
-			row[step * 2 + 1] += mesh.get_surface_count()
-			row[4] = minf(row[4], off)
-			totals[step * 2] += tris
-			totals[step * 2 + 1] += mesh.get_surface_count()
-			rows[key] = row
-	var keys := rows.keys()
-	keys.sort_custom(func(a: String, b: String) -> bool: return rows[a][0] + rows[a][2] + (rows[a][1] + rows[a][3]) * 1200 > rows[b][0] + rows[b][2] + (rows[b][1] + rows[b][3]) * 1200)
-	print("   who: picture %d/%d  shadow %d/%d" % totals)
-	for k: String in keys.slice(0, 70):
-		print("   who %-50s picture %6d/%-3d shadow %6d/%-3d  at %.1f m  %s" % ([k] + (rows[k] as Array).slice(0, 6)))
-
-
-## Triangles of the detail level the renderer takes for one surface, worked out as it does it.
-var _levels: Dictionary = {}
-
-func _chosen(mesh: Mesh, surface: int, off: float, scale: float, cam: Camera3D) -> int:
-	var key := "%d/%d" % [mesh.get_instance_id(), surface]
-	if not _levels.has(key):
-		var data := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
-		var wide: int = 2 if int(data.get("vertex_count", 0)) <= 65536 else 4
-		var count: int = data.get("index_count", 0)
-		var steps: Array = [[0.0, (count if count > 0 else int(data.get("vertex_count", 0))) / 3]]
-		for level: Dictionary in data.get("lods", []):
-			steps.append([level.edge_length, (level.index_data as PackedByteArray).size() / wide / 3])
-		_levels[key] = steps
-	var size := get_viewport().get_visible_rect().size
-	var spread := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) * size.x / size.y
-	var chosen: int = _levels[key][0][1]
-	for level: Array in (_levels[key] as Array).slice(1):
-		if float(level[0]) * scale / maxf(off * spread, 0.00001) > get_viewport().mesh_lod_threshold / size.x:
-			break
-		chosen = level[1]
-	return chosen
-
-
-func _girth(g: Node3D) -> float:
-	var s := g.global_basis.get_scale().abs()
-	return maxf(s.x, maxf(s.y, s.z))
+	print(Weigh.table(Weigh.view(get_tree(), get_viewport().get_camera_3d(), player._light)))
 
 
 ## What this view asks for, before detail levels: triangles by kind of thing, for the
@@ -850,6 +761,10 @@ func snap(shot: String) -> void:
 	print("saved ", shot, "  tris ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"  draws ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"  objects ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), "  ", _parts())
+	# The numbered views are held to what a phone can draw.
+	if shot.left(2).is_valid_int() and (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) > Weigh.TRIANGLES or Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > Weigh.DRAWS):
+		_over += 1
+		print("OVER ", shot, ": the limit is ", Weigh.TRIANGLES, " triangles and ", Weigh.DRAWS, " draws")
 
 
 ## The same counters apart: what the picture itself draws, and what the shadow maps redraw for it.

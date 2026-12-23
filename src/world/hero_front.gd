@@ -45,7 +45,7 @@ static func build(b: Building) -> void:
 	var stones := {"stone": stone(), "iron": iron(), "zinc": zinc(), "moss": moss(), "glass": _simple("glass", "hero_front_glass"), "void": Mats._shader_mat(load("res://src/shaders/street_void.gdshader"), {}), "sign": _sign()}
 	for mi in Hero.place(b, "front", "stone", stones, &"outside"):
 		_plain(mi)
-		if mi.name == &"stone" or mi.name == &"moss":
+		if mi.name.begins_with("stone") or mi.name.begins_with("moss"):       # cut into squares by tools/split_large.gd
 			mi.lod_bias = 0.45
 	var green := wood(Color(0.128, 0.156, 0.098), Color(0.175, 0.158, 0.105))
 	var pale := wood(Color(0.235, 0.228, 0.175), Color(0.150, 0.148, 0.110))

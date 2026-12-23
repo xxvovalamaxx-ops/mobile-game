@@ -274,6 +274,7 @@ static func _ivy(b: Building) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.custom_aabb = AABB(Vector3(int(bits[2]) * 2.0 - 0.2, 0.0, -0.9), Vector3(2.4, 3.1, 5.5))
 		if bits[1] == "near":
+			HeroIvy.lighter(mi)
 			mi.visibility_range_end = 3.0
 		else:
 			mi.visibility_range_begin = 3.0

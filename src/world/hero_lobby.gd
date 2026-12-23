@@ -242,7 +242,8 @@ static func _ivy(b: Building) -> void:
 				continue
 			var shade := HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0)
 			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			for mmi: MultiMeshInstance3D in [shade, HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED), blade, at, room, 0.0, NEAR),
+			for mmi: MultiMeshInstance3D in [shade, HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED * 0.4), blade, at, room, 0.0, NEAR),
+					HeroIvy._show(b, near, HeroIvy._part(floats, FOLDED * 0.4, FOLDED), blade, at, room, 0.0, HeroIvy.MIDDLE), HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED * 0.4, FOLDED), blade, at, room, HeroIvy.MIDDLE, NEAR),
 					HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED, 1.0), blade, at, room, 0.0, NEAR), HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, 0.0)]:
 				mmi.remove_from_group(HeroIvy.GROUP)      # the corridor counts its own
 	var stems := _parts("ivy")
@@ -251,6 +252,7 @@ static func _ivy(b: Building) -> void:
 		mi.layers = Building.PLANT_LAYER
 		mi.custom_aabb = mi.mesh.get_aabb().grow(0.12)
 		if id.contains("_near_"):
+			HeroIvy.lighter(mi)
 			mi.visibility_range_end = STEMS
 		else:
 			mi.visibility_range_begin = STEMS

@@ -7,17 +7,22 @@ extends RefCounted
 ##
 ## What moves (doors, loose things, the creature) and what has holes or sways (leaves, ferns) keeps its own.
 
+const Strays := preload("res://src/world/strays.gd")
 const CELL := 4.0             # metres of room to one lump
-const FINE := 0.022           # how far the coarse version may stray, in metres,
-const ROUGH := 0.13           # and how far if it is still this heavy:
+const FINE := 0.018           # how far the coarse version may stray, in metres,
+const ROUGH := 0.045          # and how far if it is still this heavy:
 const HEAVY := 1600           # triangles
 const LEAST := 0.10           # smaller than this it throws nothing you would miss
 
 static var _coarse := {}      # [mesh, surface] -> [corners, triangles]
+static var _strays := {}
+static var took := 0          # milliseconds the last one took
 static var _solid := {}       # material -> does it hide all that is behind it, and stand still?
 
 
 static func gather(b: Building) -> void:
+	var began := Time.get_ticks_msec()
+	_strays = Strays.table()
 	_coarse.clear()
 	var lumps := {}
 	for zone: StringName in b._zones:
@@ -63,6 +68,7 @@ static func gather(b: Building) -> void:
 		b._zone = key[0]
 		b._put(mi)
 	_coarse.clear()
+	took = Time.get_ticks_msec() - began
 
 
 static func _moves(g: Node, holder: Node) -> bool:
@@ -99,6 +105,17 @@ static func _add(lump: Array, mesh: Mesh, surface: int, xf: Transform3D) -> void
 	(lump[1] as PackedInt32Array).append_array(index)
 
 
+## The triangles of a detail level, as the renderer keeps them.
+static func unpack(bytes: PackedByteArray, corners: int) -> PackedInt32Array:
+	if corners > 65536:
+		return bytes.to_int32_array()
+	var out := PackedInt32Array()
+	out.resize(bytes.size() / 2)
+	for i in out.size():
+		out[i] = bytes.decode_u16(i * 2)
+	return out
+
+
 ## One surface at the detail level that is good enough for a shadow: [its corners, its triangles].
 static func coarse(mesh: Mesh, surface: int) -> Array:
 	var arrays := mesh.surface_get_arrays(surface)
@@ -111,16 +128,17 @@ static func coarse(mesh: Mesh, surface: int) -> Array:
 	if index.size() > 300:
 		var pick := PackedByteArray()
 		var count := index.size()
-		var wide := 2 if verts.size() <= 65536 else 4
+		var known: Array = _strays.get(Strays.key_of(mesh, surface), []) if mesh is ArrayMesh else []
+		var at := 0
 		for level: Dictionary in RenderingServer.mesh_get_surface(mesh.get_rid(), surface).get("lods", []):
-			if float(level.edge_length) > (ROUGH if count > HEAVY * 3 else FINE):
+			var stray := float(known[at][1]) * 0.001 if at < known.size() else (INF if at > 0 and not known.is_empty() else float(level.edge_length))
+			if stray > (ROUGH if count > HEAVY * 3 else FINE):
 				break
 			pick = level.index_data
-			count = pick.size() / wide
+			count = pick.size() / (2 if verts.size() <= 65536 else 4)
+			at += 1
 		if not pick.is_empty():
-			index.resize(count)
-			for i in count:
-				index[i] = pick.decode_u16(i * 2) if wide == 2 else pick.decode_u32(i * 4)
+			index = unpack(pick, verts.size())
 	# Only the corners that are left.
 	var place := PackedInt32Array()
 	place.resize(verts.size())

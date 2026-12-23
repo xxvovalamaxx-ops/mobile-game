@@ -10,6 +10,7 @@ extends Node
 ##
 ## Nodes keep their own `visible`: the renderer is told directly, so zones and distances work as before.
 
+const Strays := preload("res://src/world/strays.gd")
 const SLICES := 3               # a walk round all things takes this many frames; standing still it costs nothing
 const LEEWAY := 0.20            # metres added round every opening: a torch held off to the side, a leaf that sways, an eye on the move
 const THRESHOLD := 0.45         # this near to an opening the eye is in both rooms
@@ -17,11 +18,16 @@ const STILL := 0.012            # the eye has not moved
 const JUMP := 0.30              # further than this in one frame: look at everything at once
 const DEEPEST := 5              # openings one behind the other
 
-## How coarse a thing may be. The engine allows every mesh an error of three pixels; past NEAR metres
-## that grows, step by step, to three pixels over LEAST_BIAS, and once more for what only shows through an opening.
-const NEAR := 2.0
-const LEAST_BIAS := 0.28
-const BEYOND := 0.6
+## How coarse a thing may be. The importer writes down how far each simpler version of a mesh strays
+## and is wrong by anything from five to a thousand times, so the engine keeps full detail far too long.
+## strays.gd knows what tools/stray measured. Millimetres it may stray per metre from the eye: 1.25 is
+## one pixel of a picture 1600 wide.
+const FINE := 3.4               # up to 2 m,
+const LOOSE := 8.0              # from 5 m on,
+const BEYOND := 1.5             # and so many times that for what only shows through an opening
+## For a mesh nobody measured: [metres from the eye, share of the engine's own caution].
+const CURVE := [[1.0, 1.0], [2.0, 0.5], [3.0, 0.25], [5.0, 0.12]]
+const FEWER := 0.45              # of a swarm of leaves that only shows through an opening, so many are enough
 const TINY := 0.0065            # its size over its distance: less is under five pixels, and is not drawn
 const SHADOW_REACH := 11.0      # metres: further off the torch is too faint for a shadow to show
 const SHADOW_SIZE := 0.05       # size over distance: what moves and looks smaller than this throws none
@@ -90,10 +96,15 @@ class Thing extends RefCounted:
 	var home: PackedInt32Array      # its zone's cells, for when it lies in no room's air
 	var moves := false
 	var off := false                # held back right now
+	var levels: Array = []          # of its heaviest surface: [what the importer says it strays in m, what it does in mm]
+	var girth := 1.0                # how many times its size it is drawn
 	var bias := 1.0                 # its own say in how coarse it may be,
 	var now := 1.0                  # and what the renderer was last told
 	var size := 0.0                 # its longest side; 0 for a swarm, whose parts are smaller than its box
 	var dark := false               # only a shadow
+	var swarm := RID()              # its multimesh, if it is many small things,
+	var many := 0                   # how many,
+	var thin := false               # and are some of them left out now?
 	var throws := false             # it moves, and throws a shadow of its own
 	var thrown := true              # does it now
 
@@ -115,16 +126,15 @@ var _from := Vector3.INF
 var _doors := 0
 var _index := 0
 var _left := 0
-var _rough := 0.0
+var _strays := {}
+var _finest := 0.004            # metres of the importer's own figure the engine lets pass, per metre
 
 
-func _init(building: Building) -> void:
+## `leeway`: the tests ask what can be seen to the centimetre.
+func _init(building: Building, leeway := LEEWAY) -> void:
 	name = "PortalCull"
 	b = building
 	process_priority = 100      # after everything that moves the eye
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--rough="):
-			_rough = float(a.trim_prefix("--rough="))
 	enabled = not OS.get_cmdline_user_args().has("--no-cull")
 	for i in _names.size():
 		_gaps.append([])
@@ -140,7 +150,7 @@ func _init(building: Building) -> void:
 			gap.ahead = 1.0 if way == 0 else -1.0
 			gap.to = _names.find(row[1 - way])
 			gap.door = row[4]
-			var wide := Vector3.ONE * LEEWAY
+			var wide := Vector3.ONE * leeway
 			wide[gap.axis] = 0.0
 			lo -= wide
 			hi += wide
@@ -156,6 +166,7 @@ func _init(building: Building) -> void:
 
 
 func _ready() -> void:
+	_strays = Strays.table()
 	for n in b.find_children("*", "GeometryInstance3D", true, false):
 		_new.append(n as GeometryInstance3D)
 	get_tree().node_added.connect(func(n: Node) -> void:
@@ -176,8 +187,15 @@ func _process(_delta: float) -> void:
 		if hidden > 0:
 			_show_all()
 		return
+	var wide := Vector2(get_viewport().get_texture().get_size())
+	if wide.x > 0.0 and wide.y > 0.0:
+		_finest = get_viewport().mesh_lod_threshold / wide.x * 2.0 * tan(deg_to_rad(cam.fov) * 0.5) * wide.x / wide.y
+	step(cam.global_position)
+
+
+## One look round from here.
+func step(eye: Vector3) -> void:
 	_take_in()
-	var eye := cam.global_position
 	var doors := 0
 	for i in GAPS.size():
 		if GAPS[i][4] != &"" and _is_open(GAPS[i][4]):
@@ -254,6 +272,15 @@ func _walk(cell: int, eye: Vector3, sheaf: Array, trail: int) -> void:
 			_walk(gap.to, eye, next, trail + 1)
 
 
+static func caution(gap: float) -> float:
+	var last: Array = CURVE[0]
+	for step: Array in CURVE:
+		if gap < step[0]:
+			return remap(gap, last[0], step[0], last[1], step[1]) if gap > last[0] else float(last[1])
+		last = step
+	return last[1]
+
+
 ## Could any part of `box`, standing in one of these cells, be in sight? 0 no, 1 through an opening, 2 it is in here.
 func sees(box: AABB, cells: PackedInt32Array) -> int:
 	for c in cells:
@@ -280,27 +307,30 @@ func _judge(t: Thing) -> void:
 			t.box = now
 			t.cells = _cells_of(now, t.home)
 	var seen := sees(t.box, t.cells)
-	if not seen:
-		_hold(t, 2)
+	if seen == 0:
+		_hold(t, true)
 		return
 	var gap := (t.box.position - _from).max(_from - t.box.end).max(Vector3.ZERO).length()
 	if t.dark:
 		_hold(t, gap > SHADOW_REACH)
 		return
-	if gap > NEAR and t.size > 0.0 and t.size < gap * TINY:
+	if t.size > 0.0 and t.size < gap * TINY:
 		_hold(t, true)
 		return
-	var bias := 1.0
-	if gap > NEAR:
-		bias = maxf(NEAR / gap * NEAR / gap, LEAST_BIAS)
-		if seen == 1:
-			bias *= BEYOND
-	if gap > 3.5 and _rough > 0.0:
-		bias = _rough
-	bias *= t.bias
-	if absf(bias - t.now) > t.now * 0.08 or (bias == t.bias and t.now != bias):
+	var bias := t.bias
+	if t.levels.is_empty():
+		bias *= caution(gap) / (BEYOND if seen == 1 else 1.0)
+	else:
+		# The engine picks by the importer's figure: make that come out at the level we want.
+		bias = minf(bias, _bias_for(t, gap, gap * clampf(remap(gap, 2.0, 5.0, FINE, LOOSE), FINE, LOOSE) * (BEYOND if seen == 1 else 1.0)))
+	if absf(bias - t.now) > t.now * 0.08:
 		t.now = bias
 		RenderingServer.instance_geometry_set_lod_bias(t.g.get_instance(), bias)
+	if t.many > 0:
+		var thin := seen == 1 and gap > 1.0
+		if thin != t.thin:
+			t.thin = thin
+			RenderingServer.multimesh_set_visible_instances(t.swarm, roundi(t.many * FEWER) if thin else -1)
 	if t.throws:
 		var throws := t.size > gap * SHADOW_SIZE
 		if throws != t.thrown:
@@ -319,6 +349,16 @@ func _hold(t: Thing, off: bool) -> void:
 		hidden += 1 if off else -1
 
 
+## The share of the engine's caution at which it picks the version that strays no more than `may` millimetres.
+func _bias_for(t: Thing, gap: float, may: float) -> float:
+	var says := 0.0
+	for level: Array in t.levels:
+		if float(level[1]) * t.girth > may:
+			break
+		says = level[0]
+	return minf(1.0, _finest * gap / (says * 1.1 * t.girth)) if says > 0.0 else 1.0
+
+
 ## It walks about on its own, unseen, and is as heavy as a room: one box for the whole of it.
 var _body: Array[Thing] = []
 
@@ -329,6 +369,7 @@ func _follow_hunter() -> void:
 		for n in Game.hunter.find_children("*", "GeometryInstance3D", true, false):
 			var t := Thing.new()
 			t.g = n
+			_measure(t)
 			_body.append(t)
 	var at := Game.hunter.global_position
 	var box := AABB(at - Vector3(1.3, 0.3, 1.3), Vector3(2.6, 2.9, 2.6))
@@ -336,6 +377,11 @@ func _follow_hunter() -> void:
 	for t in _body:
 		if is_instance_valid(t.g):
 			_hold(t, off)
+			if not off and not t.levels.is_empty():
+				# It is what you stare at: half the leave the walls get.
+				var gap := maxf((_from - at).length() - 0.75, 0.05)
+				t.now = _bias_for(t, gap, gap * FINE * 0.5)
+				RenderingServer.instance_geometry_set_lod_bias(t.g.get_instance(), t.now)
 
 
 func _show_all() -> void:
@@ -374,6 +420,10 @@ func _take_in() -> void:
 		t.now = g.lod_bias
 		t.size = t.box.get_longest_axis_size() if g is MeshInstance3D else 0.0
 		t.dark = g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if g is MultiMeshInstance3D and not t.dark and (g as MultiMeshInstance3D).multimesh != null and (g as MultiMeshInstance3D).multimesh.visible_instance_count < 0 and (g as MultiMeshInstance3D).multimesh.instance_count > 150:
+			t.swarm = (g as MultiMeshInstance3D).multimesh.get_rid()
+			t.many = (g as MultiMeshInstance3D).multimesh.instance_count
+		_measure(t)
 		t.throws = t.moves and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if t.moves:
 			_movers.append(t)
@@ -383,6 +433,20 @@ func _take_in() -> void:
 	_movers = _movers.filter(func(t: Thing) -> bool: return is_instance_valid(t.g))
 	_index = 0
 	_left = _things.size()
+
+
+## What is known of its heaviest surface.
+func _measure(t: Thing) -> void:
+	var girth := t.g.global_basis.get_scale().abs()
+	t.girth = maxf(maxf(girth.x, maxf(girth.y, girth.z)), 0.001)
+	var mesh := (t.g as MeshInstance3D).mesh as ArrayMesh if t.g is MeshInstance3D else null
+	if mesh == null:
+		return
+	var most := 0
+	for s in mesh.get_surface_count():
+		if mesh.surface_get_array_index_len(s) > most:
+			most = mesh.surface_get_array_index_len(s)
+			t.levels = _strays.get(Strays.key_of(mesh, s), [])
 
 
 ## The rooms a thing reaches into. A skin on a wall pokes a hand's breadth into the next room's

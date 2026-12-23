@@ -15,12 +15,15 @@ const STEM := preload("res://src/shaders/hero_ivy_stem.gdshader")
 const GROUP := &"hero_ivy"
 
 ## Distances run from the camera to the middle of a chunk (its half of the corridor, close by).
-const CLOSE := 1.15          ## Curled leaves up to here,
-const NEAR := 3.0            ## folded ones up to here, two triangles beyond.
+const CLOSE := 0.8           ## Curled leaves up to here: you stand against the wall,
+const MIDDLE := 1.9          ## folded ones up to here,
+const NEAR := 3.0            ## fewer of them up to here, two triangles beyond.
 const STEMS := 2.0           ## Knotted stems are drawn up to here.
 ## Leaves are sorted by how much you see of them, so the buried ones get the cheap mesh.
 const CLOSE_SHARE := 0.25    ## Up close: curled up to here in the order,
-const NEAR_SHARE := 0.65     ## folded up to here, two triangles for the rest.
+const NEAR_SHARE := 0.65     ## folded up to here, two triangles for the rest;
+const MIDDLE_SHARE := 0.42   ## in the middle of the corridor, folded up to here;
+const LAST_SHARE := 0.2      ## and up to here in the stretch before and after.
 const FAR_SHARE := 0.7       ## Far off the last ones are left out,
 const SHADOW_SHARE := 0.38   ## and a good third throw the shadow of all. (Shadows ignore visibility ranges.)
 const FEW := 150             ## Fewer leaves than this on one side are not worth more than one draw.
@@ -82,8 +85,11 @@ static func build(b: Building) -> void:
 				continue
 			_show(b, close, _part(floats, 0.0, CLOSE_SHARE), blade, at, room, 0.0, CLOSE)
 			_show(b, near, _part(floats, CLOSE_SHARE, NEAR_SHARE), blade, at, room, 0.0, CLOSE)
-			_show(b, near, _part(floats, 0.0, NEAR_SHARE), blade, at, room, CLOSE, NEAR)
-			_show(b, far, _part(floats, NEAR_SHARE, 1.0), blade, at, room, 0.0, NEAR)
+			_show(b, far, _part(floats, NEAR_SHARE, 1.0), blade, at, room, 0.0, CLOSE)
+			_show(b, near, _part(floats, 0.0, MIDDLE_SHARE), blade, at, room, CLOSE, MIDDLE)
+			_show(b, far, _part(floats, MIDDLE_SHARE, 1.0), blade, at, room, CLOSE, MIDDLE)
+			_show(b, near, _part(floats, 0.0, LAST_SHARE), blade, at, room, MIDDLE, NEAR)
+			_show(b, far, _part(floats, LAST_SHARE, 1.0), blade, at, room, MIDDLE, NEAR)
 		_show(b, far, most, blade, at, AABB(Vector3(-1.2, -1.7, -1.75), Vector3(2.4, 3.6, 3.5)), NEAR, 0.0)
 		if c % 2 == 1:
 			var dark := _show(b, far, shade, blade, at - Vector3(2, 0, 0), AABB(Vector3(-1.2, -1.7, -1.75), Vector3(4.4, 3.6, 3.5)), 0.0, 0.0)
@@ -102,9 +108,24 @@ static func build(b: Building) -> void:
 		# The same box for both, so one goes exactly where the other comes.
 		mi.custom_aabb = AABB(Vector3(int(bits[2]) * 2.0 - 0.2, 0.0, 4.6), Vector3(2.4, 3.4, 3.4))
 		if bits[1] == "near":
+			lighter(mi)
 			mi.visibility_range_end = STEMS
 		else:
 			mi.visibility_range_begin = STEMS
+
+
+## You stand inside the box of a stretch of stems, so the engine never takes a simpler version of
+## them. The first one has half the triangles and strays by a millimetre or two (tools/stray).
+static func lighter(mi: MeshInstance3D) -> void:
+	var out := ArrayMesh.new()
+	for s in mi.mesh.get_surface_count():
+		var arrays := mi.mesh.surface_get_arrays(s)
+		var levels: Array = RenderingServer.mesh_get_surface(mi.mesh.get_rid(), s).get("lods", [])
+		if not levels.is_empty():
+			arrays[Mesh.ARRAY_INDEX] = ShadeBody.unpack(levels[0].index_data, (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(s, mi.mesh.surface_get_material(s))
+	mi.mesh = out
 
 
 ## The image class turns half floats into floats all at once.
