@@ -3,7 +3,7 @@ extends Node3D
 ## and owns the two endings of a run: thrown out, or out alive.
 
 const OUTSIDE_AMBIENT := 0.9
-const INSIDE_AMBIENT := 0.07
+const INSIDE_AMBIENT := 0.045
 const STREET_FOG := Color(0.835, 0.838, 0.809)    # the mist, and the sky where the two meet (street_light.gdshaderinc has it too)
 const STREET_FOG_DENSITY := 0.0035               # thin in the yard itself: its depth comes in sheets (dress_street.gd)
 const STREET_FOG_ON_SKY := 0.35
