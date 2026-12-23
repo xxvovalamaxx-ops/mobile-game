@@ -11,6 +11,8 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D rust_albedo : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D rust_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 
+uniform bool buried = false;          // in the fallen wing: lit by nothing but the torch
+
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -80,5 +82,8 @@ void fragment() {
 	ROUGHNESS = bar ? mix(0.62, 0.95, n_fine) : mix(mix(UV.x, 0.93, rust), 0.95, dust);
 	METALLIC = bar ? 0.0 : UV.y * (1.0 - rust) * (1.0 - dust);
 	SPECULAR = 0.45;
-	IRRADIANCE = air_light_at(wpos, bumped);
+	IRRADIANCE = buried ? buried_light_at(wpos, bumped) : air_light_at(wpos, bumped);
+	if (buried) {
+		RADIANCE = vec4(IRRADIANCE.rgb * 0.5, 1.0);
+	}
 }

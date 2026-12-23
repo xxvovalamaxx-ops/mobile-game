@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 // Daylight hanging in the dusty air: under the skylight, through the boards.
 
+global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.55, 0.7, 0.72);
 uniform float strength = 0.1;
@@ -15,7 +16,7 @@ void fragment() {
 	float blades = slats > 0.0 ? smoothstep(0.25, 0.6, abs(sin(UV.x * 3.14159 * slats))) : 1.0;
 	// Fade out when the camera is inside the beam so it never cuts the screen.
 	float near = smoothstep(0.15, 1.2, length(VERTEX));
-	ALBEDO = color;
+	ALBEDO = color * sky_left * mix(0.30, 1.0, step(0.99, sky_left.g));
 	// A sheet of light seen edge-on is a bright line; let it go instead.
 	float facing = smoothstep(0.05, 0.5, abs(dot(normalize(NORMAL), normalize(VIEW))));
 	ALPHA = strength * side * side * fall * (0.55 + 0.9 * drift) * blades * near * facing;

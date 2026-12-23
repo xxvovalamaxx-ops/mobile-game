@@ -18,6 +18,7 @@ var _note: Control
 var _note_title: Label
 var _note_body: Label
 var _pause: Control
+var _extras: Control
 var _summary: Control
 var _summary_body: Label
 var _continue: Button
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_build_intro()
 	_build_note()
 	_build_pause()
+	_build_extras()
 	_build_summary()
 	Game.note_opened.connect(_open_note)
 
@@ -255,6 +257,9 @@ func _build_pause() -> void:
 		Game.camera_motion = on
 		Game.save_settings())
 	box.add_child(sway)
+	_button(box, "Extras", func() -> void:
+		_pause.visible = false
+		_extras.visible = true)
 	_slider(box, "Look sensitivity", 0.4, 2.4, Game.look_sensitivity, func(v: float) -> void:
 		Game.look_sensitivity = v
 		Game.save_settings())
@@ -288,6 +293,31 @@ func _build_pause() -> void:
 		_label(box, "WASD move · mouse look · hold left button and drag to move a door · F light · C crouch · G throw", 15, 0.5)
 
 
+## What has been added to the game, each with a switch (src/core/extras.gd).
+func _build_extras() -> void:
+	_extras = _panel(Color(0, 0, 0, 0.86))
+	_extras.mouse_filter = Control.MOUSE_FILTER_STOP
+	var box := _column(_extras, 560)
+	box.add_theme_constant_override(&"separation", 6)
+	_label(box, "EXTRAS", 30)
+	_label(box, "They begin with your next start. All off is the plain game.", 16, 0.6)
+	for extra: Dictionary in Extras.LIST:
+		var id: StringName = extra.id
+		var pick := CheckButton.new()
+		pick.text = extra.name
+		pick.button_pressed = Extras.wanted(id)
+		pick.custom_minimum_size.y = 48
+		pick.toggled.connect(func(yes: bool) -> void: Extras.want(id, yes))
+		box.add_child(pick)
+		_label(box, extra.tells, 14, 0.55)
+	_button(box, "Back", _close_extras)
+
+
+func _close_extras() -> void:
+	_extras.visible = false
+	_pause.visible = true
+
+
 func _slider(parent: Control, text: String, lo: float, hi: float, value: float, changed: Callable) -> void:
 	_label(parent, text, 17, 0.7)
 	var s := HSlider.new()
@@ -301,6 +331,8 @@ func _slider(parent: Control, text: String, lo: float, hi: float, value: float, 
 
 
 func open_pause() -> void:
+	if _extras.visible:
+		_close_extras()
 	if not Game.playing() or _pause.visible:
 		return
 	_pause.visible = true
@@ -310,6 +342,7 @@ func open_pause() -> void:
 
 
 func close_pause() -> void:
+	_extras.visible = false
 	_pause.visible = false
 	get_tree().paused = false
 	_set_modal(false)

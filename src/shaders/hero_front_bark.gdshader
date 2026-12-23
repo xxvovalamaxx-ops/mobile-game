@@ -52,5 +52,5 @@ void fragment() {
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = 0.6;
 	IRRADIANCE = vec4(street_light(n, wb, 1.0), 1.0);
-	EMISSION = street_gleam(look, wb, 0.45 * wet, COLOR.a) * (1.0 - mist) + STREET_MIST * mist;
+	EMISSION = street_gleam(look, wb, 0.45 * wet, COLOR.a) * (1.0 - mist) + mist_tone() * mist;
 }

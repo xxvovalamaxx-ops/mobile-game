@@ -61,7 +61,8 @@ func _act() -> void:
 	door.end_grab()
 	_say("lobby, dark")
 	await rest(5.0)
-	p.toggle_flashlight()
+	if not p.flashlight_on:
+		p.toggle_flashlight()
 	await gaze(Vector3(1.0, 3.6, 8.2), 2.6)
 	await gaze(Vector3(8.6, 1.4, 9.5), 3.2)
 	h.wake(true)                         # it is heard overhead first, as when you stay a while
