@@ -10,6 +10,7 @@ func run(tests: Node) -> void:
 	await _running()
 	await _quiet()
 	await _letting_go()
+	_waking()
 
 
 ## Top speed reached while the thumb is held `reach` reference pixels from where it landed.
@@ -145,3 +146,29 @@ func _letting_go() -> void:
 	d.menace = 0.0
 	h._set_state(Hunter.State.WANDER)
 	await t.frames(2)
+
+
+func _waking() -> void:
+	print("\n== feel: it wakes slowly")
+	var h: Hunter = t.hunter
+	var gust: float = t.b.gust
+	t.b.gust = 0.0
+	var before := {"state": h.state, "staged": h.staged_until}
+	h.enraged = 0.0
+	h._set_state(Hunter.State.WANDER)
+	h.drowsy = 0.0
+	var sharp := h.threshold()
+	h._set_state(Hunter.State.DORMANT)
+	h.wake(true)
+	t.check(h.threshold() > sharp * 2.0, "stirring by itself it hears badly at first", "%.1f against %.1f" % [h.threshold(), sharp])
+	t.check(h.threshold() < 21.0, "but running, broken glass and a slammed door still reach it")
+	h.drowsy = Hunter.DROWSY * 0.5
+	t.check(h.threshold() < sharp * 1.7, "less so after three quarters of a minute")
+	h._set_state(Hunter.State.DORMANT)
+	h.drowsy = 0.0
+	h.wake(false)
+	t.check(is_equal_approx(h.threshold(), sharp), "woken by a noise it is wide awake")
+	h.staged_until = before.staged
+	h.drowsy = 0.0
+	h._set_state(before.state)
+	t.b.gust = gust

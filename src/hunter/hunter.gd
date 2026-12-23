@@ -12,6 +12,8 @@ enum State { DORMANT, WANDER, LISTEN, INVESTIGATE, HUNT, SEARCH, STUNNED, CATCHI
 const MASK := 1 | (1 << 6)
 const BASE_THRESHOLD := 8.0
 const WIND_COVER := 7.0            # what a gust at its height adds to what it cannot hear
+const DROWSY := 90.0               # seconds until it is wide awake after stirring by itself
+const GROGGY := 2.2                # how much louder you may be right at the start of them
 const SPEED_WANDER := 0.85
 const SPEED_INVESTIGATE := 1.7
 const SPEED_HUNT := 3.3
@@ -25,6 +27,7 @@ var suspicion: Dictionary = {}     # room id -> how often it has heard things th
 var last_heard_time := -100.0
 var last_heard_pos := Vector3.ZERO
 var staged_until := 0.0            # until then it stays upstairs (the opening beat)
+var drowsy := 0.0                  # seconds until it is wide awake: it stirred by itself, and fifty years of sleep wear off slowly
 var grace := 0.0                   # seconds it stands still and hears nothing: you have only just come back
 
 var _path := PackedVector3Array()
@@ -116,6 +119,7 @@ func threshold() -> float:
 			t *= 0.75
 	if enraged > 0.0:
 		t *= 0.8
+	t *= lerpf(1.0, GROGGY, drowsy / DROWSY)
 	# Wind in the building covers you: walk when it blows.
 	if Game.building != null:
 		t += WIND_COVER * Game.building.gust
@@ -211,6 +215,7 @@ func wake(staged: bool) -> void:
 	_idle_time = 0.0
 	if staged:
 		staged_until = Game.now() + 18.0
+		drowsy = DROWSY
 	_pick_wander()
 
 
@@ -228,6 +233,7 @@ func _begin_investigate(where: Vector3) -> void:
 
 
 func _begin_hunt(where: Vector3) -> void:
+	drowsy = 0.0
 	if state != State.HUNT:
 		Sfx.play_at(&"shriek", ear_position(), -2.0, Sfx.rpitch(1.0, 0.06), 6.0)
 	_set_state(State.HUNT)
@@ -292,6 +298,7 @@ func _physics_process(delta: float) -> void:
 		return
 	state_time += delta
 	enraged = maxf(0.0, enraged - delta)
+	drowsy = maxf(0.0, drowsy - delta)
 	_moving = false
 	if Game.playing() or state == State.DORMANT:
 		match state:
@@ -633,7 +640,7 @@ func _build_body() -> void:
 # ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
 
 ## Its fields as they are, by the names they have here.
-const KEPT: Array[StringName] = [&"state_time", &"enraged", &"last_heard_time", &"last_heard_pos", &"staged_until", &"_dest", &"_idle_time",
+const KEPT: Array[StringName] = [&"state_time", &"enraged", &"last_heard_time", &"last_heard_pos", &"staged_until", &"drowsy", &"_dest", &"_idle_time",
 	&"_listen_len", &"_listen_level", &"_pending_pos", &"_search_center", &"_search_left", &"_search_pause", &"_stun_pos"]
 
 
