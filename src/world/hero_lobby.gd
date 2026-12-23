@@ -61,10 +61,10 @@ static func _stand(b: Building, part: Dictionary, mat: Material, shadow: bool = 
 static func _shell(b: Building) -> void:
 	var low := KitchenSet.material("walls").duplicate() as ShaderMaterial      # the kitchen's recipe, its scans and its cracks
 	low.set_shader_parameter(&"room_top", Building.TOP)
-	for file: String in ["shell_walls", "shell_ceiling"]:
+	for file: String in ["plaster", "shell_walls", "shell_ceiling"]:       # "shell_walls": what hangs off them, and the skirting
 		var parts := _parts(file)
 		for id: String in parts:
-			_stand(b, parts[id], low).lod_bias = 0.2 if id in ["rim", "skirting", "tongues"] else 0.28      # the boxes behind throw the shadows
+			_stand(b, parts[id], HeroWalls.of("lobby") if file == "plaster" else low).lod_bias = 0.2 if id in ["rim", "skirting", "tongues"] else 0.28      # the boxes behind throw the shadows
 
 
 static func _floor(b: Building) -> void:
