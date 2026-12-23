@@ -497,6 +497,18 @@ func _door_views() -> void:
 	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
 	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
 	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
+	# Sky, sun and moon from the yard and through every kind of opening.
+	await view("x_yard_west", Vector3(7.2, 0.05, 18.6), PI * 0.5, 0.06, false, 0.0)
+	await view("x_yard_south", Vector3(4.6, 0.05, 15.6), PI - 0.2, 0.16, false, 0.0)
+	Game.building.entry_door.value = 1.4
+	Game.building.entry_door._apply()
+	await view("x_yard_out", Vector3(4.5, 0.05, 11.9), PI, 0.0, false, 1.0)
+	Game.building.entry_door.force_closed()
+	await view("x_yard_kitchen", Vector3(12.9, 0.05, 10.2), PI - 0.12, -0.05, false, 1.0)
+	await view("x_yard_flat", Vector3(12.8, Building.UP + 0.05, 9.4), PI, -0.08, false, 1.0)
+	await view("x_yard_ward", Vector3(3.0, Building.UP + 0.05, 2.0), PI * 0.5 - 0.1, -0.05, false, 1.0)
+	await view("x_yard_hole", Vector3(9.9, 0.05, 6.3), PI * 0.5, 0.50, false, 1.0)
+	await view("x_yard_lobby", Vector3(4.4, 0.05, 8.8), PI, 0.42, false, 1.0)
 
 
 ## The iron on every door (src/world/iron.gd), from as near as a face gets: [name, eye, what it looks at, door that is opened, how far].

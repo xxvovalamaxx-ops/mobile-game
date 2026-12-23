@@ -1028,6 +1028,7 @@ func _run() -> void:
 	await preload("res://tests/test_feel.gd").new().run(self)
 	preload("res://tests/test_extras.gd").new().run(self)
 	preload("res://tests/test_real_light.gd").new().run(self)
+	preload("res://tests/test_yard.gd").new().run(self)
 	preload("res://tests/test_heavens.gd").new().run(self)
 	await preload("res://tests/test_nurse.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)

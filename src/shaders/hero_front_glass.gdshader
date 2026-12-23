@@ -26,12 +26,21 @@ void fragment() {
 	float f = 0.045 + 0.955 * pow(1.0 - clamp(dot(look, bent), 0.0, 1.0), 5.0);
 	float trees = texture(noise_tex, vec2(r.x * 1.7, r.y * 0.5)).r;
 	vec3 seen = mix(vec3(0.05, 0.055, 0.042), vec3(0.80, 0.86, 0.86), smoothstep(0.10, 0.42, r.y + (trees - 0.5) * 0.9));
+	if (real_sky > 0.5) {
+		seen = yard_seen(r, (trees - 0.5) * 0.9);
+	}
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.5;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bent);
 	vec3 film = mix(vec3(0.060, 0.062, 0.046), vec3(0.150, 0.146, 0.112), smoothstep(0.35, 0.8, dirt)) * street_sky(n);
 	EMISSION = (film * (0.35 + 0.65 * dirt) + (vec3(0.042, 0.050, 0.042) * COLOR.g + seen * f * 0.75) * sky_left) * COLOR.a;
+	if (real_sky > 0.5) {
+		// The film of dirt takes the sun as well; behind the glass it is as dark as it is.
+		vec3 dust = mix(vec3(0.060, 0.062, 0.046), vec3(0.150, 0.146, 0.112), smoothstep(0.35, 0.8, dirt)) * (0.35 + 0.65 * dirt);
+		ALBEDO = dust;
+		EMISSION = (dust * street_sky(n) + vec3(0.042, 0.050, 0.042) * COLOR.g * street_sky(n) + seen * f * 0.75) * COLOR.a;
+	}
 	IRRADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
 	ALPHA = clamp(0.22 + 0.80 * dirt + f + 0.6 * COLOR.g, 0.0, 0.97);
 }
