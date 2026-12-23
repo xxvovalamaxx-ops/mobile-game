@@ -67,6 +67,7 @@ def steps(d, args):
         in_blender("pack.py")
         in_blender("age.py")
         run([godot, "--headless", "--script", "res://tools/bake/build_res.gd", "--", f"--in={d}"])
+        run([godot, "--headless", "--script", "res://tools/bake/repack.gd"])
 
 
 def run(cmd):
