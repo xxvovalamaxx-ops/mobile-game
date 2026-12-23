@@ -13,6 +13,17 @@ This is the reference for the whole world." The owner's 15 pictures are that ref
 So nothing looks designed: things lie where fifty years left them, no surface is clean or flat or of one material, every bit of
 decay has a cause, sizes and construction are real. In short: it must look like a scan of a real ruin. Full rules: docs/swarm/WAVE4.md.
 
+## The feeling (owner, 23 December 2026)
+"Like this world was just put there from real life into the phone." Not a game look and not a filter: a real place, as a phone camera carried in at two in the morning would show it.
+**Ask of every texture, light, sound and rule: if a real person stood here at 2 AM with freezing hands and one dying torch, would this make them hold their breath?**
+- **Ordinary dread.** Nothing screams or jumps out. Rooms stopped mid-errand: keys in a bowl, shoes in a row, dishes drying, laundry half folded, under fifty years of dust, plaster and ivy.
+- **Night.** `src/world/night.gd`: the sky gives next to nothing, the torch and what the walls throw back give the rest. No fill light, no milky haze. The dark is not zero either: in the owner's
+  night pictures (`look_targets/owner_23` to `25`) it lies at 2 to 5 % with a sensor's grain, the lit part near 45 %. Measure new views against them.
+- **The torch.** One soft, slightly uneven beam with no ring in it (`tools/gen_cookie.py`). The hand and the torch's body stay in shadow with a faint rim.
+- **Wet matter.** Stone soaked dark, thin water in the low places, swollen matte wood that never shines like plastic.
+- **Cold, small and loud.** Every sound you make feels like a mistake. Rain and wind are your cover, silence is the warning.
+- **The creature** is a blind, damp, breathing mistake living where it used to be at home. Mostly you hear it, or see something pass a door frame.
+
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.

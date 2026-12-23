@@ -4,6 +4,7 @@ render_mode unshaded;
 // angle you look in at, so it slides past the frame like a real one. No
 // geometry behind it. Vertex colour r = how much of the sky the room still gets.
 
+global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 const vec3 ROOM = vec3(3.0, 3.1, 3.4);
 
@@ -32,5 +33,5 @@ void fragment() {
 	col *= mix(1.3, 0.35, clamp(into, 0.0, 1.0));
 	// A roof with a hole in it: grey light from the far side of the room.
 	col += vec3(0.04, 0.056, 0.046) * vcol.r * (0.35 + stain) * smoothstep(0.1, 1.0, into) * smoothstep(0.0, 1.0, (p.y - cell.y) / ROOM.y + 0.35);
-	ALBEDO = col * vec3(0.30, 0.28, 0.25);      // after the yard's daylight the eye makes out next to nothing in there
+	ALBEDO = col * vec3(0.30, 0.28, 0.25) * sky_left;      // after the yard's daylight the eye makes out next to nothing in there
 }

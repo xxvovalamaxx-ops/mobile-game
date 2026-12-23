@@ -6,6 +6,7 @@ render_mode cull_disabled;
 
 #include "res://src/shaders/street_light.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/rain.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D base_albedo : source_color, repeat_enable, filter_linear_mipmap;
@@ -59,12 +60,23 @@ void fragment() {
 	col = mix(col, mix(vec3(0.020, 0.024, 0.008), vec3(0.075, 0.080, 0.024), smoothstep(0.5, 1.6, tuft)), moss);
 
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
-	float gloss = clamp(COLOR.g * 0.8 + smoothness, 0.0, 1.0) * (1.0 - moss) * (1.0 - 0.6 * broken);
+	// Soaked through. On top stands a thin skin of water, deepest where the stone is worn hollow.
+	float rain = rain_reaches(wpos);
+	float flat_top = smoothstep(0.72, 0.94, n.y);
+	float hollow = smoothstep(0.38, 0.56, noise.y * 0.65 + noise.x * 0.35 + 0.06 * COLOR.g);
+	float skin = flat_top * rain * hollow * (1.0 - moss);
+	col = soaked(col, rain * mix(0.55 + 0.45 * thread, 1.0, flat_top) * (1.0 - 0.5 * moss));
+	bumped = normalize(mix(bumped, n, skin * 0.92));
+	if (skin > 0.05) {
+		vec2 rings = rain_rings(wpos.xz, TIME) * rain * smoothstep(9.0, 4.0, length(VERTEX));
+		bumped = normalize(bumped + vec3(rings.x, 0.0, rings.y) * 0.09 * skin);
+	}
+	float gloss = clamp(max(COLOR.g * 0.8, rain * (0.35 + 0.4 * flat_top)) + smoothness, 0.0, 1.0) * (1.0 - moss) * (1.0 - 0.6 * broken);
 	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.92, 0.5, gloss);
-	SPECULAR = 0.35;
+	ROUGHNESS = mix(mix(0.92, 0.42, gloss), 0.08, skin);
+	SPECULAR = mix(0.35, 0.5, skin);
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = 0.7;
 	IRRADIANCE = vec4(street_light(n, bumped, 1.0), 1.0);

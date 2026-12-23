@@ -11,8 +11,8 @@ render_mode cull_disabled;
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.37, 0.38, 0.38);
-uniform float bled = 0.26;            // wet, dead growth has lost part of its colour
+uniform vec3 tint = vec3(0.285, 0.305, 0.305);
+uniform float bled = 0.38;            // wet, dead growth has lost part of its colour
 uniform vec3 shade = vec3(0.36, 0.43, 0.52);      // what daylight leaves of it: less of the warm end
 uniform float film = 1.0;
 uniform float relief = 1.2;

@@ -65,6 +65,9 @@ func _through() -> void:
 	var by_touch := Game.touch_ui
 	Game.touch_ui = true
 	t.deafen(true)      # the fall is loud, and being caught halfway is another check's business
+	var walked: bool = t.hunter.is_physics_processing()
+	t.hunter.set_physics_process(false)     # nor may it stand below and be fallen upon
+	t.hunter.global_position = t.b.nest_pos
 	player.place(Vector3(6.75, Building.UP + 0.05, 6.3), -PI * 0.5)
 	await t.frames(20)
 	var stood := absf(player.global_position.y - Building.UP) < 0.15
@@ -77,6 +80,7 @@ func _through() -> void:
 	await t.frames(40)
 	Game.touch_ui = by_touch
 	t.deafen(false)
+	t.hunter.set_physics_process(walked)
 	var p := player.global_position
 	t.check(stood and p.y < 0.2 and p.y > -0.1 and t.g.room_at(p + Vector3.UP * 0.5) == &"corridor", "walking into the hole drops you into the corridor", "%s, stood %s" % [p, stood])
 

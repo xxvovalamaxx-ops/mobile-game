@@ -1,11 +1,17 @@
 #ifndef STREET_SKY_KNOWN
 #define STREET_SKY_KNOWN
+global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
 // Daylight in the yard on a wet, overcast morning. Nothing out here is in the light bake, and nothing
 // that shades it moves: the scripts that model it (tools/models/front_kit.py) work out how much sky each
 // spot sees, and this says what that sky sends. Brightest overhead, warmer where the mist glows on the left.
 
 const vec3 STREET_GLOW = vec3(-0.622, 0.502, 0.602);
 const vec3 STREET_MIST = vec3(0.665, 0.672, 0.620);     // the far end of everything (main.gd's fog is the same)
+
+// The mist itself shines with what lights it, and at night that is next to nothing: a shade more than the trees in it.
+vec3 mist_tone() {
+	return STREET_MIST * sky_left * mix(0.20, 1.0, step(0.99, sky_left.g));
+}
 
 // How much of what stands at `p` the mist has taken: nothing in the yard, a grey shape at 20 m, white at 35.
 float street_mist(vec3 p) {
@@ -16,7 +22,7 @@ float street_mist(vec3 p) {
 vec3 street_sky(vec3 n) {
 	float up = n.y * 0.5 + 0.5;
 	vec3 sky = mix(vec3(0.165, 0.152, 0.112), vec3(0.93, 0.955, 0.92), up * up * (1.9 - 0.9 * up));
-	return sky + vec3(0.42, 0.385, 0.295) * smoothstep(-0.35, 1.0, dot(n, STREET_GLOW));
+	return (sky + vec3(0.42, 0.385, 0.295) * smoothstep(-0.35, 1.0, dot(n, STREET_GLOW))) * sky_left;
 }
 
 // Light on a surface that faces `n` and is roughened to `bumped`, seeing `open` of its share of the sky.
@@ -30,7 +36,7 @@ vec3 street_gleam(vec3 look, vec3 bumped, float gloss, float open) {
 	float f = 0.03 + 0.97 * pow(1.0 - clamp(dot(look, bumped), 0.0, 1.0), 5.0);
 	// Trees stand all round: what is mirrored near the horizon is dark, except towards the glow.
 	float high = smoothstep(0.02, 0.45, r.y + 0.25 * max(dot(r, STREET_GLOW), 0.0));
-	return mix(vec3(0.06, 0.065, 0.05), vec3(0.85, 0.92, 0.93), high) * f * gloss * open;
+	return mix(vec3(0.06, 0.065, 0.05), vec3(0.85, 0.92, 0.93) * mix(0.35, 1.0, step(0.99, sky_left.g)), high) * f * gloss * open * sky_left;
 }
 
 #endif

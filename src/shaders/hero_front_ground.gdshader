@@ -5,6 +5,8 @@ shader_type spatial;
 
 #include "res://src/shaders/street_light.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/rain.gdshaderinc"
+#include "res://src/shaders/water.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D map_albedo : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
@@ -17,6 +19,8 @@ uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipma
 uniform sampler2D wall_albedo : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D wall_data : repeat_disable, filter_linear_mipmap;
 uniform vec4 map_rect = vec4(-3.7, 14.08, 16.384, 8.192);
+uniform vec4 torch_at = vec4(0.0);   // position, energy (0 = off): set by src/world/water.gd
+uniform vec4 torch_to = vec4(0.0, 0.0, -1.0, 0.77);
 uniform bool sheet = true;          // false: only the forest floor beyond the picture
 
 varying vec3 wpos;
@@ -58,23 +62,31 @@ void fragment() {
 		m = normalize(mix(m, n, edge));
 		data = mix(data, d, edge);
 	}
-	float water = smoothstep(0.70, 0.80, data.g);
+	// The rain has found the low places: joints, sunk flags, the hollows between the leaves.
+	float rain = rain_reaches(wpos);
+	float low = texture(noise_tex, p * 0.23 + 0.17).r * 0.6 + texture(noise_tex, p * 0.9).r * 0.4;
+	float lum = dot(col, vec3(0.3, 0.59, 0.11));
+	float pool = data.g + rain * (1.05 * smoothstep(0.43, 0.60, low) - 0.30 * data.b - 0.35 * smoothstep(0.05, 0.22, lum) * smoothstep(0.62, 0.50, low));
+	float water = smoothstep(0.66, 0.80, pool) * (sheet ? 1.0 : smoothstep(0.60, 0.70, low));      // among the leaves it seeps away
+	col = soaked(col, rain * (1.0 - 0.6 * data.b));
 	vec3 n = vec3(m.x, m.z, m.y);
 	float swim = texture(noise_tex, p * 0.8 + vec2(TIME * 0.012, 0.0)).r - texture(noise_tex, p * 0.8 + vec2(0.31, TIME * 0.010)).r;
-	vec3 calm = normalize(vec3(swim * 0.030, 1.0, swim * 0.022));
+	vec2 rings = water > 0.0 ? rain_rings(p, TIME) * rain * smoothstep(9.0, 4.0, length(VERTEX)) : vec2(0.0);
+	vec3 calm = normalize(vec3(swim * 0.030 + rings.x * 0.10, 1.0, swim * 0.022 + rings.y * 0.10));
 	n = normalize(mix(n, calm, water));
 	// Standing water shows its bottom, dark, and over it what is mirrored.
 	col = mix(col, col * vec3(0.34, 0.33, 0.30), water);
-	float gloss = clamp(data.g * 1.1, 0.0, 0.7) * (1.0 - data.b);
+	float gloss = clamp(max(data.g, rain * 0.75) * 1.1, 0.0, 0.8) * (1.0 - data.b);
 	vec3 shine = street_gleam(look, n, 0.42 * gloss, data.r);
 	if (water > 0.0) {
 		vec3 r = reflect(-look, n);
-		vec3 seen = mix(vec3(0.05, 0.055, 0.042), vec3(0.62, 0.67, 0.66), smoothstep(0.05, 0.55, r.y + (texture(noise_tex, r.xz * 1.3).r - 0.5) * 0.5));
+		vec3 seen = mix(vec3(0.05, 0.055, 0.042), vec3(0.62, 0.67, 0.66) * mix(0.25, 1.0, step(0.99, sky_left.g)), smoothstep(0.05, 0.55, r.y + (texture(noise_tex, r.xz * 1.3).r - 0.5) * 0.5)) * sky_left;
 		float far = (14.1 - wpos.z) / min(r.z, -1e-3);
 		vec3 hit = wpos + r * far;
 		if (r.z < 0.0 && hit.y < 6.5 && hit.x > -0.1 && hit.x < 16.1) {
 			vec2 w = vec2((hit.x + 0.15) / 16.384, 1.0 - (hit.y + 0.12) / 6.656);
-			seen = textureLod(wall_albedo, w, 2.0).rgb * street_sky(vec3(0.0, 0.0, 1.0)) * textureLod(wall_data, w, 0.0).r;
+			// The house, by what is left of the sky and by the torch that is on it.
+			seen = textureLod(wall_albedo, w, 2.0).rgb * (street_sky(vec3(0.0, 0.0, 1.0)) * textureLod(wall_data, w, 0.0).r + vec3(1.0, 0.95, 0.88) * torch_falls(hit, vec3(0.0, 0.0, 1.0), torch_at, torch_to) * 0.32);
 		}
 		float f = 0.03 + 0.97 * pow(1.0 - clamp(dot(look, n), 0.0, 1.0), 5.0);
 		shine = mix(shine, seen * f, water);
@@ -82,10 +94,10 @@ void fragment() {
 	float mist = max(street_mist(wpos), 0.0);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 	ALBEDO = col * (1.0 - mist);
-	ROUGHNESS = mix(mix(0.93, 0.5, gloss), 0.06, water);
-	SPECULAR = mix(0.3, 0.5, water);
+	ROUGHNESS = mix(mix(0.93, 0.34, gloss), 0.07, water);
+	SPECULAR = mix(0.4, 0.5, water);
 	AO = data.r;
 	AO_LIGHT_AFFECT = 0.7;
 	IRRADIANCE = vec4(street_light(vec3(0.0, 1.0, 0.0), n, 1.0), 1.0);
-	EMISSION = shine * (1.0 - mist) + STREET_MIST * mist;
+	EMISSION = shine * (1.0 - mist) + mist_tone() * mist;
 }

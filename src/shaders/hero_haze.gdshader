@@ -5,6 +5,7 @@ render_mode unshaded, shadows_disabled;
 // slides behind the frame as you walk. It is darker than the corridor on purpose.
 // You see that it goes on; you do not see where.
 
+global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 mist : source_color = vec3(0.190, 0.194, 0.178);
 uniform vec3 deep : source_color = vec3(0.078, 0.084, 0.078);
@@ -46,5 +47,5 @@ void fragment() {
 	// The jambs, the head and the sill of a thick wall, in shadow.
 	float inner = min(opening.y - abs(p0.x), min(2.2 - p0.y, p0.y + 0.2));
 	col *= mix(0.30, 1.0, smoothstep(-0.02, 0.16, inner));
-	ALBEDO = col * power;
+	ALBEDO = col * power * sky_left;
 }

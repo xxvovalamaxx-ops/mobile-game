@@ -8,10 +8,10 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 uniform float vignette = 0.55;
 uniform float grain = 0.05;
 uniform float split = 0.0009;
-uniform vec3 balance = vec3(0.965, 1.0, 1.09);   // measured against all 15 of the owner's pictures
-uniform vec3 air = vec3(0.016, 0.02, 0.019);     // damp air is never quite black
-uniform vec3 shadow_tint = vec3(0.95, 1.01, 1.03);
-uniform vec3 light_tint = vec3(1.02, 1.0, 0.97);
+uniform vec3 balance = vec3(1.0, 0.985, 1.03);   // measured against all 15 of the owner's pictures
+uniform vec3 air = vec3(0.0115, 0.0125, 0.0120);     // the floor of a small sensor at night: its noise, not mist. Measured on the owner's night pictures
+uniform vec3 shadow_tint = vec3(0.985, 1.0, 1.01);
+uniform vec3 light_tint = vec3(1.01, 1.0, 0.985);
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
