@@ -161,7 +161,7 @@ func _ready() -> void:
 	near.omni_range = 4.5
 	near.omni_attenuation = 1.7
 	near.light_energy = 0.2
-	near.light_color = Color(0.5, 0.66, 0.72)
+	near.light_color = Color(0.605, 0.635, 0.615)       # as bright as it was, not blue: it turned grey paint and plaster teal at arm's length
 	near.light_specular = 0.0
 	near.shadow_enabled = false
 	cam.add_child(near)

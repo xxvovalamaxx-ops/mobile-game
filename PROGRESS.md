@@ -28,13 +28,12 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - **Branch `phone-edition`, folder `.claude/worktrees/phone-test`, is the phone copy.** Everything shrunk goes there: smaller textures, packed light and meshes, lower detail. It takes new work from this branch by merging this branch into it, never the other way.
 - Experiments happen in a copy of their own. A build that works is stored as a finished product in `D:\GitHub Projects\AFTERWARD builds\<date> <name>\`, with a note of what it is.
 
-## THE ORDER (owner with Gemini, 2026-12-23, 15:15) - nothing outside it
-No new content. One heavy job at a time on the PC (`docs/swarm/heavy.sh`). Strictly in this order:
-1. **Phone.** Every view, corridor (07_, 24_) and open front door (03_) first, at or under 350,000 triangles; rooms behind shut doors not drawn; static debris and ivy merged. Then the APK on a **real Android phone**: frames a second, memory, heat, what holds it back. No visual polish before those numbers.
-2. **Visual fixes** against the owner's pictures. *Water* (kitchen above all): thin murky dark wet film, no mirror, no black or white edges. *Torch haze* about 60% weaker (it is a beam mesh and dust, not fog), deeper black in doorways, no burnt-out door frames.
-   *Ceilings* level with sagging plates and crisp broken edges, not crumpled foil; darker joints where walls meet skirting, leaves and grit in corners. *Creature* wet, clear film on ridges and teeth, warm light through the shelf edges, darker overall so it sinks into the corridor.
-3. **Sound.** Real recordings with a free licence for the five-minute loop: rain and wind, door scrape, bottle clink, slow breath, a far hum that stops dead. (Not from BigSoundBank or OpenGameArt: they bar AI tools.)
-4. **Paper only:** `docs/FUTURE_VARIETY.md` (creatures from parts, room states) and `docs/research/creature_minds_and_movement.md`. Written, not to be built yet.
+## THE ORDER: the owner's master plan with Gemini (2026-12-23, 18:50) - nothing outside it
+One heavy job at a time on the PC. No quests, no scripts, no AI-made models or textures. Strictly:
+1. **Phone:** every view at or under 350,000 triangles (done in the light edition except 06_, 17_, 10_), package running on Android. A real phone is still missing: the owner wants the emulator, which says nothing about speed or heat.
+2. **Visual fixes:** water, haze, ceilings, plaster, creature are in the main game. Left: frills still orange in direct torchlight, exam door too blue, a few wet glints on the kitchen floor.
+3. **Real sound and five minutes with headphones:** rain and a loud door; lobby silence and a far hum; the hum stops on a rushed drawer; it passes close, blind; then the clues upstairs (height marks the torch grazes, a music box that stalls, a toy sunk in the nest).
+4. **Paper only:** `docs/PHASE4.md`. No code for it before 1 to 3 are done and tested on a real phone.
 - Working now: weight afed2c055ff8cb2ef, phone ad1e4e72b177340da. Everyone else is stopped.
 - Parked: the night nurse. Her hunting is in the game but off; her body is unfinished on `worktree-agent-a48937e8edb4aeb49` (e085ddb; start at `tools/models/nurse_build.py`). The CC0 base meshes are kept in `%LOCALAPPDATA%\AfterwardCache\base_meshes`.
 - New owner pictures 16 to 22 in `look_targets/`. All show a **gloved** hand; ours is bare, as in picture 11. Ask before changing it.
