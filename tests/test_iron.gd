@@ -54,9 +54,12 @@ func run(tests: Node) -> void:
 		for v: float in [0.3, 0.9, 1.75]:
 			stray = maxf(stray, (d._transform_for(v * swing) * pin).distance_to(d._transform_for(0.0) * pin))
 		t.check(pin.length() > 0.02 and stray < 0.0001, "%s: turns about the pin of its hinges" % id, "%.1f mm" % (stray * 1000.0))
-		t.check(is_equal_approx(frame.global_position.distance_to(d.global_position), 0.0), "%s: both halves meet" % id)
+		t.check(frame.position.distance_to(d._transform_for(0.0).origin) < 0.0001, "%s: both halves meet" % id)      # shut: an open leaf has turned about the pin
 	for id: String in ["exam", "passage", "stairs", "lobby", "blind"]:
 		t.check(not b.find_children("iron_" + id, "MeshInstance3D", true, false).is_empty(), "the old doorway %s keeps its iron" % id)
+	# The exam room's cabinet: the same mesh from across the room and up close, so nothing jumps on the way to it.
+	var cabinet := b.find_children("Exam_cabinet", "MeshInstance3D", true, false)
+	t.check(cabinet.size() == 1 and (cabinet[0] as MeshInstance3D).visibility_range_end == 0.0 and (cabinet[0] as MeshInstance3D).lod_bias >= DressExam.WHOLE_BIAS, "the exam room's cabinet is one mesh at every distance")
 
 
 ## A number that changes when anything about the form or the wear does.

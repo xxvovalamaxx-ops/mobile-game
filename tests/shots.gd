@@ -522,38 +522,16 @@ func _iron_views() -> void:
 			d._apply()
 
 
-## The exam room's furniture at the very distance where its far copy takes over: each of the two, forced, so that the
-## pictures can be laid over one another. [where from, towards what, turn]
+## Walking up to the exam room's cabinet: nothing about it may change on the way, so the triangles must not step.
 func _pop_views() -> void:
 	if not wants("x_exam_pop"):
 		return
-	var near: GeometryInstance3D
-	var far: GeometryInstance3D
-	for n in Game.building.find_children("Exam_cabinet*", "MeshInstance3D", true, false):
-		var g := n as GeometryInstance3D
-		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
-			continue
-		if g.visibility_range_begin > 0.0:
-			far = g
-		elif g.visibility_range_end > 0.0:
-			near = g
-	var switch_at := near.visibility_range_end
-	var mid := near.global_transform * near.custom_aabb.get_center()
-	near.visibility_range_end = 0.0
-	far.visibility_range_begin = 0.0
-	for side: float in [0.0, 0.55]:
-		var out := Vector3(sin(-side), 0.0, cos(side))
-		var flat := sqrt(switch_at * switch_at - pow(1.65 - mid.y, 2.0))
-		var eye := Vector3(mid.x, 1.65, mid.z) + out * flat
+	var near := Game.building.find_children("Exam_cabinet", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mid := near.global_transform * near.mesh.get_aabb().get_center()
+	for off: float in [1.6, 2.6, 2.8, 3.6, 4.6]:
+		var eye := Vector3(mid.x, 1.65, mid.z) + Vector3(sin(-0.12), 0.0, cos(0.12)) * sqrt(off * off - pow(1.65 - mid.y, 2.0))
 		var way := mid - eye
-		for which: Array in [["near", true], ["far", false]]:
-			near.layers = 1 if which[1] else 0
-			far.layers = 0 if which[1] else 1
-			await ladder_view("x_exam_pop_%d_%s" % [roundi(side * 100.0), which[0]], eye, atan2(-way.x, -way.z), asin(way.normalized().y))
-	near.layers = 1
-	far.layers = 1
-	near.visibility_range_end = switch_at
-	far.visibility_range_begin = switch_at
+		await ladder_view("x_exam_pop_%d" % roundi(off * 10.0), eye, atan2(-way.x, -way.z), asin(way.normalized().y))
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
