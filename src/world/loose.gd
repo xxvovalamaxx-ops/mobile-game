@@ -96,11 +96,14 @@ static func from_item(id: StringName) -> Loose:
 		(g as GeometryInstance3D).layers = Building.MOVING_LAYER
 	var l := create(visual, bounds(visual), Items.def(id).get("material", &"wood"), item_mass(id), true, is_round(id))
 	l.display_name = Items.display_name(id)
+	if id == &"music_box":
+		MusicBox.fit(l)
 	return l.as_item(id)
 
 
 static func item_mass(id: StringName) -> float:
-	return Items.def(id).get("weight", ITEM_MASS.get(Items.def(id).get("shape", &""), 0.3))
+	var def := Items.def(id)
+	return def.get("mass", def.get("weight", ITEM_MASS.get(def.get("shape", &""), 0.3)))
 
 
 static func is_round(id: StringName) -> bool:

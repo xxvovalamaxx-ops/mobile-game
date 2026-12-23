@@ -16,8 +16,8 @@ decay has a cause, sizes and construction are real. In short: it must look like 
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
-- AI-made models (Tripo, Meshy and the like) may be in the game once we have cleaned them up and they pass the gate in docs/PIPELINE.md
-  (owner, 23 December; before that: none). Never raw. No AI-made textures on walls, floors, ceilings or doors: those stay real scans.
+- No AI-made models or textures in the game: free scans, artists' work and our own Blender work only (the owner's master plan, 23 December, evening;
+  a permission given earlier that day is withdrawn, and nothing AI-made was ever in). AI pictures may serve as references.
 - HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
 - Solo first, then async friend layer, then optional live co-op.
 - No forced ads, timers, energy or pay-to-win.
@@ -36,12 +36,14 @@ Pass/fail: chills with headphones inside 5 minutes, or nothing else gets built.
 - It starts dormant upstairs. Staged beat: it wakes after ~26 s and is heard pacing overhead
   (hum, footsteps, dust falling from the ceiling) before it ever comes down.
 - Forcing the front door wakes it straight away. The game never says so.
+- When it stirs by itself it hears badly at first and is wide awake only after a minute and a half: time to hear it hum before it hears you.
+  Woken by a noise it is awake at once (`drowsy` in `src/hunter/hunter.gd`).
 
 ### The apartment, and who hunts you (owner's direction, 2026-12-22)
-The feeling to chase: you step into a home whose people had one hour to leave. Boxes half packed, a suitcase open, a table
-laid for four, coats still on the hooks. You can touch and take anything, and you feel you should not.
+The feeling to chase: you step into a home where time stopped in the middle of an ordinary day. Beds made, ironing on the bed, a clock on the
+nightstand, coats still on the hooks: they only went out to the shop, and the child was told to wait. You can touch and take anything, and you feel you should not.
 - The apartment is at the end of the upper hall (`flat_hall`, `flat_living`, `flat_bed`): the only bright rooms in the building.
-- **It is the child of this family.** They could not find it in time, and it never left. Nothing ever says so. You can work it out:
+- **It is the child of this family.** It was told to wait, they never came back, and it never left. Nothing ever says so. You can work it out:
   - Height marks on the bedroom door frame. The pencil stops at 1.20 m. Scratches carry on alone: 1.60, 2.00, 2.40.
   - One toy is missing from the row on the small bed. It is in the nest, worn smooth.
   - The nest is laid out like that bed. The spoons in a row are the family's; the laid table is one short.
@@ -124,7 +126,7 @@ A run ends when you walk away carrying something worth having.
 ## How the building is made to look and move
 - **Surfaces and props are real.** Photo-scanned materials and scanned or artist-made models, all
   CC0 from Poly Haven (`assets/CREDITS.md`; `tools/fetch_assets.py` downloads the exact set).
-  Where an AI-made model is used it is listed in the credits. Shaders add what a scan cannot know about this building:
+  Shaders add what a scan cannot know about this building:
   where the damp runs, where paint let go, where leaves drift, which tiles are under water.
 - **Light.** Daylight only gets in where there is a hole for it: gaps between window boards
   (with branches moving behind them), the skylight, the front door as far as it is open. The

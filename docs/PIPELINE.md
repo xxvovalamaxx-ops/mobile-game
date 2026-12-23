@@ -54,20 +54,8 @@ A stage is judged from renders beside its target, and by somebody who did not ma
 The result is one small texture. Walls use it now; floors, ivy, rust, mould on furniture and the sound of footsteps can all
 read the same map, so everything in a room agrees about its past.
 
-## AI-made models: the gate (owner allowed them on 23 December 2026)
+## AI-made models: none in the game
 
-**Use them for** shapes that are slow to sculpt and hard to get wrong by a centimetre: the creature's flesh and fungus, toys, shoes, bags, clothes, food, small clutter.
-**Not for** walls, floors, ceilings, doors, windows, or anything that must fit the building or open: scans and our own Blender work are better there.
-**AI pictures** are for reference only: a missing side or back view, a blueprint, a mood. For ruined walls, water and ceilings a real photo wins.
-
-A model goes into the game only when every line is true:
-1. **Rights.** Made by us from our own picture, on terms that allow a game we sell. A main character or anything we want to keep to ourselves needs a paid plan (see the services below). Nothing out of the services' public galleries.
-2. **Written down.** Service, plan, date, job number and source picture are in the credits. The untouched download stays out of git.
-3. **Rebuilt, not dropped in.** Real size in metres, our own clean mesh within the object's triangle budget, detail baked from the original, detail levels, a collision shape. The script that does it is in `tools/models/`.
-4. **Our surface.** No light or shadow painted into the colour, no blurry patches, no made-up writing or logos. Material built from our scans, so it matches what stands next to it.
-5. **It beats what we have.** Same camera, same torch light, next to the owner's picture and our own version, judged by someone who did not make it. If it does not win, it does not go in.
-6. **It pays for itself.** The view stays inside the phone budget (350,000 triangles, 260 draws).
-
-Uploading a picture gives it to that company. Meshy's terms (4 December 2026) let it train on uploads and results outside its Enterprise plan unless you write to opt out, and say free-plan results belong to Meshy. 
-**Tripo** (terms of 13 November 2026, section 5.2): free-plan results are public and anyone may use, change and sell them without credit, us included; buying a plan later does not take that back. Paid results are ours and can be private. Making is free, exporting needs a paid plan.
-**Meshy** (4 December 2026): free-plan results are CC BY 4.0, so they need a credit line; downloading needs a paid plan.
+The owner's master plan (23 December 2026, evening) settles it: free scans, artists' work and our own Blender work only.
+A permission given earlier that day is withdrawn, and nothing AI-made was ever in the game.
+AI pictures may serve as references: a missing side or back view, a blueprint, a mood. For ruined walls, water and ceilings a real photo wins.

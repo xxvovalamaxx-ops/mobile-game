@@ -3,6 +3,7 @@ extends RefCounted
 ## What stands round the clinic's yard besides HeroFront's work: the carport, the railings to the road, the mist.
 ## Built once into a few big meshes, one per material and side of the yard.
 
+const RAIN := preload("res://src/shaders/street_rain.gdshader")
 const FACE := 14.1                                  # z of the clinic's street wall
 const TO_SUN := Vector3(-0.62, 0.5, 0.6)            # low, behind the forest on the left as you face the door
 const CENTRE := Vector3(6.0, 0.0, 20.0)
@@ -119,6 +120,7 @@ static func dress(building: Building) -> void:
 	s._shelter()
 	s._air()
 	s._commit()
+	s._rain()
 
 
 ## Materials only the street uses, kept with the game's others.
@@ -275,3 +277,37 @@ func _air() -> void:
 			for k in 4:
 				shaft.point(foot + side * (1.0 if k & 1 else -1.0) + sun * float(s[2]) * float(k >> 1), side.cross(sun).normalized(), Vector2(k & 1, 1 - (k >> 1)))
 			shaft.i.append_array([from, from + 1, from + 3, from, from + 3, from + 2])
+
+
+## Thin rain, to go with what is heard: 1,000 drops and 260 splashes in one mesh that follows the eye.
+func _rain() -> void:
+	var at := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var own := PackedVector2Array()
+	var index := PackedInt32Array()
+	for n in 1260:
+		var from := at.size()
+		var start := Vector3(rng.randf() * 13.0, rng.randf() * 6.0, rng.randf() * 13.0)
+		var chance := Vector2(1.0 if n >= 1000 else 0.0, rng.randf())
+		for k in 4:
+			at.append(start)
+			uv.append(Vector2(k & 1, k >> 1))
+			own.append(chance)
+		index.append_array([from, from + 1, from + 3, from, from + 3, from + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = at
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = own
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.resource_name = "street rain"
+	var mi := MeshInstance3D.new()
+	mi.name = "Street_rain"
+	mi.mesh = mesh
+	mi.custom_aabb = AABB(Vector3(-20.0, -1.0, 14.0), Vector3(60.0, 9.0, 30.0))
+	mi.material_override = Mats._shader_mat(RAIN, {})
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b._zone = &"outside"
+	b._put(mi)

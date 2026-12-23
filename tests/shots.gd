@@ -180,6 +180,19 @@ func _ready() -> void:
 	await low_view("x_living_box", Vector3(11.35, Building.UP + 0.05, 10.3), PI - 0.40, -0.38)
 	await low_view("x_living_rabbit", Vector3(11.75, Building.UP + 0.05, 6.75), PI * 0.5 - 0.28, -0.52)
 	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.06, false, 1.0)
+	await view("x_bed_owner", Vector3(12.05, Building.UP + 0.05, 4.25), -0.42, -0.24, true, 1.0)
+	await view("x_bed_torch", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.10, true, 1.0)
+	await view("x_bed_frame", Vector3(12.00, Building.UP + 0.05, 5.30), -0.50, -0.30, true, 1.0)
+	await view("x_bed_marks", Vector3(12.10, Building.UP + 0.05, 4.95), -0.92, -0.74, true, 1.0)
+	await view("x_bed_cot", Vector3(11.40, Building.UP + 0.05, 0.72), 0.85, -0.60, true, 1.0)
+	await view("x_bed_table", Vector3(14.45, Building.UP + 0.05, 1.15), -PI * 0.5 + 0.32, -0.42, true, 1.0)
+	await view("x_bed_corner", Vector3(13.6, Building.UP + 0.05, 1.0), -0.95, -0.30, true, 1.0)
+	await view("x_bed_wide", Vector3(14.6, Building.UP + 0.05, 3.5), 0.85, -0.16, true, 1.0)
+	await view("x_bed_night", Vector3(12.45, Building.UP + 0.05, 0.62), 1.88, -0.42, true, 1.0)
+	await view("x_bed_chest", Vector3(14.30, Building.UP + 0.05, 3.25), -0.98, -0.45, true, 1.0)
+	Game.hunter.visible = false      # the nest without its owner
+	await view("x_bed_toy", Vector3(1.75, Building.UP + 0.05, 0.98), 0.85, -0.95, true, 1.0)
+	Game.hunter.visible = true
 	await view("x_torch_down", Vector3(4.0, 0.05, 6.3), -PI * 0.5, -0.9, true, 1.0)
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
@@ -450,6 +463,13 @@ func _store_views() -> void:
 	door.force_closed()
 ## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
 func _door_views() -> void:
+	# The floor under two doors, where rooms meet.
+	await view("x_sill_front", Vector3(4.55, 0.05, 15.4), 0.0, -0.80, false, 0.0)
+	if wants("x_sill_bed"):
+		var bed: Draggable = Game.building.doors[&"flat_bed"]
+		bed.value = 1.4
+		bed._apply()
+		await view("x_sill_bed", Vector3(12.0, Building.UP + 0.05, 3.5), PI, -0.55, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_doors_casing", Vector3(3.02, 0.05, 5.2), -0.75, -0.1, true, 1.0)
 	await view("x_doors_foot", Vector3(2.9, 0.05, 5.4), -0.72, -0.95, true, 1.0)
@@ -460,6 +480,7 @@ func _door_views() -> void:
 	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+	await _iron_views()
 	# The street face: from the gate, and up close.
 	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, false, 0.0)
 	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, false, 0.0)
@@ -473,6 +494,29 @@ func _door_views() -> void:
 	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
 	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
 	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
+
+
+## The iron on every door (src/world/iron.gd), from as near as a face gets: [name, eye, what it looks at, door that is opened, how far].
+func _iron_views() -> void:
+	for v: Array in [["x_iron_blind_hinge", Vector3(6.78, 1.72, 7.46), Vector3(6.635, 1.78, 7.88)], ["x_iron_blind_knob", Vector3(7.42, 1.12, 7.45), Vector3(7.61, 0.98, 7.88)],
+			["x_iron_exam_hinge", Vector3(4.38, 1.60, 4.98), Vector3(4.55, 1.78, 4.50)], ["x_iron_exam_foot", Vector3(4.36, 0.62, 4.95), Vector3(4.55, 0.30, 4.50)],
+			["x_iron_exam_knob", Vector3(3.95, 1.22, 3.72), Vector3(4.27, 0.98, 3.56)], ["x_iron_exam_strike", Vector3(3.82, 1.12, 4.86), Vector3(3.53, 0.98, 4.52)],
+			["x_iron_kitchen_hinge", Vector3(11.22, 1.62, 8.45), Vector3(11.03, 1.78, 8.03)], ["x_iron_kitchen_lock", Vector3(11.80, 1.15, 8.42), Vector3(11.98, 0.99, 8.03)],
+			["x_iron_store_knob", Vector3(13.30, 1.18, 5.08), Vector3(13.53, 0.98, 4.63)], ["x_iron_kitchen_open", Vector3(11.75, 1.30, 7.45), Vector3(12.08, 1.0, 8.02), &"kitchen", -1.2],
+			["x_iron_front_out", Vector3(4.75, 1.20, 14.5), Vector3(4.98, 1.0, 14.03)], ["x_iron_front_in", Vector3(4.25, 1.62, 13.5), Vector3(4.0, 1.78, 13.97)], ["x_iron_front_bolt", Vector3(4.75, 1.40, 13.42), Vector3(4.92, 1.25, 13.97)],
+			["x_iron_flat_hinge", Vector3(9.75, 4.90, 7.02), Vector3(10.17, 4.98, 7.25), &"flat_front", 0.0], ["x_iron_bed_hook", Vector3(11.85, 4.85, 4.05), Vector3(12.05, 4.82, 4.57), &"flat_bed", 0.0], ["x_iron_lobby_knob", Vector3(7.45, 1.18, 8.55), Vector3(7.63, 0.98, 8.12)]]:
+		if not wants(v[0]):
+			continue
+		var d: Draggable = Game.building.doors[v[3]] if v.size() > 3 else null
+		var was := d.value if d != null else 0.0
+		if d != null:
+			d.value = v[4]
+			d._apply()
+		var way := ((v[2] as Vector3) - (v[1] as Vector3))
+		await ladder_view(v[0], v[1], atan2(-way.x, -way.z), asin(way.normalized().y))
+		if d != null:
+			d.value = was
+			d._apply()
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).

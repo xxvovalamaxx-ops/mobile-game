@@ -16,7 +16,6 @@ const TOP_RAIL := 0.12
 const LOCK_RAIL := [0.9, 1.1]      # from, to
 const BOTTOM_RAIL := 0.25
 const GAP := 0.008                 # under the door, so it can sag without digging in
-const LEVER_HEIGHT := 1.0
 ## From the edge of an opening inwards: [distance, depth below the face, exposed, dirt].
 ## It starts deeper than the boards' eased edges, or light shows through the joint.
 const MOULDING := [[0.0, 0.0028, 0.7, 0.1], [0.005, 0.0038, 0.75, 0.0], [0.013, 0.0085, 0.35, 0.35], [0.019, 0.0145, 0.0, 1.0],
@@ -32,7 +31,8 @@ static var _mats: Dictionary = {}     # paint colour, iron, puff -> material
 
 ## Dress a hinged body with a panelled leaf, its hinges and its handles.
 ## `seed` offsets the paint so no two doors have let go of it in the same places.
-static func dress(d: Draggable, size: Vector3, mat: StringName, seed: float, tones: Array) -> void:
+## `swing`: +1 when it opens towards -Z, -1 towards +Z.
+static func dress(d: Draggable, size: Vector3, mat: StringName, seed: float, tones: Array, swing: float = 1.0) -> void:
 	var leaf := MeshInstance3D.new()
 	leaf.name = "Leaf"
 	leaf.mesh = _leaf(size, tones)
@@ -47,20 +47,7 @@ static func dress(d: Draggable, size: Vector3, mat: StringName, seed: float, ton
 	shade.position = Vector3(size.x * 0.5, (size.y + GAP) * 0.5, 0.0)
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	d.add_child(shade)
-	var iron := MeshInstance3D.new()
-	iron.name = "Iron"
-	iron.mesh = _iron(size)
-	iron.material_override = metal()
-	iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # it lies flat on the leaf, which has one
-	d.add_child(iron)
-	var lever := MeshInstance3D.new()
-	lever.name = "Lever"
-	lever.mesh = _lever(size.z * 0.5)
-	lever.material_override = metal()
-	lever.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lever.position = Vector3(size.x - 0.062, LEVER_HEIGHT, 0.0)
-	d.add_child(lever)
-	d.levers.append(lever)
+	Iron.on_door(d, size, tones, swing)
 
 
 static func paint(mat: StringName) -> ShaderMaterial:
@@ -246,57 +233,6 @@ static func _rod(radius: float, length: float, end: float = -1.0, sides: int = 1
 	m.radial_segments = sides
 	m.rings = 0
 	return m
-
-
-## Hinges, kick plates, handle plates with their keyholes, and the bolt.
-static func _iron(size: Vector3) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := size.z * 0.5
-	# Knuckles stand proud on the side it opens to.
-	for y: float in [0.24, 1.02, size.y - 0.26]:
-		_add(st, _rod(0.0085, 0.096), Transform3D(Basis.IDENTITY, Vector3(0.004, y, -half - 0.005)))
-		for tip: float in [-1.0, 1.0]:
-			_add(st, _rod(0.0065, 0.012, 0.003, 8), Transform3D(Basis(Vector3.RIGHT, 0.0 if tip > 0.0 else PI), Vector3(0.004, y + tip * 0.054, -half - 0.005)))
-		_add(st, _box(Vector3(0.036, 0.092, 0.0025)), Transform3D(Basis.IDENTITY, Vector3(0.024, y, -half - 0.0008)))
-	var x := size.x - 0.062
-	for s: float in [-1.0, 1.0]:
-		# A plate where a thousand years of shoes went, and four screws in it.
-		_add(st, _box(Vector3(size.x - 0.07, 0.19, 0.0024)), Transform3D(Basis.IDENTITY, Vector3(size.x * 0.5, 0.122, s * (half + 0.0012))))
-		var out := Basis(Vector3.RIGHT, s * PI * 0.5)
-		for sx: float in [0.06, size.x - 0.06]:
-			for sy: float in [0.045, 0.2]:
-				_add(st, _rod(0.0055, 0.003, 0.0035, 6), Transform3D(out, Vector3(sx, sy, s * (half + 0.0038))))
-		_add(st, _box(Vector3(0.044, 0.215, 0.0044)), Transform3D(Basis.IDENTITY, Vector3(x, LEVER_HEIGHT - 0.045, s * (half + 0.0022))))
-		_add(st, _rod(0.0165, 0.007, 0.0135, 14), Transform3D(out, Vector3(x, LEVER_HEIGHT, s * (half + 0.0075))))
-		_add(st, _rod(0.0095, 0.004, 0.0085, 10), Transform3D(out, Vector3(x, LEVER_HEIGHT - 0.085, s * (half + 0.006))))
-		for sy: float in [0.052, -0.142]:
-			_add(st, _rod(0.0045, 0.003, 0.003, 6), Transform3D(out, Vector3(x, LEVER_HEIGHT + sy, s * (half + 0.0055))))
-	# The lock case in the free edge, and the bolt that catches.
-	_add(st, _box(Vector3(0.003, 0.17, 0.022)), Transform3D(Basis.IDENTITY, Vector3(size.x + 0.0008, LEVER_HEIGHT - 0.03, 0.0)))
-	_add(st, _box(Vector3(0.011, 0.02, 0.011)), Transform3D(Basis.IDENTITY, Vector3(size.x + 0.005, LEVER_HEIGHT, 0.0)))
-	return st.commit()
-
-
-## Both handles on one spindle, turning about their own origin.
-static func _lever(half: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for s: float in [-1.0, 1.0]:
-		var z := s * (half + 0.047)
-		_add(st, _rod(0.0078, 0.05), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, s * (half + 0.024))))
-		var knee := SphereMesh.new()
-		knee.radius = 0.0098
-		knee.height = 0.0196
-		knee.radial_segments = 8
-		knee.rings = 4
-		_add(st, knee, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, z)))
-		# The grip: two tapering lengths with a slight droop, towards the hinge side.
-		var flat := Basis.IDENTITY.scaled(Vector3(1.0, 1.0, 0.72))
-		_add(st, _rod(0.0092, 0.064, 0.0078), Transform3D(flat * Basis(Vector3.BACK, PI * 0.5 + 0.05), Vector3(-0.032, -0.0016, z)))
-		_add(st, _rod(0.0078, 0.054, 0.0088), Transform3D(flat * Basis(Vector3.BACK, PI * 0.5 + 0.17), Vector3(-0.0895, -0.0078, z)))
-		_add(st, knee, Transform3D(Basis.IDENTITY.scaled(Vector3(0.9, 0.9, 0.65)), Vector3(-0.116, -0.0124, z)))
-	return st.commit()
 
 
 # ---------------------------------------------------------------- a drawer

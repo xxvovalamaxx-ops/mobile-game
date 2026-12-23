@@ -11,7 +11,8 @@ render_mode cull_disabled;
 uniform sampler2D color_tex : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, repeat_disable, filter_linear_mipmap;
 uniform sampler2D surface_tex : hint_default_white, repeat_disable, filter_linear_mipmap;
-uniform vec3 tint = vec3(0.42, 0.42, 0.41);
+uniform vec3 tint = vec3(0.37, 0.38, 0.38);
+uniform float bled = 0.26;            // wet, dead growth has lost part of its colour
 uniform vec3 shade = vec3(0.36, 0.43, 0.52);      // what daylight leaves of it: less of the warm end
 uniform float film = 1.0;
 uniform float relief = 1.2;
@@ -35,7 +36,9 @@ void fragment() {
 	vec2 rg = (texture(normal_tex, UV).rg * 2.0 - 1.0) * relief;
 	vec3 face = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + face * sqrt(max(1.0 - dot(rg, rg), 0.04)));
-	ALBEDO = texture(color_tex, UV).rgb * tint * mix(0.70, 1.0, surf.r);
+	vec3 skin = texture(color_tex, UV).rgb;
+	skin = mix(skin, vec3(dot(skin, vec3(0.30, 0.59, 0.11))), bled);
+	ALBEDO = skin * tint * mix(0.62, 1.0, surf.r);
 	ROUGHNESS = clamp(surf.g, 0.07, 1.0);
 	thin = surf.b * mix(0.5, 1.0, surf.r);
 	float away = length(wpos - CAMERA_POSITION_WORLD);
@@ -48,7 +51,7 @@ void fragment() {
 	vec3 back = vec3(1.0, 0.80, 0.60) * (spill * near * (0.30 + 0.70 * clamp(0.45 * dot(NORMAL, VIEW) - 0.55 * world_n.y + 0.25, 0.0, 1.0)));
 	// Seen against a window or the hole in the roof its thin edges take the light in and go warm.
 	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 rim = vec3(2.2, 1.0, 0.45) * (thin * edge * edge * edge);
+	vec3 rim = vec3(1.5, 0.85, 0.48) * (thin * edge * edge * edge);
 	IRRADIANCE = vec4((air.rgb * (shade + rim) + back) * mix(0.28, 1.0, surf.r), air.a);
 	RADIANCE = vec4(air.rgb * (0.15 + 0.85 * wet) * surf.r, air.a);
 }
@@ -58,11 +61,11 @@ void light() {
 	vec3 lamp = LIGHT_COLOR * ATTENUATION;
 	lamp /= 1.0 + 0.18 * max(lamp.r, max(lamp.g, lamp.b));
 	// Flesh this thin is lit all through: softly past the shadow edge, and
-	// orange from behind.
-	vec3 soft = vec3(0.27, 0.18, 0.12) * thin;
+	// warm from behind, at the thin rims only.
+	vec3 soft = vec3(0.21, 0.16, 0.12) * thin;
 	vec3 lit = max((vec3(d) + soft) / (1.0 + soft), vec3(0.0));
 	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 through = vec3(1.0, 0.40, 0.16) * thin * (0.60 * max(-d, 0.0) + 0.55 * edge * edge * edge);
+	vec3 through = vec3(0.86, 0.42, 0.22) * thin * (0.50 * max(-d, 0.0) + 0.34 * edge * edge * edge);
 	DIFFUSE_LIGHT += lamp * (lit + through) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	float a = ROUGHNESS * ROUGHNESS;
