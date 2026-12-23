@@ -23,6 +23,13 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
+## After the blue screen (2026-12-23, 13:31) - read before starting anything heavy
+- The PC blue-screened (0x4E, PFN_LIST_CORRUPT) while 13 teams were being started. The cause is not proven. **Limit from now on: two jobs on the whole PC, one processor and one graphics (`docs/swarm/heavy.sh`), and two or three teams at most.**
+- Checked afterwards: git history intact, main checkout intact. Two worktrees were half-way through a merge and had zeroed files (comfort a33c255a1feb3748e, light size a9317d34c29d067ba): both put back to their last commit, nothing of their own lost. They still have to merge this branch.
+- Phone build: ad1e4e72b177340da had only just started, nothing written. It takes over from speed a3563362493f99b94. Creature round 4 is a6e18b41b0883d174, street round 2 is a3ae78b1f203e653d.
+- The white void behind the open front door is fixed in `_update_zones` ("outside" counts as a room in the graph, so the dark cards never showed). Check it with 01_,02_,03_ in one run: 03_ alone draws all rooms and hides the fault.
+- Last run: 441 checks, 0 failed.
+
 ## Now (2026-12-23, 01:15)
 - The owner's rule for everything: AS IS, like a scan of a real ruin (`docs/DESIGN.md`, `docs/swarm/WAVE4.md`). "Much more photorealistic, all in."
 - Joined on this branch, baked, 361 checks, 0 failed: ward with the nest, street and front door, lobby, corridor, kitchen, storeroom, exam room, stairs and upper hall, all pickup items, plants, creature round 2, hand and torch round 2 (with a free hand).
