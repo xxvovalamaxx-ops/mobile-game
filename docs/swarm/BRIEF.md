@@ -28,8 +28,8 @@ Read in your worktree: `PROGRESS.md`, `docs/DESIGN.md`, `README.md`. Then only t
 - Phone budget: at most 8 spot/omni lights per mesh and no new shadow-casting lights; a room view stays under ~300k triangles and ~450 draws;
   prefer merged trim (`_trim`, `_batch`) and MultiMesh. No SSAO, SSR, volumetric fog, BACKLIGHT. No per-pixel loops worth more than a few texture reads.
 - Assets: only CC0 from Poly Haven (through its API, https://api.polyhaven.com, 1k or smaller; add to `tools/fetch_assets.py` and `assets/CREDITS.md`),
-  the CC0 Blender human base meshes, or things you model yourself in Blender with a script kept in `tools/models/`. AI-made models only when the lead hands you
-  one, and then through the gate in `docs/PIPELINE.md`. No AI-made textures or sounds in the game. Do not download from bigsoundbank.com or opengameart.org (they bar AI tools). Any other site: obey robots.txt and its terms.
+  the CC0 Blender human base meshes, or things you model yourself in Blender with a script kept in `tools/models/`. No AI-made
+  models, textures or sounds in the game. Do not download from bigsoundbank.com or opengameart.org (they bar AI tools). Any other site: obey robots.txt and its terms.
 - Do not touch: `project.godot` settings outside your task, `export_presets.cfg`, `.github`, other people's functions, anything outside your worktree
   (except `$Q/out`). Install nothing. Kill no process you did not start.
 - Code style: match the file (typed GDScript, tabs, short comments that say why). Pass the tests before you finish.

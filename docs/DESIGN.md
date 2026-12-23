@@ -124,7 +124,7 @@ A run ends when you walk away carrying something worth having.
 ## How the building is made to look and move
 - **Surfaces and props are real.** Photo-scanned materials and scanned or artist-made models, all
   CC0 from Poly Haven (`assets/CREDITS.md`; `tools/fetch_assets.py` downloads the exact set).
-  Where an AI-made model is used it is listed in the credits. Shaders add what a scan cannot know about this building:
+  Shaders add what a scan cannot know about this building:
   where the damp runs, where paint let go, where leaves drift, which tiles are under water.
 - **Light.** Daylight only gets in where there is a hole for it: gaps between window boards
   (with branches moving behind them), the skylight, the front door as far as it is open. The
