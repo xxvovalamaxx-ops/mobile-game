@@ -34,7 +34,7 @@ One heavy job at a time on the PC. No quests, no scripts, no AI-made models or t
    about 300 MB for the game. First start 68 s, later ones 25 to 29 s. Two faults: **the creature's head is not drawn on Android**, and about one start in nine freezes on the title
    (a race while files are read). Both with PHONE for edition 3. Still over 350,000 triangles: 06_, 17_, and the lobby seen from the corridor door. A real phone is still missing; the emulator says nothing about speed or heat.
 2. **Visual fixes: done**, in the main game (fadb67c, 517 checks, 0 failed). Pictures in `AFTERWARD builds\2026-12-23 full quality 3`.
-3. **Real sound and five minutes with headphones:** 42 of 46 sounds are recordings now, the hum and the music box share one tune, rain falls on the street. **Nobody has listened yet.**
+3. **Real sound and five minutes with headphones:** 38 of 42 sounds are recordings now (the heartbeat, a pickup and the two dread layers are still made by code), the hum and the music box share one tune, rain falls on the street. **Nobody has listened yet.**
    Left: the clues upstairs (height marks the torch grazes, a music box that stalls, a toy sunk in the nest), then someone with headphones.
 4. **Paper only:** `docs/PHASE4.md`. No code for it before 1 to 3 are done and tested on a real phone.
 - Working now: phone ad1e4e72b177340da (edition 3), weight afed2c055ff8cb2ef (light edition only), bedroom a7d80fd622733f92d (the clues).
