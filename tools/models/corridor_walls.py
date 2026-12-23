@@ -947,7 +947,8 @@ def back_mesh(w, mesh, lod, seams):
         t = tri[vote == k]
         if len(t):
             u, i = np.unique(t, return_inverse=True)
-            mesh.add(s[u], y[u], d[u], -hs[u] / ln[u], -hy[u] / ln[u], 1 / ln[u], k, 0.0, r[u], 0.0, i.reshape(-1, 3))
+            raw = smooth(f.sample(w.gouge, s[u], y[u]), 0.003, 0.02) if k == CONCRETE else 0.0        # freshly broken: stones and sand, no skin
+            mesh.add(s[u], y[u], d[u], -hs[u] / ln[u], -hy[u] / ln[u], 1 / ln[u], k, 0.0, r[u], raw, i.reshape(-1, 3))
 
 
 def bricks(w, mesh, lod):
@@ -1256,7 +1257,7 @@ def rubble(w, mesh, lod):
                 continue
             size = rng.uniform(0.016, 0.036)
             stone(w, mesh, s, y, w.back(np.array([s]), np.array([y]))[0][0] + size * rng.uniform(-0.45, 0.1), size, rng, CONCRETE)
-        n = min(int(4 * hw * hh / 0.0009), 65 if fine else 22) if lod == 0 else 0
+        n = min(int(4 * hw * hh / 0.0005), 150 if fine else 30) if lod == 0 else 0
         for i in range(n):
             s, y = c + rng.uniform(-1, 1) * hw, gy + rng.uniform(-1, 1) * hh
             loose = i % (3 if fine else 5) == 0
@@ -1265,7 +1266,7 @@ def rubble(w, mesh, lod):
             g = f.sample(w.gouge, np.array([s]), np.array([y]))[0]
             if g < 0.012 or f.sample(w.dom, np.array([s]), np.array([y]))[0] < 0.01:
                 continue
-            size = float(np.clip(0.0105 * math.exp(rng.normal(0, 0.55)), 0.005, 0.034)) * (1.7 if loose and fine else 1.0)
+            size = float(np.clip(0.0085 * math.exp(rng.normal(0, 0.65)), 0.0035, 0.034)) * (1.4 if loose and fine else 1.0)
             d = w.back(np.array([s]), np.array([y]))[0][0] + size * (0.55 if loose else rng.uniform(-0.15, 0.45))
             stone(w, mesh, s, y, d, size, rng)
 

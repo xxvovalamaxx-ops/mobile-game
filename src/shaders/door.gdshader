@@ -79,6 +79,6 @@ void fragment() {
 	NORMAL = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX) * normalize(t * m.x + b * m.y + n * m.z));
 	ROUGHNESS = mix(mix(0.5, 0.72, fine), 0.92, max(to_primer, dirt * 0.8));
 	METALLIC = 0.0;
-	SPECULAR = 0.42;
+	SPECULAR = 0.28;
 	IRRADIANCE = air_light_at(wpos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }

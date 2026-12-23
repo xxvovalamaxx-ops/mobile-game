@@ -22,6 +22,9 @@ const GRAIN := {
 	"floor": ["grey_plaster_02", 0.33, 0.25, 0.45, 0.9],
 }
 
+## Where water stands on the kitchen's floor: x, z, radii. What lies there is soaked.
+static var pools := PackedVector4Array([Vector4(12.02, 10.55, 0.95, 1.2), Vector4(0, 0, 0, 0)])
+
 static var _mats: Dictionary = {}
 static var _parts: Dictionary = {}     # set -> { node name -> [Mesh, Transform3D] }
 
@@ -51,6 +54,7 @@ static func material(set_name: String) -> ShaderMaterial:
 		if set_name == "ceiling":
 			return material("walls")
 		m.shader = SHELL
+		m.set_shader_parameter(&"pools", pools)      # plaster that came down lies in it too
 		m.set_shader_parameter(&"gain", GAIN["walls"])
 		m.set_shader_parameter(&"noise_tex", Mats.noise())
 		for part: Array in [["paint", "blue_plaster_weathered_2k"], ["stone", "plastered_stone_wall_2k"]]:
@@ -74,6 +78,8 @@ static func material(set_name: String) -> ShaderMaterial:
 		m.set_shader_parameter(&"detail_mean", g[2])
 		m.set_shader_parameter(&"detail_colour", g[3])
 		m.set_shader_parameter(&"detail_bump", g[4])
+		if set_name in ["floor", "tiles"]:      # the tiles, and those that fell off the wall among them
+			m.set_shader_parameter(&"pools", pools)
 	_mats[set_name] = m
 	return m
 
@@ -106,7 +112,9 @@ static func piece(set_name: String, id: String) -> MeshInstance3D:
 	elif id == "floor_water":
 		if not _mats.has("pool"):
 			_mats["pool"] = material("water").duplicate()
-			(_mats["pool"] as ShaderMaterial).set_shader_parameter(&"bowl", Vector4(12.0, 10.55, 1.15, 1.35))
+			(_mats["pool"] as ShaderMaterial).set_shader_parameter(&"bowl", Vector4(12.02, 10.55, 0.80, 1.05))      # ground() in kitchen_floor.py
+			(_mats["pool"] as ShaderMaterial).set_shader_parameter(&"deepest", 7.5)
+			(_mats["pool"] as ShaderMaterial).set_shader_parameter(&"hollow", true)
 		mi.material_override = _mats["pool"]
 	else:
 		mi.material_override = material("water" if id == "water" else set_name)

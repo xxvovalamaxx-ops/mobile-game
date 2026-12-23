@@ -6,8 +6,8 @@ extends CharacterBody3D
 ## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
-const TORCH := 15.0            # the torch at full strength, a few metres off
-const SPILL := 1.65            # what leaves its glass sideways
+const TORCH := 11.5            # the torch at full strength, a few metres off
+const SPILL := 1.0             # what leaves its glass sideways
 const AIM_DOWN := -0.13
 const HAND_REST := Vector3(0.144, -0.157, -0.365)     # the lens, seen from the eye; LENS in build_hand_torch.py
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
@@ -274,7 +274,7 @@ func _update_bounce(delta: float) -> void:
 		if not hit.is_empty():
 			var far := from.distance_to(hit.position)
 			# How much light should land there, against how much would.
-			most = clampf(lerpf(2.4, 9.0, smoothstep(0.6, 5.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, 1.0)
+			most = clampf(lerpf(2.0, 5.6, smoothstep(0.6, 6.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, 1.0)
 			if side == Vector2.ZERO:
 				var off := minf(0.7, far * 0.4)
 				at = (hit.position as Vector3) + (hit.normal as Vector3) * off

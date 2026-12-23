@@ -130,7 +130,7 @@ void fragment() {
 
 	ALBEDO = col;
 	ROUGHNESS = clamp(mix(0.88, mix(0.5, 0.72, clamp(grime + 1.0 - coat.b * 2.0, 0.0, 1.0)), paint) + told_.g * 0.15 + moss * 0.2 - wet * 0.1 * (1.0 - moss), 0.3, 1.0);
-	SPECULAR = mix(0.3, 0.45, paint);
+	SPECULAR = mix(0.25, 0.28, paint);       // old paint is chalk: more than this and the torch burns it white
 	AO = (1.0 - told_.g * 0.7) * (1.0 - 0.4 * shade);
 	AO_LIGHT_AFFECT = 0.45;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;

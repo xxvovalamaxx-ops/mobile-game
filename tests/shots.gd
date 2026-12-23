@@ -246,6 +246,11 @@ func _ready() -> void:
 	await view("x_lobby_up", Vector3(3.6, 0.05, 13.0), -0.45, 0.85, false, 1.0)
 	await view("x_lobby_behind", Vector3(6.1, 0.05, 8.75), -PI * 0.5 - 0.1, -0.3, true, 1.0)
 	await view("x_lobby_south", Vector3(4.2, 0.05, 9.2), PI + 0.35, -0.12, true, 1.0)
+	# The foot of the walls, where the dirt and the leaves lie.
+	for corner: Array in [["x_drift_lobby", Vector3(1.9, 0.05, 9.9), 0.785], ["x_drift_corridor", Vector3(4.9, 0.05, 6.1), -0.75], ["x_drift_exam", Vector3(1.7, 0.05, 0.8), 0.785],
+			["x_drift_kitchen", Vector3(10.6, 0.05, 12.3), 2.356], ["x_drift_store", Vector3(14.5, 0.05, 3.1), -2.356], ["x_drift_ward", Vector3(4.4, Building.UP + 0.05, 0.8), -0.785],
+			["x_drift_upper", Vector3(1.6, Building.UP + 0.05, 6.3), 0.785], ["x_drift_flat", Vector3(14.3, Building.UP + 0.05, 1.0), -0.785]]:
+		await view(corner[0], corner[1], corner[2], -0.5, true, 1.0)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
 	kitchen_door.value = -1.72
 	kitchen_door._apply()
@@ -339,6 +344,11 @@ func _ready() -> void:
 		await view("x_creature_asleep", Vector3(2.7, Building.UP + 0.05, 2.7), 0.83, -0.42, true, 1.0)
 	# Its parts, each alone, with a lamp raking from the side: name, joint, offset
 	# from it, where the lens stands from there (direction, metres), jaw or not.
+	# How it sinks into the corridor: 4 and 10 m off without the torch, 10 m with it.
+	for o: Array in [["x_creature_dark4", 4.6, false], ["x_creature_dark10", 1.4, false], ["x_creature_torch4", 4.6, true], ["x_creature_torch10", 1.4, true]]:
+		if wants(o[0]):
+			place_hunter(Vector3(float(o[1]) + (4.0 if String(o[0]).ends_with("4") else 10.0), 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+			await view(o[0], Vector3(o[1], 0.05, 6.3), -PI * 0.5, -0.02, o[2], 1.0)
 	# Its head, framed as in the owner's close-up (the whole picture is 0.97 m wide at
 	# the face), in that picture's light; from its right; and by the torch at 0.3 m.
 	for o: Array in [["x_head_pair", Vector3(0.0, -0.03, -1.0), 1.4, Vector3(0.15, 1.35, -0.15), 5.0, 1.6], ["x_head_side", Vector3(1.0, 0.05, -0.12), 1.4, Vector3(0.3, 1.35, -0.4), 5.0, 1.6],
@@ -409,6 +419,11 @@ func _store_views() -> void:
 	await view("x_store_west", Vector3(13.75, 0.05, 2.5), 0.95, -0.12, true, 1.0)
 	await view("x_store_back", Vector3(13.35, 0.05, 1.6), -0.35, -0.2, true, 1.0)
 	await view("x_store_up", Vector3(13.2, 0.05, 2.9), -0.15, 0.42, true, 1.0)
+	# The three rooms' ceilings, as you see them when you look up from the floor.
+	await view("x_lid_kitchen", Vector3(10.2, 0.05, 9.6), -2.45, 0.38, true, 1.0)
+	await view("x_lid_exam", Vector3(4.6, 0.05, 3.9), 0.62, 0.42, true, 1.0)
+	await view("x_lid_store", Vector3(12.6, 0.05, 4.0), -0.30, 0.36, true, 1.0)
+	await view("x_lid_ward", Vector3(4.6, Building.UP + 0.05, 3.9), 0.72, 0.42, true, 1.0)
 	await view("x_store_floor", Vector3(13.45, 0.05, 3.2), -0.25, -0.6, true, 1.0)
 	await view("x_store_shelf", Vector3(14.05, 0.05, 2.15), -PI * 0.5, -0.62, true, 1.0)
 	door.value = 0.0

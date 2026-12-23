@@ -23,6 +23,7 @@ uniform vec3 skin_tint : source_color = vec3(1.0);
 uniform float tex_size = 1.5;
 uniform bool timber = false;          // the first UV is metres along and across the grain
 uniform vec4 lid = vec4(0.0, 4.55, 16.0, 3.5);      // where the map of marks lies: x, z, length, width
+uniform bool loose = false;           // a plate of paint that hangs: the map knows the water in it, but not its edges
 // Until the light is baked: the sky over the broken roof as one large lamp (its middle and
 // half its size), and the opening it reaches this mesh through (x, z, half length, half width).
 uniform vec3 sky_at = vec3(7.9, 6.42, 6.3);
@@ -89,6 +90,9 @@ void fragment() {
 		bool brick = kind > 0.85;
 		bool above = kind < 0.5 && wpos.y > 2.9;
 		vec4 marks = above ? texture(marks_tex, (wpos.xz - lid.xy) / lid.zw) : vec4(smoothstep(0.42, 0.8, n_mid) * 0.8, 1.0, 0.25 + 0.4 * n_fine, 0.0);
+		if (loose) {
+			marks = vec4(marks.r * 0.8, 1.0, 0.10 + 0.25 * n_fine, 1.0);
+		}
 		vec4 age = hero_age(UV2);
 
 		// A broken face of concrete shows its stones; everything else the plain scan. One or the other is read.

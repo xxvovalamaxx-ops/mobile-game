@@ -19,6 +19,9 @@ Everything is worked out on a 4 mm grid of the plan (x along the corridor, z
 across it), traced to outlines and triangulated, so an edge is where the crack
 is and flat plaster costs almost nothing. Lengths are metres, axes are Godot's
 (Y up); they are turned to Blender's only when the mesh is made.
+
+room_ceilings.py borrows all of this for the kitchen and the exam room: it sets the
+names in capitals below to its own room and calls the same functions.
 """
 import argparse
 import math
@@ -35,7 +38,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--part", default="ceiling,services")
 ap.add_argument("--stand", default="", help="folder: write every object by itself instead")
 ap.add_argument("--bays", default="", help="only these bays (0..4), to look at one quickly")
-A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+A = ap.parse_known_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])[0]
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "models", "own", "corridor")
 os.makedirs(OUT, exist_ok=True)
@@ -48,6 +51,9 @@ BAYS = [(0.0, 1.43), (1.77, 5.83), (6.17, 9.83), (10.17, 13.98), (14.32, 16.0)]
 WALL_N, WALL_S = 4.7, 7.9       # the faces of the two long walls
 Z0, Z1 = WALL_N - 0.08, WALL_S + 0.08       # a little into them
 MID = 6.3
+RAGGED = 1.0                    # how torn the outline of a bare patch is
+SKY_BAY = 2                     # the stretch the hole in the slab is in; none in other rooms
+SEED = 0
 # Where plaster and laths have fallen and you look up at the battens: x, z, half length, half width.
 HOLES = [(5.08, 5.55, 0.42, 0.56)]
 # Where the slab itself has gone: the opening cut in building.gd, x0 x1 z0 z1.
@@ -301,7 +307,7 @@ CEILING = Face((0, LID, 0), (1, 0, 0), (0, 0, 1))        # looks down
 END_WALL = Face((15.862, 0, 0), (0, 0, 1), (0, 1, 0))     # looks back down the corridor
 
 
-def sheet(pile, face, F, o, depth, L, thick=THICK, colour=(0, 0, 1, 0), rows=None, uv=None, rng=None, tol=None, inner=True):
+def sheet(pile, face, F, o, depth, L, thick=THICK, colour=(0, 0, 1, 0), rows=None, uv=None, rng=None, tol=None, inner=True, both=False):
     """Everything where F > 0 as a sheet with real broken edges. `depth(p)` is how
     far it hangs into the room."""
     rows = L["rows"] if rows is None else rows
@@ -344,6 +350,10 @@ def sheet(pile, face, F, o, depth, L, thick=THICK, colour=(0, 0, 1, 0), rows=Non
     n = face.normal(dx / lim, dz / lim)
     col = np.tile(np.array(colour, float), (len(p), 1))
     pile.add(face.at(p, d), n, t, col, None if uv is None else uv(p))
+    if both:                # seen from behind as well: something that hangs free
+        behind = col.copy()
+        behind[:, 1], behind[:, 2] = 0.8, 0.55
+        pile.add(face.at(p, d - thick), -n, t[:, [0, 2, 1]], behind, None if uv is None else uv(p))
     if rows == 0:
         return
     # The broken edge, from the visible face back to the laths.
@@ -575,13 +585,13 @@ def bay_plates(k):
     gx = np.arange(x0, x1 + G * 0.5, G, dtype=np.float32)
     gz = np.arange(Z0, Z1 + G * 0.5, G, dtype=np.float32)
     X, Z = np.meshgrid(gx, gz, indexing="ij")
-    rng = np.random.default_rng(300 + k)
-    wx, wz = jag(X, Z, 40 + k)
+    rng = np.random.default_rng(300 + k + SEED)
+    wx, wz = jag(X, Z, 40 + k + SEED)
     # Plates are long the way the joists run, so the long cracks lead down the corridor.
     seeds, col = [], 0
     x = x0 - 0.2
     while x < x1 + 0.3:
-        rows = 4 + (col % 2)
+        rows = max(3, round((Z1 - Z0) / 0.80)) + (col % 2)
         for r in range(rows):
             seeds.append((x + rng.uniform(-0.22, 0.22), Z0 + (r + 0.5) / rows * (Z1 - Z0) + rng.uniform(-0.16, 0.16)))
         x += rng.uniform(0.75, 1.15)
@@ -593,9 +603,9 @@ def bay_plates(k):
         m = d < best
         best, label = np.where(m, d, best), np.where(m, i, label)
     gap = 0.0002 + 0.0120 * smooth(0.16, 0.85, fbm(X, Z, 1.6, 3, 81)) * (0.35 + 0.9 * smooth(-0.5, 0.6, fbm(X, Z, 9, 2, 82))) + 0.0016 * smooth(-0.2, 0.7, fbm(X, Z, 14, 2, 83))
-    bare = holes_at(X, Z, BARE, 60 + k)
+    bare = holes_at(X, Z, BARE, 60 + k + SEED, RAGGED)
     hole = holes_at(X, Z, HOLES, 65, 0.8)
-    if k == 2:
+    if k == SKY_BAY:
         jx, jz = jag(X, Z, 66, 0.9)
         bare = np.maximum(bare, sky_gap(jx, jz, 0.27))
         hole = np.maximum(hole, sky_gap(X, Z, 0.36))
@@ -619,7 +629,8 @@ def bay_plates(k):
 
 def build_bay(b, L, plaster, wood):
     o, rng = b["o"], np.random.default_rng(500 + b["k"])
-    label, near = b["label"], L["rows"] == 2
+    label, near = b["label"], L.get("near", L["rows"] == 2)
+    coat = L.get("coat", 0.0026)          # paint and the skim it brought down with it
     for i, seed in enumerate(b["seeds"]):
         pid, off = float(rng.random()), 0.0085 * rng.random()
         tilt = rng.normal(0, 0.0095, 2)
@@ -648,18 +659,23 @@ def build_bay(b, L, plaster, wood):
         # What still clings to it.
         S = np.minimum(F - 0.0035, (edt(np.pad(b["keep"][w] > 0, 1, constant_values=False))[1:-1, 1:-1] - 0.5 * G))
         S = np.where(b["keep"][w] > 0, S, -0.004)
+        if "craze" in b:            # cracks of its own that the plaster under it does not have
+            S = np.minimum(S, b["craze"][w])
         ES = np.minimum(np.maximum(S, 0), 0.2)
         cu = b["curl"][w]
 
         def cling(p, ES=ES, cu=cu, ow=ow, hang=hang):
-            return np.minimum(hang(p) + 0.0022 + 0.0085 * samp(cu, ow, p) * np.exp(-samp(ES, ow, p) / 0.011), 0.0295)
+            return np.minimum(hang(p) + coat - 0.0004 + 0.0085 * samp(cu, ow, p) * np.exp(-samp(ES, ow, p) / 0.011), 0.0295)
 
-        sheet(plaster, CEILING, S, ow, cling, L, thick=0.0026, colour=(pid, 0, 1, SKIN), rows=1 if near else 0, tol=L["tol"] * 1.15)
+        sheet(plaster, CEILING, S, ow, cling, L, thick=coat, colour=(pid, 0, 1, SKIN), rows=1 if near else 0, tol=L["tol"] * 1.15)
 
     # Behind it: the laths, dark, seen only through the cracks.
     grain = lambda p: np.stack([p[:, 1] * 1.0, p[:, 0] * 1.0], 1)
     back = dict(L, ring=0.0, grid=0.8, small=0.01)
     sheet(wood, CEILING, -b["hole"] - 0.01, o, lambda p: np.full(len(p), -0.0175), back, colour=(0.3, 0, 0.16, 0), rows=0, tol=0.02, uv=grain)
+    if "laths" in b:                      # another room's, nailed up by somebody else
+        b["laths"](b, L, wood)
+        return
     # Where the plaster is gone they are real, each its own strip, some of them missing.
     zs = np.arange(Z0, Z1, 0.006)
     span = BAYS[b["k"]]
@@ -1067,24 +1083,29 @@ def split(pile, V, T, col, angle, uv=None):
 
 # ---------------------------------------------------------------- stains, hairlines, grime: one map
 
-def marks(bays):
-    w, h, deep, zlo = 2048, 448, 3.5, 4.55
-    g = 16.0 / w
-    x = (np.arange(w, dtype=np.float32) + 0.5) * g
+def marks(bays, name="ceiling_marks", spread=(0.0, 4.55, 16.0, 3.5), size=(2048, 448), walls=(0.1, 15.9), wet=(), leaky=30, lines=44, piped=True):
+    """`spread`: where the map lies (x, z, length, width); `walls`: the room's ends along x."""
+    (w, h), (xlo, zlo, wide, deep) = size, spread
+    g = wide / w
+    x = xlo + (np.arange(w, dtype=np.float32) + 0.5) * g
     z = zlo + (np.arange(h, dtype=np.float32) + 0.5) * deep / h
     X, Z = np.meshgrid(x, z, indexing="ij")
+    ends = (walls[0] + 0.1, walls[1] - 0.1)
+    sides = (WALL_N + 0.1, WALL_S - 0.1)
+    sky = [(*SKY_C, 0.75, 0.60)] if SKY_BAY >= 0 else []
     rng = np.random.default_rng(41)
     bx, bz = X + 0.14 * fbm(X, Z, 2.2, 3, 201), Z + 0.14 * fbm(X, Z, 2.2, 3, 202)
     # Water: round the holes, along the pipe, and a few leaks of its own.
-    leaks = [(e[0], e[1], e[2] + 0.42, e[3] + 0.34, 1.0) for e in HOLES + [(*SKY_C, 0.75, 0.60)]] + [(e[0], e[1], e[2] + 0.2, e[3] + 0.2, 0.75) for e in BARE]
-    for _ in range(30):
+    leaks = [(e[0], e[1], e[2] + 0.42, e[3] + 0.34, 1.0) for e in HOLES + sky] + [(e[0], e[1], e[2] + 0.2, e[3] + 0.2, 0.75) for e in BARE] + list(wet)
+    for _ in range(leaky):
         s = rng.uniform(0.10, 0.42)
-        leaks.append((rng.uniform(0.2, 15.8), rng.uniform(4.8, 7.8), s * rng.uniform(1, 1.8), s, rng.uniform(0.35, 0.95)))
+        leaks.append((rng.uniform(*ends), rng.uniform(*sides), s * rng.uniform(1, 1.8), s, rng.uniform(0.35, 0.95)))
     water = np.zeros_like(X)
     for e in leaks:
         r = np.sqrt(((bx - e[0]) / e[2]) ** 2 + ((bz - e[1]) / e[3]) ** 2)
         water = np.maximum(water, e[4] * np.clip(1.15 - r, 0, 1) ** 0.7)
-    water = np.maximum(water, 0.75 * smooth(0.36, 0.0, WALL_S - bz) * smooth(-0.35, 0.35, fbm(X, Z * 0, 0.9, 2, 203)))
+    if piped:
+        water = np.maximum(water, 0.75 * smooth(0.36, 0.0, WALL_S - bz) * smooth(-0.35, 0.35, fbm(X, Z * 0, 0.9, 2, 203)))
     water = np.clip(water + 0.10 * fbm(X, Z, 5, 3, 204), 0, 1)
     # Hairlines: they start at a crack or a corner, wander along the joists and fork.
     line = np.zeros((w, h), bool)
@@ -1095,37 +1116,40 @@ def marks(bays):
             for _ in range(4):
                 px += math.cos(a) * g * 0.8
                 pz += math.sin(a) * g * 0.8
-                i0, j0 = int(px / g), int((pz - zlo) / (deep / h))
+                i0, j0 = int((px - xlo) / g), int((pz - zlo) / (deep / h))
                 if not (0 <= i0 < w and 0 <= j0 < h):
                     return
                 line[i0, j0] = True
             if depth < 2 and rng.random() < 0.035:
                 walk(px, pz, a + rng.choice([-1, 1]) * rng.uniform(0.5, 1.2), int(n * 0.5), depth + 1)
 
-    for _ in range(44):
-        walk(rng.uniform(0.2, 15.8), rng.uniform(4.75, 7.85), rng.choice([0, math.pi]) + rng.normal(0, 0.6), int(rng.uniform(15, 60)), 0)
-    for e in HOLES + BARE + [(*SKY_C, 0.88, 0.75)]:
+    for _ in range(lines):
+        walk(rng.uniform(*ends), rng.uniform(sides[0] - 0.05, sides[1] + 0.05), rng.choice([0, math.pi]) + rng.normal(0, 0.6), int(rng.uniform(15, 60)), 0)
+    for e in HOLES + BARE + [(q[0], q[1], 0.88, 0.75) for q in sky]:
         for a in np.linspace(0, 2 * math.pi, 7)[:-1] + rng.uniform(0, 1):
             walk(e[0] + math.cos(a) * e[2] * 1.02, e[1] + math.sin(a) * e[3] * 1.02, a + rng.normal(0, 0.3), int(rng.uniform(12, 40)), 0)
     hair = edt(~line, g, 0.06)
-    paint = np.full(X.shape, -0.05, np.float32)
+    paint, under = np.full(X.shape, -0.05, np.float32), np.zeros_like(X)
     q = np.stack([X.ravel(), Z.ravel()], 1)
     for b in bays:
         m = (X >= BAYS[b["k"]][0]) & (X <= BAYS[b["k"]][1])
         hair[m] = np.minimum(hair[m], samp(b["crack"], b["o"], q[m.ravel()]))
         paint[m] = samp(b["skin"], b["o"], q[m.ravel()])
+        if "under" in b:
+            under[m] = samp(b["under"], b["o"], q[m.ravel()])
     hair, paint = np.clip(hair / 0.04, 0, 1), np.clip(0.5 + paint / 0.08, 0, 1)
     # Fifty years of dust and cobweb where the lid meets walls and beams.
-    edge = np.minimum(np.minimum(X - 0.1, 15.9 - X), np.minimum(Z - WALL_N, WALL_S - Z))
+    edge = np.minimum(np.minimum(X - walls[0], walls[1] - X), np.minimum(Z - WALL_N, WALL_S - Z))
     for b in BEAMS:
         edge = np.minimum(edge, np.abs(X - b) - HALF - 0.02)
     edge = np.maximum(edge + 0.07 * fbm(X, Z, 3, 3, 206), 0)
     grime = np.clip(np.exp(-edge / 0.17) * 0.85 + 0.28 * smooth(0.1, 0.8, fbm(X, Z, 1.4, 4, 205)), 0, 1)
+    grime = np.maximum(grime, 0.80 * under)
     px = np.stack([water, hair, grime, paint], 2).transpose(1, 0, 2)[::-1]
     img = bpy.data.images.new("marks", w, h, alpha=True, is_data=True)
     img.alpha_mode = "CHANNEL_PACKED"
     img.pixels.foreach_set(px.astype(np.float32).ravel())
-    img.filepath_raw = os.path.join(OUT, "ceiling_marks.png")
+    img.filepath_raw = os.path.join(OUT, name + ".png")
     img.file_format = "PNG"
     img.save()
 
@@ -1835,5 +1859,6 @@ def main():
         export(os.path.join(OUT, "roof.glb"), stretches("roof", broken_roof))
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-main()
+if __name__ == "__main__":
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    main()
