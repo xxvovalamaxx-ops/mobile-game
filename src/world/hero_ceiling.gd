@@ -54,17 +54,21 @@ static func roof(b: Building) -> void:
 	_card(b, Mats._shader_mat(SKYLINE, {}), hole.size + Vector2(0.5, 0.5), Transform3D(down, Vector3(hole.get_center().x, Building.TOP + 0.24, hole.get_center().y)))
 
 
-## The kitchen and the exam room have the same ceiling, made by the same hands (room_ceilings.py):
-## a level lid in place of the flat one, and the plates of paint that hang off it. `lid`: x, z,
-## length and width of its map of stains.
-static func room(b: Building, set_name: String, zone: StringName, lid: Vector4) -> void:
+## The kitchen, the exam room and the ward have the same ceiling, made by the same hands
+## (room_ceilings.py): a level lid in place of the flat one, the plates of paint that hang off
+## it, and the steel where the slab has burst. `lid`: x, z, length and width of its map of
+## stains. The ward's hangs just `under` the flat one, which is the roof of the rooms next door too.
+static func room(b: Building, set_name: String, zone: StringName, lid: Vector4, under: bool = false) -> void:
 	var mats := {"plaster": _plaster({"marks_tex": load("res://assets/models/own/%s/lid_marks.png" % set_name), "lid": lid, "sky_power": 0.0}), "timber": materials()["timber"]}
 	(mats["timber"] as ShaderMaterial).set_shader_parameter(&"sky_power", 0.0)
-	_only_tops(b, Rect2(lid.x, lid.y, lid.z, lid.w))
+	var stands_for: Array[StringName] = []
+	if not under:
+		_only_tops(b, Rect2(lid.x, lid.y, lid.z, lid.w))
+		stands_for = [&"ceiling"]
 	var flake: ShaderMaterial = (mats["plaster"] as ShaderMaterial).duplicate()
 	flake.set_shader_parameter(&"loose", true)
-	for mi in Hero.place(b, set_name, "lid", mats, zone, [&"ceiling"]) + Hero.place(b, set_name, "flakes", {"": flake}, zone):
-		mi.lod_bias = 0.25      # seen from 1.3 m at the nearest, and flat: the simpler versions come early
+	for mi in Hero.place(b, set_name, "ceiling" if under else "lid", mats, zone, stands_for) + Hero.place(b, set_name, "flakes", {"metal": materials()["metal"], "": flake}, zone):
+		mi.lod_bias = 0.6 if under else 0.25      # seen from 1.3 m at the nearest, and flat: the simpler versions come early, but the ward's is all one piece
 		if String(mi.name).begins_with("lid"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # nothing stands behind it
 

@@ -413,6 +413,7 @@ func _store_views() -> void:
 	await view("x_lid_kitchen", Vector3(10.2, 0.05, 9.6), -2.45, 0.38, true, 1.0)
 	await view("x_lid_exam", Vector3(4.6, 0.05, 3.9), 0.62, 0.42, true, 1.0)
 	await view("x_lid_store", Vector3(12.6, 0.05, 4.0), -0.30, 0.36, true, 1.0)
+	await view("x_lid_ward", Vector3(4.6, Building.UP + 0.05, 3.9), 0.72, 0.42, true, 1.0)
 	await view("x_store_floor", Vector3(13.45, 0.05, 3.2), -0.25, -0.6, true, 1.0)
 	await view("x_store_shelf", Vector3(14.05, 0.05, 2.15), -PI * 0.5, -0.62, true, 1.0)
 	door.value = 0.0

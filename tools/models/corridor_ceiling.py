@@ -630,6 +630,7 @@ def bay_plates(k):
 def build_bay(b, L, plaster, wood):
     o, rng = b["o"], np.random.default_rng(500 + b["k"])
     label, near = b["label"], L.get("near", L["rows"] == 2)
+    coat = L.get("coat", 0.0026)          # paint and the skim it brought down with it
     for i, seed in enumerate(b["seeds"]):
         pid, off = float(rng.random()), 0.0085 * rng.random()
         tilt = rng.normal(0, 0.0095, 2)
@@ -664,14 +665,17 @@ def build_bay(b, L, plaster, wood):
         cu = b["curl"][w]
 
         def cling(p, ES=ES, cu=cu, ow=ow, hang=hang):
-            return np.minimum(hang(p) + 0.0022 + 0.0085 * samp(cu, ow, p) * np.exp(-samp(ES, ow, p) / 0.011), 0.0295)
+            return np.minimum(hang(p) + coat - 0.0004 + 0.0085 * samp(cu, ow, p) * np.exp(-samp(ES, ow, p) / 0.011), 0.0295)
 
-        sheet(plaster, CEILING, S, ow, cling, L, thick=0.0026, colour=(pid, 0, 1, SKIN), rows=1 if near else 0, tol=L["tol"] * 1.15)
+        sheet(plaster, CEILING, S, ow, cling, L, thick=coat, colour=(pid, 0, 1, SKIN), rows=1 if near else 0, tol=L["tol"] * 1.15)
 
     # Behind it: the laths, dark, seen only through the cracks.
     grain = lambda p: np.stack([p[:, 1] * 1.0, p[:, 0] * 1.0], 1)
     back = dict(L, ring=0.0, grid=0.8, small=0.01)
     sheet(wood, CEILING, -b["hole"] - 0.01, o, lambda p: np.full(len(p), -0.0175), back, colour=(0.3, 0, 0.16, 0), rows=0, tol=0.02, uv=grain)
+    if "laths" in b:                      # another room's, nailed up by somebody else
+        b["laths"](b, L, wood)
+        return
     # Where the plaster is gone they are real, each its own strip, some of them missing.
     zs = np.arange(Z0, Z1, 0.006)
     span = BAYS[b["k"]]

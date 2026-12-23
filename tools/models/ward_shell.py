@@ -1,6 +1,6 @@
-"""The ward's walls, ceiling and floorboards, after the rain has had fifty years at them.
+"""The ward's walls and floorboards, after the rain has had fifty years at them.
 
-  blender -b --factory-startup -P tools/models/ward_shell.py -- [--only walls|ceiling|floor] [--look out.png]
+  blender -b --factory-startup -P tools/models/ward_shell.py -- [--only walls|floor] [--look out.png]
 
 The kitchen's recipe (kitchen_shell.py, kitchen_form.py): plaster 9 mm thick, blown off its laths in
 places, oil paint over it in plates that crack and curl. True positions in the game's metres.
@@ -9,6 +9,7 @@ north wall and comes down behind the first bed; it drips on the boards under the
 have gone. The window sill leaks a little too. Everywhere else is dry, and only the air got at it.
 A corner's colour says what it is (Body.bare): r kind, g torn edge, b its own number, a how far
 lifted; on a floorboard a is how bare feet have walked it.
+The ceiling is in room_ceilings.py.
 """
 import math
 import os
@@ -27,7 +28,6 @@ KINDS = dict(ceiling=0, paint=1, coat=2, lath=3, dark=4, board=5, plank=6, joist
 H = 3.0
 UP = 3.2
 WEST, EAST, NORTH, SOUTH = 0.1, 5.9, -0.8, 4.5
-CRACK = (3.3, 1.9)
 TRAIL = [(3.0, 4.6), (2.92, 3.8), (2.62, 2.9), (2.25, 2.1), (1.9, 1.5), (1.5, 1.0)]
 
 kit.reset()
@@ -151,55 +151,6 @@ def walls():
     return out
 
 
-def turned_in(x, z, grow=0.0):
-    """Below 1 inside the crack in the roof (ward_roof.py makes its edge; it hangs turned by 0.25)."""
-    a = 0.25
-    dx, dz = x - CRACK[0], z - CRACK[1]
-    u, v = dx * math.cos(a) - dz * math.sin(a), dx * math.sin(a) + dz * math.cos(a)
-    return np.hypot(u / (0.90 + grow), v / (0.48 + grow))
-
-
-def ceiling():
-    b = Body("flakes")
-    at = flat((WEST, UP + H, NORTH), (1, 0, 0), (0, 0, 1))      # looks down
-    g = Grid(0.0, 0.0, 5.8, 5.3, 0.0045)
-    X, Z = g.x + WEST, g.y + NORTH
-    wx, wy = jag(g.x, g.y, 505, 0.6, 1.4)
-    WX, WZ = wx + WEST, wy + NORTH
-    # The way the water went: out from the crack, and along to the wall behind the first bed.
-    t = np.clip(((WX - 3.5) * 1.0 + (WZ - 1.6) * -2.4) / (1.0 + 2.4 * 2.4) / 1.0, 0, 1)
-    path = np.hypot(WX - (3.5 + t * 1.1), WZ - (1.6 - t * 2.45))
-    soaked = np.maximum(1 - smooth(0.9, 2.0, turned_in(WX, WZ)), 0.9 * (1 - smooth(0.12, 0.55, path)))
-    # Plaster: down round the crack, and in one more place it let go of the laths on its own.
-    lost = np.minimum((turned_in(WX, WZ, 0.13) - 1) * 0.55 + 0.05 * fbm(wx, wy, 1.8, 3, 77), (np.hypot((WX - 4.62) / 0.42, (WZ + 0.35) / 0.5) - 1) * 0.4 + 0.05 * fbm(wx, wy, 2.2, 3, 78))
-    lost = np.minimum(lost, (np.hypot((WX - 1.55) / 0.3, (WZ - 3.4) / 0.22) - 1) * 0.24 + 0.04 * fbm(wx, wy, 3.0, 3, 79))
-    whole = g.inside(0.0) - 0.002
-    sag = 0.03 * np.exp(-np.clip(lost, 0, 1) / 0.16) * smooth(-0.2, 0.5, fbm(g.x, g.y, 1.1, 2, 80))      # it bellies before it falls
-    b.sheet(np.minimum(whole, lost), g, at, 0.012, "coat", depth=lambda p: 0.001 + g.read(sag, p) + 0.0012 * perlin(p[:, 0] * 17, p[:, 1] * 17, 5), step=0.26, tol=0.0085, small=0.004, ring=0, wob=0.004)
-    rng = np.random.default_rng(505)
-    for x0, x1, z0, z1 in ((3.9, 5.35, -0.79, 0.32), (1.1, 2.0, 3.05, 3.75)):
-        v = np.array([(x0 - WEST, z0 - NORTH), (x1 - WEST, z0 - NORTH), (x1 - WEST, z1 - NORTH), (x0 - WEST, z1 - NORTH)])
-        b.add(at(v, np.full(4, 0.0005)), [(0, 1, 2), (0, 2, 3)], "dark", v)
-        laths(b, at, (1, 0, 0), (0, 0, 1), x0 - WEST, x1 - WEST, z0 - NORTH + 0.02, z1 - NORTH, rng, 0.62)
-    cx, cz, own, crack = cells(wx, wy, 0.46, 509)
-    F = 0.135 + 0.17 * fbm(wx, wy, 0.95, 4, 560) + 0.010 * fbm(wx, wy, 7, 3, 561) - 0.16 * soaked
-    F = np.minimum(np.minimum(np.minimum(F, whole), np.minimum(whole, lost) - 0.012), crack - 0.0035 - 0.012 * smooth(0.45, 1.0, own) * smooth(-0.3, 0.5, fbm(wx, wy, 3, 3, 563)))
-    F = np.where(own > 0.93, -1.0, F).astype(np.float32)
-    near = distance(F > 0, g.g, 0.20)
-    way = own * 47.0
-    free = smooth(0.66, 0.70, own)
-    out_ = np.clip((wx - cx) * np.cos(way) + (wy - cz) * np.sin(way) + 0.13, 0, 0.5)
-    hang = np.clip(out_ * 0.012 * (1 - free) + free * (0.10 + 1.5 * np.mod(own * 13.7, 1.0)) * out_ ** 1.7, 0, 0.21).astype(np.float32)
-    soft = smooth(0.2, 0.8, fbm(g.x, g.y, 2.6, 2, 564))
-
-    def droop(p):
-        k = 1 - np.clip(g.read(near, p) / 0.13, 0, 1)
-        return 0.0142 + g.read(sag, p) + g.read(hang, p) + (0.0035 + 0.020 * g.read(soft, p)) * k ** 2.0
-    b.sheet(F, g, at, 0.003, "ceiling", depth=droop, step=0.16, tol=0.0105, small=0.016, ring=(0.026,), own=lambda p: g.read(own, p), under="coat",
-            lift=lambda p: np.clip((droop(p) - 0.014) / 0.08, 0, 1), wob=0.0008)
-    return [b]
-
-
 # ---------------------------------------------------------------- the floor
 
 PITCH, GAP, THICK, BAY = 0.137, 0.0035, 0.021, 0.44
@@ -294,6 +245,6 @@ def ship(name, bodies, angle=35, keep=1.0):
     print("total", sum(len(o.data.polygons) for o in obs), "tris", name, flush=True)
 
 
-for name, make, angle, keep in (("walls", walls, 35, 0.55), ("ceiling", ceiling, 62, 0.62), ("floor", floor, 40, 0.30)):
+for name, make, angle, keep in (("walls", walls, 35, 0.55), ("floor", floor, 40, 0.30)):
     if ONLY in ("", name):
         ship(name, make(), angle, keep)
