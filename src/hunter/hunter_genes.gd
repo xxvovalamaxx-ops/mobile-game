@@ -20,3 +20,15 @@ static func sound_hunter() -> HunterGenes:
 	g.territorial = 0.6
 	g.light_reaction = 0.0
 	return g
+
+
+## Hunter #2, the night nurse: sees light, hardly hears, goes anywhere, and is patient.
+static func light_hunter() -> HunterGenes:
+	var g := HunterGenes.new()
+	g.hearing = 0.35
+	g.persistence = 1.25
+	g.territorial = 0.2
+	g.speed = 0.92
+	g.light_reaction = 1.0
+	g.door_patience = 1.4
+	return g
