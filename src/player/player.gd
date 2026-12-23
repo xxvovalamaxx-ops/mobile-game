@@ -165,7 +165,7 @@ func _ready() -> void:
 	var near := OmniLight3D.new()
 	near.omni_range = 4.5
 	near.omni_attenuation = 1.7
-	near.light_energy = 0.2 if Night.is_day() else 0.022
+	near.light_energy = 0.0 if Heavens.on else (0.2 if Night.is_day() else 0.022)      # under the real sky the eye itself gets used to the dark (eye.gd)
 	near.light_color = Color(0.605, 0.635, 0.615)       # as bright as it was, not blue: it turned grey paint and plaster teal at arm's length
 	near.light_specular = 0.0
 	near.shadow_enabled = false
@@ -289,8 +289,10 @@ func _update_bounce(delta: float) -> void:
 		mean += most * 0.2
 	var glare := lerpf(least, mean, 0.35)
 	var k := 1.0 - exp(-delta * 14.0)
-	_light.light_energy = lerpf(_light.light_energy, torch * glare, 1.0 - exp(-delta * 7.0))
-	_spill.light_energy = lerpf(_spill.light_energy, spill * lerpf(0.35, 1.0, glare), 1.0 - exp(-delta * 7.0))
+	var eye := RealLight.lamp()
+	energy *= eye
+	_light.light_energy = lerpf(_light.light_energy, torch * glare * eye, 1.0 - exp(-delta * 7.0))
+	_spill.light_energy = lerpf(_spill.light_energy, spill * lerpf(0.35, 1.0, glare) * eye, 1.0 - exp(-delta * 7.0))
 	_bounce.global_position = _bounce.global_position.lerp(at, k) if _bounce.global_position.distance_to(at) < 6.0 else at
 	_bounce.light_energy = lerpf(_bounce.light_energy, energy, k)
 

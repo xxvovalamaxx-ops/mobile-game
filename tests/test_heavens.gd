@@ -21,6 +21,7 @@ var t: Node
 
 func run(tests: Node) -> void:
 	t = tests
+	print("\n== the sky: where it stands and what it gives")
 	var was := [Heavens.on, Heavens.hour, Heavens.day]
 	Heavens.on = true
 	_known_dates()
