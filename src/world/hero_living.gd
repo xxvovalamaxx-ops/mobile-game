@@ -78,14 +78,15 @@ static func build(b: Building) -> void:
 	var sash := parts("window")
 	for w: Array in WINDOWS:
 		var place := Transform3D(Basis(Vector3.UP, w[1]), w[0])
-		var out := MeshInstance3D.new()
-		var card := QuadMesh.new()
-		var door: bool = w[2] == "c"          # to the balcony: down to the floor
-		card.size = Vector2(1.5, 2.297 if door else 1.7)
-		out.mesh = card
-		out.material_override = material(&"balcony" if door else &"view")
-		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		b._deco(out, place * Transform3D(Basis.IDENTITY, Vector3(0, -0.2985 if door else 0.0, 0.0095)))
+		# What is seen outside; by the balcony one card for the door, down to the floor, and one for the window.
+		for part: Array in ([[Vector2(0.78, 2.297), Vector2(-0.36, -0.2985)], [Vector2(0.72, 1.55), Vector2(0.39, 0.075)]] if w[2] == "c" else [[Vector2(1.5, 1.7), Vector2.ZERO]]):
+			var out := MeshInstance3D.new()
+			var card := QuadMesh.new()
+			card.size = part[0]
+			out.mesh = card
+			out.material_override = material(&"balcony" if w[2] == "c" else &"view")
+			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			b._deco(out, place * Transform3D(Basis.IDENTITY, Vector3(part[1].x, part[1].y, 0.0095)))
 		for id: String in ["frame_" + w[2], "glass_" + w[2]]:
 			var mi := MeshInstance3D.new()
 			mi.name = "Window_" + id

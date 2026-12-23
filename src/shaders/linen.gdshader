@@ -14,6 +14,8 @@ varying vec3 wpos;
 varying flat float own;
 
 void vertex() {
+	UV.y = 1.0 - UV.y;          // metres, and the exporter counts them from 1 downwards
+	UV2.y = 1.0 - UV2.y;
 	own = fract(dot(MODEL_MATRIX[3].xyz, vec3(3.17, 0.0, 5.71)));
 	float low = clamp(-VERTEX.y / 2.4, 0.0, 1.0);
 	float t = TIME * 0.7 + own * 9.0;

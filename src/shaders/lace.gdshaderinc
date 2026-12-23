@@ -16,6 +16,8 @@ varying vec3 wpos;
 varying flat float own;
 
 void vertex() {
+	UV.y = 1.0 - UV.y;          // metres, and the exporter counts them from 1 downwards
+	UV2.y = 1.0 - UV2.y;
 	own = fract(dot(MODEL_MATRIX[3].xyz, vec3(3.17, 0.0, 5.71)));
 	if (sway > 0.0) {
 		float low = clamp(-VERTEX.y / 1.9, 0.0, 1.0);

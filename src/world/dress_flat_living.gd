@@ -18,9 +18,9 @@ const NORTH := 8.1
 const SOUTH := 13.9
 const TABLE := Vector3(14.52, F, 11.62)
 const TABLE_TOP := F + 0.762
-const SOFA := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.905, F, 10.68))
+const SOFA := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.94, F, 10.68))
 const LOW := Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.035), Vector3(11.10, F + 0.006, 10.74))      ## the low table, on the rug
-const DRESSER := Transform3D(Basis.IDENTITY, Vector3(13.06, F, 8.350))
+const DRESSER := Transform3D(Basis.IDENTITY, Vector3(13.06, F, 8.382))
 const HOOKS := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.012), Vector3(12.80, F + 1.68, 7.882))
 const W_WINDOW := 11.35      # the balcony door, and the window beside it
 const BROKEN := 14.35        # and the one the rain comes through
@@ -37,6 +37,7 @@ static func dress(b: Building) -> void:
 	var marks := Home.Marks.new()
 	_walls(b)
 	_windows(b)
+	_doorway(b)
 	_supper(b, marks)
 	_sofa(b, marks)
 	_shelves(b, marks)
@@ -169,6 +170,22 @@ static func _hung(b: Building, frame: String, cell: StringName, size: Vector2, x
 
 # ---------------------------------------------------------------- windows
 
+## Between hall and living room: the joiner of the corridor did the whole house (tools/models/corridor_doors.py).
+static func _doorway(b: Building) -> void:
+	var set_ := (load("res://assets/models/own/corridor/doors.glb") as PackedScene).instantiate()
+	var mats := {"wood": HeroDoors.paint(false), "iron": HeroDoors.iron()}
+	var from := set_.find_child("store", true, false) as MeshInstance3D
+	var mi := MeshInstance3D.new()
+	mi.name = "casing_living"
+	mi.mesh = from.mesh
+	mi.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(11.55, F, 8.0)) * Transform3D(Basis.IDENTITY, -Vector3(13.05, 0.0, 4.6))
+	for i in mi.mesh.get_surface_count():
+		mi.set_surface_override_material(i, mats[mi.mesh.surface_get_material(i).resource_name])
+	mi.lod_bias = 0.5
+	b._deco(mi, mi.transform)
+	set_.free()
+
+
 static func _windows(b: Building) -> void:
 	# Something to stand things on; what is seen of it are the boards of living_window.py.
 	for ledge: Array in [[Vector3(BROKEN - 0.86, F + 0.568, 13.66), Vector3(BROKEN + 0.86, F + 0.604, SOUTH)], [Vector3(15.68, F + 0.568, 10.04), Vector3(EAST, F + 0.604, 11.76)], [Vector3(10.55, F + 0.717, 13.66), Vector3(11.33, F + 0.753, SOUTH)]]:
@@ -289,7 +306,7 @@ static func _sofa(b: Building, marks: Home.Marks) -> void:
 static func _shelves(b: Building, marks: Home.Marks) -> void:
 	var turned := Basis(Vector3.UP, PI * 0.5)
 	for k in 2:
-		var at := Transform3D(turned * Basis(Vector3.BACK, 0.004 if k == 0 else -0.006), Vector3(WEST + 0.150, F, 10.195 + k * 0.995))
+		var at := Transform3D(turned * Basis(Vector3.BACK, 0.004 if k == 0 else -0.006), Vector3(WEST + 0.185, F, 10.195 + k * 0.995))
 		var boxes: Array = [[Vector3(-0.49, 0.0, -0.145), Vector3(-0.468, 1.98, 0.145)], [Vector3(0.468, 0.0, -0.145), Vector3(0.49, 1.98, 0.145)], [Vector3(-0.50, 1.976, -0.145), Vector3(0.50, 2.0, 0.16)], [Vector3(-0.47, 0.0, -0.145), Vector3(0.47, 1.98, -0.137)]]
 		for y: float in [0.075, 0.470, 0.845, 1.206, 1.583]:
 			boxes.append([Vector3(-0.47, y, -0.14), Vector3(0.47, y + 0.0205, 0.145)])
@@ -790,7 +807,13 @@ static func _drop_flakes(b: Building, heaps: Array, lo: Vector3, hi: Vector3, le
 	for h: Array in heaps:
 		for i in int(h[2]):
 			var off := Vector2(r.randfn(0.0, 0.6), r.randfn(0.0, 0.6)) * (h[1] as Vector2)
-			var p := ((h[0] as Vector3) + Vector3(off.x, 0.0, off.y)).clamp(lo, hi)
+			var p := ((h[0] as Vector3) + Vector3(off.x, 0.0, off.y))
+			if h.size() > 4:        # on a table or a seat, and only there
+				var room := (h[4] as Vector2) * 0.5
+				p.x = h[0].x + clampf(off.x, -room.x, room.x)
+				p.z = h[0].z + clampf(off.y, -room.y, room.y)
+			else:
+				p = p.clamp(lo, hi)
 			if level.is_valid():
 				p.y += level.call(p.x, p.z)
 			rows.append([p, lerpf(0.010, float(h[3]), pow(r.randf(), 2.6))])
@@ -814,7 +837,9 @@ static func _drop_flakes(b: Building, heaps: Array, lo: Vector3, hi: Vector3, le
 
 static func _litter(b: Building) -> void:
 	_drop_flakes(b, [[Vector3(12.4, F, 11.4), Vector2(3.4, 2.8), 230, 0.050], [Vector3(14.4, F, 12.9), Vector2(1.2, 0.9), 150, 0.075], [Vector3(9.3, F, 11.0), Vector2(0.16, 2.6), 60, 0.045],
-		[Vector3(12.0, F, 13.78), Vector2(2.8, 0.10), 80, 0.06], [Vector3(13.2, F, 8.25), Vector2(2.4, 0.12), 60, 0.05], [Vector3(10.1, F, 9.0), Vector2(0.4, 0.4), 40, 0.06]], Vector3(9.14, F, 8.15), Vector3(15.85, F, 13.85))
+		[Vector3(12.0, F, 13.78), Vector2(2.8, 0.10), 80, 0.06], [Vector3(13.2, F, 8.25), Vector2(2.4, 0.12), 60, 0.05], [Vector3(10.1, F, 9.0), Vector2(0.4, 0.4), 40, 0.06],
+		[Vector3(11.10, F + 0.437, 10.74), Vector2(0.35, 0.7), 26, 0.030, Vector2(0.52, 1.08)], [Vector3(10.16, F + 0.476, 10.68), Vector2(0.3, 1.0), 40, 0.034, Vector2(0.36, 1.66)], [Vector3(9.94, F + 0.660, 9.68), Vector2(0.3, 0.1), 8, 0.022, Vector2(0.6, 0.10)],
+		[Vector3(11.3, F + 0.010, 10.8), Vector2(1.2, 1.9), 60, 0.036, Vector2(1.6, 2.6)], [Vector3(14.52, F + 0.764, 11.62), Vector2(0.7, 0.5), 30, 0.028, Vector2(1.1, 0.66)], [Vector3(13.09, F + 0.482, 13.60), Vector2(0.7, 0.2), 14, 0.024, Vector2(1.1, 0.25)]], Vector3(9.14, F, 8.15), Vector3(15.85, F, 13.85))
 	var r := b._rng
 	var wet_end: Array = []
 	var dry_end: Array = []

@@ -26,7 +26,9 @@ void fragment() {
 	vec3 arm = texture(arm_tex, UV).rgb;
 	vec3 fine = texture(detail_tex, UV * detail_repeats).rgb - 0.5;      // averages to nothing far away
 	vec2 rg = texture(normal_tex, UV).rg * 2.0 - 1.0 + fine.rg * detail;
-	NORMAL = normalize(TANGENT * rg.x + BINORMAL * rg.y + NORMAL * sqrt(max(1.0 - dot(rg, rg), 0.06)));
+	vec3 lean = TANGENT * rg.x + BINORMAL * rg.y;
+	lean = dot(lean, lean) < 4.0 ? lean : vec3(0.0);      // a seam no wider than a thread has no direction, and would sparkle
+	NORMAL = normalize(lean + NORMAL * sqrt(max(1.0 - dot(rg, rg), 0.06)));
 	ALBEDO = col * clamp(1.0 + fine.b * 1.5 * detail, 0.4, 1.7);
 	ROUGHNESS = clamp(arm.g - fine.b * 0.25 * detail, 0.05, 1.0);
 	METALLIC = arm.b;

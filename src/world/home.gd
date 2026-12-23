@@ -16,14 +16,14 @@ const MARK := preload("res://src/shaders/soft_mark.gdshader")
 
 ## What the fine grain over each atlas is, how often it repeats, how deep it goes.
 const FINE := {
-	"cardboard_box/cardboard_box": ["detail_grain", 13.0, 0.8], "living/case": ["detail_grain", 12.0, 0.6], "living/sofa": ["detail_weave", 22.0, 0.9],
-	"living/worn": ["detail_weave", 18.0, 0.9], "living/wood": ["detail_grain", 12.0, 0.45], "living/things": ["detail_grain", 12.0, 0.3], "living/prints": ["detail_grain", 9.0, 0.5], "living/rug": ["detail_weave", 26.0, 1.6], "living/hall": ["detail_grain", 12.0, 0.4], "living/still": ["detail_grain", 18.0, 0.4],
+	"cardboard_box/cardboard_box": ["detail_grain", 13.0, 0.8], "living/case": ["detail_grain", 12.0, 0.6], "living/sofa": ["detail_weave", 54.0, 0.45],
+	"living/worn": ["detail_weave", 18.0, 0.9], "living/wood": ["detail_grain", 12.0, 0.45], "living/things": ["detail_grain", 12.0, 0.3], "living/prints": ["detail_grain", 9.0, 0.5], "living/rug": ["detail_weave", 30.0, 0.5], "living/hall": ["detail_grain", 12.0, 0.4], "living/still": ["detail_grain", 18.0, 0.4],
 }
 ## How much of its painted brightness each set keeps: enamel, china and cream wool burn out under
 ## the torch at arm's length if they are as light as they were when new. The rest is dust.
 const TONE := {
 	"fridge/fridge_body": 0.40, "fridge/fridge_door": 0.40, "living/worn": 0.46, "living/things": 0.52, "living/wood": 0.70, "living/case": 0.60, "living/hall": 0.66, "living/still": 0.72, "living/rug": 0.80,
-	"living/sofa": 0.72, "living/prints": 0.70, "cardboard_box/cardboard_box": 0.72,
+	"living/sofa": 0.95, "living/prints": 0.70, "cardboard_box/cardboard_box": 0.72,
 }
 ## Cells of living/prints (tools/models/living_prints.py): x, y, w, h of 1024.
 const CELLS := {

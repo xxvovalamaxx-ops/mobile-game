@@ -7,6 +7,14 @@ render_mode unshaded, shadows_disabled;
 uniform sampler2D far_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D near_tex : source_color, repeat_enable, filter_linear_mipmap;
 global uniform vec3 sky_left;             // night.gd: 1 by day
+global uniform float real_sky;            // docs/swarm/HEAVENS.md: 1 while a real sun and moon light the world
+global uniform vec4 sky_red;
+global uniform vec4 sky_green;
+global uniform vec4 sky_blue;
+global uniform vec3 beam_dir;
+global uniform vec3 beam_light;
+global uniform sampler2D sky_look : filter_linear, repeat_enable;
+global uniform float sky_look_power;
 uniform float balcony = 0.0;             // 1: a railing and a wet slab outside, before the trees
 uniform float energy = 2.1;
 
@@ -44,5 +52,12 @@ void fragment() {
 	}
 	// The mist takes the green out of it, and the whole of it is brighter than anything in the room.
 	ALBEDO = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.92) * energy * vec3(1.0, 1.0, 0.97) + vec3(0.045);
-	ALBEDO *= sky_left * mix(0.45, 1.0, step(0.9, sky_left.g));      // at two in the morning the leaves are only a darker dark
+	ALBEDO *= sky_left * mix(0.13, 1.0, step(0.9, sky_left.g));      // at two in the morning the leaves are only a darker dark
+	if (real_sky > 0.5) {
+		// The gaps between the leaves are the sky that is really there; the leaves have what it and the sun give them.
+		vec3 up = normalize(vec3(0.0, 1.0, 0.0) + wnrm * 0.5);
+		vec3 lit = vec3(dot(vec4(up, 1.0), sky_red), dot(vec4(up, 1.0), sky_green), dot(vec4(up, 1.0), sky_blue)) + beam_light * max(dot(up, beam_dir), 0.0) * 0.6;
+		vec3 air = texture(sky_look, vec2(atan(ray.x, ray.z) / TAU + 0.5, sqrt(acos(clamp(ray.y, 0.02, 1.0)) / (PI * 0.5)))).rgb * sky_look_power;
+		ALBEDO = mix(col * lit, air, smoothstep(0.42, 0.66, dot(col, vec3(0.3, 0.59, 0.11))));
+	}
 }

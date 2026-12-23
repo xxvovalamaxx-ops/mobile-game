@@ -547,8 +547,8 @@ def scroll(b, x, z, way, wide, ln, r, seed, face=True):
 
 def scrolls():
     a, b = Body("l_scrolls"), Body("h_scrolls")
-    scroll(a, 13.02, 13.30, 0.35, 0.53, 1.25, 0.055, 31)
-    scroll(a, 12.42, 13.62, 1.32, 0.34, 0.74, 0.040, 47, False)
+    scroll(a, 12.15, 12.95, 0.35, 0.53, 1.25, 0.055, 31)
+    scroll(a, 10.02, 13.42, 1.32, 0.34, 0.74, 0.040, 47, False)
     scroll(a, 9.62, 8.62, -0.5, 0.50, 0.95, 0.050, 53, False)
     scroll(a, 15.25, 11.95, 2.2, 0.30, 0.62, 0.036, 29)
     scroll(b, 13.25, 5.12, 1.75, 0.53, 1.15, 0.052, 67, False)
