@@ -359,7 +359,8 @@ func _ready() -> void:
 			await closeup("obj_creature_" + String(o[0]), hunter.to_global(hunter._body.joint(o[1]) + o[2]), hunter.global_basis * (o[3] as Vector3).normalized(), o[4], -0.12 if o[1] == "head" else 0.55)     # the torch is held lower than its face
 	get_tree().paused = false
 	print("all shots done")
-	get_tree().quit()
+	# Closing the window politely can hang for minutes while the driver still compiles; the pictures are on disk.
+	OS.kill(OS.get_process_id())
 
 
 ## Things that have been broken, thrown and pushed (src/world/shatter.gd, door_leaf.gd).
