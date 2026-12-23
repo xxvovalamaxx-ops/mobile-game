@@ -104,6 +104,15 @@ func build(flare: Mesh) -> void:
 	lit = false
 
 
+## How strong the torch looks to the eye just now (RealLight.lamp): by day a lit torch is a dull thing.
+func dim(eye: float) -> void:
+	lens.emission_energy_multiplier = 6.0 * clampf(eye, 0.12, 2.0)
+	((glare.material_override) as StandardMaterial3D).albedo_color = Color(0.55, 0.55, 0.55) * clampf(eye, 0.0, 1.6)
+	((glare.get_child(0) as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.055 * eye)
+	_fill.light_energy = 0.030 * eye
+	_rim.light_energy = 0.085 * eye
+
+
 ## Thumb down on the switch.
 func click() -> void:
 	_press = 1.0

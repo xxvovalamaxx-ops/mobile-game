@@ -280,6 +280,7 @@ func _ready() -> void:
 	# The foot of the walls, where the dirt and the leaves lie.
 	for corner: Array in [["x_drift_lobby", Vector3(1.9, 0.05, 9.9), 0.785], ["x_drift_corridor", Vector3(4.9, 0.05, 6.1), -0.75], ["x_drift_exam", Vector3(1.7, 0.05, 0.8), 0.785],
 			["x_drift_kitchen", Vector3(10.6, 0.05, 12.3), 2.356], ["x_drift_store", Vector3(14.5, 0.05, 3.1), -2.356], ["x_drift_ward", Vector3(4.4, Building.UP + 0.05, 0.8), -0.785],
+			["x_fallen_side", Vector3(4.7, 0.05, 6.6), 0.9], ["x_fallen_east", Vector3(10.9, 0.05, 6.2), -2.0], ["x_fallen_stairs", Vector3(7.05, 0.05, 5.0), 0.0],
 			["x_drift_upper", Vector3(1.6, Building.UP + 0.05, 6.3), 0.785], ["x_drift_flat", Vector3(14.3, Building.UP + 0.05, 1.0), -0.785]]:
 		await view(corner[0], corner[1], corner[2], -0.5, true, 1.0)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
@@ -854,7 +855,58 @@ func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -
 	player.cam.current = true
 
 
+## With the real sky (`--extras=heavens`), `--hours=15.5,17.2,2` takes the same view at each of these hours; `--torch=off` puts the torch away.
 func snap(shot: String) -> void:
+	if main.real_light != null:
+		var hours := PackedStringArray()
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--hours="):
+				hours = a.trim_prefix("--hours=").split(",")
+			elif a == "--torch=off":
+				player._set_flashlight(false, true)
+			elif a.begins_with("--lapse="):      # from,to,pictures: a whole day in a film, from one spot
+				await _lapse(shot, a.trim_prefix("--lapse=").split_floats(","))
+				return
+		for h in hours:
+			main.real_light.set_hour(h.to_float())
+			await wait(30)
+			main.real_light.settle()
+			await _snap("%s_%05.2f" % [shot, h.to_float()])
+		if not hours.is_empty():
+			return
+		await wait(20)
+		main.real_light.settle()
+		await wait(20)
+	await _snap(shot)
+
+
+func _lapse(shot: String, how: PackedFloat64Array) -> void:
+	var seen := -1.0
+	for i in int(how[2]):
+		var at := lerpf(how[0], how[1], i / (how[2] - 1.0))
+		Heavens.day = int(at / 24.0)
+		main.real_light.set_hour(fposmod(at, 24.0))
+		# The eye follows as it would if the hours really passed so fast, and does not twitch with every cloud.
+		seen = main.real_light.seen if seen < 0.0 else exp(lerpf(log(seen), log(main.real_light.seen), 0.12))
+		Eye.settle(seen)
+		main.real_light._tell()
+		await RenderingServer.frame_post_draw
+		await get_tree().process_frame
+		Eye.settle(seen)
+		main.real_light._tell()
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.resize(1280, 720, Image.INTERPOLATE_BILINEAR)
+		img.save_jpg(OUT + "%s_lapse_%04d.jpg" % [shot, i], 0.92)
+	print("saved ", shot, " as a film of ", int(how[2]), " pictures")
+
+
+func _snap(shot: String) -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--sunray="):
+			for spot in arg.trim_prefix("--sunray=").split(";"):
+				var c := spot.split_floats(",")
+				print("saved from ", spot, ": ", preload("res://tests/sun_ray.gd").ask(main, Vector3(c[0], c[1], c[2]), Heavens.sun_dir))
 	for i in 8:
 		await get_tree().physics_frame      # which rooms are drawn is decided here, not by the picture's own clock
 	await wait(14)     # long enough for the still shadow maps to settle: the counts are steady-state
