@@ -133,10 +133,21 @@ A run ends when you walk away carrying something worth having.
   yard through the open front door are the heaviest (about 530 draw calls, 430k triangles).
   `tests/shots.tscn -- --count` prints where they come from. Not yet measured on a phone.
 
+## Saving
+- The run is kept by itself: on every change of room, every 18 s of play, the moment you are caught or get out, and
+  when the app loses focus or is closed. No save button, no slots. A new start screen waits with one word: Continue.
+- You come back to a paused game, with the hunter at least 8 m away (unless it is still asleep), standing still and deaf for 3 s.
+  Closing the game is no way out of being caught.
+- The building is rebuilt from its seeds (`Building.seeds`); the file holds only what is no longer as it was built, by the
+  place each thing was built at. So a new version of the building can read an old run.
+- `to_save()` / `from_save()` sit side by side at the end of each class. Add a field to both; read it with `SaveFile.field`,
+  which says what to do when it is missing. Raise `SaveFile.VERSION` only when an old field changes its meaning.
+- Not kept, because it is over in seconds: water rings and footprints, dust, sounds, a door in your hand.
+
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt
   and rig. So do the player's hand and the items you pick up.
 - All audio is synthesized placeholder.
 - Not measured on a phone yet: frame rate, heat, and whether it is dark enough to scare but
   bright enough to play outdoors.
-- No save, no safehouse, one building, one hunter.
+- No safehouse, one building, one hunter.

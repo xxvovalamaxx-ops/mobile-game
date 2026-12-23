@@ -5,7 +5,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.93, 0.98, 0.95);
-uniform float strength = 0.13;
+uniform float strength = 0.24;
 
 varying float along;
 varying vec3 wpos;
@@ -25,7 +25,8 @@ void fragment() {
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float body = facing * facing * (3.0 - 2.0 * facing);
 	// Light thins with the square of the distance, but there is more air to look through.
-	float fade = (0.16 / (0.1 + along)) * smoothstep(1.0, 0.35, along) * smoothstep(0.0, 0.015, along);
+	// (to be seen as a beam it has to reach: two thirds of it carry, then it hands over to the pool of light)
+	float fade = (0.36 / (0.26 + along)) * smoothstep(0.95, 0.25, along) * smoothstep(0.0, 0.02, along);
 	// The mist belongs to the room, not to the torch: it stays put as the beam sweeps through.
 	vec2 drift = vec2(TIME * 0.018, -TIME * 0.011);
 	float haze = texture(noise_tex, wpos.xy * 0.42 + wpos.zz * vec2(0.31, 0.17) + drift).r;
