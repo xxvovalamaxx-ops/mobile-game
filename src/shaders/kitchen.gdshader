@@ -44,7 +44,7 @@ void fragment() {
 	float wet = 1.0 - vcol.a;
 	float soaked = soaked_by(pools[0], pools[1], wpos, (lum - 1.0) * 0.10 + (arm.r - 0.8) * 0.2);
 	ALBEDO = col * vcol.rgb * mix(1.0, 0.5, wet) * mix(vec3(1.0), SOAKED, soaked * (1.0 - wet * 0.6));
-	ROUGHNESS = clamp(mix(arm.g * rough_scale + (lum - 1.0) * 0.06 * near, 0.11, wet * 0.85), 0.06, 1.0);
+	ROUGHNESS = clamp(mix(arm.g * rough_scale + (lum - 1.0) * 0.06 * near, 0.30, wet * 0.85), 0.06, 1.0);
 	ROUGHNESS = mix(ROUGHNESS, 0.36, soaked * (1.0 - wet));
 	METALLIC = arm.b;
 	AO = arm.r;

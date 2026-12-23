@@ -35,7 +35,7 @@ uniform vec4 torch_at = vec4(0.0);   // position, energy (0 = off)
 uniform vec4 torch_to = vec4(0.0, 0.0, -1.0, 0.77);
 uniform vec4 hole = vec4(7.85, 6.3, 0.65, 0.5);       // the daylight in the ceiling: x, z, half its size
 uniform vec4 far_door = vec4(6.3, 1.1, 0.7, 1.1);     // and at the far end: z, y, half its size
-uniform float gleam = 2.0;
+uniform float gleam = 1.6;
 uniform vec4 walker = vec4(0.0);     // x, z, height of the one who stayed, 1 = in this room
 
 varying vec3 wpos;
@@ -196,7 +196,7 @@ void fragment() {
 
 	float shade = mix(map.b, 1.0, pool * 0.5);
 	ALBEDO = col * mix(0.28, 1.0, shade);
-	ROUGHNESS = mix(mix(mix(hra.g, 0.95, dirt), mix(0.10, 0.44, smoothstep(0.30, 0.72, hra.r * 0.6 + n_fine * 0.45)), damp), pool_rough(n_large), pool);
+	ROUGHNESS = mix(mix(mix(hra.g, 0.95, dirt), mix(0.30, 0.54, smoothstep(0.20, 0.80, hra.r * 0.6 + n_fine * 0.45)), damp), pool_rough(n_large), pool);
 	AO = mix(hra.b, 1.0, max(pool, damp * 0.5)) * shade;
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(mix(0.4, 0.55, damp), POOL_SPECULAR, pool);

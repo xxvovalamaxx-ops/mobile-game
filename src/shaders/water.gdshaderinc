@@ -45,16 +45,17 @@ vec3 pool_colour(vec3 bottom, float mm, float churn) {
 	return (bottom * 0.74 * exp(-mm * vec3(0.125, 0.150, 0.190)) + vec3(0.0140, 0.0112, 0.0078) * (1.0 - exp(-mm * 0.13))) * (1.0 + churn);
 }
 
-// Dust and pollen lie on most of it and dull the mirror, in patches.
+// Dust, silt and pollen lie on all of it: murky, never a mirror, and no hard
+// line between a dull patch and a clear one.
 float pool_rough(float dust) {
-	return mix(0.035, 0.17, smoothstep(0.42, 0.66, dust));
+	return mix(0.12, 0.31, smoothstep(0.25, 0.80, dust));
 }
 
 // What share of the light water throws back, looked at from this steeply.
 float pool_mirror(float cosine) {
 	float g = 1.0 - clamp(cosine, 0.0, 1.0);
 	float g2 = g * g;
-	return 0.02 + 0.98 * g2 * g2;      // a little early: the walls it shows are kept dim
+	return 0.02 + 0.75 * g2 * g2 * g;      // the scum on it takes the rest
 }
 
 const float POOL_SPECULAR = 0.25;     // the engine's way of saying the same 0.02
