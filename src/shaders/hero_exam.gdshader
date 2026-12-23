@@ -12,6 +12,7 @@ render_mode cull_disabled;
 
 #include "res://src/shaders/hero_light.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
+#include "res://src/shaders/joint.gdshaderinc"
 
 uniform bool lid = false;       // the ceiling: whitewash on laths, seen from below
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -249,6 +250,9 @@ void fragment() {
 	m.xy *= min(1.0, 0.8 / max(length(m.xy), 0.001));      // no ledges sharper than a scan can hold
 	vec3 bumped = normalize(t * m.x + b * m.y + n * max(m.z, 0.25));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
+	float joint = joint_dirt(wpos.y, 0.14, kind == 9, noise);
+	col *= mix(vec3(1.0), JOINT, joint);
+	shade *= 1.0 - 0.45 * joint;
 	ALBEDO = col * mix(1.0, shade, 0.55);
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;

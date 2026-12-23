@@ -9,6 +9,7 @@ render_mode cull_disabled;
 #include "res://src/shaders/baked.gdshaderinc"
 #include "res://src/shaders/planar.gdshaderinc"
 #include "res://src/shaders/water.gdshaderinc"
+#include "res://src/shaders/joint.gdshaderinc"
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D paint_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -138,6 +139,7 @@ void fragment() {
 	vec3 bumped = normalize(t * m.x + b * m.y + n * max(m.z, 0.25));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	float soaked = soaked_by(pools[0], pools[1], wpos, (bumped.x + bumped.z) * 0.12);
+	col *= mix(vec3(1.0), JOINT, joint_dirt(wpos.y, 0.138, kind == 5, noise));
 	ALBEDO = col * gain * mix(vec3(1.0), SOAKED * 0.8, soaked);
 	ROUGHNESS = mix(clamp(rough, 0.08, 1.0), 0.40, soaked);
 	SPECULAR = 0.35;

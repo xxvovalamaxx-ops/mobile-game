@@ -31,26 +31,16 @@ def move(x, y, z, turn=0.0, axis='Y'):
     return Matrix.Translation((x, y, z)) @ Matrix.Rotation(turn, 4, axis)
 
 
-# ---------------------------------------------------------------- plaster and brick
+# ---------------------------------------------------------------- the walls (room_walls.py makes their plaster and brick)
 
-# name: where it starts, along, length, out of the wall, bare places (along, up, half width, half height), how much paint is gone
+# name: where it starts, along, length, out of the wall, bare places (along, up, half width, half height)
 WALLS = {
-    "north": (Vector((X0, 0, Z0)), Vector((1, 0, 0)), X1 - X0, Vector((0, 0, 1)), ((3.75, 1.2, 0.2, 0.7), (3.5, 0.4, 0.4, 0.25), (1.55, 2.3, 0.28, 0.2)), 0.6),
-    "south": (Vector((X1, 0, Z1)), Vector((-1, 0, 0)), X1 - X0, Vector((0, 0, -1)), ((0.9, 1.75, 0.3, 0.5), (1.2, 1.2, 0.18, 0.4)), 0.43),
-    "west": (Vector((X0, 0, Z1)), Vector((0, 0, -1)), Z1 - Z0, Vector((1, 0, 0)), ((4.7, 1.95, 0.25, 0.42), (3.05, 2.25, 0.34, 0.2), (1.1, 0.75, 0.24, 0.6)), 0.45),
-    "east": (Vector((X1, 0, Z0)), Vector((0, 0, 1)), Z1 - Z0, Vector((-1, 0, 0)), ((2.1, 1.65, 0.24, 0.7), (2.35, 1.15, 0.36, 0.25), (0.6, 0.6, 0.35, 0.4)), 0.46),
+    "north": (Vector((X0, 0, Z0)), Vector((1, 0, 0)), X1 - X0, Vector((0, 0, 1)), ((3.75, 1.2, 0.2, 0.7), (3.5, 0.4, 0.4, 0.25), (1.55, 2.3, 0.28, 0.2))),
+    "south": (Vector((X1, 0, Z1)), Vector((-1, 0, 0)), X1 - X0, Vector((0, 0, -1)), ((0.9, 1.75, 0.3, 0.5), (1.2, 1.2, 0.18, 0.4))),
+    "west": (Vector((X0, 0, Z1)), Vector((0, 0, -1)), Z1 - Z0, Vector((1, 0, 0)), ((4.7, 1.95, 0.25, 0.42), (3.05, 2.25, 0.34, 0.2), (1.1, 0.75, 0.24, 0.6))),
+    "east": (Vector((X1, 0, Z0)), Vector((0, 0, 1)), Z1 - Z0, Vector((-1, 0, 0)), ((2.1, 1.65, 0.24, 0.7), (2.35, 1.15, 0.36, 0.25), (0.6, 0.6, 0.35, 0.4))),
 }
 FRONT = 0.024          # face of the plaster, out from the flat wall behind it
-
-
-def bare(spots, u, y, seed):
-    """Above 0 where the plaster still holds."""
-    f = 0.5
-    for cu, cy, ru, ry in spots:
-        d = math.hypot((u - cu) / ru, (y - cy) / ry)
-        d += 0.95 * wobble((u * 2.6, y * 2.1, seed), 1.0, seed, 3) + 0.3 * wobble((u * 10, y * 10, seed), 1.0, seed + 1, 3)
-        f = min(f, (d - 1.0) * 0.5)
-    return f
 
 
 def bricks(s, r, start, along, out, length, y0, y1, want, depth=0.0, half=False):
@@ -83,109 +73,38 @@ def bricks(s, r, start, along, out, length, y0, y1, want, depth=0.0, half=False)
 CELLS = 0.0075
 
 
-def wall_fields(name, length, spots, gone, seed):
-    """Where the plaster holds, and where the paint on it does, drawn on a grid: both above 0."""
-    w, h = int(round(length / CELLS)) + 1, int(round(3.0 / CELLS)) + 1
-    s, y = np.meshgrid(np.arange(w) * CELLS, np.arange(h) * CELLS)
-    side = max(w, h)
-
-    def grain(beta, sd, lo, hi):
-        return tex.fbm(side, side, beta, sd, lo, hi)[:h, :w]
-    big, torn, crumbly = grain(1.7, seed * 11, 2, 40), grain(1.25, seed * 11 + 1, 5, 200), grain(0.8, seed * 11 + 2, 25, 300)
-    hold = np.full((h, w), 9.0, np.float32)
-    for cu, cy, ru, ry in spots:
-        d = np.hypot((s - cu) / ru, (y - cy) / ry) * min(ru, ry)
-        hold = np.minimum(hold, d - min(ru, ry))
-    hold = hold + (torn - 0.5) * 0.24 + (crumbly - 0.5) * 0.05
-    if name == "south":
-        x = X1 - s
-        hold = np.minimum(hold, np.maximum(np.maximum(12.41 - x, x - 13.69), y - 2.19))
-    # Paint goes first where water sits: by the floor, under the ceiling, round every hole, and down old runs.
-    run = tex.fbm(side, side, 1.3, seed * 11 + 3, 3, 90, (7.0, 1.0))[:h, :w]
-    left = big * 0.62 + torn * 0.26 + run * 0.12 - gone
-    left = left - 0.3 * np.clip(1 - y / 0.35, 0, 1) - 0.16 * np.clip((y - 2.3) / 0.5, 0, 1) - 0.5 * np.clip(1 - hold / 0.16, 0, 1) + (crumbly - 0.5) * 0.035
-    return Field(hold, CELLS), Field(np.minimum(left, (hold - 0.022) * 3), CELLS)
-
-
 def walls():
+    """The plaster and brick themselves are made by room_walls.py; here is what stands against them."""
     kit.fresh()
-    plaster_on(("north", "south", "east"))
+    skirting("skirting", ("north", "south", "east"))
     pier()
     kit.export("walls")
     kit.fresh()
-    plaster_on(("west",))
-    kit.export("partition")
+    skirting("skirt_west", ("west",))
+    kit.export("skirt")
 
 
-def plaster_on(names):
-    r = random.Random(5)
+# The boards still in place: from, length, how far they stand off, twist, lean.
+BOARDS = {
+    "north": ((0.02, 1.757, 0.0002, 0.001, 0.0058), (1.777, 1.471, 0.0075, 0.0054, 0.011), (3.248, 0.882, 0.0099, -0.0066, 0.0014)),
+    "south": ((0.02, 1.171, 0.0034, 0.004, 0.0015), (3.618, 0.512, 0.0108, 0.0092, 0.0024)),
+    "east": ((0.02, 1.856, 0.0027, 0.0086, 0.0071), (3.558, 1.672, 0.009, 0.0008, 0.0026)),
+    "west": ((0.02, 0.906, 0.0094, -0.0022, 0.0005), (2.375, 1.419, 0.0011, -0.0103, 0.0108)),
+}
+
+
+def skirting(called, names):
+    s = Shape(called).use("veneer")
     for name in names:
-        start, along, length, out, spots, gone = WALLS[name]
-        seed = {"north": 1, "south": 2, "west": 3, "east": 4}[name]
-        s = Shape("partition" if name == "west" else "wall_" + name).use("plaster")
-        hold, coat = wall_fields(name, length, spots, gone, seed)
-        near = Field(tex.blur((coat.a > 0).astype(np.float32), 3.2), CELLS)      # half at a tear, 1 well inside
-
-        def base(u, y):
-            swell = 0.0045 * wobble((u * 1.3, y * 1.3, seed), 1.0, seed + 2) + 0.0012 * wobble((u * 7, y * 7, seed), 1.0, seed + 3)
-            return FRONT - 0.004 + swell + 0.005 * smooth(0.09, 0.0, hold(u, y))
-
-        def bed(u, y):
-            return start + along * u + UP * y + out * base(u, y)
-
-        def skin(u, y):
-            """The paint: 2 mm proud, and at a tear it has let go and rolls off the wall."""
-            edge = max(0.0, 1 - near(u, y)) * 2
-            loose = smooth(0.1, 0.7, wobble((u * 3.1, y * 2.3, seed), 1.0, seed + 9, 2))
-            return start + along * u + UP * y + out * (base(u, y) + 0.0024 + (0.003 + 0.02 * loose) * min(1.0, edge) ** 1.7)
-
-        def damp(u, y):
-            return smooth(0.75, 0.0, y) * 0.55 + 0.75 * smooth(0.25, 0.9, wobble((u * 0.9, y * 0.22, seed), 1.0, seed + 8)) + (0.8 if name == "north" else 0.0)
-        s.torn(hold, 0.005, 0.004, bed, 0.017, lambda u, y: (u + seed * 1.7, y), lambda u, y: (0.12 + 0.6 * smooth(0.03, 0.0, hold(u, y)), damp(u, y), 0.0), 0.2, ((0.03, 3),), 1.0, seed)
-        if name != "north":           # the back wall was papered on the bare plaster
-            s.torn(coat, 0.0052, 0.006, skin, 0.0022, lambda u, y: (u + seed * 1.7, y), lambda u, y: (0.0, damp(u, y), 1.0), 0.22, ((0.022, 3),), 1.0, seed + 40)
-        s.use("mortar")
-        # A bed of mortar behind all of it: any hole in the plaster, however small, must end in a wall.
-        beds = ((0.0, 2.15, 0.0, 3.0), (3.5, length, 0.0, 3.0), (2.15, 3.5, 2.12, 3.0)) if name == "south" else ((0.0, length, 0.0, 3.0),)
-        for u0, u1, y0, y1 in beds:
-            s.face(*[s.p(start + along * u + UP * y + out * 0.0015, (u, y), 0.3, 0.2) for u, y in ((u0, y0), (u1, y0), (u1, y1), (u0, y1))])
-        bricks(s, r, start, along, out, length, 0.0, 2.95, lambda u, y, name=name: hold(u, y) < 0.05 and not (name == "south" and 12.3 < X1 - u < 13.8 and y < 2.24), 0.0075)
-        # Skirting, where it is still there.
-        s.use("veneer")
-        u = 0.02
-        while u < length - 0.3:
-            ln = min(r.uniform(0.9, 1.9), length - u - 0.02)
-            x = X1 - u if name == "south" else 0
-            clear = name != "south" or x < 12.3 or x - ln > 13.8
-            if clear and r.random() < 0.72:
-                q = Shape("q").use("veneer")
-                q.box((0, 0, 0), (ln - 0.01, 0.12, 0.016), 0.5, 0.003, 0.6, 0.12)
-                q.uv = [grain(v.x + v.z * 0.3, v.y + v.z, 1, u) for v in q.v]
-                m = Matrix((along, UP, out)).transposed().to_4x4()
-                m.translation = start + along * u + out * (FRONT + 0.004 + r.uniform(0, 0.012)) + UP * 0.004
-                s.add(q, m @ Matrix.Rotation(r.uniform(-0.012, 0.012), 4, 'Z') @ Matrix.Rotation(r.uniform(0, 0.012), 4, 'Y'))
-            u += ln
-        # Here and there a whole tongue of paint has torn free and hangs by its upper edge.
-        s.use("plaster")
-        tries = 0
-        for _ in range(9 if name != "north" else 0):
-            while tries < 900:
-                tries += 1
-                cu, cy = r.uniform(0.3, length - 0.3), r.uniform(0.9, 2.5)
-                if 0.0 < coat(cu, cy) < 0.05 and coat(cu, cy - 0.06) < 0.0 and hold(cu, cy - 0.2) > 0.05:
-                    break
-            sd, w, h, roll = r.random() * 90, r.uniform(0.07, 0.2), r.uniform(0.1, 0.3), r.uniform(0.25, 0.9)
-
-            def edge(u, v):
-                return min(0.2 + 0.3 * (1 - v), 0.62 - abs(u - 0.5 - 0.25 * (1 - v) * math.sin(sd)) * (1.15 + 0.9 * (1 - v)) - 0.42 * (1 - v) + 0.4 * wobble((u * 3, v * 3, sd), 1.0, sd, 4))
-
-            def hang(u, v):
-                t = 1 - v
-                q = skin(cu, cy) + along * ((u - 0.5) * w)
-                a = roll * t * (1 + 0.5 * wobble((u * 2, 0, sd), 1.0, sd))
-                return q - UP * (t * h * math.cos(a * 0.6)) + out * (0.003 + h * t * math.sin(a * 0.6) + 0.008 * wobble((u * 3, v * 3, sd), 1.0, sd))
-            s.sheet(7, 7, edge, hang, 0.0016, lambda u, v: (cu + u * w + seed * 1.7, cy - (1 - v) * h), lambda u, v: (0.05, 0.1, 1.0), True, 0.9, None, 0.2, 7)
-        s.finish(angle=40, shade=0.3, rays=24, ground=0.0)
+        start, along, _, out, _ = WALLS[name]
+        for u, ln, off, twist, lean in BOARDS[name]:
+            q = Shape("q").use("veneer")
+            q.box((0, 0, 0), (ln - 0.01, 0.12, 0.016), 0.5, 0.003, 0.6, 0.12)
+            q.uv = [grain(v.x + v.z * 0.3, v.y + v.z, 1, u) for v in q.v]
+            m = Matrix((along, UP, out)).transposed().to_4x4()
+            m.translation = start + along * u + out * (FRONT + 0.004 + off) + UP * 0.004
+            s.add(q, m @ Matrix.Rotation(twist, 4, 'Z') @ Matrix.Rotation(lean, 4, 'Y'))
+    s.finish(angle=40, shade=0.3, rays=24, ground=0.0)
 
 
 def pier():

@@ -553,7 +553,7 @@ func _run() -> void:
 			dressed = dressed and piece.get_surface_override_material(i) != null
 		check(dressed, "our own model is there and dressed: " + id)
 		piece.free()
-	check(HeroWard.parts("walls").size() == 4 and HeroWard.parts("ceiling").size() == 1 and HeroWard.parts("floor").size() == 1, "its walls, ceiling and boards are sculpted")
+	check(HeroWard.parts("plaster").size() == 4 and HeroWard.parts("walls").size() == 1 and HeroWard.parts("ceiling").size() == 1 and HeroWard.parts("floor").size() == 1, "its walls, skirting, ceiling and boards are sculpted")
 	var kept := {}      # what it looks after stays where it was put until somebody touches it
 	for l: Loose in b.loose:
 		if is_instance_valid(l) and l.display_name in ["Bear", "Family photograph", "Spoon", "Small shoe", "Jar of buttons", "Enamel mug"]:

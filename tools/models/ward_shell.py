@@ -2,8 +2,8 @@
 
   blender -b --factory-startup -P tools/models/ward_shell.py -- [--only walls|ceiling|floor] [--look out.png]
 
-The kitchen's recipe (kitchen_shell.py, kitchen_form.py): plaster 9 mm thick, blown off its laths in
-places, oil paint over it in plates that crack and curl. True positions in the game's metres.
+The kitchen's recipe (kitchen_shell.py, kitchen_form.py): plaster blown off its laths in places, oil paint
+over it in plates that crack and curl; the walls' own are made by room_walls.py. True positions in the game's metres.
 One history. Rain comes in by the crack in the roof (3.3, 1.9). It creeps along the ceiling to the
 north wall and comes down behind the first bed; it drips on the boards under the crack, and they
 have gone. The window sill leaks a little too. Everywhere else is dry, and only the air got at it.
@@ -33,13 +33,6 @@ TRAIL = [(3.0, 4.6), (2.92, 3.8), (2.62, 2.9), (2.25, 2.1), (1.9, 1.5), (1.5, 1.
 kit.reset()
 
 
-def hole(g, holes):
-    out = np.full(g.x.shape, 9.0, np.float32)
-    for x0, y0, x1, y1 in holes:
-        out = np.minimum(out, np.maximum(np.maximum(x0 - g.x, g.x - x1), np.maximum(y0 - g.y, g.y - y1)))
-    return out
-
-
 def laths(b, at, along, up, x0, x1, y0, y1, rng, whole=0.72):
     """Split laths nailed up by eye, a finger between them; some have snapped."""
     m0 = np.stack([np.array(along, float), np.array(up, float), np.cross(along, up)], 1)
@@ -60,95 +53,29 @@ def laths(b, at, along, up, x0, x1, y0, y1, rng, whole=0.72):
         y += 0.0385
 
 
-def wall(name, origin, along, length, holes, seed, blown=(), torn=(), kept=(), calm=(), dry=0.0, step=0.18, tol=0.0085, bare=0.0, plate=0.36):
-    """`blown`: plaster down to the laths; `torn`: paint gone; `kept`: paint that held; `calm`: held and
-    lies flat, because hands have been over it. All (u, y, half width, half height), seen from the room."""
-    b = Body(name)
-    at = flat(origin, along, (0, 1, 0))
-    g = Grid(0.0, 0.0, length, H, 0.004)
-    wx, wy = jag(g.x, g.y, seed, 1.0)
-    whole = np.minimum(g.inside(0.0) + 0.0005, hole(g, holes))
-
-    def ragged(cx, cy, rx, ry, k, rough=0.75):
-        r = min(rx, ry)
-        return (1 - np.hypot((wx - cx) / rx, (wy - cy) / ry) + rough * fbm(wx + k, wy, 0.55 / r, 4, seed + 70)) * r
-    quiet = np.zeros(g.x.shape, np.float32)
-    for cx, cy, rx, ry in calm:
-        quiet = np.maximum(quiet, 1 - smooth(0.75, 1.15, np.hypot((g.x - cx) / rx, (g.y - cy) / ry)))
-    off = np.full(g.x.shape, -1.0, np.float32)
-    for cx, cy, rx, ry in blown:
-        off = np.maximum(off, ragged(cx, cy, rx, ry, cx * 3))
-    swell = 0.0035 * fbm(g.x, g.y, 0.9, 3, seed + 5) * (1 - 0.7 * quiet)
-    coat = np.minimum(whole, -off)
-    b.sheet(coat, g, at, 0.009, "coat", depth=lambda p: g.read(swell, p) + 0.0012 * perlin(p[:, 0] * 19, p[:, 1] * 19, seed), step=step * 2.2, tol=tol * 1.4, small=0.004, ring=0, wob=0.004)
-    rng = np.random.default_rng(seed)
-    for cx, cy, rx, ry in blown:
-        x0, x1 = max(cx - rx * 1.7, 0.002), min(cx + rx * 1.7, length - 0.002)
-        y0, y1 = max(cy - ry * 1.7, 0.02), min(cy + ry * 1.7, H - 0.01)
-        v = np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-        b.add(at(v, np.full(4, 0.0008)), [(0, 1, 2), (0, 2, 3)], "dark", v)
-        laths(b, at, along, (0, 1, 0), x0, x1, y0 + 0.02, y1, rng)
-    cx_, cy_, own, crack = cells(wx, wy, plate, seed + 40)
-    F = 0.030 + 0.075 * fbm(wx, wy, 1.7, 4, seed + 50) + 0.016 * fbm(wx, wy, 9, 3, seed + 51) + dry * 0.05 - bare
-    F = F - 0.055 * (1 - smooth(0.0, 0.45, g.y)) - 0.03 * smooth(2.5, 3.0, g.y)
-    for cx, cy, rx, ry in torn:
-        F = np.minimum(F, -ragged(cx, cy, rx, ry, cx * 5) + 0.012 * fbm(wx, wy, 12, 3, seed + 52))
-    for cx, cy, rx, ry in kept:
-        F = np.maximum(F, ragged(cx, cy, rx, ry, cx * 7) + 0.012 * fbm(wx, wy, 12, 3, seed + 53))
-    for cx, cy, rx, ry in calm:
-        F = np.maximum(F, ragged(cx, cy, rx, ry, cx * 9, 0.4))
-    gap = 0.0016 + 0.0070 * smooth(0.45, 0.95, own) * (1 - quiet)
-    F = np.minimum(np.minimum(F, coat - 0.003 - 0.006 * smooth(-0.2, 0.6, fbm(wx, wy, 6, 3, seed + 54))), np.where(own > 0.35 + 0.5 * quiet, crack - gap, 1.0))
-    near = distance(F > 0, g.g, 0.10)
-    loose = smooth(0.35, 0.95, own) * smooth(-0.5, 0.35, fbm(g.x, g.y, 2.3, 2, seed + 60)) * (1 - 0.9 * quiet)
-
-    def curl(p):
-        k = 1 - np.clip(g.read(near, p) / 0.055, 0, 1)
-        return 0.0092 + g.read(swell, p) + 0.0008 + (0.0030 * (1 - 0.7 * g.read(quiet, p)) + 0.026 * g.read(loose, p)) * k ** 2.0
-    b.sheet(F, g, at, 0.0024, "paint", depth=curl, step=step, tol=tol, small=0.0035, ring=0.016, own=lambda p: g.read(own, p), under=None,
-            lift=lambda p: g.read(loose, p) * (1 - np.clip(g.read(near, p) / 0.055, 0, 1)), wob=0.0005)
-    # The skirting: painted boards in lengths, let go of here and there.
-    x = 0.0
-    while x < length - 0.05:
-        x1 = min(x + rng.uniform(1.1, 2.4), length)
-        clear = [h for h in holes if h[1] < 0.05 and h[0] - 0.16 < x1 and h[2] + 0.16 > x]
-        s0, s1 = x, x1
-        for h in clear:
-            if s0 < h[0] - 0.16:
-                s1 = h[0] - 0.16
-            else:
-                s0 = max(s0, h[2] + 0.16)
-        if s1 - s0 > 0.12 and rng.random() > 0.16:
-            lean, slip, tip = rng.uniform(0.0, 0.05), rng.uniform(0.0, 0.012), rng.normal(0, 0.006)
-            m = np.stack([np.array(along, float), np.array((0, 1.0, 0)), np.cross(along, (0, 1, 0))], 1) @ turned(lean, 0, tip)
-            for lo, hi in (((0, 0.004, 0.0), (0, 0.128, 0.017)), ((0, 0.128, 0.0), (0, 0.146, 0.011))):
-                k = len(b.parts)
-                hx = (s1 - s0) / 2 - 0.002
-                b.block((-hx, lo[1], lo[2]), (hx, hi[1], hi[2]), "board", 0.003, grain=0, wob=0.0014, seed=int(x * 70) % 90, step=0.11)
-                q, t, mat, flow, _ = b.parts[k]
-                b.parts[k] = (at(np.array([[(s0 + s1) / 2, 0.0]]), np.array([0.0105 + slip]))[0] + q @ m.T, t, mat, flow, np.broadcast_to(np.array((0, 0, float(rng.random()), 0)), (len(q), 4)))
-        x = x1 + 0.002
-    return b
+# The skirting still in place: from, to, lean, how far it stands off, tip, seed, and a number for each of its two parts.
+BOARDS = {
+    "north": ((WEST, UP, NORTH), (1, 0, 0), [(0.0, 1.5513, 0.0269, 0.0017, 0.0, 0, 0.605, 0.165), (1.5533, 2.8226, 0.0142, 0.0035, -0.0028, 18, 0.196, 0.13), (2.8246, 4.8895, 0.0183, 0.0023, -0.0011, 17, 0.441, 0.36)]),
+    "west": ((WEST, UP, SOUTH), (0, 0, -1), [(0.0, 1.9175, 0.0087, 0.009, -0.0006, 0, 0.485, 0.461), (1.9195, 4.2658, 0.0462, 0.0074, -0.0055, 44, 0.376, 0.716), (4.2678, 5.3, 0.0497, 0.007, -0.0075, 28, 0.829, 0.472)]),
+    "east": ((EAST, UP, NORTH), (0, 0, 1), [(0.0, 1.128, 0.0328, 0.0022, 0.005, 0, 0.809, 0.671), (1.13, 2.6459, 0.0061, 0.0058, 0.0021, 79, 0.901, 0.624), (4.7851, 5.3, 0.0169, 0.0085, -0.0019, 64, 0.284, 0.649)]),
+    "south": ((EAST, UP, SOUTH), (-1, 0, 0), [(0.0, 1.234, 0.0149, 0.0111, -0.0041, 0, 0.202, 0.003), (3.66, 5.3626, 0.0428, 0.0118, -0.0096, 65, 0.549, 0.896), (5.3646, 5.8, 0.0257, 0.0022, 0.0084, 15, 0.246, 0.348)]),
+}
 
 
 def walls():
-    out = []
-    # North: the nest in its left corner; the hands over the middle of it; the rain down its right side.
-    out.append(wall("north", (WEST, UP, NORTH), (1, 0, 0), 5.8, [], 311,
-                    blown=[(4.52, 1.75, 0.30, 0.62), (4.75, 0.55, 0.36, 0.26), (0.62, 0.42, 0.24, 0.2)],
-                    torn=[(4.45, 1.9, 0.62, 1.05), (4.7, 0.5, 0.85, 0.42), (0.7, 0.5, 0.75, 0.42), (2.1, 2.55, 0.5, 0.25), (1.9, 0.28, 0.5, 0.16)],
-                    kept=[(5.4, 2.2, 0.3, 0.45), (0.5, 1.9, 0.4, 0.4)], calm=[(2.95, 1.3, 0.95, 0.98), (1.35, 1.72, 0.85, 0.5)], step=0.125, plate=0.42))
-    # West: the window; the sill has been letting water in behind the paint under it.
-    out.append(wall("west", (WEST, UP, SOUTH), (0, 0, -1), 5.3, [(2.49, 0.83, 3.91, 2.17)], 337,
-                    blown=[(3.05, 0.46, 0.33, 0.24)], torn=[(3.1, 0.5, 0.75, 0.36), (1.5, 1.35, 0.45, 0.55), (0.55, 2.4, 0.4, 0.35)],
-                    kept=[(0.7, 1.2, 0.35, 0.5), (2.1, 2.2, 0.28, 0.4)], calm=[(4.55, 1.5, 0.6, 0.55)], step=0.13, plate=0.38))
-    # East: the bed heads. Dry; the paint has only shrunk.
-    out.append(wall("east", (EAST, UP, NORTH), (0, 0, 1), 5.3, [], 353, blown=[(3.05, 1.75, 0.22, 0.28)],
-                    torn=[(3.0, 1.7, 0.5, 0.5), (0.35, 1.6, 0.4, 0.9), (4.7, 2.5, 0.45, 0.3), (1.7, 2.65, 0.6, 0.18)], kept=[(1.4, 1.5, 0.6, 0.6), (4.2, 1.2, 0.5, 0.6)], dry=0.5, step=0.16, tol=0.0075, plate=0.44))
-    # South: the door.
-    out.append(wall("south", (EAST, UP, SOUTH), (-1, 0, 0), 5.8, [(2.3, -1, 3.5, 2.1)], 367, blown=[(1.35, 1.0, 0.24, 0.32)],
-                    torn=[(1.3, 1.05, 0.5, 0.55), (5.2, 1.7, 0.4, 0.6), (2.9, 2.6, 0.6, 0.2)], kept=[(0.5, 1.4, 0.3, 0.6)], calm=[(3.98, 1.35, 0.4, 0.5), (1.98, 1.2, 0.28, 0.45)], dry=0.5, step=0.17, tol=0.008, plate=0.44))
-    return out
+    """Only what stands against them, let go of here and there: the plaster itself is room_walls.py's."""
+    b = Body("skirting")
+    for origin, along, lengths in BOARDS.values():
+        at = flat(origin, along, (0, 1, 0))
+        for s0, s1, lean, slip, tip, seed, *own in lengths:
+            m = np.stack([np.array(along, float), np.array((0, 1.0, 0)), np.cross(along, (0, 1, 0))], 1) @ turned(lean, 0, tip)
+            for (lo, hi), mine in zip((((0, 0.004, 0.0), (0, 0.128, 0.017)), ((0, 0.128, 0.0), (0, 0.146, 0.011))), own):
+                k = len(b.parts)
+                hx = (s1 - s0) / 2 - 0.002
+                b.block((-hx, lo[1], lo[2]), (hx, hi[1], hi[2]), "board", 0.003, grain=0, wob=0.0014, seed=seed, step=0.11)
+                q, t, mat, flow, _ = b.parts[k]
+                b.parts[k] = (at(np.array([[(s0 + s1) / 2, 0.0]]), np.array([0.0105 + slip]))[0] + q @ m.T, t, mat, flow, np.broadcast_to(np.array((0, 0, mine, 0)), (len(q), 4)))
+    return [b]
 
 
 def turned_in(x, z, grow=0.0):

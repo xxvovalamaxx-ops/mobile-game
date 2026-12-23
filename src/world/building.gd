@@ -122,6 +122,7 @@ func assemble() -> void:
 	_build_upstairs()
 	_build_flat()
 	_build_outside()
+	CornerDrift.build(self)
 	if not for_baking:
 		baked = BakedLight.load_for(shell_layout())
 	if baked != null:

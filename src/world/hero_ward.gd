@@ -1,7 +1,7 @@
 class_name HeroWard
 extends RefCounted
 ## The ward's walls, ceiling and floorboards as real sheets and planks
-## (tools/models/ward_shell.py), the ivy that found the window and the crack
+## (tools/models/room_walls.py, ward_shell.py), the ivy that found the window and the crack
 ## (ward_ivy.py), and what fifty autumns blew in.
 ##
 ## The flat walls stay behind the sculpted ones; the flat floor keeps its
@@ -50,7 +50,7 @@ static func parts(set_name: String) -> Dictionary:
 
 static func build(b: Building) -> void:
 	b._zone = &"ward"
-	for set_name: String in ["walls", "ceiling", "floor"]:
+	for set_name: String in ["plaster", "walls", "ceiling", "floor"]:       # "walls" is only their skirting
 		if set_name == "floor":
 			if b.for_baking:        # the light still has to land on something
 				continue
@@ -64,7 +64,7 @@ static func build(b: Building) -> void:
 			mi.name = "Ward_" + id
 			mi.mesh = got[id][0]
 			mi.transform = got[id][1]
-			mi.material_override = material()
+			mi.material_override = HeroWalls.of("ward") if set_name == "plaster" else material()
 			mi.lod_bias = 0.4 if set_name == "floor" else 0.3
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the flat box behind throws it
 			b._put(mi)
