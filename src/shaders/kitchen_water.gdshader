@@ -47,7 +47,9 @@ void fragment() {
 	float veil = (1.0 - exp(-max(mm, 0.0) * 0.155)) * cover;
 	ALBEDO = pool_colour(vec3(0.0), max(mm, 3.0), 0.0) * veil;
 	ALPHA = veil;
-	ROUGHNESS = pool_rough(silt * 0.7 + fine * 0.3);
-	SPECULAR = POOL_SPECULAR * cover;
+	// Here and there the dust has parted: small clear spots that catch the torch.
+	float clear = smoothstep(0.58, 0.72, fine) * smoothstep(0.8, 2.0, mm);
+	ROUGHNESS = mix(pool_rough(silt * 0.7 + fine * 0.3), 0.075, clear);
+	SPECULAR = POOL_SPECULAR * cover * (1.0 + clear);
 	IRRADIANCE = air_light_at(wpos, vec3(0.0, 1.0, 0.0));
 }

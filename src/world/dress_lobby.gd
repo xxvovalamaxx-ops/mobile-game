@@ -539,6 +539,10 @@ static func _dead_door(b: Building, rng: RandomNumberGenerator) -> void:
 	leaf.set_instance_shader_parameter(&"seed", 17.0)
 	leaf.position = Vector3(X0, 0.0, NORTH - 0.008)
 	b._put(leaf)
+	var knob := Iron._pair("Knob", Iron.knob_heaps(Iron.FAILING, 31, &"keyplate", 1.0, true))      # the board went over it once the knob was off
+	knob.position = Vector3(X1 - 0.062, 1.0, NORTH + 0.012)
+	knob.add_child(Iron.stains(Iron.plate_marks(Iron.FAILING, Transform3D.IDENTITY), 9))
+	b._put(knob)
 	# TODO: the corridor's own casings (DOORS) when their model is in.
 	for part: Array in [[-0.008, 0.125, 0.034], [-0.012, 0.02, 0.046], [0.1, 0.132, 0.05]]:
 		var out := NORTH + float(part[2])

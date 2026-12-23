@@ -277,6 +277,12 @@ func _build_pause() -> void:
 		Game.show_numbers = on
 		Game.save_settings())
 	_pause.add_child(numbers)
+	# The licence of these recordings asks for it (assets/CREDITS.md has every source).
+	var thanks := _label(_pause, "Sounds: \"Scratching metal door\", \"Drag chair\", \"Drag chair 5\", \"Drag chair 6\", \"Can hits 2\" and \"Can hits 3\" by Gravity Sound, CC BY 4.0 (creativecommons.org/licenses/by/4.0), cut. Models and materials: Poly Haven, CC0.", 12, 0.45)
+	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	thanks.custom_minimum_size.x = 300
+	thanks.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 28)
+	thanks.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	if not Game.is_mobile():
 		box.add_theme_constant_override(&"separation", 5)     # one more line to fit
 		_label(box, "WASD move · mouse look · hold left button and drag to move a door · F light · C crouch · G throw", 15, 0.5)

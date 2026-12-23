@@ -69,11 +69,10 @@ static func build(b: Building) -> void:
 	_greens(b)
 
 
-## The working door keeps its hinge, handles and feel; it only looks like what is in the frame.
+## The working door keeps its hinge, its iron and its feel; it only looks like what is in the frame.
 static func _hang(b: Building, mi: MeshInstance3D, green: Material) -> void:
 	var d := b.entry_door
-	for old: String in ["Leaf", "Iron"]:
-		(d.get_node(old) as Node3D).visible = false
+	(d.get_node(^"Leaf") as Node3D).visible = false
 	mi.get_parent().remove_child(mi)
 	mi.name = "FrontLeaf"
 	mi.set_surface_override_material(0, green)
