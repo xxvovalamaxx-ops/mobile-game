@@ -118,6 +118,7 @@ static func ivy(b: Building) -> void:
 		mi.layers = Building.PLANT_LAYER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if id.contains("near"):
+			HeroIvy.lighter(mi)
 			mi.visibility_range_end = NEAR
 		else:
 			mi.visibility_range_begin = NEAR

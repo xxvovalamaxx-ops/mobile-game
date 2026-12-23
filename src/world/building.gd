@@ -139,6 +139,8 @@ func assemble() -> void:
 	Greens.dress(self)
 	Greens.flush(self)
 	_flush_leaves()
+	if not for_baking:
+		ShadeBody.gather(self)
 	_bake_nav()
 
 
