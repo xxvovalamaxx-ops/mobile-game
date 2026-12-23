@@ -161,7 +161,7 @@ func _waking() -> void:
 	h._set_state(Hunter.State.DORMANT)
 	h.wake(true)
 	t.check(h.threshold() > sharp * 2.0, "stirring by itself it hears badly at first", "%.1f against %.1f" % [h.threshold(), sharp])
-	t.check(h.threshold() < 21.0, "but running, broken glass and a slammed door still reach it")
+	t.check(is_equal_approx(h.threshold(36.0), sharp), "but a rushed drawer, a slam or running it hears as well as ever")
 	h.drowsy = Hunter.DROWSY * 0.5
 	t.check(h.threshold() < sharp * 1.7, "less so after three quarters of a minute")
 	h._set_state(Hunter.State.DORMANT)

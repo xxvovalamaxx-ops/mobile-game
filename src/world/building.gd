@@ -744,9 +744,9 @@ func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float,
 	d.min_value = 0.0
 	d.max_value = depth * 0.82
 	d.quiet_speed = 0.32
-	d.loud_speed = 1.6
+	d.loud_speed = 1.5
 	d.min_loudness = 6.0
-	d.max_loudness = 40.0
+	d.max_loudness = 52.0       # yanked, with what is in it, it is heard down the whole corridor
 	d.friction = 7.0
 	d.loop_clip = &"slide_loop"
 	_prop(d, &"wood", [&"container"], &"intact")
@@ -973,6 +973,11 @@ func _build_doors() -> void:
 	entry_door.resistance = 1.25
 	entry_door.display_name = "Front door"
 	entry_door.pitch = 0.85
+	# Swollen and hanging on its sill: an ordinary push already scrapes, and only patience is silent.
+	entry_door.quiet_speed = 0.42
+	entry_door.loud_speed = 2.0
+	entry_door.min_loudness = 16.0
+	entry_door.max_loudness = 60.0
 	# Nobody stopped to shut the apartment's front door.
 	var flat := _door(&"flat_front", Vector3(10.2, UP, 7.3), PI * 0.5, 1.1, &"flat_front", &"door_pale")
 	flat.display_name = "Apartment door"

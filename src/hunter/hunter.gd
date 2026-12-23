@@ -13,6 +13,7 @@ const MASK := 1 | (1 << 6)
 const BASE_THRESHOLD := 8.0
 const WIND_COVER := 7.0            # what a gust at its height adds to what it cannot hear
 const DROWSY := 90.0               # seconds until it is wide awake after stirring by itself
+const PLAIN := 31.0                # as loud as this it is somebody, however sleepy it is
 const GROGGY := 2.2                # how much louder you may be right at the start of them
 const TUNE_SILENCE := 3.0          # how long it goes on standing there when the music box has stopped
 const SPEED_WANDER := 0.85
@@ -111,7 +112,8 @@ func ear_position() -> Vector3:
 	return global_position + Vector3.UP * 1.5
 
 
-func threshold() -> float:
+## How loud a thing has to be when it gets here. `at_source` is how loud it was where it happened.
+func threshold(at_source := 0.0) -> float:
 	var t := BASE_THRESHOLD / maxf(genes.hearing, 0.1)
 	match state:
 		State.DORMANT:
@@ -122,7 +124,8 @@ func threshold() -> float:
 			t *= 0.75
 	if enraged > 0.0:
 		t *= 0.8
-	t *= lerpf(1.0, GROGGY, drowsy / DROWSY)
+	if at_source < PLAIN:      # half asleep it takes a step for the house settling, but not a drawer, a slam or somebody running
+		t *= lerpf(1.0, GROGGY, drowsy / DROWSY)
 	# Wind in the building covers you: walk when it blows.
 	if Game.building != null:
 		t += WIND_COVER * Game.building.gust
@@ -141,7 +144,7 @@ func _on_noise(ev: Dictionary) -> void:
 		return
 	if state == State.STUNNED:
 		return
-	var thr := threshold()
+	var thr := threshold(ev.loudness)
 	if level < thr:
 		return
 	_notice(ev.pos, _guess(ev.pos, level), level, thr)

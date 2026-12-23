@@ -31,6 +31,9 @@ func _ready() -> void:
 	p.place(Vector3(3.7, 0.05, 21.6), 0.12)
 	p.input_locked = false
 	AudioServer.set_bus_mute(0, false)
+	NoiseBus.noise_emitted.connect(func(ev: Dictionary) -> void:
+		if ev.by_player and ev.loudness > 14.0:
+			print("%6.1f    %s %.0f: reaches it with %.0f, it needs %.0f" % [_clock, ev.kind, ev.loudness, NoiseBus.perceive(ev, h.ear_position()).level, h.threshold(ev.loudness)]))
 	set_process(true)
 	await _act()
 	print("%6.1f  end" % _clock)
@@ -70,15 +73,15 @@ func _act() -> void:
 	await go(Vector3(8.4, 0.0, 6.5), 0.6)
 	await rest(1.5)
 	await go(Vector3(11.3, 0.0, 6.75), 0.6)
-	# Downstairs with you now, at the far end, humming.
-	h.global_position = Vector3(2.4, 0.02, 6.3)
+	# Downstairs with you now, further back in the corridor, humming.
+	h.global_position = Vector3(6.2, 0.02, 5.9)
 	h._path = PackedVector3Array()
 	h.staged_until = 0.0
-	h._idle_time = 14.0                  # it stands and hums a while
+	h._idle_time = 18.0                  # it stands and hums a while
 
 	var inner: Draggable = Game.building.doors[&"kitchen"]
 	await gaze(inner.handle_world(), 0.8)
-	await pull(inner, inner.max_value * 0.8, 3.2)       # slowly: this one is not to be heard
+	await pull(inner, inner.min_value * 0.8, 3.4)       # slowly: this one is not to be heard
 	inner.held = true
 	await go(Vector3(11.7, 0.0, 8.9), 0.5)
 	inner.held = false
@@ -90,8 +93,8 @@ func _act() -> void:
 	var tray := _nearest(Vector3(12.79, 0.703, 8.43))
 	await pull(tray, tray.max_value * 0.95, 0.22)
 	await rest(1.6)
-	_say("torch off, into the corner, down")
-	await go(Vector3(14.6, 0.0, 11.3), 0.45)
+	_say("into the corner, down, still")
+	await go(Vector3(14.0, 0.0, 10.3), 0.45)
 	p.toggle_crouch()
 	await gaze(Vector3(11.6, 1.3, 8.4), 1.2)
 	for i in int(34.0 / STEP):
@@ -184,7 +187,7 @@ func pull(d: Draggable, value: float, seconds: float) -> void:
 		return
 	var per := (value - d.value) / seconds
 	var left := seconds * 2.0
-	while d.value < value - 0.02 and left > 0.0:
+	while absf(value - d.value) > 0.03 and left > 0.0:
 		d.request(per * get_physics_process_delta_time())
 		await get_tree().physics_frame
 		left -= get_physics_process_delta_time()
