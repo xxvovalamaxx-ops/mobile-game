@@ -52,6 +52,8 @@ static func piece(id: String, shadows: bool = true) -> MeshInstance3D:
 			key = file
 		mi.set_surface_override_material(i, mat(StringName(key)))
 	mi.visibility_range_end = SIGHT
+	if id != "webs":
+		mi.lod_bias = 0.55      # from the hall or across the room a simpler one will do; beside it nothing changes
 	if not shadows:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi

@@ -24,7 +24,7 @@ void fragment() {
 	silver *= smoothstep(0.70, 0.64, fine * 0.55 + mid * 0.45);
 	float film = clamp(0.60 + 0.34 * smoothstep(0.35, 0.7, broad * 0.5 + run * 0.5) + 0.35 * smoothstep(0.25, 0.0, p.y), 0.0, 0.96);
 	vec3 back = mix(vec3(0.030, 0.021, 0.013), vec3(0.085, 0.058, 0.032), fine);
-	ALBEDO = mix(back, mix(vec3(0.20, 0.205, 0.185), vec3(0.150, 0.142, 0.115), film), silver);
+	ALBEDO = mix(back, mix(vec3(0.115, 0.118, 0.106), vec3(0.074, 0.070, 0.057), film), silver);
 	METALLIC = silver * (1.0 - film) * 0.35;
 	ROUGHNESS = mix(0.6, mix(0.22, 0.80, film), silver);
 	SPECULAR = 0.3;
