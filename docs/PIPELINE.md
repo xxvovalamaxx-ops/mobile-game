@@ -61,11 +61,13 @@ read the same map, so everything in a room agrees about its past.
 **AI pictures** are for reference only: a missing side or back view, a blueprint, a mood. For ruined walls, water and ceilings a real photo wins.
 
 A model goes into the game only when every line is true:
-1. **Rights.** Made by us from our own picture, on a paid plan whose terms give us private, commercial use. Free-plan results are for tests only and never ship. Nothing out of the services' public galleries.
+1. **Rights.** Made by us from our own picture, on terms that allow a game we sell. A main character or anything we want to keep to ourselves needs a paid plan (see the services below). Nothing out of the services' public galleries.
 2. **Written down.** Service, plan, date, job number and source picture are in the credits. The untouched download stays out of git.
 3. **Rebuilt, not dropped in.** Real size in metres, our own clean mesh within the object's triangle budget, detail baked from the original, detail levels, a collision shape. The script that does it is in `tools/models/`.
 4. **Our surface.** No light or shadow painted into the colour, no blurry patches, no made-up writing or logos. Material built from our scans, so it matches what stands next to it.
 5. **It beats what we have.** Same camera, same torch light, next to the owner's picture and our own version, judged by someone who did not make it. If it does not win, it does not go in.
 6. **It pays for itself.** The view stays inside the phone budget (350,000 triangles, 260 draws).
 
-Uploading a picture gives it to that company. Meshy's terms (4 December 2026) let it train on uploads and results outside its Enterprise plan unless you write to opt out, and say free-plan results belong to Meshy. Tripo's terms have not been read yet: its site refused the reader.
+Uploading a picture gives it to that company. Meshy's terms (4 December 2026) let it train on uploads and results outside its Enterprise plan unless you write to opt out, and say free-plan results belong to Meshy. 
+**Tripo** (terms of 13 November 2026, section 5.2): free-plan results are public and anyone may use, change and sell them without credit, us included; buying a plan later does not take that back. Paid results are ours and can be private. Making is free, exporting needs a paid plan.
+**Meshy** (4 December 2026): free-plan results are CC BY 4.0, so they need a credit line; downloading needs a paid plan.

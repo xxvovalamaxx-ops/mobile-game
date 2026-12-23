@@ -106,7 +106,7 @@ Tall, grey, no mouth, a torn blue dress and apron, and far too many small milky 
 - **Counterplay:** torch off and step aside; or point the beam at a wall, and she goes there. Into her eyes from close by it holds her
   for four seconds, once, and then she is faster (`src/hunter/nurse.gd`).
 - One building with both would make every step a choice: light brings her, noise brings the child.
-- Pictures and a test model were made with Meshy on its free plan: for judging only, they may not ship (docs/PIPELINE.md, the gate).
+- Her pictures came from Meshy and a turnaround from Tripo; the model in the game is our own, sculpted after them.
 
 ## Things
 Every prop has a material, tags and a state; rules read those, not item names
