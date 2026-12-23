@@ -339,6 +339,11 @@ func _ready() -> void:
 		await view("x_creature_asleep", Vector3(2.7, Building.UP + 0.05, 2.7), 0.83, -0.42, true, 1.0)
 	# Its parts, each alone, with a lamp raking from the side: name, joint, offset
 	# from it, where the lens stands from there (direction, metres), jaw or not.
+	# How it sinks into the corridor: 4 and 10 m off without the torch, 10 m with it.
+	for o: Array in [["x_creature_dark4", 4.6, false], ["x_creature_dark10", 1.4, false], ["x_creature_torch4", 4.6, true], ["x_creature_torch10", 1.4, true]]:
+		if wants(o[0]):
+			place_hunter(Vector3(float(o[1]) + (4.0 if String(o[0]).ends_with("4") else 10.0), 0.02, 6.3), PI * 0.5, Hunter.State.LISTEN)
+			await view(o[0], Vector3(o[1], 0.05, 6.3), -PI * 0.5, -0.02, o[2], 1.0)
 	# Its head, framed as in the owner's close-up (the whole picture is 0.97 m wide at
 	# the face), in that picture's light; from its right; and by the torch at 0.3 m.
 	for o: Array in [["x_head_pair", Vector3(0.0, -0.03, -1.0), 1.4, Vector3(0.15, 1.35, -0.15), 5.0, 1.6], ["x_head_side", Vector3(1.0, 0.05, -0.12), 1.4, Vector3(0.3, 1.35, -0.4), 5.0, 1.6],

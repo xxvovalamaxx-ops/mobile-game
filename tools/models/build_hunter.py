@@ -1216,10 +1216,13 @@ def paint_body(d, data):
         if i == 3:
             tight = ((s - P) * N).sum(1) / 0.0006
     broad = ((s - P) * N).sum(1) / 0.0028
+    for i in range(70):
+        s += (around(s) - s) * 0.75
+    valley = np.clip(((s - P) * N).sum(1) / 0.0052, -1, 1)              # between the ribs, beside the tendons
     low, high = np.clip(broad * 0.7 + tight * 0.35, 0, 1), np.clip(-broad, 0, 1)
     wound, cord, crust = m["m_wound"], m["m_cord"], m["m_crust"]
-    col = mix(np.tile(v3(0.345, 0.312, 0.222), (len(P), 1)), (0.262, 0.232, 0.172), smooth(-0.35, 0.45, n1))
-    col = mix(col, (0.425, 0.392, 0.292), smooth(0.05, 0.5, n2) * 0.60)
+    col = mix(np.tile(v3(0.430, 0.335, 0.240), (len(P), 1)), (0.335, 0.225, 0.172), smooth(-0.35, 0.45, n1))
+    col = mix(col, (0.520, 0.435, 0.320), smooth(0.05, 0.5, n2) * 0.60)
     col = mix(col, (0.235, 0.195, 0.095), smooth(0.2, 0.6, nz(P, 0.09, 5, 2)) * 0.45)
     # blood under the skin: hands, shins, knees, neck, round every wound
     far = np.clip(m["m_hand"] * 0.95 + smooth(1.00, 0.88, P[:, 2]) * (m["m_arm"] < 0.4) * (0.80 - 0.18 * smooth(0.34, 0.10, P[:, 2])) + smooth(1.52, 1.62, P[:, 2]) * (np.abs(P[:, 0]) < 0.09) * 0.22 * (1 - 0.7 * m["m_head"]), 0, 1)
@@ -1239,13 +1242,18 @@ def paint_body(d, data):
     col = mix(col, (0.270, 0.250, 0.110), smooth(0.10, 0.45, nz(P, 0.065, 17, 3)) * 0.45)          # old bruises, gone yellow
     mott = smooth(0.26, 0.02, lace(P + np.stack([n2, n3, n1], 1) * 0.005, 0.021, 8))
     col = mix(col, (0.190, 0.050, 0.045), mott * smooth(-0.3, 0.3, n1 + n2) * 0.42)
-    col = mix(col, (0.440, 0.320, 0.195), high * 0.42 * (1 - raw * 0.5))
+    col = mix(col, (0.560, 0.440, 0.310), np.maximum(high * 0.5, smooth(0.10, 0.75, -valley) * 0.55) * (1 - raw * 0.5))
+    skin_only = (1 - 0.8 * m["m_head"])
+    col = mix(col, (0.235, 0.050, 0.068), smooth(0.02, 0.55, valley + 0.18 * n3) * 0.86 * skin_only)
+    twig = np.stack([n3, n4, n2], 1) * 0.004
+    vein = np.maximum(smooth(0.050, 0.0, np.abs(nz(P * v3(1, 1, 0.55) + twig, 0.050, 51, 2))), 0.7 * smooth(0.045, 0.0, np.abs(nz(P + twig, 0.026, 52, 2)))) * smooth(-0.25, 0.20, nz(P, 0.11, 53, 2)) * skin_only * (1 - wound)
+    col = mix(col, (0.150, 0.048, 0.085), vein * 0.62)
     # crusts, dark at the edge, yellow where they flake
     col = mix(col, (0.110, 0.038, 0.022), crust * smooth(-0.35, 0.25, n3) * 0.70)
     col = mix(col, (0.420, 0.300, 0.150), crust * smooth(0.22, 0.5, n3) * 0.6)
-    col = mix(col, (0.075, 0.020, 0.014), np.clip(low * 1.25, 0, 1) * 0.86)
+    col = mix(col, (0.090, 0.012, 0.020), np.clip(low * 1.25, 0, 1) * 0.80)
     # the cords
-    rope = mix(np.tile(v3(0.470, 0.305, 0.170), (len(P), 1)), (0.340, 0.135, 0.070), smooth(-0.05, 0.55, n2 + 0.4 * n3))
+    rope = mix(np.tile(v3(0.500, 0.350, 0.235), (len(P), 1)), (0.330, 0.140, 0.100), smooth(-0.05, 0.55, n2 + 0.4 * n3))
     col = col + (rope - col) * (smooth(0.25, 0.9, cord) * 0.86)[:, None]
     # open flesh
     meat = mix(np.tile(v3(0.205, 0.017, 0.015), (len(P), 1)), (0.380, 0.062, 0.046), smooth(0.0, 0.5, nz(P * v3(1, 1, 0.35), 0.0045, 92, 2)))
@@ -1276,8 +1284,8 @@ def paint_body(d, data):
     col = col + (skull - col) * (scalp * 0.95 * (1 - np.clip(ring, 0, 1)))[:, None]
     # between the cords of the neck the skin has gone: dark and wet from the jaw to the collarbones
     neck = smooth(1.480, 1.520, P[:, 2]) * smooth(1.690, 1.640, P[:, 2]) * smooth(0.115, 0.085, np.abs(P[:, 0])) * smooth(0.005, -0.035, P[:, 1]) * smooth(-0.55, -0.05, n2 + 0.4 * n3 - 0.5 * np.abs(P[:, 0]) / 0.1 + 0.2)
-    flesh = mix(np.tile(v3(0.150, 0.030, 0.026), (len(P), 1)), (0.250, 0.110, 0.070), smooth(0.0, 0.5, nz(P * v3(1, 1, 0.22), 0.0060, 94, 3)))
-    flesh = mix(flesh, (0.026, 0.003, 0.003), np.clip(low * 1.1 + 0.25 * smooth(0.0, 0.5, n3), 0, 1))
+    flesh = mix(np.tile(v3(0.200, 0.050, 0.048), (len(P), 1)), (0.330, 0.170, 0.125), smooth(0.0, 0.5, nz(P * v3(1, 1, 0.22), 0.0060, 94, 3)))
+    flesh = mix(flesh, (0.055, 0.007, 0.012), np.clip(low * 1.1 + 0.25 * smooth(0.0, 0.5, n3), 0, 1))
     neck = neck * (1 - 0.75 * smooth(0.3, 0.9, cord))
     col = col + (flesh - col) * (0.92 * neck)[:, None]
     mud = np.clip(smooth(0.30, 0.0, P[:, 2]) * (0.45 + 0.6 * n2) + smooth(0.05, 0.6, n1 * 0.6 + n2 * 0.5) * 0.42, 0, 1)
@@ -1292,9 +1300,11 @@ def paint_body(d, data):
     strap = (np.abs(t - 0.925 - 0.010 * np.sin(np.arctan2(rel[:, 2], rel[:, 1]) + 1)) < 0.024) & (m["m_arm"] > 0.5) & (P[:, 0] > 0) & (n2 + 0.5 * n3 < 0.34)
     col = np.where(strap[:, None], mix(np.tile(v3(0.030, 0.105, 0.150), (len(P), 1)), (0.040, 0.030, 0.024), smooth(-0.1, 0.5, n3 + n2)), col)
     runs = smooth(0.16, 0.42, nz(P * v3(1, 1, 0.20), 0.026, 12, 3))              # wet has run down him here and there; the rest is dry
-    rough = 0.80 + 0.08 * n2 + 0.08 * n3 + 0.06 * n4 - 0.36 * runs - wound * 0.42 - cord * 0.12 + crust * 0.18 + mud * 0.24 - lips * 0.18 - smooth(0.1, 0.6, m["m_mouth"]) * 0.2 - neck * smooth(-0.1, 0.35, n3) * 0.42
+    # a wet film that has broken up: beads and patches at a finger's width, wettest in the hollows and where it has run
+    film = smooth(0.02, 0.26, nz(P * v3(1, 1, 0.6), 0.013, 54, 3) + 0.30 * n2 + 0.22 * np.clip(valley, 0, 1) + 0.30 * runs) * (1 - 0.6 * m["m_head"]) * (1 - crust * 0.7)
+    rough = 0.66 + 0.08 * n2 + 0.08 * n3 + 0.10 * n4 - 0.40 * film - 0.10 * runs - wound * 0.42 - cord * 0.12 + crust * 0.18 + mud * 0.24 - lips * 0.18 - smooth(0.1, 0.6, m["m_mouth"]) * 0.2 - neck * smooth(-0.1, 0.35, n3) * 0.42
     thin = np.clip(m["m_ear"] * 0.8 + 0.30 * smooth(0.6, 1.0, m["m_hand"]) + 0.12, 0, 1) * (1 - mud) * (1 - crust * 0.5)
-    return P + N * (strap * 0.0016)[:, None], net_T, col, np.clip(np.where(strap, 0.55, rough), 0.10, 1), thin
+    return P + N * (strap * 0.0016 + vein * 0.0009 * (1 - strap))[:, None], net_T, col, np.clip(np.where(strap, 0.55, rough), 0.10, 1), thin
 
 
 def store(me, col, rough, thin):
@@ -1426,9 +1436,9 @@ def body_growth(data, order, W, tree, P):
         for i in range(n):
             q, nrm = surface(tree, path[i])
             if lift is not None and (i > 0 or held == "chest"):
-                path[i] = q + nrm * rad * lift * (1 - 0.5 * t[i]) + (path[i] - q) * 0.25
+                path[i] = q + nrm * rad * lift * (0.35 + 0.65 * math.sin(math.pi * min(t[i] * 1.15, 1.0))) + (path[i] - q) * 0.20
             if i >= n - 2:                                      # its end goes under the skin
-                path[i] = q - nrm * rad * (0.9 if i == n - 1 else 0.05)
+                path[i] = q - nrm * rad * (1.3 if i == n - 1 else 0.35)
             w[i] = rooted(q, 1)[0]
         first = np.zeros(len(order) + extra)
         first[order.index(held)] = 1
@@ -1438,19 +1448,21 @@ def body_growth(data, order, W, tree, P):
             w[1:-1] = 0.25 * w[:-2] + 0.5 * w[1:-1] + 0.25 * w[2:]
         path[1:-1] = path[1:-1] + r.normal(0, rad * 0.16, (n - 2, 3))
         rr = rad * (1.25 - taper * t) * np.array([r.uniform(0.86, 1.16) for _ in t])
-        rr[0], rr[-1] = rad * (0.30 if held == "chest" else 1.45), rad * 0.35                  # it spreads where it leaves the jaw, and sinks in at the end
+        if lift is not None:                                     # broad where it rises out of the flesh and where it goes back
+            rr = rr * (1 + 1.1 * np.abs(2 * t - 1) ** 4)
+        rr[0], rr[-1] = rad * (0.30 if held == "chest" else 2.2 if lift is not None else 1.45), rad * (0.9 if lift is not None else 0.35)                  # it spreads where it leaves the jaw, and sinks in at the end
         c, f, u, ring = hh.tube(path, rr, ns, book["table"]["sinew"])
         w = np.stack([np.concatenate([four(x[None, :len(order)])[0], np.zeros(extra)]) for x in w])
         add(c, f, u, [w[i] for i in ring])
     for s in (1.0, -1.0):
         o = lambda *p: [((x + r.normal(0, 0.003)) * s, y, z + r.normal(0, 0.003)) for x, y, z in p]
         # the great one: off the shoulder, across the collarbone, into the breast; from it one up to the jaw
-        root(o((0.150, -0.006, 1.572), (0.118, -0.046, 1.560), (0.092, -0.078, 1.532), (0.060, -0.098, 1.500), (0.036, -0.108, 1.462), (0.026, -0.108, 1.428)), 0.0145 if s > 0 else 0.0130, "chest", 8, 14, 0.50)
-        root(o((0.082, -0.052, 1.632), (0.086, -0.058, 1.590), (0.094, -0.066, 1.555), (0.090, -0.080, 1.528)), 0.0092, "head", 7, 10, 0.45, 0.35)
-        root(o((0.112, -0.052, 1.556), (0.146, -0.052, 1.532), (0.176, -0.040, 1.520)), 0.0072, "chest", 6, 8, 0.45)
+        root(o((0.150, -0.006, 1.572), (0.118, -0.046, 1.560), (0.092, -0.078, 1.532), (0.060, -0.098, 1.500), (0.036, -0.108, 1.462), (0.026, -0.108, 1.428)), 0.0145 if s > 0 else 0.0130, "chest", 8, 14, 0.30)
+        root(o((0.082, -0.052, 1.632), (0.086, -0.058, 1.590), (0.094, -0.066, 1.555), (0.090, -0.080, 1.528)), 0.0092, "head", 7, 10, 0.22, 0.35)
+        root(o((0.112, -0.052, 1.556), (0.146, -0.052, 1.532), (0.176, -0.040, 1.520)), 0.0072, "chest", 6, 8, 0.25)
         # sinews from the jaw down the throat
-        root(o((0.062, -0.100, 1.560), (0.060, -0.088, 1.536), (0.052, -0.090, 1.512), (0.044, -0.100, 1.482)), 0.0098, "jaw", 6, 10, 0.40)
-        root(o((0.036, -0.126, 1.532), (0.034, -0.104, 1.518), (0.026, -0.100, 1.496), (0.018, -0.106, 1.462)), 0.0076 if s > 0 else 0.0090, "jaw", 6, 10, 0.40)
+        root(o((0.062, -0.100, 1.560), (0.060, -0.088, 1.536), (0.052, -0.090, 1.512), (0.044, -0.100, 1.482)), 0.0105, "jaw", 6, 10, 0.20)
+        root(o((0.036, -0.126, 1.532), (0.034, -0.104, 1.518), (0.026, -0.100, 1.496), (0.018, -0.106, 1.462)), 0.0082 if s > 0 else 0.0096, "jaw", 6, 10, 0.20)
         # thin ones that have come away and hang in a loop
         root(o((0.074, -0.090, 1.580), (0.092, -0.110, 1.548), (0.084, -0.116, 1.512), (0.058, -0.104, 1.490)), 0.0026, "jaw", 4, 10, None, 0.3)
         if s > 0:
@@ -1752,7 +1764,7 @@ if __name__ == "__main__":
         bake_one(high, obs["jeans"], maps, 0.008, 0.020)
         bpy.data.objects.remove(high)
         color, normal, surface = (read(maps[w][0]) for w in ("color", "normal", "surface"))
-        color = color * (0.42 + 0.58 * surface[..., :1])
+        color = color * (v3(0.50, 0.31, 0.35) + v3(0.50, 0.69, 0.65) * surface[..., :1])
         os.makedirs(OUT, exist_ok=True)
         save_png(os.path.join(OUT, "hunter_color.png"), color, True)
         save_png(os.path.join(OUT, "hunter_normal.png"), normal, False)
