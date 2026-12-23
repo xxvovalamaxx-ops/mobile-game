@@ -1,8 +1,9 @@
 shader_type spatial;
 // Old oil paint on old wood: the corridor's casings and doors (tools/models/
-// corridor_doors.py). One shared plank, 1.02 x 0.51 m, says how the grain runs
-// and how well the paint holds at every millimetre; the mesh says how much of
-// it has gone from here. So the paint always ends where a sliver ends.
+// corridor_doors.py). One shared board, 1.02 x 0.51 m, cut from scans of real
+// ones (corridor_doors_paint.py), says how well the paint holds at every
+// millimetre; the mesh says how much of it has gone from here: 0 a whole coat,
+// 0.36 the flakes exactly as they were scanned, 1 none.
 
 #include "res://src/shaders/hero_light.gdshaderinc"
 #include "res://src/shaders/street_light.gdshaderinc"
@@ -13,10 +14,10 @@ uniform sampler2D street_data : repeat_disable, filter_linear_mipmap;      // th
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D plank_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;      // rgb bare wood, a hold of the paint
 uniform sampler2D plank_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;    // relief of the wood
-uniform sampler2D coat_tex : repeat_enable, filter_linear_mipmap_anisotropic;                     // rg relief of the paint, b its cracks
-uniform vec3 casing_paint = vec3(0.262, 0.274, 0.233);     // linear: grey-white gone green
-uniform vec3 door_paint = vec3(0.146, 0.146, 0.120);      // the sky is blue enough
-uniform vec3 casing_under = vec3(0.135, 0.143, 0.119);      // the coat before the last one
+uniform sampler2D coat_tex : repeat_enable, filter_linear_mipmap_anisotropic;                     // rg relief of the paint, b its light and dark, 0.5 on average
+uniform vec3 casing_paint = vec3(0.335, 0.338, 0.288);     // linear: grey-white gone green
+uniform vec3 door_paint = vec3(0.187, 0.186, 0.153);
+uniform vec3 casing_under = vec3(0.175, 0.180, 0.150);      // the coat before the last one
 uniform vec3 door_under = vec3(0.108, 0.104, 0.08);
 uniform float thick = 0.0011;         // metres of paint: many coats
 uniform float patchy = 0.06;          // wear that comes and goes over a hand's breadth
@@ -62,7 +63,7 @@ void fragment() {
 	float far = log2(max(max(foot.x, foot.y), 1.0));
 	float close = clamp(1.0 - far * 0.4, 0.0, 1.0);
 	float soft = clamp(fwidth(wood.a) * 0.7, 0.004, 0.12);              // one pixel wide, wherever the edge runs
-	wear = (wear - 0.5) / (1.0 + 0.09 * far) + 0.5;                     // averaging has drawn the map towards its middle
+	wear = mix(wear, (wear - 0.5) / (1.0 + 0.09 * far) + 0.5, smoothstep(0.05, 0.3, wear));      // averaging has drawn the map towards its middle
 	float paint = smoothstep(-soft, soft, wood.a - wear);
 
 	// The paint is a real skin over the wood. Where there is none, look past its
@@ -90,13 +91,13 @@ void fragment() {
 	vec2 px = 1.0 / TEXELS;
 	float paint_u = smoothstep(-soft, soft, texture(plank_tex, UV + vec2(px.x * 1.5, 0.0), -0.7).a - wear);
 	float paint_v = smoothstep(-soft, soft, texture(plank_tex, UV + vec2(0.0, px.y * 2.5), -0.7).a - wear);
-	float brink = smoothstep(0.05, 0.0, wood.a - wear);                 // on the paint, how near its edge
-	float shade = smoothstep(0.075, 0.0, wear - hold) * (1.0 - paint);  // on the wood, how close under it
-	vec2 lip = vec2(paint - paint_u, paint_v - paint) * (1.1 / (1.0 + far));
+	float brink = smoothstep(0.04, 0.0, wood.a - wear);                 // on the paint, how near its edge
+	float shade = smoothstep(0.14, 0.03, wear - hold) * (1.0 - paint);  // on the wood, how close under it
+	vec2 lip = vec2(paint - paint_u, paint_v - paint) * (0.3 / (1.0 + far));
 
 	vec3 coat = texture(coat_tex, UV).rgb;
-	vec2 bump = mix(texture(plank_normal, at).rg * 2.0 - 1.0 + fibre * 0.55, (coat.rg * 2.0 - 1.0) * 1.1 + fibre * 0.13, paint) + lip;
-	wood.rgb *= clamp(1.0 + fibre.y * 0.55 - abs(fibre.y) * 0.75, 0.25, 1.4);
+	vec2 bump = mix(texture(plank_normal, at).rg * 2.0 - 1.0 + fibre * 0.3, (coat.rg * 2.0 - 1.0) * 0.8 + fibre * 0.05, paint) + lip;
+	wood.rgb *= clamp(1.0 + fibre.y * 0.3 - abs(fibre.y) * 0.4, 0.4, 1.3);
 	vec3 bumped = normalize(TANGENT * bump.x + BINORMAL * bump.y + n * sqrt(max(1.0 - dot(bump, bump), 0.12)));
 	NORMAL = bumped;
 
@@ -104,32 +105,31 @@ void fragment() {
 	vec3 top = mix(casing_paint, door_paint, board.y) * (0.92 + 0.13 * board.x);
 	vec3 under = mix(casing_under, door_under, board.y);
 	// The coat before shows as a thin band round every bare place.
-	float second = 1.0 - smoothstep(0.022, 0.022 + soft * 2.0, wood.a - wear);
-	vec3 skin = mix(top, under, second);
-	skin *= mix(1.0, 0.45, smoothstep(0.5, 1.0, coat.b));                                                // dirt sits in its cracks: hairs, not strokes
-	skin *= (0.74 + 0.5 * specks) * (1.0 - 0.55 * abs(fibre.y));                                         // and dulls it in specks
-	skin = mix(skin, skin * vec3(0.9, 0.86, 0.74), smoothstep(0.45, 0.75, broad));      // yellowed in patches
-	skin *= mix(0.6, 1.08, smoothstep(0.28, 0.66, broad * 0.75 + runs * 0.25));     // hands, damp, soot: never evenly
+	float second = 1.0 - smoothstep(0.012, 0.012 + soft * 2.0, wood.a - wear);
+	vec3 skin = mix(top, under, second) * mix(1.0, coat.b * 2.0, 0.75);
+	skin *= (0.86 + 0.28 * specks) * (1.0 - 0.3 * abs(fibre.y));
+	skin = mix(skin, skin * vec3(0.93, 0.86, 0.7), smoothstep(0.45, 0.75, broad));      // yellowed in patches
+	skin *= mix(0.66, 1.06, smoothstep(0.28, 0.66, broad * 0.75 + runs * 0.25));     // hands, damp, soot: never evenly
 	float iron = clamp(told_.a * (0.45 + 1.1 * runs), 0.0, 1.0);
 	skin *= 1.0 + 0.28 * brink * brink * close;                          // the broken edge is clean
-	vec3 bare = wood.rgb * wood_tone * (0.68 + 0.2 * board.x);
+	vec3 bare = wood.rgb * wood_tone * (0.9 + 0.2 * board.x);
 	bare = mix(bare, bare * vec3(0.86, 0.66, 0.47), clamp(told_.a * 1.2, 0.0, 0.55));      // brown under the hinges
-	bare *= 1.0 - (0.25 + 0.5 * close) * shade;                         // in the shadow of the lip
-	bare = mix(bare, mix(under, top, 0.35) * 0.5, side);                 // the coats, end on
+	bare *= 1.0 - (0.25 + 0.3 * close) * shade;                         // in the shadow of the lip
+	bare = mix(bare, mix(under, top, 0.5) * 0.72, side);                 // the coats, end on
 	vec3 col = mix(bare, skin, paint);
 
 	// Fifty years: dirt that ran down, dirt nobody reached, rust from nails, damp from the floor.
-	float grime = smoothstep(0.42, 0.74, runs) * (0.2 + 0.18 * board.y) + 0.1 + 0.22 * board.y * smoothstep(0.5, 0.66, broad * 0.6 + specks * 0.4);
+	float grime = smoothstep(0.42, 0.74, runs) * 0.2 + 0.1;
 	col *= 1.0 - grime * vec3(0.8, 0.85, 0.95);
 	col *= 1.0 - told_.g * vec3(0.72, 0.76, 0.8);
-	col = mix(col, vec3(0.13, 0.046, 0.014) * (0.35 + 1.1 * broad), iron * smoothstep(0.38, 0.62, runs) * 0.85);
+	col = mix(col, vec3(0.17, 0.058, 0.015) * (0.3 + 1.2 * broad), iron * smoothstep(0.34, 0.56, runs) * 0.9);
 	float wet = told_.b;
 	float moss = smoothstep(0.56, 0.8, wet * (0.18 + 0.75 * broad + 0.55 * runs) + (1.0 - paint) * 0.08 * wet);
-	col *= 1.0 - 0.45 * wet * (0.4 + 0.6 * broad);
+	col *= 1.0 - 0.6 * wet * (0.4 + 0.6 * broad);
 	col = mix(col, vec3(0.036, 0.043, 0.016) * (0.35 + 1.3 * runs), moss * mix(0.7, 0.4, board.y));
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(0.88, mix(0.46, 0.68, max(grime, coat.b)), paint) + told_.g * 0.15 + moss * 0.2 - wet * 0.1 * (1.0 - moss), 0.3, 1.0);
+	ROUGHNESS = clamp(mix(0.88, mix(0.5, 0.72, clamp(grime + 1.0 - coat.b * 2.0, 0.0, 1.0)), paint) + told_.g * 0.15 + moss * 0.2 - wet * 0.1 * (1.0 - moss), 0.3, 1.0);
 	SPECULAR = mix(0.3, 0.45, paint);
 	AO = (1.0 - told_.g * 0.7) * (1.0 - 0.4 * shade);
 	AO_LIGHT_AFFECT = 0.45;

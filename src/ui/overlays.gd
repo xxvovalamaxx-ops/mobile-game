@@ -6,6 +6,7 @@ extends Control
 signal intro_finished
 signal restart_requested
 signal continue_requested
+signal resume_requested      ## take up the run that was saved
 
 const INK := Color(0.92, 0.95, 0.9)
 
@@ -19,6 +20,7 @@ var _note_body: Label
 var _pause: Control
 var _summary: Control
 var _summary_body: Label
+var _continue: Button
 var _intro_time := 0.0
 var _intro_running := false
 var _note_opened_at := 0.0
@@ -131,18 +133,38 @@ func _build_intro() -> void:
 	box.add_child(glyph)
 	_label(box, "Headphones recommended", 24, 0.85)
 	_label(box, "Sound is half of this. If you play muted, your phone will still let you feel it.", 17, 0.5)
+	# Only there when there is a run to go back to. "Start over" is in the pause
+	# screen, which is where this leads.
+	_continue = _button(box, "Continue", func() -> void:
+		_continue.disabled = true
+		resume_requested.emit()
+		_leave_intro())
+	_continue.flat = true
+	_continue.modulate.a = 0.85
+	_continue.visible = false
 	_intro.gui_input.connect(func(e: InputEvent) -> void:
 		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
 			_intro_time = minf(_intro_time, 0.05))
 
 
-func play_intro() -> void:
+## With a run to go back to, it waits for you.
+func play_intro(waiting: bool = false) -> void:
 	_set_modal(true)
 	_intro.visible = true
 	_intro.modulate.a = 1.0
 	_fade.color = Color(0, 0, 0, 1)
 	_intro_time = 2.8
-	_intro_running = true
+	_intro_running = not waiting
+	_continue.visible = waiting
+
+
+func _leave_intro() -> void:
+	var tween := create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(_intro, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(func() -> void:
+		_intro.visible = false
+		_set_modal(false))
 
 
 func _process(delta: float) -> void:

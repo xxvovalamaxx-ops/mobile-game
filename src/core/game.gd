@@ -131,3 +131,26 @@ func save_settings() -> void:
 	cfg.set_value("video", "brightness", brightness)
 	cfg.save(SETTINGS_PATH)
 	settings_changed.emit()
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func to_save() -> Dictionary:
+	return {
+		"state": state, "clock": _clock, "catches": catches, "time_inside": time_inside, "loudest": loudest,
+		"tension": tension, "notes": notes_read.duplicate(), "dice": rng.state,
+	}
+
+
+## `state` is main.gd's to act on.
+func from_save(d: Dictionary) -> void:
+	_clock = SaveFile.field(d, "clock", _clock)
+	catches = SaveFile.field(d, "catches", 0)
+	time_inside = SaveFile.field(d, "time_inside", 0.0)
+	loudest = SaveFile.field(d, "loudest", 0.0)
+	tension = SaveFile.field(d, "tension", 0.0)
+	notes_read.clear()
+	for title: Variant in SaveFile.field(d, "notes", []):
+		if title is String:
+			notes_read.append(title)
+	rng.state = SaveFile.field(d, "dice", rng.state)
