@@ -66,11 +66,11 @@ def main():
                 continue
             px = np.load(at(f"h_air_{layer}.npy")).reshape(-1, 3)[:count * 6].reshape(count, 6, 3).astype(np.float64)
             air = np.zeros((6, nz, ny, nx, 3))
+            flat = np.zeros((nz, ny, nx, 18))
+            flat[open_air] = np.minimum(px, np.percentile(px, 99.97)).reshape(count, 18)
+            flat = quiet_air(flat, open_air)
             for k, d in enumerate(pack.DIRS):
-                air[k][open_air] = px[:, k]
-                for _ in range(2 if layer.startswith("sun") else 1):
-                    air[k] = calm(air[k], open_air)
-                air[k] = pack.fill_walls(air[k], open_air, d)
+                air[k] = pack.fill_walls(flat[..., k * 3:k * 3 + 3], open_air, d)
             air = np.minimum(air, np.percentile(air[:, open_air], 99.95))
             f.write(rgbe(air, 6 if layer.startswith("sun") else 8).tobytes())
             level = (air.mean(axis=0) @ LUM) * open_air
@@ -114,8 +114,11 @@ def main():
             small = (corner(img) * hit[..., None]).sum(axis=2) / np.maximum(hit.sum(axis=2), 1)[..., None]
             known = hit.any(axis=2)
             # A face's hidden parts, behind frames and boards, came out black: they take on what lies round them.
-            for _ in range(2):
-                small = pack.soften(small, known, small_owner)
+            for i, (x, y, w, h) in enumerate(charts):
+                if w > 0:
+                    part = np.s_[y // 2:(y + h + 1) // 2, x // 2:(x + w + 1) // 2]
+                    mine = known[part] & (small_owner[part] == i)
+                    small[part] = np.where(mine[..., None], quiet(small[part] * mine[..., None], mine), small[part])
             f.write(rgb9e5(pack.spread(small, known, small_owner, 8)).tobytes())
     json.dump({"layout": info["layout"], "size": half, "cells": [nx, ny, nz], "cell": grid["cell"], "origin": grid["origin"], "layers": layers,
                "directions": [list(d) for d in hd.directions()]}, open(at("heavens", "heavens.json"), "w"))
@@ -123,14 +126,70 @@ def main():
         print(f"{n}: {os.path.getsize(at('heavens', n)) / 1e6:.1f} MB")
 
 
-def calm(a, known):
-    """A little of the tracer's grain out of the air: each open cell with its open neighbours."""
-    total, weight = a * 2.0, np.full(known.shape, 2.0)
-    for d in pack.DIRS:
-        ok = pack.step(known, d) & known
-        total += pack.step(a, d) * ok[..., None] * 0.5
-        weight += ok * 0.5
-    return np.where(known[..., None], total / weight[..., None], a)
+def box(a, r):
+    """Sum over a square of 2r + 1 round each point, clipped at the edges."""
+    for axis in (0, 1):
+        n = a.shape[axis]
+        c = np.concatenate([np.zeros_like(np.take(a, [0], axis)), np.cumsum(a, axis=axis)], axis=axis)
+        i = np.arange(n)
+        a = np.take(c, np.minimum(i + r + 1, n), axis) - np.take(c, np.maximum(i - r, 0), axis)
+    return a
+
+
+def sure(err):
+    return np.clip((0.22 - err) / 0.14, 0.0, 1.0)[..., None]
+
+
+def quiet(img, known):
+    """One face. In a dim room few rays find a texel, and most stay black though the light is there: each spot takes the mean of as
+    wide a square as it needs for a sure value. Where many rays land that is the spot itself, and shadows stay sharp."""
+    k = known.astype(float)
+    if not known.any() or not img.any():
+        return img
+    lum = (img @ LUM) * k
+    # The grain alone, not the light's own slopes: how much neighbours differ.
+    grain = np.zeros_like(lum)
+    for axis in (0, 1):
+        if lum.shape[axis] > 1:
+            d = np.diff(lum, axis=axis) ** 2 * 0.25
+            grain += np.pad(d, [(0, 1) if i == axis else (0, 0) for i in (0, 1)]) + np.pad(d, [(1, 0) if i == axis else (0, 0) for i in (0, 1)])
+    out = np.broadcast_to((img * k[..., None]).sum(axis=(0, 1)) / k.sum(), img.shape).copy()
+    for r in (96, 48, 24, 12, 6, 3, 1, 0):
+        if r > max(lum.shape):
+            continue
+        n = np.maximum(box(k, r), 1e-9)
+        mean = box(img * k[..., None], r) / n[..., None]
+        wide = max(r, 4)
+        noise = box(grain * k, wide) / np.maximum(box(k, wide), 1e-9)
+        ok = sure(np.sqrt(noise / n) / np.maximum(mean @ LUM, 1e-12)) * (n > 0.5)[..., None]
+        out = out * (1 - ok) + mean * ok
+    return out
+
+
+def quiet_air(a, known):
+    """The same for the air, all six ways at once: it spreads from open cell to open cell, never through a wall."""
+    share = known[..., None].astype(float)
+    ways = [(d, pack.step(known, d) & known) for d in pack.DIRS]
+    weight = 1.0 + sum(ok for _, ok in ways) * 0.5
+    levels, noise = [a], np.zeros(known.shape)
+    lum = a.reshape(*a.shape[:3], 6, 3) @ LUM
+    for d, ok in ways:
+        noise += ((pack.step(lum, d) - lum) ** 2).mean(axis=-1) * ok / 12.0 * 2.0
+    now, took = a, 0
+    for want in (1, 2, 4, 8, 16, 32):
+        while took < want:
+            now = (now + sum(pack.step(now, d) * ok[..., None] * 0.5 for d, ok in ways)) / weight[..., None] * share
+            noise_now = noise
+            took += 1
+        levels.append(now)
+    for _ in range(3):
+        noise = (noise + sum(pack.step(noise, d) * ok * 0.5 for d, ok in ways)) / weight
+    out = levels[-1]
+    for i, reach in ((5, 60.0), (4, 24.0), (3, 11.0), (2, 5.0), (1, 2.6), (0, 1.0)):
+        mean = (levels[i].reshape(*a.shape[:3], 6, 3) @ LUM).mean(axis=-1)
+        ok = sure(np.sqrt(noise / reach) / np.maximum(mean, 1e-12))
+        out = out * (1 - ok) + levels[i] * ok
+    return out
 
 
 main()
