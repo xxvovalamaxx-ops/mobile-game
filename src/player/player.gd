@@ -6,9 +6,11 @@ extends CharacterBody3D
 ## Touch input arrives from the HUD (move_input, look, touch_begin/drag/end, tap).
 ## On desktop the same actions are driven by keyboard and mouse for testing.
 
-const TORCH := 11.5            # the torch at full strength, a few metres off
-const SPILL := 1.0             # what leaves its glass sideways
+const TORCH := 17.0            # the torch at full strength, a few metres off
+const SPILL := 0.60            # what leaves its glass sideways: it only hints at the walls beside you
+const BULB := Color(1.0, 0.955, 0.905)      # an old bulb, as a phone that sets its white by it would show it
 const AIM_DOWN := -0.13
+const WIDE_OPEN := 1.3        # how much more the camera sees when it looks into depth
 const HAND_REST := Vector3(0.144, -0.157, -0.365)     # the lens, seen from the eye; LENS in build_hand_torch.py
 const MASK := 1 | (1 << 6) | (1 << 7)                   # world, body-only blockers, big loose props
 const INTERACT_MASK := 1 | (1 << 3) | (1 << 4)          # world, draggables, pickups
@@ -114,11 +116,11 @@ func _ready() -> void:
 	_light.position.z = -0.012
 	_light.spot_range = 19.0
 	_light.rotation.x = AIM_DOWN     # nobody holds a torch dead level: it falls on the floor ahead
-	_light.spot_angle = 36.0
+	_light.spot_angle = 41.0
 	_light.spot_angle_attenuation = 0.9
 	_light.spot_attenuation = 0.85
 	_light.light_energy = TORCH
-	_light.light_color = Color(1.0, 0.97, 0.9)
+	_light.light_color = BULB
 	_light.shadow_enabled = true
 	_light.shadow_bias = 0.06
 	_light.shadow_blur = 1.2
@@ -128,11 +130,11 @@ func _ready() -> void:
 	_spill.position.z = -0.012
 	_spill.spot_range = 9.0
 	_spill.rotation = Vector3(AIM_DOWN, 0.13, 0.0)     # the hand is on the right: turned in, both walls get their share
-	_spill.spot_angle = 78.0
+	_spill.spot_angle = 80.0
 	_spill.spot_angle_attenuation = 1.3
 	_spill.spot_attenuation = 1.3
 	_spill.light_energy = SPILL
-	_spill.light_color = Color(1.0, 0.97, 0.9)
+	_spill.light_color = BULB
 	_spill.shadow_enabled = false
 	_rig.add_child(_spill)
 	for lamp: Light3D in [_light, _spill]:      # what is held has a lamp of its own
@@ -141,10 +143,10 @@ func _ready() -> void:
 	# so the torch fills a room the way a real one does.
 	_bounce = OmniLight3D.new()
 	_bounce.top_level = true
-	_bounce.omni_range = 6.0
+	_bounce.omni_range = 9.0
 	_bounce.omni_attenuation = 1.1
 	_bounce.light_specular = 0.0
-	_bounce.light_color = Color(0.97, 0.98, 0.9)
+	_bounce.light_color = Color(0.96, 0.92, 0.84)      # it has been on wet plaster since
 	_bounce.shadow_enabled = false
 	add_child(_bounce)
 	# The beam itself, hanging in the damp air.
@@ -160,12 +162,12 @@ func _ready() -> void:
 	var near := OmniLight3D.new()
 	near.omni_range = 4.5
 	near.omni_attenuation = 1.7
-	near.light_energy = 0.2
+	near.light_energy = 0.2 if Night.is_day() else 0.022
 	near.light_color = Color(0.605, 0.635, 0.615)       # as bright as it was, not blue: it turned grey paint and plaster teal at arm's length
 	near.light_specular = 0.0
 	near.shadow_enabled = false
 	cam.add_child(near)
-	_set_flashlight(false, true)
+	_set_flashlight(not Night.is_day(), true)      # nobody walks up to that door in the dark without it
 
 	# Dust in the beam: only visible where the light hits it.
 	if Game.building != null:
@@ -262,24 +264,24 @@ func _update_bounce(delta: float) -> void:
 	var aim := _light.global_basis
 	var space := get_world_3d().direct_space_state
 	var at := from - aim.z * 6.0
-	var energy := 0.5
+	var energy := 0.28
 	# The eye stops down for a wall in its face: the spot stays readable, never burnt white. It looks at the
 	# middle of the beam and four places round it, so a door frame beside a dark doorway counts too.
-	var least := 1.0
+	var least := WIDE_OPEN
 	var mean := 0.0
 	for side: Vector2 in [Vector2.ZERO, Vector2(0.24, 0.0), Vector2(-0.24, 0.0), Vector2(0.0, 0.2), Vector2(0.0, -0.2)]:
 		var way := (aim.x * side.x + aim.y * side.y - aim.z).normalized()
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * 12.0, 1))
-		var most := 1.0
+		var most := WIDE_OPEN      # nothing near to dazzle it: it opens up, as a camera does
 		if not hit.is_empty():
 			var far := from.distance_to(hit.position)
 			# How much light should land there, against how much would.
-			most = clampf(lerpf(2.0, 5.6, smoothstep(0.6, 6.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, 1.0)
+			most = clampf(lerpf(1.7, 4.0, smoothstep(0.6, 6.0, far)) * pow(far, _light.spot_attenuation) / TORCH, 0.05, WIDE_OPEN)
 			if side == Vector2.ZERO:
 				var off := minf(0.7, far * 0.4)
 				at = (hit.position as Vector3) + (hit.normal as Vector3) * off
 				# The closer this lamp has to sit to the wall, the fainter, or it burns a white patch of its own.
-				energy = 3.2 / (1.0 + far * far * 0.07) * pow(off / 0.7, 1.4)
+				energy = 1.55 / (1.0 + far * far * 0.05) * pow(off / 0.7, 1.4)
 		least = minf(least, most)
 		mean += most * 0.2
 	var glare := lerpf(least, mean, 0.35)

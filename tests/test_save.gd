@@ -305,7 +305,7 @@ func _everything() -> void:
 	player.place(Vector3(3.0, 0.05, 1.1), 0.7)
 	player.look(Vector2(0.0, 60.0))
 	player.toggle_crouch()
-	player.toggle_flashlight()
+	player._set_flashlight(true, true)
 	player._sway.winded = 0.4
 	Game.catches = 2
 	Game.time_inside = 77.5

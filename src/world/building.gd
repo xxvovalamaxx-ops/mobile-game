@@ -134,6 +134,7 @@ func assemble() -> void:
 		_dress_shell()
 		Hero.light(self)
 	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
+	Night.set_sky()
 	_build_lights()
 	_flush_trims()
 	Greens.dress(self)
@@ -149,14 +150,17 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	var ajar := entry_door.open_fraction() if entry_door != null else 0.0
 	if _door_light != null:
-		_door_light.light_energy = 2.6 * ajar
+		_door_light.light_energy = 2.6 * ajar * Night.sky().y
 		_door_light.visible = _door_light.light_energy > 0.02
 	# Clouds crossing the sun: every patch of daylight breathes together.
 	var cloud := 0.8 + 0.2 * sin(_clock * 0.13) * sin(_clock * 0.041 + 1.3) + 0.03 * sin(_clock * 0.9)
 	if baked != null:
-		BakedLight.set_levels(DAY_GAIN * cloud, DOOR_GAIN * ajar, LEAST_LIGHT, true)
+		if Night.is_day():
+			BakedLight.set_levels(DAY_GAIN * cloud, DOOR_GAIN * ajar, LEAST_LIGHT, true)
+		else:
+			BakedLight.set_levels(DAY_GAIN * Night.INDOORS * cloud, DOOR_GAIN * Night.INDOORS * ajar, Night.LEAST, true)
 	for entry: Array in _day_lights:
-		(entry[0] as Light3D).light_energy = float(entry[1]) * cloud
+		(entry[0] as Light3D).light_energy = float(entry[1]) * cloud * Night.sky().y
 	_update_drips(delta)
 	_update_ambience(delta)
 	_update_zones()

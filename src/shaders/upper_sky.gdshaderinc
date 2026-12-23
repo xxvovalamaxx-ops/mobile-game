@@ -26,5 +26,5 @@ vec3 sky_through(vec3 p, vec3 n) {
 		light *= p.y > 3.0 ? 1.0 : 0.55 * smoothstep(1.3, 0.5, length(p.xz - vec2(7.85, 6.3)));
 	}
 	// The baked air already holds most of it: then this only gives edges their shape.
-	return sky_color * (sky_power * light * mix(1.0, 0.30, light_levels.w));
+	return sky_left * sky_color * (sky_power * light * mix(1.0, 0.30, light_levels.w));
 }
