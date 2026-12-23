@@ -66,7 +66,6 @@ var ground_box: Node3D                # the yard's collider; hero_front.gd draws
 var surfaces: Array[Dictionary] = []  # { rect: Rect2 (x, z), type }
 var floors: Dictionary = {}           # room id -> ShaderMaterial of that room's floor
 var loose: Array[Loose] = []          # everything that can be knocked about
-var stills: Dictionary = {}           # draw zone -> Still: small things nothing has touched yet
 var spawn_pos := Vector3(4.3, 0.05, 22.0)      # just inside the gate, the whole front in view
 var spawn_yaw := 0.0
 var nest_pos := Vector3(1.5, UP + 0.05, 0.7)
@@ -92,9 +91,8 @@ var _ambient_cd := 14.0
 var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Everything the building is made from. They are kept with a run, and set again
-## before `assemble` when it is taken up later. visit 0 is the first, directed
-## one; any other changes a few things (changes.gd).
-var seeds := {"decoration": 20261221, "visit": 0}
+## before `assemble` when it is taken up later.
+var seeds := {"decoration": 20261221}
 
 # Baked daylight (src/world/baked_light.gd). Every box of the shell is noted as
 # it is built, so its faces can be matched to their patch of the lightmap.
@@ -135,15 +133,14 @@ func assemble() -> void:
 		baked.publish()
 		_dress_shell()
 		Hero.light(self)
+	HeroCeiling.open_far_end(self)
 	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
+	Night.set_sky()
 	_build_lights()
 	_flush_trims()
 	Greens.dress(self)
 	Greens.flush(self)
 	_flush_leaves()
-	Still.flush(self)
-	if int(seeds.get("visit", 0)) != 0:
-		Changes.apply(self, Changes.plan(self, seeds.visit))
 	if not for_baking:
 		ShadeBody.gather(self)
 	_bake_nav()
@@ -154,14 +151,17 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	var ajar := entry_door.open_fraction() if entry_door != null else 0.0
 	if _door_light != null:
-		_door_light.light_energy = 2.6 * ajar
+		_door_light.light_energy = 2.6 * ajar * Night.sky().y
 		_door_light.visible = _door_light.light_energy > 0.02
 	# Clouds crossing the sun: every patch of daylight breathes together.
 	var cloud := 0.8 + 0.2 * sin(_clock * 0.13) * sin(_clock * 0.041 + 1.3) + 0.03 * sin(_clock * 0.9)
 	if baked != null:
-		BakedLight.set_levels(DAY_GAIN * cloud, DOOR_GAIN * ajar, LEAST_LIGHT, true)
+		if Night.is_day():
+			BakedLight.set_levels(DAY_GAIN * cloud, DOOR_GAIN * ajar, LEAST_LIGHT, true)
+		else:
+			BakedLight.set_levels(DAY_GAIN * Night.INDOORS * cloud, DOOR_GAIN * Night.INDOORS * ajar, Night.LEAST, true)
 	for entry: Array in _day_lights:
-		(entry[0] as Light3D).light_energy = float(entry[1]) * cloud
+		(entry[0] as Light3D).light_energy = float(entry[1]) * cloud * Night.sky().y
 	_update_drips(delta)
 	_update_ambience(delta)
 	_update_zones()
@@ -311,6 +311,24 @@ func zone_of(room: StringName) -> StringName:
 	return &"upper" if room == &"upper_hall" else room
 
 
+## The clinic's upper hall and the apartment's hall lie on one slab and under one roof. Sculpted boards and plaster cover the
+## clinic's end; this is the share of such a face, in its own u and v, that belongs to the apartment.
+func _under_the_flat(f: Dictionary) -> Rect2:
+	var hall := Rect2(10.2, 4.4, 5.8, 3.7)      # to under the doors on both sides
+	var at: Vector3 = f.corner
+	if absf((f.normal as Vector3).y) < 0.5 or at.y < UP - 0.01:
+		return Rect2()
+	var along: Vector3 = f.u
+	var over: Vector3 = f.v
+	if absf(along.x) < 0.01 or absf(over.z) < 0.01:
+		return Rect2()
+	var u := Vector2((hall.position.x - at.x) / along.x, (hall.end.x - at.x) / along.x)
+	var v := Vector2((hall.position.y - at.z) / over.z, (hall.end.y - at.z) / over.z)
+	var lo := Vector2(clampf(minf(u.x, u.y), 0.0, 1.0), clampf(minf(v.x, v.y), 0.0, 1.0))
+	var hi := Vector2(clampf(maxf(u.x, u.y), 0.0, 1.0), clampf(maxf(v.x, v.y), 0.0, 1.0))
+	return Rect2(lo, hi - lo)
+
+
 ## Swap the shell's boxes for only the faces somebody can see, joined per room
 ## and material, each knowing its patch of the lightmap.
 func _dress_shell() -> void:
@@ -320,9 +338,16 @@ func _dress_shell() -> void:
 	for i in faces.size():
 		var f: Dictionary = faces[i]
 		var chart := baked.charts[i]
-		if f.facade or chart.z <= 0.0 or hero_covers(baked.zones[i], f.normal):
+		if f.facade or chart.z <= 0.0:
 			continue
-		var key := [StringName(baked.zones[i]), f.material]
+		var part := Rect2(0.0, 0.0, 1.0, 1.0)
+		var zone := StringName(baked.zones[i])
+		if hero_covers(zone, f.normal):
+			part = _under_the_flat(f)
+			if not part.has_area():
+				continue
+			zone = &"flat_hall"
+		var key := [zone, f.material]
 		if not tools.has(key):
 			var fresh := SurfaceTool.new()
 			fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -333,8 +358,9 @@ func _dress_shell() -> void:
 		var from := (Vector2(chart.x, chart.y) + Vector2(0.5, 0.5)) * texel
 		var span := Vector2(chart.z - 1.0, chart.w - 1.0) * texel
 		var flip := (f.u as Vector3).cross(f.v).dot(n) > 0.0
-		for c: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
+		for corner: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
 				else [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]):
+			var c := part.position + part.size * corner
 			st.set_normal(n)
 			st.set_uv2(from + span * c)
 			st.add_vertex(f.corner + f.u * c.x + f.v * c.y)
@@ -564,7 +590,7 @@ func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, ma
 		_casing_bit(turned, Vector3(x0 - 0.17, top + 0.132, face), Vector3(x1 + 0.17, top + 0.158, face + s * 0.062), mat, layers)
 		_casing_bit(turned, Vector3(x0 - 0.14, y0, face), Vector3(x0 + 0.004, y0 + 0.17, face + s * 0.05), mat, layers)
 		_casing_bit(turned, Vector3(x1 - 0.004, y0, face), Vector3(x1 + 0.14, y0 + 0.17, face + s * 0.05), mat, layers)
-	_casing_bit(turned, Vector3(x0, y0 - 0.01, z - half - 0.01), Vector3(x1, y0 + 0.012, z + half + 0.01), &"metal", layers)
+	_casing_bit(turned, Vector3(x0, y0 - 0.01, z - half - 0.01), Vector3(x1, y0 + 0.012, z + half + 0.01), &"wood", layers)      # the sill, trodden bare
 
 
 ## `turned` swaps x and z, so one set of casings serves walls that run either way.
@@ -685,15 +711,16 @@ func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int,
 		_plant(model, variants[_rng.randi() % variants.size()], p if outside or model == "fern_02" else Greens.settle(self, p), _rng.randf_range(scale_min, scale_max), outside)
 
 
-func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door") -> Draggable:
-	var d := Draggable.new()
+func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door", swing: float = 1.0) -> Draggable:
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Door_" + String(id)
 	d.mode = Draggable.Mode.HINGE
 	d.display_name = "Door"
 	d.position = hinge
 	d.base_yaw = base_yaw
 	d.leaf_size = Vector3(width, 2.08, 0.05)
-	d.max_value = 1.75
+	d.min_value = minf(1.75 * swing, 0.0)
+	d.max_value = maxf(1.75 * swing, 0.0)
 	d.sheds_dust = true
 	_prop(d, &"wood", [&"heavy"], &"intact")
 	# How this one has aged: where its paint let go, how each board took the
@@ -702,7 +729,7 @@ func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal
 	for i in 5:
 		wear.append(_rng.randf())
 	d.sag = lerpf(0.0025, 0.0062, wear[1])
-	DoorLeaf.dress(d, d.leaf_size, mat, wear[0] * 50.0, wear)
+	DoorLeaf.dress(d, d.leaf_size, mat, wear[0] * 50.0, wear, swing)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = d.leaf_size
@@ -712,6 +739,7 @@ func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal
 	if graph.portals.has(portal_id):
 		d.portal = graph.portals[portal_id]
 	add_child(d)
+	add_child(Iron.on_frame(d, wear, swing))
 	doors[id] = d
 	draggables.append(d)
 	return d
@@ -736,7 +764,7 @@ func _leaf_mesh(d: Draggable, size: Vector3, mat: StringName) -> void:
 
 ## A drawer tray that pulls out along `base_yaw` (0 = towards +Z).
 func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float, height: float, items: Array) -> Draggable:
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Drawer"
 	d.mode = Draggable.Mode.SLIDE
 	d.display_name = "Drawer"
@@ -747,9 +775,9 @@ func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float,
 	d.min_value = 0.0
 	d.max_value = depth * 0.82
 	d.quiet_speed = 0.32
-	d.loud_speed = 1.6
+	d.loud_speed = 1.5
 	d.min_loudness = 6.0
-	d.max_loudness = 40.0
+	d.max_loudness = 52.0       # yanked, with what is in it, it is heard down the whole corridor
 	d.friction = 7.0
 	d.loop_clip = &"slide_loop"
 	_prop(d, &"wood", [&"container"], &"intact")
@@ -814,7 +842,7 @@ func _window(center: Vector3, normal: Vector3, width: float, height: float, ligh
 			[Vector3(-width * 0.5 - 0.04, 0, 0.02), Vector3(0.08, height, 0.04)], [Vector3(width * 0.5 + 0.04, 0, 0.02), Vector3(0.08, height, 0.04)]]:
 		if plain:
 			_trim_at(place * Transform3D(Basis.IDENTITY, edge[0]), edge[1], &"door")
-	if not boards:
+	if not boards and plain:
 		# A plain casement: two leaves of three panes each.
 		for x: float in [-width * 0.25, 0.0, width * 0.25]:
 			_trim_at(place * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0.022)), Vector3(0.07 if x == 0.0 else 0.028, height, 0.036), &"casing")
@@ -922,7 +950,6 @@ func _build_shell() -> void:
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
 	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
-	_frame_x(4.6, 11.5, 12.6, 2.1, UP)
 	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
@@ -977,6 +1004,11 @@ func _build_doors() -> void:
 	entry_door.resistance = 1.25
 	entry_door.display_name = "Front door"
 	entry_door.pitch = 0.85
+	# Swollen and hanging on its sill: an ordinary push already scrapes, and only patience is silent.
+	entry_door.quiet_speed = 0.42
+	entry_door.loud_speed = 2.0
+	entry_door.min_loudness = 16.0
+	entry_door.max_loudness = 60.0
 	# Nobody stopped to shut the apartment's front door.
 	var flat := _door(&"flat_front", Vector3(10.2, UP, 7.3), PI * 0.5, 1.1, &"flat_front", &"door_pale")
 	flat.display_name = "Apartment door"
@@ -985,9 +1017,7 @@ func _build_doors() -> void:
 	_door(&"flat_living", Vector3(12.1, UP, 8.0), PI, 1.1, &"flat_living", &"door_pale").display_name = "Living room door"
 	_door(&"flat_bed", Vector3(11.5, UP, 4.6), 0.0, 1.1, &"flat_bed", &"door_pale").display_name = "Bedroom door"
 	# Hung on its west jamb: open, it stands clear of the units (owner picture 3).
-	var kitchen := _door(&"kitchen", Vector3(11.0, 0.0, 8.0), 0.0, 1.1, &"corridor_kitchen", &"door_pale")
-	kitchen.min_value = -1.75
-	kitchen.max_value = 0.0
+	var kitchen := _door(&"kitchen", Vector3(11.0, 0.0, 8.0), 0.0, 1.1, &"corridor_kitchen", &"door_pale", -1.0)
 	kitchen.display_name = "Kitchen door"
 	var store := _door(&"store", Vector3(12.5, 0.0, 4.6), 0.0, 1.1, &"corridor_store")
 	store.display_name = "Storeroom door"
@@ -1007,7 +1037,7 @@ func _build_lobby() -> void:
 	DressLobby._seat(self, Vector3(7.45, 0, 8.85), 0.3, 1)
 	# Everything else in the room: the birch, the ivy, the desk, who waited here.
 	DressLobby.dress(self)
-	Matter.pad(_model("trashbag", Vector3(8.45, 0, 13.4), 0.7), 0.7)
+	_model("trashbag", Vector3(8.45, 0, 13.4), 0.7)
 
 	_surface(2.6, 11.9, 6.4, 13.9, &"leaves")
 	_surface(3.6, 10.1, 5.5, 11.7, &"glass")
@@ -1060,7 +1090,8 @@ func _build_flat() -> void:
 	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
 	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, true, false)
 	_zone = &"flat_bed"
-	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false)
+	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false, true)
+	DressFlatBed.dress(self)
 
 
 func _build_corridor() -> void:
@@ -1071,8 +1102,8 @@ func _build_corridor() -> void:
 	# A wheelchair left at the dead end, against the light.
 	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
 	chair.display_name = "Wheelchair"
-	_loose("wooden_crate_01", Vector3(0.72, 0, 7.5), 0.1, &"wood", 9.0, false)
-	_loose("wooden_crate_01", Vector3(0.6, 0.355, 7.52), -0.25, &"wood", 9.0, false)
+	_model("wooden_crate_01", Vector3(0.72, 0, 7.5), 0.1)
+	_model("wooden_crate_01", Vector3(0.6, 0.35, 7.52), -0.25, true, "", 0.0, false)
 	_item(&"bottle", Vector3(0.7, 0.7, 7.5), 0.4)
 	_model("utility_box_01", Vector3(14.75, 0.85, 4.915), 0.0)
 	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(15.4, 1.45, 4.706)))
@@ -1080,7 +1111,7 @@ func _build_corridor() -> void:
 	ext.display_name = "Extinguisher"
 	ext.loud_scale = 1.3
 	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(14.6, 0, 4.88)))
-	Matter.pad(_model("trashbag", Vector3(9.35, 0, 7.6), 2.0), 0.7)
+	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
 	_loose("can_rusted", Vector3(5.1, 0, 7.05), 0.0, &"metal", 0.15, true, true)
 	_loose("can_rusted", Vector3(12.0, 0, 5.1), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
 	# The bones of the building: pillars against the walls carrying beams.
@@ -1144,7 +1175,7 @@ func _build_kitchen() -> void:
 	var fz0 := 9.2
 	var fz1 := 10.0
 	DressKitchen.fridge(self, Vector3(fx0, 0.0, fz0), Vector3(fx1, 1.8, fz1))
-	var fridge := Draggable.new()
+	var fridge: Draggable = Extras.kind(Draggable).new()
 	fridge.name = "FridgeDoor"
 	fridge.mode = Draggable.Mode.HINGE
 	fridge.display_name = "Fridge"
@@ -1188,8 +1219,8 @@ func _build_kitchen() -> void:
 	DressKitchen.coarse(_loose("bleach_bottle", Vector3(9.5, 0, 12.6), 0.5, &"plastic", 0.2, true))
 	DressKitchen.coarse(_loose("multi_cleaner_bottle", Vector3(9.75, 0, 12.25), 1.5, &"plastic", 0.2, true, true))
 	DressKitchen.coarse(_loose("plastic_bottle_gallon", Vector3(15.5, 0, 11.4), 0.2, &"plastic", 0.35, true))
-	Matter.pad(_model("trashbag", Vector3(15.4, 0, 13.35), 0.0), 0.7)
-	Matter.pad(_model("trashbag", Vector3(14.75, 0, 13.5), 1.9), 0.7)
+	_model("trashbag", Vector3(15.4, 0, 13.35), 0.0)
+	_model("trashbag", Vector3(14.75, 0, 13.5), 1.9)
 	# Two bottles stood behind the door: open it wide and they go over.
 	_alarm_bottle(Vector3(11.2, 0, 8.56))
 	_alarm_bottle(Vector3(11.32, 0, 8.9))
@@ -1215,7 +1246,7 @@ func _build_upstairs() -> void:
 	_blocker(Vector3(9.28, 0.0, -0.41), Vector3(9.88, 1.9, 0.51))
 	_item(&"bottle", Vector3(9.6, 0.925, -0.1), 0.0)
 	_deco(Props.build("oil_tin"), Transform3D(Basis(Vector3.UP, 0.4), Vector3(9.6, 0.445, 0.25)))
-	Matter.pad(_model("trashbag", Vector3(9.5, 0, 1.3), 1.0), 0.7)
+	_model("trashbag", Vector3(9.5, 0, 1.3), 1.0)
 	_litter(Rect2(8.2, -0.7, 1.7, 5.2), 70, false)
 
 	# Upper hall: rubble where the roof gave in at the east end.
@@ -1265,7 +1296,7 @@ func _build_outside() -> void:
 			[Vector3(-6.5, 0, 14.0), Vector3(-0.1, 4, 14.1)], [Vector3(16.1, 0, 14.0), Vector3(22.5, 4, 14.1)]]:
 		_blocker(wall[0], wall[1], false)
 	# The front door stands in the street's light as well as the lobby's.
-	for g in entry_door.find_children("*", "GeometryInstance3D", true, false):
+	for g in entry_door.find_children("*", "GeometryInstance3D", true, false) + get_node(^"Frame_Door_entry").get_children():
 		(g as GeometryInstance3D).layers = SUN_LAYERS
 	DressStreet.dress(self)
 	# A car that never left, under what is left of its cover.
@@ -1348,6 +1379,11 @@ func _probe(center: Vector3, size: Vector3) -> void:
 
 
 # ---------------------------------------------------------------- placing things
+
+## True when it has put a small piece of the kitchen's ware there itself. An extra may want each of them as a thing of its own.
+func small_thing(_id: String, _xf: Transform3D, _shadow: bool) -> bool:
+	return false
+
 
 func _put(node: Node) -> void:
 	if not _zones.has(_zone):
@@ -1802,11 +1838,12 @@ func add_glass_patch(pos: Vector3, radius: float) -> void:
 
 
 func surface_at(pos: Vector3) -> StringName:
-	var up := pos.y > UP - 0.6
+	if pos.y > UP - 0.6:
+		return &"tile"
 	var p := Vector2(pos.x, pos.z)
 	var found: StringName = &""
 	for s: Dictionary in surfaces:
-		if bool(s.get("up", false)) == up and (s.rect as Rect2).has_point(p):
+		if (s.rect as Rect2).has_point(p):
 			var type: StringName = s.type
 			if type == &"glass":
 				return type

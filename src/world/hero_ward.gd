@@ -37,9 +37,9 @@ static func material() -> ShaderMaterial:
 	return m
 
 
-static func parts(set_name: String) -> Dictionary:
+static func parts(set_name: String, dir: String = DIR) -> Dictionary:
 	var out := {}
-	var root := (load(DIR % set_name) as PackedScene).instantiate()
+	var root := (load(dir % set_name) as PackedScene).instantiate()
 	var found: Array = []
 	Props._collect(root, Transform3D.IDENTITY, found)
 	root.free()
@@ -73,14 +73,15 @@ static func build(b: Building) -> void:
 
 
 ## The kitchen's way of drawing the corridor's plant. It was grown as if the floor were at 0.
-static func ivy(b: Building) -> void:
+## The flat's bedroom has one of its own (dress_flat_bed.gd).
+static func ivy(b: Building, zone: StringName = &"ward", data: String = IVY, dir: String = DIR) -> void:
 	if b.for_baking:
 		return
-	var plant := load(IVY) as HeroIvy
+	var plant := load(data) as HeroIvy
 	if plant == null:
-		push_warning("Missing the ward's ivy: run tools/models/ward_ivy.py")
+		push_warning("Missing the %s's ivy: run tools/models/%s_ivy.py" % [zone, "ward" if zone == &"ward" else "bed"])
 		return
-	b._zone = &"ward"
+	b._zone = zone
 	var table := plant.table()
 	var blade := HeroIvy._blade(table)
 	var stem := ShaderMaterial.new()
@@ -108,7 +109,7 @@ static func ivy(b: Building) -> void:
 			HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, DressWard.SIGHT)
 			if count > 600:
 				HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	var stems := parts("ivy")
+	var stems := parts("ivy", dir)
 	for id: String in stems:          # near_1
 		var mi := MeshInstance3D.new()
 		mi.name = "Ivy_" + id

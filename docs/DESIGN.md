@@ -13,11 +13,22 @@ This is the reference for the whole world." The owner's 15 pictures are that ref
 So nothing looks designed: things lie where fifty years left them, no surface is clean or flat or of one material, every bit of
 decay has a cause, sizes and construction are real. In short: it must look like a scan of a real ruin. Full rules: docs/swarm/WAVE4.md.
 
+## The feeling (owner, 23 December 2026)
+"Like this world was just put there from real life into the phone." Not a game look and not a filter: a real place, as a phone camera carried in at two in the morning would show it.
+**Ask of every texture, light, sound and rule: if a real person stood here at 2 AM with freezing hands and one dying torch, would this make them hold their breath?**
+- **Ordinary dread.** Nothing screams or jumps out. Rooms stopped mid-errand: keys in a bowl, shoes in a row, dishes drying, laundry half folded, under fifty years of dust, plaster and ivy.
+- **Night.** `src/world/night.gd`: the sky gives next to nothing, the torch and what the walls throw back give the rest. No fill light, no milky haze. The dark is not zero either: in the owner's
+  night pictures (`look_targets/owner_23` to `25`) it lies at 2 to 5 % with a sensor's grain, the lit part near 45 %. Measure new views against them.
+- **The torch.** One soft, slightly uneven beam with no ring in it (`tools/gen_cookie.py`). The hand and the torch's body stay in shadow with a faint rim.
+- **Wet matter.** Stone soaked dark, thin water in the low places, swollen matte wood that never shines like plastic.
+- **Cold, small and loud.** Every sound you make feels like a mistake. Rain and wind are your cover, silence is the warning.
+- **The creature** is a blind, damp, breathing mistake living where it used to be at home. Mostly you hear it, or see something pass a door frame.
+
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
-- AI-made models (Tripo, Meshy and the like) may be in the game once we have cleaned them up and they pass the gate in docs/PIPELINE.md
-  (owner, 23 December; before that: none). Never raw. No AI-made textures on walls, floors, ceilings or doors: those stay real scans.
+- No AI-made models or textures in the game: free scans, artists' work and our own Blender work only (the owner's master plan, 23 December, evening;
+  a permission given earlier that day is withdrawn, and nothing AI-made was ever in). AI pictures may serve as references.
 - HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
 - Solo first, then async friend layer, then optional live co-op.
 - No forced ads, timers, energy or pay-to-win.
@@ -36,12 +47,14 @@ Pass/fail: chills with headphones inside 5 minutes, or nothing else gets built.
 - It starts dormant upstairs. Staged beat: it wakes after ~26 s and is heard pacing overhead
   (hum, footsteps, dust falling from the ceiling) before it ever comes down.
 - Forcing the front door wakes it straight away. The game never says so.
+- When it stirs by itself it hears badly at first and is wide awake only after a minute and a half: time to hear it hum before it hears you.
+  Woken by a noise it is awake at once (`drowsy` in `src/hunter/hunter.gd`).
 
 ### The apartment, and who hunts you (owner's direction, 2026-12-22)
-The feeling to chase: you step into a home whose people had one hour to leave. Boxes half packed, a suitcase open, a table
-laid for four, coats still on the hooks. You can touch and take anything, and you feel you should not.
+The feeling to chase: you step into a home where time stopped in the middle of an ordinary day. Beds made, ironing on the bed, a clock on the
+nightstand, coats still on the hooks: they only went out to the shop, and the child was told to wait. You can touch and take anything, and you feel you should not.
 - The apartment is at the end of the upper hall (`flat_hall`, `flat_living`, `flat_bed`): the only bright rooms in the building.
-- **It is the child of this family.** They could not find it in time, and it never left. Nothing ever says so. You can work it out:
+- **It is the child of this family.** It was told to wait, they never came back, and it never left. Nothing ever says so. You can work it out:
   - Height marks on the bedroom door frame. The pencil stops at 1.20 m. Scratches carry on alone: 1.60, 2.00, 2.40.
   - One toy is missing from the row on the small bed. It is in the nest, worn smooth.
   - The nest is laid out like that bed. The spoons in a row are the family's; the laid table is one short.
@@ -78,38 +91,6 @@ the far end of the building. It never learns from having caught you: that would 
 Switch in the pause menu. No microphone.
 
 **Silent twins.** Everything important is also felt or seen: heartbeat haptics, ceiling dust.
-
-### Matter: what can be done with things (`src/world/matter.gd`, `src/player/carry.gd`)
-No rule knows the name of a thing. Each reads what it is made of, what it weighs, how big it is and how it lies.
-Whoever pushes, pushes with newtons; whatever stands in the way holds newtons. The same for you, for it, for a spring.
-What you take, carry or throw is seen in the free hand, and leaves from it (`held_torch.gd`).
-
-| With a thumb | What happens |
-|---|---|
-| Tap a thing | It goes in the pack. What does not go in a pack comes into the hands |
-| Rest a finger on anything loose | It comes into the hands, whatever it is. Over 1.6 kg or 36 cm it takes both arms: slower, no running, the torch out to the side |
-| Then tap | It is put down there, upright and silent: on the floor, a table, a shelf, another box |
-| Then tap a door | It is set against that door: tilted under the handle if it is tall enough, pushed in under the leaf if it is flat enough |
-| Throw button | It is thrown. All throws have the same work in them, so a tin flies and a chair does not |
-| Rest on the throw button | The next thing from the pack comes into the hand, to be stood somewhere |
-| Rest a finger on what is over 12 kg (with what is piled on it), and walk | It is dragged for as long as the finger stays |
-
-- **Doors.** Weight behind a door slows whoever pushes it, more the further it is from the hinge. Wood wedges well, plastic and
-  cloth less, metal slips, glass breaks. A door that shuts by itself stays open if something stands in it. Holding the handle holds the door.
-- **It pushes too:** 160 N wandering, 260 N looking, 460 N hunting, a third more in each heave. A plastic chair under the
-  handle (450 N) keeps a wandering or a curious one out; hunting, it breaks in, heave after heave. After 2.6 / 4.6 / 8 seconds with
-  nothing to show for it, it gives up and leaves that way alone for 55 s, unless it hears you clearly. A pile in an open doorway works the same way.
-- **Loads fall** when what holds them up goes, loot included, and it is your noise if you did it.
-- **Soft things swallow noise.** Cloth 85 %, cardboard and dead leaves half, shallow water a third. Glass survives landing on a coat.
-- **Glass breaks** whatever it was made into, stays on the floor it broke on, and crunches under its feet as well as yours.
-- **Nothing passes through it.** Hit it with something and it knows where that came from; enough weight costs it its balance.
-- Its arms do not reach through a wall or a shut door.
-- For anyone placing things: `_loose(...)` with an honest material and weight is all it takes. Fixed but soft: `Matter.pad(body, 0.7)`.
-- Nothing burns and nothing conducts: there is no fire and no current in this building yet.
-
-### The second visit (`src/world/changes.gd`)
-The first visit is always the same. Every later one has its own seed (`building.seeds.visit`), apart from the decoration's: the
-keys lie in one of three places, four in ten things have changed places, and one inner door has rusted into its frame. Walls never move.
 
 ## Hunter #1: one of "the ones who stayed"
 Someone who never left, after fifty years in the dark. Blind now, far too tall, half overgrown, and still in some way a child.
@@ -156,13 +137,13 @@ A run ends when you walk away carrying something worth having.
 ## How the building is made to look and move
 - **Surfaces and props are real.** Photo-scanned materials and scanned or artist-made models, all
   CC0 from Poly Haven (`assets/CREDITS.md`; `tools/fetch_assets.py` downloads the exact set).
-  Where an AI-made model is used it is listed in the credits. Shaders add what a scan cannot know about this building:
+  Shaders add what a scan cannot know about this building:
   where the damp runs, where paint let go, where leaves drift, which tiles are under water.
 - **Light.** Daylight only gets in where there is a hole for it: gaps between window boards
   (with branches moving behind them), the skylight, the front door as far as it is open. The
   torch is the one moving shadow. Bloom, film grain and dark corners on top; a brightness
   setting for bright rooms.
-- **Nothing is nailed down.** Chairs, crates, tins, bottles, the wheelchair and the bucket are physical.
+- **Nothing is nailed down.** Chairs, tins, bottles, the wheelchair and the bucket are physical.
   Walk into them and they move and are heard; so does the hunter, which knocks through them
   instead of stepping round. Bottles stood in doorways are alarms. Doors keep swinging after you
   let go and slam if you let them.
@@ -186,6 +167,41 @@ A run ends when you walk away carrying something worth having.
 - `to_save()` / `from_save()` sit side by side at the end of each class. Add a field to both; read it with `SaveFile.field`,
   which says what to do when it is missing. Raise `SaveFile.VERSION` only when an old field changes its meaning.
 - Not kept, because it is over in seconds: water rings and footprints, dust, sounds, a door in your hand.
+
+## Extras that bring rules of their own
+Off unless the player turns them on (pause screen, Extras). With the switch off none of this is loaded.
+
+### Free hands (`src/free_hands`, extra `hands`)
+No rule knows the name of a thing. Each reads what it is made of, what it weighs, how big it is and how it lies.
+Whoever pushes, pushes with newtons; whatever stands in the way holds newtons. The same for you, for it, for a spring.
+What you take, carry or throw is seen in the free hand, and leaves from it. There is no new button.
+
+| With a thumb | What happens |
+|---|---|
+| Tap a thing | It goes in the pack. What does not go in a pack comes into the hands |
+| Rest a finger on anything loose | It comes into the hands, whatever it is. Over 1.6 kg or 36 cm it takes both arms: slower, no running, the torch out to the side |
+| Then tap | It is put down there, upright and silent: on the floor, a table, a shelf, another box |
+| Then tap a door | It is set against that door: tilted under the handle if it is tall enough, pushed in under the leaf if it is flat enough |
+| Throw button | It is thrown. All throws have the same work in them, so a tin flies and a chair does not |
+| Rest on the throw button | The next thing from the pack comes into the hand, to be stood somewhere |
+| Rest a finger on what is over 12 kg (with what is piled on it), and walk | It is dragged for as long as the finger stays |
+
+- **Doors.** Weight behind a door slows whoever pushes it, more the further it is from the hinge. Wood wedges well, plastic and
+  cloth less, metal slips, glass breaks. A door that shuts by itself stays open if something stands in it. Holding the handle holds the door.
+- **It pushes too:** 160 N wandering, 260 N looking, 460 N hunting, a third more in each heave. A plastic chair under the
+  handle (450 N) keeps a wandering or a curious one out; hunting, it breaks in, heave after heave. After 2.6 / 4.6 / 8 seconds with
+  nothing to show for it, it gives up and leaves that way alone for 55 s, unless it hears you clearly. A pile in an open doorway works the same way.
+- **Loads fall** when what holds them up goes, loot included, and it is your noise if you did it.
+- **Soft things swallow noise.** Cloth 85 %, dead leaves half, shallow water a third. Glass survives landing on a coat.
+- **Glass breaks** whatever it was made into, stays on the floor it broke on, and crunches under its feet as well as yours.
+- **Nothing passes through it.** Hit it with something and it knows where that came from; enough weight costs it its balance.
+- Its arms do not reach through a wall or a shut door.
+- For anyone placing things: `_loose(...)` with an honest material and weight is all it takes. Fixed but soft: `Matter.pad(body, 0.7)`.
+- Each class in the folder extends one of the game's own and stands in for it (`Extras.stand_in`).
+
+### Later visits (`src/visits`, extra `visits`)
+The first time inside is always the same. Every later run has its own seed (`building.seeds.visit`), apart from the decoration's: the
+keys lie in one of three places, four in ten things have changed places, and one inner door has rusted into its frame. Walls never move.
 
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt

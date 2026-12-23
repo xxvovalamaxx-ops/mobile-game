@@ -21,7 +21,7 @@ void ivy_air(vec3 wpos, out vec3 plus, out vec3 minus, out vec3 tone) {
 		// The overcast sky of street_light.gdshaderinc from the same six sides.
 		plus = vec3(0.34, 0.98, 0.50);
 		minus = vec3(0.47, 0.09, 0.34);
-		tone = vec3(0.95, 1.01, 0.99);
+		tone = vec3(0.95, 1.01, 0.99) * sky_left;
 		return;
 	}
 	vec3 lum = vec3(0.3, 0.59, 0.11);

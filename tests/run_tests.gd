@@ -3,7 +3,8 @@ extends Node
 ##
 ##   godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro
 ##
-## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd, `--only=matter` tests/test_matter.gd.
+## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd,
+## `--only=hands` and `--only=visits` the test of that extra.
 
 var main: Node
 var b: Building
@@ -178,12 +179,8 @@ func loudest_heard(kind: StringName) -> float:
 
 ## How many loose bodies in the building the engine is still solving.
 func awake() -> Array[String]:
-	return awake_in(b)
-
-
-func awake_in(where: Node) -> Array[String]:
 	var out: Array[String] = []
-	for n in where.find_children("*", "RigidBody3D", true, false):
+	for n in b.find_children("*", "RigidBody3D", true, false):
 		var body := n as RigidBody3D
 		if not body.sleeping and not body.freeze:
 			out.append("%s at %.1v" % [body.name if not body is Loose else (body as Loose).material, body.global_position])
@@ -331,16 +328,10 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
-	var matter: RefCounted = preload("res://tests/test_matter.gd").new()
-	if OS.get_cmdline_user_args().has("--only=matter"):
-		while not b.nav_ready():
-			await frames(1)
-		await matter.run(self)
-		await matter.second_visit(self)
-		return
-	if OS.get_cmdline_user_args().has("--only=save"):
-		await preload("res://tests/test_save.gd").new().run(self)
-		return
+	for only: String in ["save", "hands", "visits"]:
+		if OS.get_cmdline_user_args().has("--only=" + only):
+			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
+			return
 
 	print("\n== boot")
 	check(Game.state == Game.State.PLAYING, "run starts after the intro")
@@ -565,6 +556,26 @@ func _run() -> void:
 		check(dressed, "our own model is there and dressed: " + id)
 		piece.free()
 	check(HeroWard.parts("plaster").size() == 4 and HeroWard.parts("walls").size() == 1 and HeroWard.parts("ceiling").size() == 1 and HeroWard.parts("floor").size() == 1, "its walls, skirting, ceiling and boards are sculpted")
+	# Beyond the far doorway lies a fallen wing, and it costs nothing where that doorway is out of sight.
+	var wing: Array[int] = []
+	for copy: String in ["wing_near", "wing_far", "wing_shade"]:
+		var part := Game.building.find_child(copy, true, false) as MeshInstance3D
+		var count := 0
+		for i in part.mesh.get_surface_count() if part != null else 0:
+			count += (part.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		wing.append(count)
+	check(wing[0] > 0 and wing[1] > 0 and wing[2] > 0 and wing[0] + wing[2] <= 25000 and wing[1] + wing[2] <= 5000, "the fallen wing keeps to its triangles (%d near, %d far, %d for its shadows)" % [wing[0], wing[1], wing[2]])
+	var sight := PortalCull.new(Game.building)
+	var ruin := AABB(Vector3(16.0, 0.0, 4.7), Vector3(3.1, 3.0, 3.2))
+	var beyond := PackedInt32Array([PortalCull.CELLS.keys().find(&"wing")])
+	var seen: Array[int] = []
+	for eye: Vector3 in [Vector3(9.0, 1.6, 6.3), Vector3(14.8, 1.6, 6.0), Vector3(4.5, 1.6, 12.0), Vector3(3.0, 1.6, 2.0), Vector3(11.5, 1.6, 11.0), Vector3(3.0, 4.8, 2.5), Vector3(4.5, 1.6, 20.0)]:
+		sight.look(eye)
+		seen.append(mini(sight.sees(ruin, beyond), 1))
+	sight.free()
+	check(seen == [1, 1, 0, 0, 0, 0, 0], "it is drawn only where the far doorway can be seen %s" % str(seen))
+	var into_it := PhysicsRayQueryParameters3D.create(Vector3(14.5, 1.2, 6.3), Vector3(17.5, 1.2, 6.3), 1)
+	check(not Game.building.get_world_3d().direct_space_state.intersect_ray(into_it).is_empty(), "and nobody walks into it")
 	# A ceiling is a level plane: what hangs off it are stiff plates, a few centimetres down, and steel where the slab burst.
 	for room: Array in [["kitchen", 3.0], ["exam", 3.0], ["ward", Building.TOP]]:
 		var hung := (load("res://assets/models/own/%s/flakes.glb" % room[0]) as PackedScene).instantiate()
@@ -1017,18 +1028,23 @@ func _run() -> void:
 	check(not get_tree().paused, "and resumes")
 
 	await preload("res://tests/test_feel.gd").new().run(self)
+	preload("res://tests/test_extras.gd").new().run(self)
 	await preload("res://tests/test_nurse.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
 	preload("res://tests/test_greens.gd").new().run(self)
 	preload("res://tests/test_roots.gd").new().run(self)
+	preload("res://tests/test_iron.gd").new().run(self)
 	await preload("res://tests/test_phone.gd").new().run(self)
 	await preload("res://tests/test_upper.gd").new().run(self)
+	await preload("res://tests/test_flat_bed.gd").new().run(self)
 
 	await _hud()
-	await matter.run(self)
 	await preload("res://tests/test_weight.gd").run(self)
 	# Last: it starts the game over and over, each time in a new building.
 	await preload("res://tests/test_save.gd").new().run(self)
+	# And the extras that bring classes of their own: loaded only here, in games started with their switch on.
+	await (load("res://tests/test_hands.gd") as GDScript).new().run(self)
+	await (load("res://tests/test_visits.gd") as GDScript).new().run(self)
 
 
 ## The body: feet that do not skate, a head that fits under a door, and a

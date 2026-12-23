@@ -356,12 +356,17 @@ static func _nest(b: Building) -> void:
 	_put(b, "nest_fine", NEST, 0.0, 1, false)
 	_put(b, "nest_heap", NEST)
 	_put(b, "nest_growth", NEST, 0.0, 1, false)
-	# The bed in it. The toy lies in the middle, where a child would be.
+	# The bed in it.
 	var lie := Basis(Vector3.UP, atan2(-ALONG.x, -ALONG.z))      # a thing's own -z towards the pillow
 	var middle := NEST + OUT * 0.02
 	_ledge(b, middle + Vector3(-0.31, 0.0, -0.64), middle + Vector3(0.31, 0.1, 0.64), lie)
 	_thing(b, "pillow_small", "Pillow", middle + ALONG * 0.47 + Vector3(0, 0.102, 0), lie * Basis(Vector3.UP, PI * 0.5 + 0.05), &"cloth", 0.4)
-	_thing(b, "toy", "Bear", middle + ALONG * 0.08 + OUT * 0.03 + Vector3(0, 0.112, 0), lie * Basis(Vector3.UP, -0.22), &"cloth", 0.25)
+	# Behind the bed, trodden down into leaves gone to mud, a toy: an arm, an ear, and you have to look.
+	var toy := _thing(b, "toy", "Bear", Vector3.ZERO, Basis.IDENTITY, &"cloth", 0.25).as_item(&"toy_bear")
+	toy.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC      # the nest has it, until somebody takes it
+	toy.freeze = true
+	var sunk := Basis(Vector3.UP, 2.35) * Basis(Vector3.BACK, 1.32) * Basis(Vector3.RIGHT, -0.16)
+	toy.transform = Transform3D(sunk, Vector3(0.80, Building.UP + 0.013, 0.28) + sunk * Vector3(0, toy.size.y * 0.5, 0))
 	# Its shoes, side by side, toes out, the way they were put for the morning.
 	for i in 2:
 		_thing(b, ["shoe_l", "shoe_r"][i], "Small shoe", Vector3(1.66 + 0.055 * i, Building.UP + 0.004, 1.93 - 0.035 * i), Basis(Vector3.UP, PI * 0.82 + 0.07 * i), &"cloth", 0.14)

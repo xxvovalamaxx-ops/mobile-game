@@ -5,10 +5,6 @@ extends AnimatableBody3D
 ## The finger sets how far it moves; how FAST it moves decides how loud it is.
 ## Slow is silent, fast screams. `value` is radians for hinges, metres for slides,
 ## and 0 is always closed.
-##
-## Whatever moves it (a hand, the hunter, a spring, its own swing) pushes with so
-## many newtons, and what stands in its way holds so many (matter.gd). Less than
-## the push: it goes, slower. More: it does not go.
 
 enum Mode { HINGE, SLIDE }
 
@@ -55,9 +51,6 @@ var portal: RoomGraph.Portal
 var solid := true           # false: interact layer only, bodies pass through
 var held := false
 var ai_busy := false
-var ai_push := Matter.DRIFT       # newtons the hunter puts into it
-var load := 0.0                   # newtons that held it back the last time it tried to move
-var wedges: Array[Loose] = []     # what was set against it on purpose
 
 var _pending := 0.0
 var _speed := 0.0
@@ -86,8 +79,6 @@ var _shiver_speed := 0.0
 var _posed := Vector2.ZERO  # the shiver and sag last applied
 var _lever := 0.0           # 0 at rest .. 1 pressed right down
 var _rattling := 0.0        # seconds left of somebody trying a locked handle
-var _feel_again := 0.0      # held fast by a thing at rest: no need to ask every frame
-var _told := false
 
 
 func _ready() -> void:
@@ -143,8 +134,6 @@ func begin_grab(world_point: Vector3, has_key: bool) -> bool:
 	if not levers.is_empty() and is_zero_approx(value):
 		Sfx.play_at(&"latch", handle_world(), -25.0, Sfx.rpitch(1.25))
 	_grab_local = to_local(world_point)
-	_told = false
-	_feel_again = 0.0
 	_pending = 0.0
 	_close_speed = 0.0
 	_vel = 0.0
@@ -220,25 +209,6 @@ func ai_open(seconds: float = 1.6) -> void:
 	_ai_rate = absf(_ai_target - value) / maxf(seconds, 0.1)
 
 
-## It has had enough of this door, and lets it stand as it is.
-func ai_stop() -> void:
-	ai_busy = false
-	load = 0.0
-
-
-## A shoulder against the leaf, with `push` newtons in it. What was set against it
-## is worked loose: a lot by what it can hardly bear, little by what it can.
-func shoulder(push: float) -> void:
-	var k := clampf(push / (Matter.HUNT * Matter.HEAVE), 0.25, 1.0)
-	Sfx.play_at(&"thud", handle_world(), lerpf(-9.0, 3.0, k), Sfx.rpitch(lerpf(1.0, 0.78, k)), 5.0)
-	_shiver_speed += lerpf(0.3, 0.95, k)
-	if sheds_dust:
-		_shed_dust(k)
-	for l in wedges:
-		if is_instance_valid(l):
-			l.jam_hold *= 1.0 - 0.05 * minf(1.0, pow(push / maxf(l.jam_hold, 1.0), 3.0))
-
-
 func force_closed() -> void:
 	value = 0.0
 	_speed = 0.0
@@ -255,18 +225,11 @@ func _physics_process(delta: float) -> void:
 	var target := value
 	var driven := false
 	var stop_speed := 0.0
-	var shut_speed := -1.0      # it comes home by itself this frame, unless something is in the way
 
 	if ai_busy:
 		if _on_latch():
 			_settle_parts(delta)
 			return
-		if not _free:
-			# Rusted into its frame: it does not ease it, it breaks it loose.
-			_free = true
-			state = &"opened"
-			Sfx.play_at(&"pop", handle_world(), 1.0, Sfx.rpitch(0.9))
-			_shiver_speed += 0.8
 		target = move_toward(value, _ai_target, _ai_rate * delta)
 		driven = true
 		if is_equal_approx(target, _ai_target):
@@ -317,22 +280,16 @@ func _physics_process(delta: float) -> void:
 		target = move_toward(value, 0.0, _close_speed * delta)
 		driven = true
 		if is_zero_approx(target):
-			shut_speed = _close_speed
+			_on_shut(_close_speed)
+			_close_speed = 0.0
 	elif not levers.is_empty() and value != 0.0 and absf(value) < 0.014:
 		# Left all but shut: the bolt finds the plate by itself.
 		target = 0.0
 		driven = true
-		shut_speed = 0.0
+		_on_shut(0.0)
 
-	var stopped := false
-	if driven and target != value and mode == Mode.HINGE:
-		stopped = _blocked(target)
-		if not stopped:
-			var eased := _against_load(target, delta)
-			stopped = eased == value
-			target = eased
-	if stopped or (driven and target != value):
-		if stopped:
+	if driven and target != value:
+		if mode == Mode.HINGE and _blocked(target):
 			target = value
 			if absf(_vel) > quiet_speed:
 				_shiver_speed -= signf(_vel) * 0.3
@@ -352,16 +309,10 @@ func _physics_process(delta: float) -> void:
 				_on_shut(absf(target - value) / delta)
 			elif held and is_zero_approx(target) and not levers.is_empty():
 				Sfx.play_at(&"latch", handle_world(), -21.0, Sfx.rpitch(0.85))     # eased home
-			var was := value
 			value = target
 			_apply()
-			if not wedges.is_empty():
-				Matter.drag_wedges(self, was)
 			if stop_speed > 0.0:
 				_hit_stop(stop_speed)
-			if shut_speed >= 0.0 and is_zero_approx(value):
-				_on_shut(shut_speed)
-				_close_speed = 0.0
 
 	var inst := absf(value - old) / delta
 	_speed = lerpf(_speed, inst, clampf(delta * 14.0, 0.0, 1.0))
@@ -370,44 +321,6 @@ func _physics_process(delta: float) -> void:
 		_shiver_speed += randf_range(-1.0, 1.0) * clampf(inverse_lerp(quiet_speed, loud_speed, _speed), 0.0, 1.0) * 0.16
 	_update_sound(delta)
 	_settle_parts(delta)
-
-
-## Newtons behind whatever is moving it now.
-func _push() -> float:
-	if ai_busy:
-		return ai_push
-	if held:
-		return Matter.HAND
-	if _coasting:
-		return Matter.SWING * absf(_vel) + 6.0
-	return Matter.CLOSER
-
-
-## How far it really gets towards `target` with things standing in its way.
-func _against_load(target: float, delta: float) -> float:
-	_feel_again -= delta
-	if _feel_again > 0.0 and not ai_busy and not held:
-		return value
-	var push := _push()
-	load = Matter.load_on(self, target, push) if solid else 0.0
-	if ai_busy:
-		# Your thumb on the other side of it, or your back.
-		if held:
-			load += Matter.HAND
-		if _stands_in_way(Game.player, target):
-			load += Matter.BODY
-	if load <= 0.0:
-		return target
-	var share := Matter.give(load, push)
-	if share <= 0.0:
-		_feel_again = 0.25
-		if held and not _told and absf(target - value) > 0.002:
-			_told = true
-			Game.say("Something is against it")
-		return value
-	if _coasting:
-		_vel *= lerpf(1.0, share, 0.5)
-	return value + (target - value) * maxf(share, 0.12)
 
 
 ## True while the bolt still sits in the frame because the handle is not down.
@@ -520,27 +433,25 @@ func _apply() -> void:
 		portal.open = open_fraction()
 
 
-## A door will not swing through the player or the hunter. Only the hunter,
-## leaning on it, can push the player back with it: then they are a load.
+## A door will not swing through the player or the hunter.
 func _blocked(candidate: float) -> bool:
-	return _stands_in_way(Game.hunter, candidate) or (not ai_busy and _stands_in_way(Game.player, candidate))
-
-
-func _stands_in_way(body: Node3D, candidate: float) -> bool:
-	if body == null or not is_instance_valid(body):
-		return false
 	var parent := get_parent() as Node3D
 	var xf := _transform_for(candidate)
 	if parent != null:
 		xf = parent.global_transform * xf
-	var local := xf.affine_inverse() * body.global_position
-	var r := 0.36
-	if local.y < -1.9 or local.y > leaf_size.y:
-		return false
-	if local.x > -r and local.x < leaf_size.x + r and absf(local.z) < leaf_size.z * 0.5 + r:
-		# Already overlapping? Let it move away from the body, never into it.
-		var now_local := global_transform.affine_inverse() * body.global_position
-		return absf(local.z) < absf(now_local.z)
+	var inv := xf.affine_inverse()
+	for body: Node3D in [Game.player, Game.hunter]:
+		if body == null or not is_instance_valid(body):
+			continue
+		var local := inv * body.global_position
+		var r := 0.36
+		if local.y < -1.9 or local.y > leaf_size.y:
+			continue
+		if local.x > -r and local.x < leaf_size.x + r and absf(local.z) < leaf_size.z * 0.5 + r:
+			# Already overlapping? Let it move away from the body, never into it.
+			var now_local := global_transform.affine_inverse() * body.global_position
+			if absf(local.z) < absf(now_local.z):
+				return true
 	return false
 
 

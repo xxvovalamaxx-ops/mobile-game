@@ -127,6 +127,9 @@ func build() -> void:
 	var jeans := _material(both, _maps("hunter"))
 	jeans.set_shader_parameter("tint", Vector3(0.72, 0.70, 0.64))
 	var growth := _material(GROWTH, _maps("growth"))
+	if not Night.is_day():
+		growth.set_shader_parameter(&"tint", Vector3(0.285, 0.305, 0.305))
+		growth.set_shader_parameter(&"bled", 0.38)
 	_growths = [growth]
 	var dress := {"body": skin, "jeans": jeans, "growth": growth, "spit": _material(SPIT, {})}
 	_sizes(scene, dress)

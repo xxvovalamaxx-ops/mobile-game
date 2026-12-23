@@ -85,21 +85,10 @@ static func _at(x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1
 	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale), Vector3(x, y, z))
 
 
-## What a hand can lift: [material, kilograms, name, round]. The rest is fixed, or too big to be ware.
-const WARE := {
-	"cup": [&"china", 0.2, "Cup", true], "bowl": [&"china", 0.4, "Bowl", true], "plate": [&"china", 0.45, "Plate", true], "plates": [&"china", 1.5, "Plates", true],
-	"shard": [&"china", 0.06, "Piece of a plate", false], "jar_dark": [&"glass", 0.5, "Jar", true], "jar_green": [&"glass", 0.45, "Jar", true], "jar_amber": [&"glass", 0.4, "Jar", true],
-	"tin_tea": [&"metal", 0.25, "Tea tin", false], "tin_sugar": [&"metal", 0.4, "Sugar tin", false], "tin_salt": [&"metal", 0.45, "Salt tin", true],
-	"fork": [&"metal", 0.04, "Fork", false], "knife": [&"metal", 0.06, "Knife", false], "kettle": [&"metal", 0.9, "Kettle", false],
-	"candles": [&"organic", 0.12, "Candle ends", false], "towel": [&"cloth", 0.25, "Towel", false], "carton_low": [&"card", 0.4, "Carton", false],
-}
-
-
 static func _ware(b: Building, id: String, xf: Transform3D, shadow: bool = false) -> void:
-	if WARE.has(id):
-		var w: Array = WARE[id]
-		Still.add(b, piece("kitchenware/ware", id), Mats.get_mat(&"kit_ware"), xf, w[0], w[1], w[2], w[3], shadow)
-	elif shadow:
+	if b.small_thing(id, xf, shadow):
+		return
+	if shadow:
 		b._batch(piece("kitchenware/ware", id), xf, &"kit_ware")
 	else:
 		_lay(piece("kitchenware/ware", id), xf, &"kit_ware")
@@ -353,7 +342,7 @@ static func _cupboards(b: Building) -> void:
 	for id: String in DOORS:
 		var o: Array = DOORS[id]
 		var side: int = o[5]
-		var d := Draggable.new()
+		var d: Draggable = Extras.kind(Draggable).new()
 		d.name = "Cupboard_" + id
 		d.mode = Draggable.Mode.HINGE
 		d.display_name = "Cupboard"

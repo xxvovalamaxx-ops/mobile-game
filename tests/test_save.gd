@@ -31,7 +31,6 @@ func run(tests: Node) -> void:
 	await _out_alive()
 	await _often_enough()
 	await _bad_files()
-	await _held_shut()
 	_wipe()
 	DirAccess.remove_absolute(DIR)
 	t.check(theirs == (FileAccess.get_modified_time(SaveGame.PATH) if FileAccess.file_exists(SaveGame.PATH) else 0), "and a player's own run was not touched")
@@ -292,7 +291,7 @@ func _everything() -> void:
 		await t.frames(1)
 		guard += 1
 	t.check(spoon.global_position.y < Building.UP + 0.2 and not spoon.freeze, "a spoon brushed against falls off its nail", "%.2f" % spoon.global_position.y)
-	t.check(t.b.find_children("*", "Shatter", true, false).size() == 2 and b.surfaces.size() == glass_before + 2, "two bottles are broken, one of them upstairs, and crunch where they lie", "%d patches, after %.1f s" % [b.surfaces.size() - glass_before, guard / 60.0])
+	t.check(t.b.find_children("*", "Shatter", true, false).size() == 2 and b.surfaces.size() == glass_before + 1, "two bottles are broken, one of them upstairs", "%d patches, after %.1f s" % [b.surfaces.size() - glass_before, guard / 60.0])
 	# And in the middle of things: a bottle in the air, a tin rolling, the front door swinging.
 	player.throw_item()
 	tin.wake()
@@ -306,7 +305,7 @@ func _everything() -> void:
 	player.place(Vector3(3.0, 0.05, 1.1), 0.7)
 	player.look(Vector2(0.0, 60.0))
 	player.toggle_crouch()
-	player.toggle_flashlight()
+	player._set_flashlight(true, true)
 	player._sway.winded = 0.4
 	Game.catches = 2
 	Game.time_inside = 77.5
@@ -451,78 +450,6 @@ func _falling() -> void:
 
 
 ## A later version of the building: the same run, though rooms were rebuilt and things stand elsewhere.
-## On a later visit: a chair set under a handle, one cup moved and one broken.
-func _held_shut() -> void:
-	print("\n== save: a door that is held shut")
-	_wipe()
-	Game.forced_seed = 3
-	await _start()
-	var b: Building = t.b
-	var player: Player = t.player
-	t.hunter.set_physics_process(false)
-	t.deafen(true)
-	Game.director.set_physics_process(false)
-	var key_at := Changes.key_of(b).global_position
-	var d: Draggable = b.doors[&"kitchen"]
-	var chair: Loose = null
-	for l in b.loose:
-		if not l.small and l.size.y > 0.7 and l.size.y < 1.2 and l.mass < 6.0 and t.g.room_at(l.global_position) == &"kitchen":
-			chair = l
-	chair.global_position = Vector3(11.4, 0.6, 10.3)
-	player.place(Vector3(11.55, 0.05, 9.55), 0.0)
-	await t.frames(3)
-	player.hands.take(chair)
-	await t.sim(1.2)
-	player.hands.put_down(player.cam.unproject_position(Vector3(11.5, 1.0, 8.03)))
-	await t.sim(3.0)
-	t.check(chair.jam_door == d and chair.sleeping, "a chair is set under the kitchen door's handle", "holds %.0f N" % chair.jam_hold)
-	var still: Still = b.stills[&"kitchen"]
-	var names := still._things.values().map(func(thing: Dictionary) -> String: return Still._id(thing)).filter(func(id: String) -> bool: return id.begins_with("Cup"))
-	still.take_id(names[0]).global_position = Vector3(11.0, 0.06, 12.4)
-	still.take_id(names[1])._smash()
-	await t.sim(2.5)
-	saver.save(true)
-	var before := saver.capture()
-	t.check(before.touched.size() == 2 and before.seeds.visit == 3, "what has been touched and which visit it is are kept", str(before.touched.keys()))
-
-	Game.forced_seed = 5      # what a new run would get: the kept one brings its own
-	await _start()
-	_continue()
-	_same("all of it is as it was", before, saver.capture(), 0.004)
-	b = t.b
-	t.check(Game.run_seed == 3 and Changes.key_of(b).global_position.is_equal_approx(key_at), "it is the same visit, the keys where they were", "visit %d" % Game.run_seed)
-	d = b.doors[&"kitchen"]
-	m.overlays.close_pause()
-	await t.sim(2.0)
-	t.check(d.wedges.size() == 1 and d.wedges[0].global_basis.y.y < 0.92 and d.wedges[0].jam_hold > 400.0, "the door is still wedged, the chair still under the handle",
-		"%d, holds %.0f N" % [d.wedges.size(), d.wedges[0].jam_hold if d.wedges.size() > 0 else 0.0])
-	t.check(b.stills[&"kitchen"].count() == still_count(before, b) and not b.stills[&"kitchen"].has_id(names[0]), "one cup is where it was put and the other stays broken")
-	# And it holds: the hunter tries it, and goes away again.
-	var h: Hunter = t.hunter
-	t.deafen(true)
-	Game.director.set_physics_process(false)
-	t.player.place(Vector3(3.0, 0.05, 1.1), 0.0)
-	h.grace = 0.0
-	h.global_position = Vector3(9.8, 0.05, 6.3)
-	h._set_state(Hunter.State.WANDER)
-	h._idle_time = 0.0
-	h._go(Vector3(11.5, 0.0, 11.3))
-	h.set_physics_process(true)
-	var waited := 0
-	while h._given_up.is_empty() and waited < 60 * 20 and t.g.room_at(h.global_position) != &"kitchen":
-		await t.frames(1)
-		waited += 1
-	t.check(not h._given_up.is_empty() and d.is_blocking(), "and it still keeps the hunter out", "%.1f s" % (waited / 60.0))
-	Game.forced_seed = -1
-	_wipe()
-
-
-## How many small things there should be: all there were, less what was touched.
-func still_count(kept: Dictionary, b: Building) -> int:
-	var s: Still = b.stills[&"kitchen"]
-	return s.count() + s.touched.size() - kept.touched.size()
-
-
 func _rebuilt() -> void:
 	print("\n== save: the building has changed")
 	saver.save(true)

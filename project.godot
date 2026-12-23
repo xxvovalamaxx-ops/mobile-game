@@ -106,3 +106,7 @@ light_levels={
 "type": "vec4",
 "value": Vector4(1, 0, 0, 0)
 }
+sky_left={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}

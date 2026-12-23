@@ -487,6 +487,10 @@ func _process(_delta: float) -> void:
 		var dir := -torch.global_basis.z.normalized()
 		at = Vector4(from.x, from.y, from.z, torch.light_energy)
 		to = Vector4(dir.x, dir.y, dir.z, cos(deg_to_rad(torch.spot_angle)))
+	var yard: ShaderMaterial = HeroFront._mats.get("ground")
+	if yard != null and p.global_position.z > 12.0:
+		yard.set_shader_parameter("torch_at", at)
+		yard.set_shader_parameter("torch_to", to)
 	var it := Game.hunter
 	var its_room := b.graph.room_at(it.global_position + Vector3.UP * 0.5) if it != null and is_instance_valid(it) else &""
 	for room: StringName in _puddles:

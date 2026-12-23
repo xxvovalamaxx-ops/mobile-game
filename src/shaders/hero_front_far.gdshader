@@ -31,6 +31,6 @@ void fragment() {
 		discard;
 	}
 	float mist = max(street_mist(vec3(foot.x, high, foot.y)), 0.0);
-	vec3 col = mix(vec3(0.030, 0.029, 0.023), vec3(0.085, 0.080, 0.045), t.r) * (0.8 + 0.5 * look.z);
-	ALBEDO = mix(col, STREET_MIST, mist);
+	vec3 col = mix(vec3(0.030, 0.029, 0.023), vec3(0.085, 0.080, 0.045), t.r) * (0.8 + 0.5 * look.z) * sky_left;
+	ALBEDO = mix(col, mist_tone(), mist);
 }

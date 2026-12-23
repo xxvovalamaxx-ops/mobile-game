@@ -36,36 +36,35 @@ var _caught_at := Vector3.INF     # while it has you: where it got you
 func _ready() -> void:
 	get_tree().paused = false
 	Game.reset_run()
+	Extras.choose()
+	Night.choose()
 	var skip_intro := OS.get_cmdline_user_args().has("--skip-intro")
 	# Only the game itself keeps runs. Tests and screenshots build this scene
 	# too, inside their own, and must never touch a player's.
 	if save_path == "" and get_tree().current_scene == self and not skip_intro:
 		save_path = SaveGame.PATH
-	saver = SaveGame.new(self, save_path)
-	Game.begin_run()
+	saver = Extras.kind(SaveGame).new(self, save_path)
 	_build_environment()
 
-	building = Building.new()
+	building = Extras.kind(Building).new()
 	building.name = "Building"
-	# Which visit this is belongs to what the building is made from. A run taken up
-	# again brings its own; one from before there were visits was a first.
-	building.seeds["visit"] = Game.run_seed if saver.kept.is_empty() else 0
 	building.seeds = saver.seeds(building.seeds)
-	Game.run_seed = building.seeds.visit
 	add_child(building)
-	building.assemble()      # the visit's changes too, so the saver knows the building with them
+	building.assemble()
+	if Extras.on(&"visits"):
+		(load("res://src/visits/visits.gd") as GDScript).call(&"begin", self)
 	add_child(saver)
 	saver.know(building)
 	Game.building = building
 	Game.graph = building.graph
 
-	player = Player.new()
+	player = Extras.kind(Player).new()
 	player.name = "Player"
 	add_child(player)
 	player.place(building.spawn_pos, building.spawn_yaw)
 	Game.player = player
 
-	hunter = Nurse.new() if _monster() == "nurse" else Hunter.new()
+	hunter = Extras.kind(Nurse if _monster() == "nurse" else Hunter).new()
 	hunter.name = "Hunter"
 	add_child(hunter)
 	hunter.global_position = building.nest_pos
@@ -87,13 +86,19 @@ func _ready() -> void:
 	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var film_mat := ShaderMaterial.new()
 	film_mat.shader = preload("res://src/shaders/lens.gdshader")
+	if not Night.is_day():
+		# True colours, and in the dark the floor of a small sensor: its noise, not mist. Measured on the owner's night pictures.
+		film_mat.set_shader_parameter(&"balance", Vector3(1.0, 0.985, 1.03))
+		film_mat.set_shader_parameter(&"air", Vector3(0.0115, 0.0125, 0.0120))
+		film_mat.set_shader_parameter(&"shadow_tint", Vector3(0.985, 1.0, 1.01))
+		film_mat.set_shader_parameter(&"light_tint", Vector3(1.01, 1.0, 0.985))
 	film.material = film_mat
 	lens.add_child(film)
 
 	var ui := CanvasLayer.new()
 	ui.name = "UI"
 	add_child(ui)
-	hud = Hud.new()
+	hud = Extras.kind(Hud).new()
 	hud.name = "Hud"
 	hud.player = player
 	ui.add_child(hud)
@@ -155,10 +160,10 @@ func _build_environment() -> void:
 	_env = Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	# Overcast, and thinnest where the sun stands: no disc, only a glow.
-	sky_mat.sky_top_color = Color(0.80, 0.815, 0.80)
-	sky_mat.sky_horizon_color = STREET_FOG
-	sky_mat.ground_horizon_color = STREET_FOG
-	sky_mat.ground_bottom_color = Color(0.1, 0.13, 0.09)
+	sky_mat.sky_top_color = Night.mist(Color(0.80, 0.815, 0.80))
+	sky_mat.sky_horizon_color = Night.mist(STREET_FOG)
+	sky_mat.ground_horizon_color = Night.mist(STREET_FOG)
+	sky_mat.ground_bottom_color = Night.tinted(Color(0.1, 0.13, 0.09))
 	sky_mat.sun_angle_max = 46.0
 	sky_mat.sun_curve = 0.09
 	sky_mat.sky_curve = 0.3
@@ -187,7 +192,7 @@ func _build_environment() -> void:
 	_env.glow_hdr_threshold = 1.1
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.adjustment_enabled = true
-	_env.adjustment_contrast = 1.12
+	_env.adjustment_contrast = 1.12 if Night.is_day() else 1.03
 	_env.adjustment_saturation = 1.0
 	var we := WorldEnvironment.new()
 	we.environment = _env
@@ -199,7 +204,7 @@ func _build_environment() -> void:
 	# Low, through the trees behind you: it rakes the front of the clinic in patches.
 	_sun.basis = Basis.looking_at(-DressStreet.TO_SUN)
 	_sun.light_color = Color(1.0, 0.95, 0.84)
-	_sun.light_energy = 0.4        # it only just gets through the cloud: no shadow, the models carry their own shade
+	_sun.light_energy = 0.4 * Night.sky().x        # it only just gets through the cloud: no shadow, the models carry their own shade
 	_sun.light_cull_mask = 2
 	_sun.shadow_enabled = false
 	add_child(_sun)
@@ -207,7 +212,7 @@ func _build_environment() -> void:
 	# The sky itself, from overhead and a little to the right.
 	_fill.basis = Basis.looking_at(Vector3(-0.35, -0.85, -0.4))
 	_fill.light_color = Color(0.62, 0.76, 0.72)
-	_fill.light_energy = 0.5
+	_fill.light_energy = 0.5 * Night.sky().y
 	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_fill.light_cull_mask = 2
 	_fill.shadow_enabled = false
@@ -224,9 +229,11 @@ func _update_mix(delta: float) -> void:
 	_inside_mix = move_toward(_inside_mix, target, delta * 0.8)
 	var m := smoothstep(0.0, 1.0, _inside_mix)
 	var door := building.entry_door.open_fraction() if building.entry_door != null else 0.0
-	_env.ambient_light_energy = lerpf(OUTSIDE_AMBIENT, INSIDE_AMBIENT, m)
-	_env.fog_light_color = STREET_FOG.lerp(Color(0.024, 0.034, 0.035), m)
-	_env.fog_density = lerpf(STREET_FOG_DENSITY, 0.05, m)
+	var left := Night.sky().y
+	_env.ambient_light_energy = lerpf(OUTSIDE_AMBIENT, INSIDE_AMBIENT, m) * left
+	# At night the damp air shows only in the beam: what lies beyond it is black, not grey.
+	_env.fog_light_color = Night.mist(STREET_FOG).lerp(Color(0.024, 0.034, 0.035) * (1.0 if Night.is_day() else 0.03), m)
+	_env.fog_density = lerpf(STREET_FOG_DENSITY, 0.05 if Night.is_day() else 0.03, m)
 	_env.fog_sky_affect = lerpf(STREET_FOG_ON_SKY, 0.0, m)
 	# The street is only drawn (and shadowed) while it can be seen.
 	var street_visible := m < 0.98 or door > 0.01
@@ -302,7 +309,6 @@ func _loudest_label() -> String:
 
 func _escape() -> void:
 	Game.state = Game.State.ESCAPED
-	Game.end_run()
 	player.input_locked = true
 	player.release_grab()
 	var summary := {
@@ -323,10 +329,6 @@ func _on_continue() -> void:
 
 
 func _restart() -> void:
-	# A run given up counts as a visit, also one that was only kept and never taken up.
-	var before: Dictionary = SaveFile.field(saver.kept, "game", {})
-	if maxf(Game.time_inside, SaveFile.field(before, "time_inside", 0.0)) > 20.0:
-		Game.end_run()
 	saver.forget()
 	get_tree().paused = false
 	get_tree().reload_current_scene()

@@ -346,7 +346,7 @@ static func _stand(b: Building, kind: String, at: Transform3D) -> Loose:
 		can.radial_segments = 14
 		can.rings = 0
 		_shade(vis, can, Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.5, 0)))
-	var l := _lay(b, vis, size, at, &"card" if box else &"metal", BOX_KG[kind] if box else TIN_KG[kind], not box, not box)
+	var l := _lay(b, vis, size, at, &"cloth" if box else &"metal", BOX_KG[kind] if box else TIN_KG[kind], not box, not box)
 	if box:
 		l.display_name = "Box"
 	return l

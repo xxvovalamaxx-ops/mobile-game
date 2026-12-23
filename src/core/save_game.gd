@@ -232,24 +232,12 @@ func capture() -> Dictionary:
 		"gone": gone,
 		"changed": changed,
 		"made": made,
-		"touched": _touched(),
 		"player": Game.player.to_save(),
 		"monster": "nurse" if Game.hunter is Nurse else "child",
 		"hunter": Game.hunter.to_save(),
 		"director": Game.director.to_save(),
 		"run": _main.to_save(),
 	}
-
-
-## The small things somebody has picked up or knocked off (still.gd): where each
-## is now, or nothing for one that is broken.
-func _touched() -> Dictionary:
-	var out := {}
-	for s: Still in _building.stills.values():
-		for id: String in s.touched:
-			var l: Variant = s.touched[id]
-			out[id] = read_loose(l) if _there(l) else {}
-	return out
 
 
 static func _untouched(was: Dictionary, now: Dictionary) -> bool:
@@ -259,7 +247,7 @@ static func _untouched(was: Dictionary, now: Dictionary) -> bool:
 		return false
 	var a: Transform3D = was.at
 	var b: Transform3D = now.at
-	return was.hangs == now.hangs and was.get("jam") == now.get("jam") and now.blame < 0.0 and (now.move as Vector3).length() < 0.3 and a.origin.distance_to(b.origin) < NUDGE \
+	return was.hangs == now.hangs and was.get("wound", 0) == now.get("wound", 0) and now.blame < 0.0 and (now.move as Vector3).length() < 0.3 and a.origin.distance_to(b.origin) < NUDGE \
 			and a.basis.x.distance_to(b.basis.x) < 0.03 and a.basis.y.distance_to(b.basis.y) < 0.03
 
 
@@ -326,17 +314,6 @@ func restore(data: Dictionary) -> void:
 			(node as Node).queue_free()
 		else:
 			node.from_save(SaveFile.field(changed, id, {}))
-	var touched: Dictionary = SaveFile.field(data, "touched", {})
-	for id: Variant in touched:
-		for s: Still in _building.stills.values():
-			var l := s.take_id(id) if id is String else null
-			if l == null:
-				continue
-			var d: Dictionary = SaveFile.field(touched, id, {})
-			if d.is_empty():
-				l.queue_free()
-			else:
-				put_loose(l, d)
 	for entry: Variant in SaveFile.field(data, "made", []):
 		if entry is Dictionary:
 			_make(SaveFile.field(entry, "kind", ""), SaveFile.field(entry, "is", {}))
@@ -371,7 +348,7 @@ func _make(kind: String, d: Dictionary) -> void:
 			_building.add_child(t)
 			t.from_save(d)
 		"glass":
-			var s := Shatter.new()
+			var s: Shatter = Extras.kind(Shatter).new()
 			s.from_save(d)
 			_building.add_child(s, true)
 
@@ -392,10 +369,11 @@ func _room_to_stand(at: Vector3) -> bool:
 
 static func read_loose(l: Loose) -> Dictionary:
 	var rests := l.sleeping or l.freeze
+	var works := l.get_node_or_null(^"MusicBox") as MusicBox
 	return {
+		"wound": works.notches if works != null else 0,
 		"item": l.item_id, "at": l.global_transform, "still": rests, "hangs": l.freeze, "blame": l._player_until if l.blamed() else -1.0,
 		"move": Vector3.ZERO if rests else l.linear_velocity, "turn": Vector3.ZERO if rests else l.angular_velocity,
-		"jam": l.jam_state(),
 	}
 
 
@@ -412,7 +390,9 @@ static func put_loose(l: Loose, d: Dictionary) -> void:
 	l._prev_velocity = l.linear_velocity
 	l._prev_spin = l.angular_velocity
 	l._player_until = SaveFile.field(d, "blame", -1.0)
-	l.restore_jam(SaveFile.field(d, "jam", {}))      # what it was set against, by the door's name
+	var works := l.get_node_or_null(^"MusicBox") as MusicBox
+	if works != null:
+		works.notches = clampi(SaveFile.field(d, "wound", 0), 0, MusicBox.NOTCHES)      # it takes up the tune by itself
 	l.sleeping = SaveFile.field(d, "still", false)
 	l.set_physics_process(not l.sleeping)
 

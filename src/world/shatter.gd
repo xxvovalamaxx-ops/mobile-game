@@ -38,8 +38,6 @@ var item_id: StringName
 var settled := false                    # every piece lies still and the bodies are gone
 var bodies: Array[RigidBody3D] = []
 
-var _plain := false
-var _china := false
 var _from := Transform3D.IDENTITY
 var _velocity := Vector3.ZERO
 var _change := Vector3.ZERO
@@ -58,15 +56,12 @@ var _crumb_seed := randi()
 ## Break `id` where it is. `from` is the item's own space (origin at the middle
 ## of its base), `velocity` how it was moving when it hit, and `change` what the
 ## hit did to that velocity: it points away from whatever was struck.
-## `plain` leaves out what the item's own glass held: lid, label, fruit.
-static func burst(id: StringName, from: Transform3D, velocity: Vector3, change: Vector3, plain: bool = false, china: bool = false) -> Shatter:
+static func burst(id: StringName, from: Transform3D, velocity: Vector3, change: Vector3) -> Shatter:
 	if Game.building == null:
 		return null
-	var s := Shatter.new()
+	var s: Shatter = Extras.kind(Shatter).new()
 	s.name = "Shatter"
 	s.item_id = id
-	s._plain = plain
-	s._china = china
 	s._from = from
 	s._velocity = velocity
 	s._change = change
@@ -77,10 +72,8 @@ static func burst(id: StringName, from: Transform3D, velocity: Vector3, change: 
 
 
 func _ready() -> void:
-	var def := _was()
+	var def := Items.def(item_id)
 	_pieces = cut(def.get("shape", &"bottle"))
-	if _plain:      # the glass comes first in the list, so the numbers stay what they were
-		_pieces = _pieces.filter(func(p: Dictionary) -> bool: return p.kind == &"glass")
 	if settled:      # broken in an earlier session
 		set_physics_process(false)
 		if _spot.is_finite():
@@ -144,9 +137,8 @@ func _ready() -> void:
 ## What is too small to be a piece: crumbs and dust of glass, thickest where it
 ## broke. They are down before you could see them fall.
 func _crumble(spot: Vector3, def: Dictionary) -> void:
-	# On a floor, not on a table: only what lies on a floor is trodden on.
-	if absf(spot.y - roundf(spot.y / Building.UP) * Building.UP) < 0.4:
-		Game.building.surfaces.push_front({"rect": Rect2(spot.x - 0.75, spot.z - 0.75, 1.5, 1.5), "type": &"glass", "up": spot.y > 1.5})
+	if spot.y < 1.5:      # the surface zones are the ground floor's
+		Game.building.surfaces.push_front({"rect": Rect2(spot.x - 0.75, spot.z - 0.75, 1.5, 1.5), "type": &"glass"})
 	var dice := RandomNumberGenerator.new()
 	dice.seed = _crumb_seed
 	var st := SurfaceTool.new()
@@ -231,7 +223,7 @@ func _lay() -> void:
 	for kind: StringName in tools:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (tools[kind] as SurfaceTool).commit()
-		mi.material_override = _mat(kind, _was())
+		mi.material_override = _mat(kind, Items.def(item_id))
 		mi.layers = Building.MOVING_LAYER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
@@ -246,14 +238,7 @@ static func _jitter(amount: float) -> Vector3:
 	return Vector3(randf_range(-amount, amount), randf_range(-amount, amount), randf_range(-amount, amount))
 
 
-## What it was: an item, or a cup.
-func _was() -> Dictionary:
-	return {"china": true, "shape": &"jar"} if _china else Items.def(item_id)
-
-
 static func _mat(kind: StringName, def: Dictionary) -> Material:
-	if def.has("china"):
-		return Mats.flat(Color(0.42, 0.40, 0.34), 0.35)
 	var color: Color = def.get("color", Color(0.3, 0.36, 0.32))
 	if kind != &"glass":
 		return Items.material_of("wares")
@@ -460,11 +445,11 @@ func _init() -> void:
 ## A pile is kept piece by piece. What is still flying breaks once more.
 func to_save() -> Dictionary:
 	if settled:
-		var d := {"item": item_id, "at": global_position, "lie": _lie.duplicate(true), "crumbs": _crumb_seed, "plain": _plain, "china": _china}
+		var d := {"item": item_id, "at": global_position, "lie": _lie.duplicate(true), "crumbs": _crumb_seed}
 		if _spot.is_finite():
 			d["floor"] = _spot
 		return d
-	return {"item": item_id, "from": _from, "move": _velocity, "change": _change, "plain": _plain, "china": _china}
+	return {"item": item_id, "from": _from, "move": _velocity, "change": _change}
 
 
 ## Before it joins the building.
@@ -478,9 +463,7 @@ func from_save(d: Dictionary) -> void:
 	settled = d.has("lie")
 	_spot = SaveFile.field(d, "floor", Vector3.INF)
 	_crumb_seed = SaveFile.field(d, "crumbs", 0)
-	_plain = SaveFile.field(d, "plain", false)
-	_china = SaveFile.field(d, "china", false)
-	var count := cut(_was().get("shape", &"bottle")).size()
+	var count := cut(Items.def(item_id).get("shape", &"bottle")).size()
 	for rest: Variant in SaveFile.field(d, "lie", []):
 		if rest is Array and rest.size() == 2 and rest[0] is int and rest[0] >= 0 and rest[0] < count and rest[1] is Transform3D:
 			_lie.append(rest)

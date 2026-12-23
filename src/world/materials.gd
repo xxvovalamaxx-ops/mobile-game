@@ -114,7 +114,8 @@ static func get_mat(id: StringName) -> Material:
 		&"wall_living":
 			m = _wall("grey_plaster_02", {"tint": Color(1.0, 0.92, 0.72), "dado": 0.0, "peel": 0.3, "damp": 0.4, "fade": 0.2, "paper": 0.75, "paper_tint": Color(0.52, 0.4, 0.2)})
 		&"wall_bedroom":
-			m = _wall("grey_plaster_02", {"tint": Color(0.82, 0.88, 0.88), "dado": 0.0, "peel": 0.35, "damp": 0.4, "fade": 0.2, "paper": 0.7, "paper_tint": Color(0.3, 0.42, 0.48)})
+			# Behind the sculpted papers (hero_flat_bed.gd); the light bake still takes its colour from here.
+			m = _wall("grey_plaster_02", {"tint": Color(1.12, 1.15, 1.12), "dado": 0.0, "peel": 0.35, "damp": 0.4, "fade": 0.2, "paper": 0.7, "paper_tint": Color(0.5, 0.42, 0.34)})
 		&"wall_kitchen":
 			m = _wall("blue_plaster_weathered", {"tint": Color(0.80, 0.74, 0.65), "paint_tint": Color(0.55, 0.51, 0.43), "peel": 0.62, "damp": 0.75, "dado": 1.5})
 		&"ceiling":
@@ -172,7 +173,7 @@ static func get_mat(id: StringName) -> Material:
 		&"hole_shaft":
 			m = _shader_mat(SHAFT, {"strength": 0.05, "color": Color(0.9, 0.89, 0.8)})
 		&"beam":
-			m = _shader_mat(BEAM, {})
+			m = _shader_mat(BEAM, {} if Night.is_day() else {"strength": 0.026, "color": Color(1.0, 0.90, 0.74)})
 		&"blades":
 			m = _shader_mat(SHAFT, {"slats": 3.0, "strength": 0.03, "color": Color(0.75, 0.82, 0.74)})
 		&"glass":

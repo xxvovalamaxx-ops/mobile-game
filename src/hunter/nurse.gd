@@ -32,6 +32,11 @@ func eye_position() -> Vector3:
 	return global_position + Vector3.UP * 1.75
 
 
+## Nor does the music box: it was never hers.
+func hear_tune(_pos: Vector3, _loudness: float) -> void:
+	pass
+
+
 ## Glass bursting beside her does nothing: that is the child's weakness, not hers.
 func _deafened_by_a_bang() -> bool:
 	return false

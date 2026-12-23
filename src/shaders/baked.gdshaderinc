@@ -43,3 +43,9 @@ vec4 air_light_at(vec3 wpos, vec3 n) {
 			+ textureLod(air_light, vec3(p.xy, (deep + slab.z * air_cells.z) / stack), 0.0) * share.z;
 	return vec4((layers_to_light(got) * inside + open * outside) / (inside + outside), min(inside + outside, 1.0));
 }
+
+// The fallen wing beyond the corridor's far doorway (hero_ceiling.gd). No bake knows it: what light there
+// is comes in from the corridor and is gone within a step or two. By night there is none.
+vec4 buried_light_at(vec3 wpos, vec3 n) {
+	return vec4(air_light_at(vec3(min(wpos.x, 15.6), wpos.yz), n).rgb * 0.25 * exp(-max(wpos.x - 15.9, 0.0) * 2.2), 1.0);
+}

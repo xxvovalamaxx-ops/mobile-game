@@ -13,10 +13,10 @@ var _done := false
 
 
 static func create(id: StringName) -> Thrown:
-	var t := Thrown.new()
+	var t: Thrown = Extras.kind(Thrown).new()
 	t.item_id = id
 	t.collision_layer = LAYER
-	t.collision_mask = 1 | Loose.BIG | Loose.SMALL | Loose.HUNTER
+	t.collision_mask = 1 | Loose.BIG | Loose.SMALL
 	t.mass = Loose.item_mass(id)
 	t.contact_monitor = true
 	t.max_contacts_reported = 4
@@ -43,16 +43,11 @@ func _physics_process(_delta: float) -> void:
 		queue_free()
 
 
-func _on_hit(body: Node) -> void:
+func _on_hit(_body: Node) -> void:
 	if _done:
 		return
 	_done = true
-	if body is Hunter:
-		(body as Hunter).struck(_prev_velocity, mass)
-	elif body is Still:
-		(body as Still).knock.call_deferred(global_position, _prev_velocity, true)
-	var soft := Matter.softness(body, global_position)
-	var speed := _prev_velocity.length() * (1.0 - soft * 0.75)
+	var speed := _prev_velocity.length()
 	var d := Items.def(item_id)
 	if Items.has_tag(item_id, &"fragile") and speed > SMASH_SPEED:
 		Sfx.play_at(&"glass_smash", global_position, 2.0, Sfx.rpitch(), 5.0)
@@ -63,7 +58,7 @@ func _on_hit(body: Node) -> void:
 		return
 	if speed > 1.0:
 		var k := clampf(speed / 8.0, 0.2, 1.0)
-		var loud: float = Items.IMPACT_LOUDNESS.get(d.get("material", &"wood"), 30.0) * k * (1.0 - soft * 0.9)
+		var loud: float = Items.IMPACT_LOUDNESS.get(d.get("material", &"wood"), 30.0) * k
 		Sfx.play_at(Loose.HIT_CLIP.get(d.get("material", &"wood"), &"clunk"), global_position, lerpf(-14.0, 0.0, k), Sfx.rpitch(1.0, 0.15), 4.0)
 		NoiseBus.emit_noise(global_position, loud, &"impact", self, true)
 	_land.call_deferred()

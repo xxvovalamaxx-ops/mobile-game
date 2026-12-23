@@ -12,12 +12,14 @@ enum State { DORMANT, WANDER, LISTEN, INVESTIGATE, HUNT, SEARCH, STUNNED, CATCHI
 const MASK := 1 | (1 << 6)
 const BASE_THRESHOLD := 8.0
 const WIND_COVER := 7.0            # what a gust at its height adds to what it cannot hear
+const DROWSY := 90.0               # seconds until it is wide awake after stirring by itself
+const PLAIN := 31.0                # as loud as this it is somebody, however sleepy it is
+const GROGGY := 2.2                # how much louder you may be right at the start of them
+const TUNE_SILENCE := 3.0          # how long it goes on standing there when the music box has stopped
 const SPEED_WANDER := 0.85
 const SPEED_INVESTIGATE := 1.7
 const SPEED_HUNT := 3.3
 const SPEED_SEARCH := 1.1
-const HELD := 24.0                # newtons: a door that gives this much back is being held against it
-const GIVE_UP_FOR := 55.0         # s before it tries a way it could not force again
 
 var genes: HunterGenes = HunterGenes.sound_hunter()
 var state: int = State.DORMANT
@@ -27,6 +29,9 @@ var suspicion: Dictionary = {}     # room id -> how often it has heard things th
 var last_heard_time := -100.0
 var last_heard_pos := Vector3.ZERO
 var staged_until := 0.0            # until then it stays upstairs (the opening beat)
+var drowsy := 0.0                  # seconds until it is wide awake: it stirred by itself, and fifty years of sleep wear off slowly
+var tune_until := -1.0             # the music box: until then it comes to it, and listens, and does nothing else
+var _tune_pos := Vector3.ZERO
 var grace := 0.0                   # seconds it stands still and hears nothing: you have only just come back
 
 var _path := PackedVector3Array()
@@ -45,12 +50,6 @@ var _stun_pos := Vector3.ZERO
 var _door: Draggable
 var _door_timer := 0.0
 var _door_opened := false
-var _door_best := 0.0              # the furthest it has forced this door
-var _strain := 0.0                 # seconds of pushing with nothing to show for it
-var _heave := 0.0                  # clock of one shove after another
-var _strain_on: Object             # what it was pushing against
-var _given_up: Array = []          # [place, until when]: ways it could not force
-var _reel := 0.0                   # seconds it is off balance after being hit
 var _step_dist := 0.0
 var _moving := false
 var _occl_timer := 0.0
@@ -113,7 +112,8 @@ func ear_position() -> Vector3:
 	return global_position + Vector3.UP * 1.5
 
 
-func threshold() -> float:
+## How loud a thing has to be when it gets here. `at_source` is how loud it was where it happened.
+func threshold(at_source := 0.0) -> float:
 	var t := BASE_THRESHOLD / maxf(genes.hearing, 0.1)
 	match state:
 		State.DORMANT:
@@ -124,6 +124,8 @@ func threshold() -> float:
 			t *= 0.75
 	if enraged > 0.0:
 		t *= 0.8
+	if at_source < PLAIN:      # half asleep it takes a step for the house settling, but not a drawer, a slam or somebody running
+		t *= lerpf(1.0, GROGGY, drowsy / DROWSY)
 	# Wind in the building covers you: walk when it blows.
 	if Game.building != null:
 		t += WIND_COVER * Game.building.gust
@@ -142,7 +144,7 @@ func _on_noise(ev: Dictionary) -> void:
 		return
 	if state == State.STUNNED:
 		return
-	var thr := threshold()
+	var thr := threshold(ev.loudness)
 	if level < thr:
 		return
 	_notice(ev.pos, _guess(ev.pos, level), level, thr)
@@ -163,9 +165,9 @@ func _notice(pos: Vector3, where: Vector3, level: float, thr: float) -> void:
 	_recent.append(now)
 	while _recent.size() > 0 and now - _recent[0] > 6.0:
 		_recent.remove_at(0)
+	if tune_until > 0.0:
+		return      # not now; but it has heard, and it will remember
 	var strong := level >= thr + 20.0
-	if strong:
-		_given_up.clear()          # heard that clearly, no door is shut for good
 	var repeated := _recent.size() >= 3
 	match state:
 		State.DORMANT:
@@ -221,6 +223,7 @@ func wake(staged: bool) -> void:
 	_idle_time = 0.0
 	if staged:
 		staged_until = Game.now() + 18.0
+		drowsy = DROWSY
 	_pick_wander()
 
 
@@ -238,6 +241,7 @@ func _begin_investigate(where: Vector3) -> void:
 
 
 func _begin_hunt(where: Vector3) -> void:
+	drowsy = 0.0
 	if state != State.HUNT:
 		Sfx.play_at(&"shriek", ear_position(), -2.0, Sfx.rpitch(1.0, 0.06), 6.0)
 	_set_state(State.HUNT)
@@ -256,27 +260,40 @@ func _begin_search(center: Vector3) -> void:
 	_path_i = 0
 
 
-## How hard it can push: as hard as it wants you.
-func strength() -> float:
-	var push := Matter.DRIFT
-	match state:
-		State.INVESTIGATE, State.SEARCH:
-			push = Matter.LOOK
-		State.HUNT:
-			push = Matter.HUNT
-	return push * (Matter.RAGE if enraged > 0.0 else 1.0)
-
-
-## Something hit it. It needs no ears to know where that came from, and enough
-## weight knocks it off its stride.
-func struck(velocity_: Vector3, mass: float) -> void:
-	if state == State.CATCHING or velocity_.length() < 1.0:
+## The music box calls this again and again while it plays (music_box.gd). If the
+## tune reaches it, it lets go of whatever it was doing.
+func hear_tune(pos: Vector3, loudness: float) -> void:
+	if state == State.CATCHING or state == State.STUNNED or not Game.playing():
 		return
-	var from := Vector3(velocity_.x, 0.0, velocity_.z).normalized() * -4.0
-	_reel = clampf((velocity_.length() * mass - 5.0) * 0.12, 0.0, 1.4)
-	if state != State.STUNNED:
-		_given_up.clear()
-		_begin_hunt(global_position + from)
+	if NoiseBus.perceive({"pos": pos, "loudness": loudness}, ear_position()).level < threshold():
+		return
+	if tune_until <= 0.0 or _tune_pos.distance_to(pos) > 0.5:
+		_set_state(State.WANDER)
+		_recent.clear()
+		_go(pos)
+	_tune_pos = pos
+	tune_until = Game.now() + 0.6 + TUNE_SILENCE
+
+
+## It comes slowly, stops within reach of the box, and stands listening. It touches
+## nobody. Three seconds after the last note it knows again that you are there.
+func _follow_tune(delta: float) -> void:
+	var away := _tune_pos - global_position
+	var over := Game.now() > tune_until - TUNE_SILENCE
+	if Game.now() >= tune_until:
+		tune_until = -1.0
+		if Game.now() - last_heard_time < 60.0:
+			_begin_hunt(last_heard_pos)
+		else:
+			_begin_search(global_position)
+	elif over or (absf(away.y) < 1.6 and Vector2(away.x, away.z).length() < 1.25) or _move(delta, SPEED_WANDER * 0.9 * genes.speed):
+		if state != State.LISTEN:
+			_set_state(State.LISTEN)
+		_stand(delta)
+		if not over and Vector2(away.x, away.z).length() > 0.1:
+			rotation.y = lerp_angle(rotation.y, atan2(-away.x, -away.z), clampf(delta * 1.5, 0.0, 1.0))
+	elif state != State.WANDER:
+		state = State.WANDER      # not _set_state: that would drop the door it is opening
 
 
 ## It loses the thread and turns away (the director calls this, see there).
@@ -305,6 +322,7 @@ func after_catch() -> void:
 	global_position = Vector3(5.2, 0.05, 11.4)
 	velocity = Vector3.ZERO
 	_recent.clear()
+	tune_until = -1.0
 	_set_state(State.WANDER)
 	_idle_time = 2.5
 	_path = PackedVector3Array()
@@ -325,10 +343,10 @@ func _physics_process(delta: float) -> void:
 		return
 	state_time += delta
 	enraged = maxf(0.0, enraged - delta)
+	drowsy = maxf(0.0, drowsy - delta)
 	_moving = false
-	if _reel > 0.0:
-		_reel -= delta
-		_stand(delta)
+	if tune_until > 0.0 and state != State.STUNNED and state != State.CATCHING:
+		_follow_tune(delta)
 	elif Game.playing() or state == State.DORMANT:
 		match state:
 			State.WANDER:
@@ -435,50 +453,6 @@ func _go(pos: Vector3) -> void:
 	_path = Game.building.find_path(global_position, _dest)
 	_path_i = 1 if _path.size() > 1 else 0
 	_stuck_time = 0.0
-	_stop_short()
-
-
-## A way it could not force is as far as it goes, for a while: it walks up to it
-## and no further.
-func _stop_short() -> void:
-	for i in range(_given_up.size() - 1, -1, -1):
-		if Game.now() > float(_given_up[i][1]):
-			_given_up.remove_at(i)
-	if _given_up.is_empty():
-		return
-	var from := global_position
-	for i in range(_path_i, _path.size()):
-		for no: Array in _given_up:
-			var at: Vector3 = no[0]
-			if absf(from.y - at.y) > 1.6 and absf(_path[i].y - at.y) > 1.6:
-				continue
-			var near := Geometry3D.get_closest_point_to_segment(Vector3(at.x, 0.0, at.z), Vector3(from.x, 0.0, from.z), Vector3(_path[i].x, 0.0, _path[i].z))
-			if Vector2(near.x - at.x, near.z - at.z).length() > 0.5:
-				continue
-			var back := from - _path[i]
-			back.y = 0.0
-			# An arm's length before it, or right here when it is nearer than that.
-			var short := Vector3(near.x, from.y, near.z) + back.normalized() * minf(1.0, Vector2(near.x - from.x, near.z - from.z).length())
-			_path.resize(i + 1)
-			_path[i] = short
-			_dest = short
-			return
-		from = _path[i]
-
-
-## It has pushed as long as it cares to. It goes back to listening, or to
-## wherever else it might be, and leaves this way alone for a while.
-func _give_up_on(at: Vector3) -> void:
-	_given_up.append([at, Game.now() + GIVE_UP_FOR])
-	_strain = 0.0
-	_strain_on = null
-	_door = null
-	if state == State.WANDER:
-		_path = PackedVector3Array()
-		_path_i = 0
-		_idle_time = randf_range(1.2, 2.4)
-	else:
-		_begin_search(global_position)
 
 
 ## Walk the current path. Returns true on arrival.
@@ -502,22 +476,11 @@ func _move(delta: float, speed: float) -> bool:
 	var blocking := _blocking_door(dir)
 	if blocking != null:
 		_door = blocking
-		if _strain_on != blocking:
-			_strain = 0.0
-			_strain_on = blocking
 		_door_timer = genes.door_patience * (0.6 if state == State.HUNT else 1.0)
 		_door_opened = false
 		Sfx.play_at(&"rattle", blocking.handle_world(), -5.0, Sfx.rpitch(0.9))
 		_stand(delta)
 		return false
-	# What stands in the way it does not go round. It leans into it, and a pile that
-	# weighs enough does not move.
-	var pile := _load_ahead(dir)
-	if pile > 0.0:
-		speed *= _push_through(pile, delta)
-		if speed <= 0.0:
-			_stand(delta)
-			return false
 	velocity.x = move_toward(velocity.x, dir.x * speed, 9.0 * delta)
 	velocity.z = move_toward(velocity.z, dir.z * speed, 9.0 * delta)
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), clampf(delta * 6.0, 0.0, 1.0))
@@ -545,52 +508,6 @@ func _move(delta: float, speed: float) -> bool:
 	return false
 
 
-## Newtons of big loose things right in front of it.
-func _load_ahead(dir: Vector3) -> float:
-	var total := 0.0
-	var seen: Array = []
-	for body in _legs.get_overlapping_bodies():
-		var l := body as Loose
-		if l == null or l.small or l.carried or seen.has(l):
-			continue
-		var to := l.global_position - global_position
-		to.y = 0.0
-		if to.normalized().dot(dir) > 0.15:
-			total += Matter.drag(l, seen)
-	return total
-
-
-## The share of its speed that is left with `pile` newtons against its legs, and
-## 0 while that is more than it can shift.
-func _push_through(pile: float, delta: float) -> float:
-	_heave += delta
-	var push := strength()
-	if pile > push * 0.7:
-		# Not a steady push any more but one heave after another.
-		push *= Matter.HEAVE if fmod(_heave, 1.1) < 0.4 else 0.7
-	var share := Matter.give(pile, push)
-	if share > 0.0:
-		_strain = maxf(0.0, _strain - delta)
-		return maxf(share, 0.12)
-	if _strain_on != _legs:
-		_strain = 0.0
-		_strain_on = _legs
-	_strain += delta
-	if _strain > _patience():
-		_give_up_on(global_position - global_basis.z * 0.5)
-	return 0.0
-
-
-## How long it goes on pushing at what does not move.
-func _patience() -> float:
-	match state:
-		State.WANDER:
-			return 2.6
-		State.HUNT:
-			return 8.0 if enraged <= 0.0 else 12.0
-	return 4.6
-
-
 func _shove_loose() -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var speed := flat.length()
@@ -598,7 +515,7 @@ func _shove_loose() -> void:
 		return
 	for body in _legs.get_overlapping_bodies():
 		var l := body as Loose
-		if l == null or l.carried:
+		if l == null:
 			continue
 		# Aside as much as along, so it clears its own path.
 		var away := l.global_position - global_position
@@ -609,7 +526,7 @@ func _shove_loose() -> void:
 
 func _blocking_door(dir: Vector3) -> Draggable:
 	for d: Draggable in Game.building.doors.values():
-		if not d.is_blocking() or (d.ai_busy and d.load < HELD) or d.portal == null:
+		if not d.is_blocking() or d.ai_busy or d.portal == null:
 			continue
 		var to := d.portal.pos - global_position
 		if absf(to.y - 1.0) > 1.6:
@@ -632,48 +549,18 @@ func _path_goes_through(at: Vector3) -> bool:
 	return false
 
 
-## It opens doors itself: a rattle at the handle, then a slow creak. A door that
-## is held against it gets the shoulder: slower, a great deal louder, and only for
-## as long as it cares to.
+## It opens doors itself: a rattle at the handle, then a slow creak.
 func _work_door(delta: float) -> void:
 	_stand(delta)
 	_door_timer -= delta
 	if not _door_opened and _door_timer <= 0.0:
 		_door.locked = false
-		_door.ai_push = strength()
 		_door.ai_open(1.5)
 		_door_opened = true
-		_door_best = absf(_door.value)
-		_heave = 0.6
-	if not _door_opened:
-		return
-	if not _door.is_blocking():
+	if _door_opened and not _door.is_blocking():
 		_door = null
-		_strain = 0.0
-	elif _door.load >= HELD:
-		_shoulder(delta)
 	elif _door_timer < -4.0:
 		_door = null
-
-
-func _shoulder(delta: float) -> void:
-	var d := _door
-	_heave += delta
-	if _heave >= 1.1:
-		_heave = 0.0
-		d.shoulder(strength() * Matter.HEAVE)
-		Game.vibrate(24, 0.3)
-	d.ai_push = strength() * (Matter.HEAVE if _heave < 0.4 else 0.7)
-	if not d.ai_busy:
-		d.ai_open(1.5)
-	if absf(d.value) > _door_best + 0.03:
-		_door_best = absf(d.value)
-		_strain = maxf(0.0, _strain - 1.0)
-	else:
-		_strain += delta
-	if _strain > _patience():
-		d.ai_stop()
-		_give_up_on(d.portal.pos)
 
 
 func _footsteps(step: float, speed: float) -> void:
@@ -685,9 +572,6 @@ func _footsteps(step: float, speed: float) -> void:
 	var k := clampf(speed / SPEED_HUNT, 0.0, 1.0)
 	Sfx.play_at(&"hunter_step", global_position + Vector3.UP * 0.1, lerpf(-15.0, -3.0, k), Sfx.rpitch(lerpf(0.9, 1.15, k), 0.1), 3.0)
 	Game.building.ceiling_dust(global_position)
-	# Glass on the floor does not care whose foot it is.
-	if Game.building.surface_at(global_position) == &"glass":
-		Sfx.play_at(&"step_glass", global_position + Vector3.UP * 0.05, lerpf(-7.0, 0.0, k), Sfx.rpitch(0.9, 0.1), 4.0)
 
 
 func _check_touch() -> void:
@@ -705,15 +589,8 @@ func _check_touch() -> void:
 			reach = 1.0
 		State.HUNT:
 			reach = 0.95
-	if Vector2(delta_pos.x, delta_pos.z).length() < reach and not _walled_off(p):
+	if Vector2(delta_pos.x, delta_pos.z).length() < reach:
 		_catch()
-
-
-## Its arms are long, but they do not go through a wall or a shut door.
-func _walled_off(p: Player) -> bool:
-	var high := minf(1.25, p.head_position().y - p.global_position.y)
-	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.25, p.global_position + Vector3.UP * high, 1)
-	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 # ------------------------------------------------------------ audio / look / tension
@@ -728,7 +605,7 @@ func _update_audio(delta: float) -> void:
 			breath = -22.0
 			breath_pitch = 0.75
 		State.WANDER:
-			hum = -6.0
+			hum = -6.0 if tune_until <= 0.0 else -80.0      # it does not hum over the music box
 			if _moving:
 				nails = -15.0
 		State.LISTEN:
@@ -810,8 +687,8 @@ func _build_body() -> void:
 # ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
 
 ## Its fields as they are, by the names they have here.
-const KEPT: Array[StringName] = [&"state_time", &"enraged", &"last_heard_time", &"last_heard_pos", &"staged_until", &"_dest", &"_idle_time",
-	&"_listen_len", &"_listen_level", &"_pending_pos", &"_search_center", &"_search_left", &"_search_pause", &"_stun_pos"]
+const KEPT: Array[StringName] = [&"state_time", &"enraged", &"last_heard_time", &"last_heard_pos", &"staged_until", &"drowsy", &"_dest", &"_idle_time",
+	&"_listen_len", &"_listen_level", &"_pending_pos", &"_search_center", &"_search_left", &"_search_pause", &"_stun_pos", &"tune_until", &"_tune_pos"]
 
 
 func to_save() -> Dictionary:

@@ -76,12 +76,12 @@ func _ready() -> void:
 			if part.a.y < 2.9 and part.b.y > 0.1 and part.b.z > 4.4 and part.a.z < 8.2 and (part.mesh as MeshInstance3D).material_override.shader == Mats.WALL and Hero.kind_of(Vector3.BACK) == &"wall" and not Game.building.hero_meshes.is_empty():
 				if minf(absf(part.b.z - 4.7), absf(part.a.z - 7.9)) < 0.2 or part.a.x > 15.7 or part.b.x < 0.2:
 					(part.mesh as MeshInstance3D).visible = false
-	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, false, 0.0)
-	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, false, 0.0)
+	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, not Night.is_day(), 0.0)
+	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, not Night.is_day(), 0.0)
 	Game.building.entry_door.auto_close = 0.0
 	Game.building.entry_door.value = 1.2
 	Game.building.entry_door._apply()
-	await view("03_door_open", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, false, 0.0)
+	await view("03_door_open", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, not Night.is_day(), 0.0)
 	Game.building.entry_door.force_closed()
 	await view("04_lobby_dark", Vector3(4.5, 0.05, 13.2), 0.0, 0.05, false, 1.0)
 	await view("05_lobby_torch", Vector3(4.5, 0.05, 13.2), 0.0, 0.05, true, 1.0)
@@ -156,6 +156,12 @@ func _ready() -> void:
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
 	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	# What is left of the wing beyond the torn doorway: from down the corridor, from three steps, and leaning in.
+	await view("x_wing_9m", Vector3(6.9, 0.05, 6.3), -PI * 0.5, -0.03, true, 1.0)
+	await view("x_wing_3m", Vector3(12.9, 0.05, 6.15), -PI * 0.5, -0.05, true, 1.0)
+	await view("x_wing_door", Vector3(15.05, 0.05, 5.95), -PI * 0.5 - 0.12, -0.04, true, 1.0)
+	await view("x_wing_left", Vector3(15.0, 0.05, 6.75), -PI * 0.5 + 0.42, -0.02, true, 1.0)
+	await view("x_wing_dark", Vector3(12.9, 0.05, 6.15), -PI * 0.5, -0.05, false, 1.0)
 	await ladder_view("x_walls_lintel", Vector3(2.9, 2.35, 7.2), -PI * 0.5 - 0.85, 0.05)
 	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
 	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)
@@ -171,6 +177,19 @@ func _ready() -> void:
 	await view("31_flat_hall", Vector3(10.6, Building.UP + 0.05, 7.2), -PI * 0.5 + 0.12, -0.05, false, 1.0)
 	await view("32_flat_living", Vector3(11.5, Building.UP + 0.05, 8.5), PI + 0.35, -0.06, false, 1.0)
 	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.06, false, 1.0)
+	await view("x_bed_owner", Vector3(12.05, Building.UP + 0.05, 4.25), -0.42, -0.24, true, 1.0)
+	await view("x_bed_torch", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.10, true, 1.0)
+	await view("x_bed_frame", Vector3(12.00, Building.UP + 0.05, 5.30), -0.50, -0.30, true, 1.0)
+	await view("x_bed_marks", Vector3(12.10, Building.UP + 0.05, 4.95), -0.92, -0.74, true, 1.0)
+	await view("x_bed_cot", Vector3(11.40, Building.UP + 0.05, 0.72), 0.85, -0.60, true, 1.0)
+	await view("x_bed_table", Vector3(14.45, Building.UP + 0.05, 1.15), -PI * 0.5 + 0.32, -0.42, true, 1.0)
+	await view("x_bed_corner", Vector3(13.6, Building.UP + 0.05, 1.0), -0.95, -0.30, true, 1.0)
+	await view("x_bed_wide", Vector3(14.6, Building.UP + 0.05, 3.5), 0.85, -0.16, true, 1.0)
+	await view("x_bed_night", Vector3(12.45, Building.UP + 0.05, 0.62), 1.88, -0.42, true, 1.0)
+	await view("x_bed_chest", Vector3(14.30, Building.UP + 0.05, 3.25), -0.98, -0.45, true, 1.0)
+	Game.hunter.visible = false      # the nest without its owner
+	await view("x_bed_toy", Vector3(1.75, Building.UP + 0.05, 0.98), 0.85, -0.95, true, 1.0)
+	Game.hunter.visible = true
 	await view("x_torch_down", Vector3(4.0, 0.05, 6.3), -PI * 0.5, -0.9, true, 1.0)
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
@@ -285,12 +304,8 @@ func _ready() -> void:
 	await hands("x_hand_door", 0.0, 0.0, 0.0, true, &"", 0.0)
 	await hands("x_hand_pick", 0.0, 0.0, 0.0, false, &"pick", 0.24)
 	await hands("x_hand_throw", 0.0, 0.0, 0.0, false, &"throw", 0.20)
-	await holding("x_matter_stow", &"jar_peaches", &"stow", 0.3)
-	await holding("x_matter_throw", &"bottle", &"throw", 0.1)
-	await holding("x_matter_bottle", &"bottle", &"carry", 1.2)
-	await holding("x_matter_tin", &"can_beans", &"carry", 1.2)
-	await holding("x_matter_chair", Vector3(11.0, 0.4, 10.5), &"carry", 1.5, Vector3(12.0, 0.05, 11.9), PI * 0.5, -0.2)
-	await holding("x_matter_door", Vector3(11.0, 0.4, 10.5), &"door", 2.5, Vector3(11.55, 0.05, 9.6), 0.0, -0.25)
+	if Extras.on(&"hands"):
+		await (load("res://tests/shots_hands.gd") as GDScript).new().run(self)
 
 	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
 	if wants("x_hud_pressed"):
@@ -321,6 +336,10 @@ func _ready() -> void:
 	if wants("21_pause"):
 		main.overlays.open_pause()
 		await snap("21_pause")
+		main.overlays._pause.visible = false
+		main.overlays._extras.visible = true
+		await snap("21_pause_extras")
+		main.overlays._extras.visible = false
 		main.overlays.close_pause()
 	if wants("22_summary"):
 		main.overlays.show_summary({"time": 312.0, "loudest_label": "the fridge door", "catches": 1,
@@ -447,6 +466,13 @@ func _store_views() -> void:
 	door.force_closed()
 ## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
 func _door_views() -> void:
+	# The floor under two doors, where rooms meet.
+	await view("x_sill_front", Vector3(4.55, 0.05, 15.4), 0.0, -0.80, false, 0.0)
+	if wants("x_sill_bed"):
+		var bed: Draggable = Game.building.doors[&"flat_bed"]
+		bed.value = 1.4
+		bed._apply()
+		await view("x_sill_bed", Vector3(12.0, Building.UP + 0.05, 3.5), PI, -0.55, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_doors_casing", Vector3(3.02, 0.05, 5.2), -0.75, -0.1, true, 1.0)
 	await view("x_doors_foot", Vector3(2.9, 0.05, 5.4), -0.72, -0.95, true, 1.0)
@@ -457,9 +483,11 @@ func _door_views() -> void:
 	await view("x_doors_passage", Vector3(7.7, 0.05, 6.2), -PI * 0.5 + 0.8, -0.05, true, 1.0)
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
+	await _iron_views()
 	# The street face: from the gate, and up close.
-	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, false, 0.0)
-	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, false, 0.0)
+	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, not Night.is_day(), 0.0)
+	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, not Night.is_day(), 0.0)
+	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, not Night.is_day(), 0.0)
 	await view("x_front_right", Vector3(6.0, 0.05, 17.6), -0.50, 0.10, false, 0.0)
 	await view("x_front_porch", Vector3(4.2, 0.05, 16.4), -0.12, 0.12, false, 0.0)
 	await view("x_front_wall", Vector3(6.75, 0.05, 15.1), 0.05, 0.12, false, 0.0)
@@ -470,6 +498,29 @@ func _door_views() -> void:
 	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
 	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
 	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
+
+
+## The iron on every door (src/world/iron.gd), from as near as a face gets: [name, eye, what it looks at, door that is opened, how far].
+func _iron_views() -> void:
+	for v: Array in [["x_iron_blind_hinge", Vector3(6.78, 1.72, 7.46), Vector3(6.635, 1.78, 7.88)], ["x_iron_blind_knob", Vector3(7.42, 1.12, 7.45), Vector3(7.61, 0.98, 7.88)],
+			["x_iron_exam_hinge", Vector3(4.38, 1.60, 4.98), Vector3(4.55, 1.78, 4.50)], ["x_iron_exam_foot", Vector3(4.36, 0.62, 4.95), Vector3(4.55, 0.30, 4.50)],
+			["x_iron_exam_knob", Vector3(3.95, 1.22, 3.72), Vector3(4.27, 0.98, 3.56)], ["x_iron_exam_strike", Vector3(3.82, 1.12, 4.86), Vector3(3.53, 0.98, 4.52)],
+			["x_iron_kitchen_hinge", Vector3(11.22, 1.62, 8.45), Vector3(11.03, 1.78, 8.03)], ["x_iron_kitchen_lock", Vector3(11.80, 1.15, 8.42), Vector3(11.98, 0.99, 8.03)],
+			["x_iron_store_knob", Vector3(13.30, 1.18, 5.08), Vector3(13.53, 0.98, 4.63)], ["x_iron_kitchen_open", Vector3(11.75, 1.30, 7.45), Vector3(12.08, 1.0, 8.02), &"kitchen", -1.2],
+			["x_iron_front_out", Vector3(4.75, 1.20, 14.5), Vector3(4.98, 1.0, 14.03)], ["x_iron_front_in", Vector3(4.25, 1.62, 13.5), Vector3(4.0, 1.78, 13.97)], ["x_iron_front_bolt", Vector3(4.75, 1.40, 13.42), Vector3(4.92, 1.25, 13.97)],
+			["x_iron_flat_hinge", Vector3(9.75, 4.90, 7.02), Vector3(10.17, 4.98, 7.25), &"flat_front", 0.0], ["x_iron_bed_hook", Vector3(11.85, 4.85, 4.05), Vector3(12.05, 4.82, 4.57), &"flat_bed", 0.0], ["x_iron_lobby_knob", Vector3(7.45, 1.18, 8.55), Vector3(7.63, 0.98, 8.12)]]:
+		if not wants(v[0]):
+			continue
+		var d: Draggable = Game.building.doors[v[3]] if v.size() > 3 else null
+		var was := d.value if d != null else 0.0
+		if d != null:
+			d.value = v[4]
+			d._apply()
+		var way := ((v[2] as Vector3) - (v[1] as Vector3))
+		await ladder_view(v[0], v[1], atan2(-way.x, -way.z), asin(way.normalized().y))
+		if d != null:
+			d.value = was
+			d._apply()
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
@@ -716,58 +767,6 @@ func hands(shot: String, speed: float, phase: float, crouched: float, pushing: b
 	player._rig.global_basis = player.cam.global_basis * Basis.from_euler(held.turn)
 	await snap(shot)
 	player.set_process(true)
-
-
-## A thing in the hands (MATTER): `how` is stow, throw, carry or door; `after` is how long after it began.
-func holding(shot: String, what: Variant, how: StringName, after: float, pos: Vector3 = Vector3(0.7, 0.05, 6.3), yaw: float = -PI * 0.5, pitch: float = -0.12) -> void:
-	if not wants(shot):
-		return
-	var b: Building = Game.building
-	player.place(pos, yaw)
-	player._pitch = pitch
-	player._head.rotation.x = pitch
-	player._set_flashlight(true, true)
-	main._inside_mix = 1.0
-	await wait(3)
-	var ahead := -player.global_basis.z
-	var l: Loose
-	if what is StringName:
-		l = Loose.from_item(what)
-		b.add_child(l)
-		b.loose.append(l)
-		l.global_position = player.global_position + ahead * 1.3 + Vector3(0.0, 0.9 if how == &"stow" else 0.3, 0.0)
-		l.gravity_scale = 0.0 if how == &"stow" else 1.0
-	else:
-		for o in b.loose:
-			if is_instance_valid(o) and not o.small and o.size.y > 0.7 and o.size.y < 1.2 and o.mass < 6.0 \
-					and (l == null or o.global_position.distance_to(what) < l.global_position.distance_to(what)):
-				l = o
-	if how == &"stow":
-		player._collect_loose(l)
-	elif how == &"throw":
-		player._collect_loose(l)
-		await seconds(0.8)
-		player.throw_item()
-	else:
-		player.hands.take(l)
-		if how == &"door":
-			await seconds(1.2)
-			player.hands.put_down(player.cam.unproject_position(pos + Vector3(0.0, 1.0, -1.45)))
-	await seconds(after)
-	for i in 40:
-		player._update_bounce(1.0 / 30.0)
-	var still := how == &"stow" or how == &"throw"      # over in half a second: held at this moment
-	player.set_process(not still)
-	player.set_physics_process(not still)
-	await snap(shot)
-	player.set_process(true)
-	player.set_physics_process(true)
-	player.hands.drop()
-
-
-func seconds(s: float) -> void:
-	for i in int(s * Engine.physics_ticks_per_second):
-		await get_tree().physics_frame
 
 
 ## Down by the floor with the torch on, two rings already spreading in front.

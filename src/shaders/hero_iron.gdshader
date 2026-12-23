@@ -38,9 +38,9 @@ void fragment() {
 	float brass = vcol.r;
 	float mossy = vcol.b;
 
-	// Deep brown rust, orange where it is newest, a little grey steel still under it.
+	// Deep brown rust, lighter where it is newest, a little grey steel still under it.
 	float young = smoothstep(0.52, 0.72, fine * 0.5 + broad * 0.5);
-	vec3 rust = mix(vec3(0.036, 0.0165, 0.011), vec3(0.125, 0.043, 0.016), young * 0.85) * (0.5 + 2.2 * lum) * (0.6 + 0.8 * fine);
+	vec3 rust = mix(vec3(0.028, 0.0172, 0.0128), vec3(0.074, 0.041, 0.027), young * 0.85) * (0.5 + 2.2 * lum) * (0.6 + 0.8 * fine);
 	vec3 steel = vec3(0.075, 0.079, 0.08) * (0.4 + 1.2 * lum + 0.5 * fine);
 	float plated = smoothstep(0.56, 0.66, broad) * smoothstep(0.62, 0.42, fine);
 	vec3 col = mix(rust, steel, plated * 0.85);
