@@ -7,7 +7,7 @@ render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, depth_draw_nev
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
 uniform vec3 color : source_color = vec3(0.70, 0.76, 0.76);
-uniform float strength = 0.13;
+uniform float strength = 0.40;
 uniform vec3 box = vec3(13.0, 6.0, 13.0);
 uniform float ground = -0.17;
 uniform float wall = 14.25;              // the clinic's street wall: none falls behind it

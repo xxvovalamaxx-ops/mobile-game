@@ -1,4 +1,4 @@
-"""The shape of the torch's light: assets/textures/cookie/torch_cookie.png.
+"""The shape of the torch's light at night: assets/textures/cookie/torch_cookie_night.png (the day keeps torch_cookie.png).
 
 An old bulb in a dented reflector: a warm core a little off the middle and not quite round, a skirt that thins out to
 nothing, faint blotches and scratches from the glass. No ring anywhere: every falloff is smooth, and the 8 bits are
@@ -57,5 +57,5 @@ def chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-with open(os.path.join(OUT, "torch_cookie.png"), "wb") as f:
+with open(os.path.join(OUT, "torch_cookie_night.png"), "wb") as f:
     f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", N, N, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))

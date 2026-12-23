@@ -54,8 +54,8 @@ void fragment() {
 	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.9, 0.48, gloss);
-	SPECULAR = 0.4;
+	ROUGHNESS = mix(0.9, mix(0.48, 0.55, step(0.99, sky_left.g)), gloss);
+	SPECULAR = mix(0.4, 0.3, step(0.99, sky_left.g));
 	AO = data.r;
 	AO_LIGHT_AFFECT = 0.7;
 	IRRADIANCE = vec4(street_light(n, bumped, 1.0), 1.0);

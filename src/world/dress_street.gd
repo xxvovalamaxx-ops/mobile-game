@@ -307,7 +307,7 @@ func _rain() -> void:
 	mi.name = "Street_rain"
 	mi.mesh = mesh
 	mi.custom_aabb = AABB(Vector3(-20.0, -1.0, 14.0), Vector3(60.0, 9.0, 30.0))
-	mi.material_override = Mats._shader_mat(RAIN, {})
+	mi.material_override = Mats._shader_mat(RAIN, {"strength": Night.pick(0.40, 0.13)})
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b._zone = &"outside"
 	b._put(mi)

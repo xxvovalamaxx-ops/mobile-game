@@ -36,6 +36,7 @@ var _caught_at := Vector3.INF     # while it has you: where it got you
 func _ready() -> void:
 	get_tree().paused = false
 	Game.reset_run()
+	Night.choose()
 	var skip_intro := OS.get_cmdline_user_args().has("--skip-intro")
 	# Only the game itself keeps runs. Tests and screenshots build this scene
 	# too, inside their own, and must never touch a player's.
@@ -82,6 +83,12 @@ func _ready() -> void:
 	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var film_mat := ShaderMaterial.new()
 	film_mat.shader = preload("res://src/shaders/lens.gdshader")
+	if not Night.is_day():
+		# True colours, and in the dark the floor of a small sensor: its noise, not mist. Measured on the owner's night pictures.
+		film_mat.set_shader_parameter(&"balance", Vector3(1.0, 0.985, 1.03))
+		film_mat.set_shader_parameter(&"air", Vector3(0.0115, 0.0125, 0.0120))
+		film_mat.set_shader_parameter(&"shadow_tint", Vector3(0.985, 1.0, 1.01))
+		film_mat.set_shader_parameter(&"light_tint", Vector3(1.01, 1.0, 0.985))
 	film.material = film_mat
 	lens.add_child(film)
 
