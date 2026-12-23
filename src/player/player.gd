@@ -223,6 +223,14 @@ func _set_flashlight(on: bool, silent: bool) -> void:
 		NoiseBus.emit_noise(head_position(), 6.0, &"click", self, true)
 
 
+## Where the torch is and where it points, for whoever can see light. Nothing while it is off.
+func torch_ray() -> Array[Vector3]:
+	var ray: Array[Vector3] = []
+	if flashlight_on:
+		ray.assign([_light.global_position, -_light.global_basis.z])
+	return ray
+
+
 ## An open cone along -Z: narrow at the lens, `far` wide at `length` metres.
 func _beam_mesh(near: float, far: float, length: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
