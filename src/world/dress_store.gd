@@ -251,7 +251,6 @@ static func dress(b: Building) -> void:
 	wet.set_shader_parameter(&"wet_amount", 0.5)
 	wet.set_shader_parameter(&"band_tone", Vector3(0.7, 0.68, 0.6))
 	wet.set_shader_parameter(&"tint", Color(0.59, 0.57, 0.53))
-	wet.set_shader_parameter(&"murk", Vector3(2.0, 2.05, 2.7))              # rust and paper in it: brown, not sea green
 	wet.set_shader_parameter(&"litter_amount", 0.12)
 	wet.set_shader_parameter(&"moss_amount", 0.12)
 	b._puddle(&"store", Vector2(13.6, 1.35), Vector2(0.55, 0.7))

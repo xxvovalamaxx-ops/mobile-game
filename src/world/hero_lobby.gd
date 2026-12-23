@@ -61,10 +61,16 @@ static func _stand(b: Building, part: Dictionary, mat: Material, shadow: bool = 
 static func _shell(b: Building) -> void:
 	var low := KitchenSet.material("walls").duplicate() as ShaderMaterial      # the kitchen's recipe, its scans and its cracks
 	low.set_shader_parameter(&"room_top", Building.TOP)
+	low.set_shader_parameter(&"pools", _pools())
 	for file: String in ["shell_walls", "shell_ceiling"]:
 		var parts := _parts(file)
 		for id: String in parts:
 			_stand(b, parts[id], low).lod_bias = 0.2 if id in ["rim", "skirting", "tongues"] else 0.28      # the boxes behind throw the shadows
+
+
+## How far the stone round the two puddles is dark with them.
+static func _pools() -> PackedVector4Array:
+	return PackedVector4Array([Vector4(DressLobby.POOL.x, DressLobby.POOL.y, 1.25, 1.1), Vector4(4.35, 12.2, 1.05, 0.65)])
 
 
 static func _floor(b: Building) -> void:
@@ -81,21 +87,17 @@ static func _floor(b: Building) -> void:
 	slab.set_shader_parameter(&"detail_mean", 0.25)
 	slab.set_shader_parameter(&"detail_colour", 0.3)
 	slab.set_shader_parameter(&"detail_bump", 0.45)
-	var soil := Mats._organic("mud_forest", {"tint": Color(0.52, 0.47, 0.40), "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
-	var silt := Mats._organic("mud_forest", {"tint": Color(0.60, 0.60, 0.55), "tex_size": 1.6, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
+	var soil := Mats._organic("mud_forest", {"tint": Color(0.52, 0.49, 0.44), "dull": 0.55, "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
+	var silt := Mats._organic("mud_forest", {"tint": Color(0.76, 0.74, 0.69), "dull": 0.80, "tex_size": 1.1, "moss_amount": 0.0, "roughness": 0.36, "normal_strength": 0.8})
 	for id: String in parts:
 		_stand(b, parts[id], soil if id == "soil" else silt if id == "silt" else slab).lod_bias = 0.26
-	# Rain water over silt: brown, and the bottom just to be seen.
+	slab.set_shader_parameter(&"pools", _pools())
+	# The flat floor is the bottom of the water. It lies in the shadow of its own slabs, and so would its baked light:
+	# it reads the air above it instead.
 	var under := b.floors[&"lobby"] as ShaderMaterial
-	under.set_shader_parameter(&"murk", Vector3(1.1, 1.3, 1.8))
 	under.set_shader_parameter(&"tint", Color(0.74, 0.71, 0.62))
 	under.set_shader_parameter(&"moss_amount", 0.0)       # it grows on the slabs now
-	# The flat floor lies in the shadow of its own slabs, and so would its baked light: read the air above it instead.
-	var lit := under.shader.code.replace("shell_light_at(UV2, n, bumped)", "air_light_at(wpos, n)")
-	if lit != under.shader.code:
-		var by_air := Shader.new()
-		by_air.code = lit
-		under.shader = by_air
+	under.set_shader_parameter(&"by_air", true)
 
 
 # ---------------------------------------------------------------- what grows
