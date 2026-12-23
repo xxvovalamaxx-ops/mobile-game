@@ -845,7 +845,29 @@ func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -
 	player.cam.current = true
 
 
+## With the real sky (`--extras=heavens`), `--hours=15.5,17.2,2` takes the same view at each of these hours; `--torch=off` puts the torch away.
 func snap(shot: String) -> void:
+	if main.real_light != null:
+		var hours := PackedStringArray()
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--hours="):
+				hours = a.trim_prefix("--hours=").split(",")
+			elif a == "--torch=off":
+				player._set_flashlight(false, true)
+		for h in hours:
+			main.real_light.set_hour(h.to_float())
+			await wait(30)
+			main.real_light.settle()
+			await _snap("%s_%05.2f" % [shot, h.to_float()])
+		if not hours.is_empty():
+			return
+		await wait(20)
+		main.real_light.settle()
+		await wait(20)
+	await _snap(shot)
+
+
+func _snap(shot: String) -> void:
 	for i in 8:
 		await get_tree().physics_frame      # which rooms are drawn is decided here, not by the picture's own clock
 	await wait(14)     # long enough for the still shadow maps to settle: the counts are steady-state

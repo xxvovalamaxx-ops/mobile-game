@@ -28,6 +28,7 @@ static var moon_beam := Vector3.ZERO
 ## Brightness of the sky in direction d is about the sum of sides[i] * max(0, d towards i)^2, for d above the horizon.
 ## Order: +x -x +y +z -z. The five squares add up to 1 everywhere, so an even sky of brightness 1 has all five at 1.
 static var sides := PackedVector3Array([Vector3.ONE, Vector3.ONE, Vector3.ONE, Vector3.ONE, Vector3.ONE])
+static var rain := 0.0                 # 0..1, only under thick cloud
 static var ground := Vector3(0.1, 0.1, 0.08)      # brightness of the ground and the trees all round
 
 
@@ -84,6 +85,15 @@ static func cards() -> Array[Vector4]:
 		var level := (sides[0][k] + sides[1][k] + sides[3][k] + sides[4][k]) * 0.0833 + sides[2][k] * 0.1667
 		out.append(Vector4((sides[0][k] - sides[1][k]) * 0.1875, (level - ground[k] * 0.5), (sides[3][k] - sides[4][k]) * 0.1875, level + ground[k] * 0.5))
 	return out
+
+
+## The sky on the screen, once it is painted (null: a plain one stands in), and what changes in it from frame to frame.
+static func sky_material() -> ShaderMaterial:
+	return null
+
+
+static func show(_material: ShaderMaterial, _eye_open: float) -> void:
+	pass
 
 
 ## World direction of a body with this declination, so many degrees past south (negative: before).
