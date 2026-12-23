@@ -62,7 +62,8 @@ func run(t: Node) -> void:
 	var bag: Array[StringName] = Game.player.inventory.duplicate()
 	Game.player.inventory.clear()
 	var steps: Array = []
-	for spot: Vector3 in [Vector3(10.4, 0.05, 6.3), Vector3(3.2, 0.05, 5.3)]:
+	t.check(b.surface_at(Vector3(5.6, 0.0, 6.7)) == &"tile", "and bare tile is still bare tile")
+	for spot: Vector3 in [Vector3(5.6, 0.05, 6.7), Vector3(3.2, 0.05, 5.3)]:
 		Game.player.place(spot, 0.0)
 		await t.sim(0.4)
 		heard.clear()

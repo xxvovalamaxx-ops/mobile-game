@@ -28,7 +28,7 @@ CELL = 0.02
 # Where src/world/fallen.gd (LOOSE) puts the pieces that can be kicked: nothing but crumbs may lie there.
 KEEP = ((5.50, 5.42, 0.23), (2.75, 5.45, 0.12), (3.05, 7.05, 0.16), (2.35, 7.25, 0.12), (9.75, 5.45, 0.21), (9.45, 7.02, 0.2), (12.45, 6.98, 0.12), (8.95, 7.30, 0.12), (14.75, 5.65, 0.16), (12.05, 5.45, 0.19),
         (3.40, 9.95, 0.23), (5.95, 12.35, 0.19), (2.15, 8.85, 0.12), (6.05, 13.05, 0.16), (5.35, 8.75, 0.12), (2.15, 11.2, 0.2), (1.15, 0.55, 0.21), (1.95, 0.75, 0.12), (4.35, 2.15, 0.16), (9.55, 2.65, 0.12), (8.45, 2.95, 0.12))
-LEAD = dict(ceiling=(0.262, 0.252, 0.212), sage=(0.215, 0.215, 0.172), dado=(0.135, 0.14, 0.108), pale=(0.25, 0.25, 0.21))
+LEAD = dict(ceiling=(0.205, 0.194, 0.158), sage=(0.158, 0.160, 0.126), dado=(0.105, 0.110, 0.084), pale=(0.185, 0.183, 0.152))
 
 # room: its floor (x0, z0, x1, z1, height), the models that cover it, how far they may rise, the water on it (x, z, half x, half z),
 # the ways through it (points, half width), what fell where: (x, z, how much, how far it flew, which paint, laths?), where to cut it.
@@ -36,8 +36,8 @@ ROOMS = {
     "corridor": dict(floor=(0.1, 4.7, 15.9, 7.9, 0.0), models=("corridor/floor",), leaves="corridor/debris", rise=0.06, damp=0.35, seed=3,
                      water=((7.85, 6.3, 1.05, 0.8), (13.75, 6.95, 0.8, 0.5), (4.40, 6.74, 0.72, 0.36), (4.30, 5.72, 0.46, 0.26)),
                      ways=(([(0.7, 6.3), (15.7, 6.3)], 0.50), ([(4.05, 6.3), (4.05, 8.0)], 0.45), ([(4.05, 6.3), (4.05, 4.6)], 0.42), ([(7.15, 6.2), (7.15, 4.6)], 0.42), ([(9.05, 6.2), (9.05, 4.6)], 0.42), ([(13.05, 6.2), (13.05, 4.6)], 0.42), ([(11.55, 6.4), (11.55, 8.0)], 0.42)),
-                     causes=((4.96, 5.50, 1.88, 0.39, "ceiling", 1), (3.10, 7.50, 1.25, 0.3, "ceiling", 1), (2.35, 4.98, 1.25, 0.3, "ceiling", 1), (6.62, 7.15, 1, 0.26, "ceiling", 1), (9.20, 5.10, 1.25, 0.3, "ceiling", 1), (9.35, 7.30, 1.12, 0.26, "ceiling", 1),
-                             (12.15, 7.20, 1.62, 0.34, "ceiling", 1), (11.2, 5.05, 1.25, 0.3, "ceiling", 1), (15.0, 5.6, 1.25, 0.34, "ceiling", 1), (7.85, 5.35, 1.5, 0.39, "ceiling", 1), (7.9, 7.35, 1.38, 0.34, "ceiling", 1),
+                     causes=((4.96, 5.50, 1.88, 0.39, "ceiling", 1), (2.95, 7.52, 2.3, 0.23, "ceiling", 1), (2.35, 4.98, 2.2, 0.25, "ceiling", 1), (6.62, 7.15, 1, 0.26, "ceiling", 1), (9.20, 5.10, 1.25, 0.3, "ceiling", 1), (9.35, 7.38, 2.6, 0.24, "ceiling", 1),
+                             (12.6, 7.45, 2.3, 0.28, "ceiling", 1), (11.2, 5.05, 1.25, 0.3, "ceiling", 1), (15.0, 5.6, 1.25, 0.34, "ceiling", 1), (7.85, 5.35, 1.5, 0.39, "ceiling", 1), (7.9, 7.35, 1.38, 0.34, "ceiling", 1),
                              (2.36, 4.72, 1.12, 0.24, "sage", 0), (3.2, 4.75, 0.75, 0.17, "sage", 0), (5.95, 4.95, 1, 0.21, "sage", 0), (2.4, 7.85, 1.25, 0.26, "sage", 0), (2.85, 7.85, 1, 0.21, "dado", 0), (5.85, 7.7, 0.88, 0.19, "sage", 0), (8.75, 7.85, 1.25, 0.26, "sage", 0),
                              (9.9, 7.7, 0.88, 0.19, "sage", 0), (13.0, 7.85, 1.12, 0.26, "sage", 0), (11.2, 4.75, 1.12, 0.26, "sage", 0), (15.8, 5.3, 0.75, 0.21, "sage", 1), (15.8, 7.35, 0.88, 0.21, "sage", 1), (14.0, 4.85, 0.62, 0.21, "sage", 0), (0.4, 7.6, 0.62, 0.21, "sage", 0)),
                      paper=((3.0, 5.4, 6, 1.1), (5.1, 7.2, 5, 0.9), (8.9, 5.6, 5, 1.0), (10.6, 7.3, 6, 1.0), (13.0, 5.4, 6, 1.0), (1.3, 7.1, 4, 0.7)), glass=((11.6, 7.2, 34, 0.7), (4.1, 7.6, 10, 0.4)), cuts=(0, (4.3, 8.1, 12.0))),
@@ -45,16 +45,16 @@ ROOMS = {
                   water=((3.95, 10.95, 0.85, 0.7), (4.35, 12.2, 0.75, 0.4)), ways=(([(4.5, 13.9), (4.4, 13.0), (2.9, 11.9), (2.7, 10.2), (4.05, 8.9), (4.05, 8.0)], 0.50), ([(4.5, 13.2), (7.2, 11.9)], 0.42)),
                   causes=((8.8, 10.55, 2.75, 0.47, "sage", 1), (8.8, 12.3, 2.38, 0.43, "sage", 1), (8.7, 9.35, 1.5, 0.34, "sage", 1), (8.7, 11.8, 1.12, 0.39, "pale", 1), (0.2, 12.95, 1.38, 0.3, "sage", 0), (0.25, 12.2, 1.25, 0.43, "pale", 0), (0.2, 9.3, 1, 0.26, "sage", 0),
                           (5.72, 8.2, 1.25, 0.28, "sage", 0), (2.1, 8.2, 1.38, 0.28, "sage", 0), (8.35, 8.2, 1, 0.26, "sage", 0), (6.4, 13.8, 1.12, 0.26, "sage", 0), (1.95, 13.7, 0.88, 0.3, "sage", 0), (7.75, 13.7, 1, 0.3, "sage", 0),
-                          (2.95, 10.6, 1.62, 0.43, "ceiling", 1), (6.1, 11.7, 1.75, 0.43, "ceiling", 1), (4.4, 9.9, 1.12, 0.39, "ceiling", 1), (5.6, 12.6, 1.5, 0.39, "ceiling", 1), (2.6, 12.9, 1, 0.34, "ceiling", 0)),
-                  paper=((5.4, 10.9, 12, 0.9), (6.9, 11.0, 12, 0.9), (3.4, 9.2, 5, 0.8), (3.2, 12.8, 8, 0.8), (1.3, 11.3, 6, 0.7), (6.4, 12.9, 6, 0.9)), glass=((4.55, 10.9, 60, 0.9), (3.6, 13.6, 26, 0.35), (5.4, 13.6, 26, 0.35)), cuts=(0, (4.5,))),
+                          (2.0, 10.75, 2.2, 0.33, "ceiling", 1), (6.3, 11.5, 2.4, 0.33, "ceiling", 1), (4.4, 9.9, 1.12, 0.39, "ceiling", 1), (1.7, 10.3, 1.4, 0.45, "ceiling", 1), (3.2, 9.0, 1.2, 0.4, "ceiling", 1), (3.5, 12.7, 1.0, 0.4, "ceiling", 0), (5.6, 12.6, 1.5, 0.39, "ceiling", 1), (2.6, 12.9, 1, 0.34, "ceiling", 0)),
+                  paper=((5.4, 10.9, 12, 0.9), (6.9, 11.0, 12, 0.9), (3.4, 9.2, 5, 0.8), (3.2, 12.8, 8, 0.8), (1.3, 11.3, 6, 0.7), (6.4, 12.9, 6, 0.9)), glass=((4.55, 10.9, 60, 0.9), (3.6, 13.6, 26, 0.35), (5.4, 13.6, 26, 0.35)), cuts=(0, (3.0, 6.0))),
     "exam": dict(floor=(0.1, -0.8, 5.9, 4.5, 0.0), models=("exam/floor",), rise=0.06, damp=0.35, seed=7, water=((4.85, 3.05, 0.75, 0.6),), ways=(([(4.05, 4.6), (4.0, 3.4), (3.1, 2.4), (2.6, 1.2)], 0.45), ([(3.1, 2.4), (4.6, 1.1)], 0.40)),
                  causes=((0.5, -0.4, 2.25, 0.39, "ceiling", 1), (1.5, 0.25, 1.38, 0.3, "ceiling", 1), (4.9, 3.0, 1.12, 0.3, "ceiling", 1), (5.4, 0.4, 1, 0.3, "ceiling", 0), (0.2, -0.35, 1.5, 0.3, "sage", 0), (2.55, -0.7, 1.12, 0.24, "sage", 0), (5.8, 1.15, 1.12, 0.26, "sage", 0), (2.7, 4.4, 1, 0.26, "sage", 0), (0.2, 1.5, 0.75, 0.21, "sage", 0), (0.2, 3.2, 0.62, 0.21, "sage", 0)),
-                 paper=((2.2, 3.1, 9, 0.8), (4.9, 1.7, 7, 0.7), (1.2, 2.2, 5, 0.7)), glass=((3.9, 0.0, 22, 0.5),), cuts=(0, ())),
+                 paper=((2.2, 3.1, 9, 0.8), (4.9, 1.7, 7, 0.7), (1.2, 2.2, 5, 0.7)), glass=((3.9, 0.0, 22, 0.5),), cuts=(0, (3.0,))),
     "stairs": dict(floor=(6.1, -0.8, 9.9, 4.5, 0.0), models=("upper/tiles", "upper/stairs"), rise=3.12, damp=0.45, seed=11, water=(), ways=(([(7.0, 4.6), (7.0, 0.2)], 0.34), ([(9.05, 4.6), (9.0, 1.0)], 0.40)),
                    causes=((6.2, 2.55, 1.38, 0.26, "sage", 0), (7.8, 3.75, 1.25, 0.26, "sage", 0), (6.25, 1.3, 0.88, 0.21, "sage", 0), (7.75, 1.55, 0.88, 0.21, "sage", 0), (9.75, 3.1, 1.25, 0.26, "sage", 0), (9.75, 0.6, 1, 0.26, "sage", 0), (8.25, 2.6, 1, 0.26, "sage", 0), (9.1, -0.65, 1.12, 0.26, "sage", 0), (7.0, 4.3, 0.62, 0.26, "ceiling", 0)),
                    paper=((9.0, 2.6, 5, 0.6), (7.0, 4.3, 3, 0.3)), glass=(), cuts=(0, (8.0,)), small=True),
     "kitchen": dict(floor=(9.1, 8.1, 13.3, 13.9, 0.0), models=("kitchen/floor",), rise=0.04, damp=0.5, seed=13, water=((11.9, 10.5, 0.95, 1.3),), ways=(([(11.55, 8.0), (11.2, 9.6), (10.6, 12.3)], 0.42), ([(10.8, 11.4), (13.3, 12.85)], 0.42)),
-                    causes=((9.2, 13.5, 1.25, 0.3, "ceiling", 1), (9.2, 11.0, 1, 0.26, "sage", 1), (12.9, 13.6, 1, 0.3, "sage", 0), (9.3, 9.0, 0.75, 0.26, "sage", 0)), paper=((10.3, 9.9, 3, 0.5),), glass=((10.0, 11.0, 14, 0.4),), cuts=(0, ())),
+                    causes=((9.2, 13.5, 1.25, 0.3, "ceiling", 1), (10.0, 11.6, 1.9, 0.38, "ceiling", 1), (11.4, 13.1, 1.5, 0.35, "ceiling", 1), (9.8, 10.2, 1.0, 0.35, "ceiling", 0), (9.2, 11.0, 1, 0.26, "sage", 1), (12.9, 13.6, 1, 0.3, "sage", 0), (9.3, 9.0, 0.75, 0.26, "sage", 0)), paper=((10.3, 9.9, 3, 0.5), (10.6, 11.5, 4, 0.6),), glass=((10.0, 11.0, 14, 0.4),), cuts=(1, (11.0,))),
 }
 
 
@@ -203,7 +203,7 @@ def lay(pts, high, x, z, a, b, y):
     return np.stack([x + pts[:, 0] + n[0] * high, y + pts @ (a, b) + n[1] * high, z + pts[:, 1] + n[2] * high], 1), n
 
 
-def plate(pile, rng, land, x, z, size, thick, paint, wet, up=True, fine=2, corners=None, rows=2, skirt=None, stiff=0.6, spot=None):
+def plate(pile, rng, land, x, z, size, thick, paint, wet, up=True, fine=2, corners=None, rows=2, skirt=None, stiff=0.6, spot=None, shade=None):
     """A piece of plaster: paint or bare coat on top, a chipped white rim round it, broken sides."""
     pts = outline(rng, size, corners or int(rng.integers(4, 8)), fine)
     n = len(pts)
@@ -218,15 +218,17 @@ def plate(pile, rng, land, x, z, size, thick, paint, wet, up=True, fine=2, corne
     turn = np.roll(ring, -1)
     P, nrm = lay(np.concatenate([top, [[0.0, 0.0]]]), thick, x, z, a, b, y)
     tone = np.array(paint) * rng.uniform(0.75, 1.1)
+    if shade is not None and size > 0.15:
+        shade.add(P, nrm, np.concatenate([top, [[0, 0]]]), CHALK, 0, (0, 0, 0), 1.0, np.stack([ring, turn, np.full(n, n)], 1))
     pile.add(P, nrm, np.concatenate([top, [[0, 0]]]) + off, PAINT if up else COAT, wet, tone if up else np.array((0.2, 0.177, 0.142)) * rng.uniform(0.8, 1.15), 1.0, np.stack([ring, turn, np.full(n, n)], 1))
-    if up and size > 0.05:          # where the paint has chipped off its edge the plaster shows white
+    if up and size > 0.085:         # where the paint has chipped off its edge the plaster shows white
         A, _ = lay(top, thick, x, z, a, b, y)
         B, _ = lay(pts, thick - np.clip(chip * 0.45, 0.0005, thick * 0.4)[:, None] * 1.0 if False else thick - 0.0018, x, z, a, b, y)
         pile.add(np.concatenate([A, B]), np.concatenate([nrm + 0.3 * np.stack([out[:, 0], 0 * out[:, 0], out[:, 1]], 1)] * 2), np.concatenate([top, pts]) + off, CHALK, wet, (0.30, 0.283, 0.236), 1.0,
                  np.concatenate([np.stack([ring, turn, turn + n], 1), np.stack([ring, turn + n, ring + n], 1)]))
     # The sides: the white finishing coat, and under it the sand and lime.
     face = np.stack([out[:, 0], 0.15 + 0 * out[:, 0], out[:, 1]], 1)
-    levels = [(thick - (0.0018 if up and size > 0.05 else 0.0), 1.0, 1.0), (thick * 0.62, 1.0 + 0.10 * rng.random() * min(1, 0.05 / size), 0.85), (0.0, 0.93, 0.35)] if rows == 2 else [(thick - (0.0018 if up and size > 0.05 else 0.0), 1.0, 1.0), (0.0, 0.95, 0.4)]
+    levels = [(thick - (0.0018 if up and size > 0.085 else 0.0), 1.0, 1.0), (thick * 0.62, 1.0 + 0.10 * rng.random() * min(1, 0.05 / size), 0.85), (0.0, 0.93, 0.35)] if rows == 2 else [(thick - (0.0018 if up and size > 0.085 else 0.0), 1.0, 1.0), (0.0, 0.95, 0.4)]
     around = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(pts, -1, 0) - pts, axis=1))])[:-1]
     for k in range(len(levels) - 1):
         (h0, g0, s0), (h1, g1, s1) = levels[k], levels[k + 1]
@@ -235,13 +237,13 @@ def plate(pile, rng, land, x, z, size, thick, paint, wet, up=True, fine=2, corne
         B, _ = lay(pts * g1 * wob, h1, x, z, a, b, y)
         pile.add(np.concatenate([A, B]), np.concatenate([face, face]), np.concatenate([np.stack([around, np.full(n, h0)], 1), np.stack([around, np.full(n, h1)], 1)]) + off, CHALK if k == 0 and up else COAT, wet, (0.30, 0.283, 0.236) if k == 0 and up else (0.2, 0.177, 0.142),
                  np.repeat([s0, s1], n), np.concatenate([np.stack([ring, turn, turn + n], 1), np.stack([ring, turn + n, ring + n], 1)]))
-    if skirt is not None and size > 0.1:        # dirt washed up against it
-        wide = 0.012 + 0.018 * rng.random()
+    if skirt is not None and size > 0.1:        # dirt washed up against it, and no light under its edge
+        wide = 0.022 + 0.03 * rng.random() + 0.5 * thick
         o = pts * 0.94
         q = pts + out * wide
         px, pz = np.concatenate([o, q])[:, 0] + x, np.concatenate([o, q])[:, 1] + z
         py = land.at(px, pz, True) + np.repeat([0.004, 0.0016], n)
-        skirt.add(np.stack([px, py, pz], 1), (0, 1, 0), np.concatenate([o, q]) + off, GRIME, np.repeat([0.0, 1.0], n), (0.03, 0.026, 0.02), 0.7, np.concatenate([np.stack([ring, turn, turn + n], 1), np.stack([ring, turn + n, ring + n], 1)]))
+        skirt.add(np.stack([px, py, pz], 1), (0, 1, 0), np.concatenate([o, q]) + off, GRIME, np.repeat([0.0, 1.0], n), (0.016, 0.0135, 0.0105), 1.0, np.concatenate([np.stack([ring, turn, turn + n], 1), np.stack([ring, turn + n, ring + n], 1)]))
     return y
 
 
@@ -447,8 +449,10 @@ def build(name):
     rng = np.random.default_rng(room["seed"] * 101)
     land = Land(room)
     x0, z0, x1, z1, _ = room["floor"]
-    big, small = Pile(), Pile()
-    only_small = room.get("small", False)
+    big, small, film, shade = Pile(), Pile(), Pile(), Pile()
+    only_small = room.get("small", False)          # on stairs nothing bigger stays lying
+    if only_small:
+        big = small
 
     def trodden(x, z):
         return max(math.exp(-(along(p, x, z) / wide) ** 4) for p, wide in room["ways"])
@@ -491,14 +495,14 @@ def build(name):
     for c in causes:
         x, z = c[0], c[1]
         if not in_water(x, z) and not only_small:
-            dust(small, rng, land, x, z, 0.3 + 0.22 * c[2], 0.24 + 0.18 * c[2], rng.uniform(0, 3), (0.215, 0.198, 0.158), wet_at(x, z))
+            dust(film, rng, land, x, z, 0.3 + 0.22 * c[2], 0.24 + 0.18 * c[2], rng.uniform(0, 3), (0.215, 0.198, 0.158), wet_at(x, z))
             way, d = min(((p, along(p, x, z)) for p, _w in room["ways"]), key=lambda q: q[1])
             if d < 1.3:
                 (ax, az), (bx, bz) = min(zip(way, way[1:]), key=lambda q: along(q, x, z))
                 t = np.clip(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / max((bx - ax) ** 2 + (bz - az) ** 2, 1e-9), 0.05, 0.95)
                 px, pz = ax + t * (bx - ax), az + t * (bz - az)
                 if not in_water(px, pz):
-                    dust(small, rng, land, px, pz, 0.55 + 0.3 * c[2], 0.34, math.atan2(bz - az, bx - ax), (0.165, 0.152, 0.122), wet_at(px, pz))
+                    dust(film, rng, land, px, pz, 0.55 + 0.3 * c[2], 0.34, math.atan2(bz - az, bx - ax), (0.165, 0.152, 0.122), wet_at(px, pz))
     # Then what broke: by its number of pieces mostly crumbs, by its weight mostly plates.
     jobs = []
     for c in causes:
@@ -519,7 +523,7 @@ def build(name):
         wet = wet_at(x, z)
         paint = LEAD[c[4]]
         if kind == "plate":
-            plate(big, rng, land, x, z, size, float(np.clip(rng.normal(0.013, 0.003) + 0.018 * max(0.0, size - 0.12), 0.008, 0.026)), paint, wet, rng.random() < 0.62, 1 if size < 0.3 else 2, None, 1 if size < 0.18 else 2, small if size > 0.17 else None)
+            plate(big, rng, land, x, z, size, float(np.clip(rng.normal(0.017, 0.004) + 0.022 * max(0.0, size - 0.12), 0.009, 0.034)), paint, wet, rng.random() < 0.62, 1 if size < 0.3 else 2, None, 1 if size < 0.18 else 2, film if size > 0.15 else None, shade=shade)
         elif kind == "chip":
             plate(small, rng, land, x, z, size, float(np.clip(rng.normal(0.008, 0.003), 0.003, 0.014)), paint, wet, rng.random() < 0.6, 0 if size < 0.06 else 1, None, 1)
         elif kind == "lump":
@@ -567,10 +571,10 @@ def build(name):
         crumb(small, rng, np.array((x, float(land.at(x, z)), z)), size, kind, wet_at(x, z), np.array(col) * rng.uniform(0.6, 1.1))
     axis, cuts = room["cuts"]
     parts = []
-    for called, pile in (("big", big), ("small", small)):
+    for called, pile in (("big", None if only_small else big), ("small", small), ("film", film), ("shade", shade)):
         groups = {}
-        for part in pile.parts:
-            groups.setdefault(int(np.searchsorted(cuts, part[0][:, 0 if axis == 0 else 2].mean())), []).append(part)
+        for part in pile.parts if pile else ():
+            groups.setdefault(0 if called == "shade" else int(np.searchsorted(cuts, part[0][:, 0 if axis == 0 else 2].mean())), []).append(part)
         for k in sorted(groups):
             parts.append(("%s_%d" % (called, k), join(groups[k])))
     write(name, parts)

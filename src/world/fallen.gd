@@ -13,7 +13,8 @@ extends RefCounted
 
 const DIR := "res://assets/models/own/fallen/%s.glb"
 const ROOMS: Array[StringName] = [&"corridor", &"lobby", &"exam", &"stairs", &"kitchen"]
-const SMALL_TO := 9.0           # metres: past this a crumb is less than a pixel
+const SMALL_TO := 4.2           # metres beyond the end of its stretch: past this a crumb is two pixels
+const FILM_TO := 6.0            # and the powder a shade of the tiles
 const CRUNCH := 9.0             # louder than bare tile by this much; glass is 16
 const GRIT := 0.74              # and the sound of it: glass underfoot, but lower
 const WEIGHT := {"lump": 0.55, "shard": 0.6, "brick": 1.6, "slab_a": 2.1, "slab_b": 1.8, "slab_c": 1.4, "lath": 0.11}
@@ -33,11 +34,12 @@ const GRITTY := [
 	[1.7, 4.75, 3.7, 6.0], [2.3, 6.9, 3.9, 7.9], [4.3, 4.75, 6.5, 6.35], [6.2, 6.9, 8.6, 7.9], [8.5, 4.75, 9.9, 5.9], [8.6, 6.7, 10.1, 7.9], [10.6, 4.75, 12.0, 5.8], [14.3, 4.75, 15.8, 6.4],
 	[7.6, 8.2, 8.9, 13.2], [0.1, 12.0, 1.4, 13.8], [1.3, 8.1, 3.0, 9.0], [5.0, 8.1, 6.4, 9.0], [2.3, 10.0, 3.3, 11.3], [5.6, 11.2, 6.9, 12.3],
 	[0.1, -0.8, 2.3, 0.9], [2.0, -0.8, 3.2, -0.1], [4.3, -0.1, 5.9, 1.7],
-	[6.1, 1.9, 6.8, 3.2], [7.3, 3.2, 7.9, 4.3], [8.1, 1.9, 9.9, 3.8], [9.1, 12.9, 10.1, 13.9],
+	[9.2, 10.9, 10.8, 12.3], [10.7, 12.5, 12.1, 13.8], [6.1, 1.9, 6.8, 3.2], [7.3, 3.2, 7.9, 4.3], [8.1, 1.9, 9.9, 3.8], [9.1, 12.9, 10.1, 13.9],
 ]
 const GLASSY := [[3.1, 13.2, 5.95, 13.9]]
 
 static var _mat: ShaderMaterial
+static var _dust: ShaderMaterial
 static var _pieces: Dictionary = {}       # name -> Mesh
 
 
@@ -51,6 +53,14 @@ static func material() -> ShaderMaterial:
 	return _mat
 
 
+static func dust() -> ShaderMaterial:
+	if _dust == null:
+		_dust = ShaderMaterial.new()
+		_dust.shader = load("res://src/shaders/fallen_dust.gdshader")
+		_dust.set_shader_parameter(&"noise_tex", Mats.noise())
+	return _dust
+
+
 static func build(b: Building) -> void:
 	if b.for_baking:
 		return
@@ -61,9 +71,15 @@ static func build(b: Building) -> void:
 		for called: String in meshes:
 			var mi := _shown(meshes[called])
 			mi.name = "Fallen_" + called
-			if called.begins_with("small"):
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.visibility_range_end = SMALL_TO + mi.mesh.get_aabb().get_longest_axis_size() * 0.5
+			var half := mi.mesh.get_aabb().get_longest_axis_size() * 0.5
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if called.begins_with("shade"):           # the bare outlines of the bigger ones: all that a shadow shows of them
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			elif called.begins_with("small"):
+				mi.visibility_range_end = SMALL_TO + half
+			elif called.begins_with("film"):
+				mi.material_override = dust()
+				mi.visibility_range_end = FILM_TO + half
 			b._put(mi)
 	for entry: Array in LOOSE:
 		b._zone = entry[0]
@@ -110,6 +126,8 @@ static func _lay(b: Building, called: String, at: Vector2, yaw: float) -> void:
 	var visual := thing(called)
 	var size := Loose.bounds(visual)
 	var l := b._add_loose(visual, size, Vector3(at.x, 0.0, at.y), yaw, &"wood" if called == "lath" else &"plaster", WEIGHT[called], true, false)
+	for g in l.find_children("*", "MeshInstance3D", true, false):
+		(g as MeshInstance3D).visibility_range_end = 11.0
 	if TAKEN.has(called):
 		l.as_item(TAKEN[called])
 

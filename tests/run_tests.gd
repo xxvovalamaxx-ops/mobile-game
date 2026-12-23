@@ -1035,10 +1035,10 @@ func _run() -> void:
 	await preload("res://tests/test_phone.gd").new().run(self)
 	await preload("res://tests/test_upper.gd").new().run(self)
 	await preload("res://tests/test_flat_bed.gd").new().run(self)
-	await preload("res://tests/test_fallen.gd").new().run(self)
 
 	await _hud()
 	await preload("res://tests/test_weight.gd").run(self)
+	await preload("res://tests/test_fallen.gd").new().run(self)
 	# Last: it starts the game over and over, each time in a new building.
 	await preload("res://tests/test_save.gd").new().run(self)
 

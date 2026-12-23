@@ -4,8 +4,8 @@ render_mode cull_disabled;
 // coat and the sand behind it, laths, window glass, brick, paper, powder. An ordinary lit surface: the torch,
 // a lamp or a beam of sun falls on it as on anything else; what is left of the sky comes from the baked air.
 //
-// UV: metres over the piece; for paper its place in the sheet of papers. UV2: what it is, how wet it lies
-// (for powder and dirt: how far out from the middle, 0..1). Colour: rgb half its tone, a = how much light gets there.
+// UV: metres over the piece; for paper its place in the sheet of papers. UV2: what it is, how wet it lies.
+// The powder between the pieces is fallen_dust.gdshader. Colour: rgb half its tone, a = how much light gets there.
 
 #include "res://src/shaders/baked.gdshaderinc"
 
@@ -42,11 +42,13 @@ void fragment() {
 	if (kind == 0) {
 		// Its paint, crazed; where a chip has gone the white coat shows.
 		vec3 cz = texture(craze_tex, UV / 0.55).rgb;
-		float gone = smoothstep(-0.03, 0.03, 0.10 + 0.34 * (lump + 0.5) + 0.2 * broad - cz.g);
-		col *= 0.86 + 0.28 * cz.b + 0.4 * lump;
-		col *= 1.0 - 0.6 * cz.r * near * (1.0 - gone);
-		col = mix(col, vec3(0.255, 0.238, 0.195) * (0.9 + 0.8 * lump), gone * 0.8);
-		slope = vec2(cz.b - 0.5, cz.r) * 0.35 * near;
+		float stain = texture(noise_tex, UV * 2.6 + 0.71).r - 0.5;
+		float gone = smoothstep(-0.03, 0.03, 0.16 + 0.75 * stain + 0.5 * lump - cz.g + 0.12);
+		col *= 0.80 + 0.40 * cz.b + 0.7 * lump;
+		col *= 1.0 - 0.7 * cz.r * (0.35 + 0.65 * near) * (1.0 - gone);
+		col *= mix(vec3(1.0), vec3(0.78, 0.60, 0.38), smoothstep(0.02, 0.2, stain + 0.5 * broad) * 0.8);      // where the leak came through
+		col = mix(col, vec3(0.235, 0.216, 0.172) * (0.85 + 1.0 * lump + 0.8 * grain), gone * 0.85);
+		slope = vec2(cz.b - 0.5 + 0.8 * lump, cz.r + 0.6 * grain) * 0.8;
 		rough = 0.68 + 0.2 * gone;
 	} else if (kind == 1) {
 		// Lime and chalk, broken: white under the dirt, and only where nothing has rubbed it since.
@@ -88,17 +90,6 @@ void fragment() {
 		slope = vec2(lump, broad) * 0.5;
 		rough = 0.8;
 		dirt = dirt * 0.8 + 0.12 * smoothstep(0.05, 0.0, rim);
-	} else if (kind == 6 || kind == 7) {
-		// Powder and washed-up dirt have no edge: they break up into grains that lie further and further apart.
-		float out_ = wet;
-		wet = 0.0;
-		float hold = kind == 6 ? 1.02 - out_ * 1.0 + broad * 1.1 : 1.05 - out_;
-		if (hold + lump * 1.6 + grain * 2.2 < 0.42) {
-			discard;
-		}
-		col *= 0.85 + 1.0 * lump + 1.5 * grain;
-		slope = vec2(grain * 1.8, lump * 1.4);
-		dirt = kind == 6 ? 0.12 + 0.45 * out_ : 0.0;
 	} else if (kind == 8) {
 		rough = 0.12;
 		shine = 0.5;
