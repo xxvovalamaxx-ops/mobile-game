@@ -410,7 +410,7 @@ static func _beds(b: Building) -> void:
 		_thing(b, "mug_%d" % i, "Enamel mug", Vector3(5.57 - 0.03 * i, locker.position.y + locker.size.y * 0.5, 2.43 + 0.13 * i), Basis(Vector3.UP, 0.6 + 2.2 * i), &"metal", 0.15, true, true, 0.085)
 	_thing(b, "drip", "Drip stand", Vector3(5.42, up, 1.80), Basis(Vector3.UP, 2.4), &"metal", 4.5, false, true, 0.34)
 	_put(b, "curtain", Vector3(5.9, up + 2.15, 2.46), 0.0, Building.PLANT_LAYER)
-	_put(b, "pendant", Vector3(4.75, Building.TOP, 1.0), 0.4)
+	_put(b, "pendant", Vector3(4.75, Building.TOP - 0.026, 1.0), 0.4)
 
 
 ## Where a small thing comes to rest: on the boards, or, where they have rotted

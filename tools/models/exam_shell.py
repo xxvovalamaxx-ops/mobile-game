@@ -1,4 +1,4 @@
-"""The exam room's shell: four walls and the ceiling, as a plasterer and fifty wet years left them.
+"""The exam room's shell: four walls (and once the ceiling: see room_ceilings.py), as a plasterer and fifty wet years left them.
 
     blender -b --factory-startup -P tools/models/exam_shell.py [-- --only=n,e,s,w,lid,trim]
 
@@ -1513,6 +1513,8 @@ def main():
     parts = []
     for st in STRIPS:
         mine = [n for n in names if where[n][0] is st]
+        if st.lid and ONLY is None:      # the ceiling is room_ceilings.py's now; its place in the maps stays free
+            continue
         if not mine:
             continue
         s0, s1 = min(where[n][1] for n in mine), max(where[n][2] for n in mine)

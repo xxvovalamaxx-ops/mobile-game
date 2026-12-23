@@ -1,7 +1,7 @@
 class_name HeroWard
 extends RefCounted
-## The ward's walls, ceiling and floorboards as real sheets and planks
-## (tools/models/room_walls.py, ward_shell.py), the ivy that found the window and the crack
+## The ward's walls and floorboards as real sheets and planks (tools/models/room_walls.py, ward_shell.py),
+## its ceiling (tools/models/room_ceilings.py, placed by HeroCeiling), the ivy that found the window and the crack
 ## (ward_ivy.py), and what fifty autumns blew in.
 ##
 ## The flat walls stay behind the sculpted ones; the flat floor keeps its
@@ -50,7 +50,9 @@ static func parts(set_name: String) -> Dictionary:
 
 static func build(b: Building) -> void:
 	b._zone = &"ward"
-	for set_name: String in ["plaster", "walls", "ceiling", "floor"]:       # "walls" is only their skirting
+	HeroCeiling.room(b, "ward", &"ward", Vector4(0.0, -0.9, 6.0, 5.5), true)
+	b._zone = &"ward"
+	for set_name: String in ["plaster", "walls", "floor"]:       # "walls" is only their skirting
 		if set_name == "floor":
 			if b.for_baking:        # the light still has to land on something
 				continue
