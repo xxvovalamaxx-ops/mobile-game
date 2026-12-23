@@ -61,10 +61,16 @@ static func _stand(b: Building, part: Dictionary, mat: Material, shadow: bool = 
 static func _shell(b: Building) -> void:
 	var low := KitchenSet.material("walls").duplicate() as ShaderMaterial      # the kitchen's recipe, its scans and its cracks
 	low.set_shader_parameter(&"room_top", Building.TOP)
-	for file: String in ["shell_walls", "shell_ceiling"]:
+	low.set_shader_parameter(&"pools", _pools())
+	for file: String in ["plaster", "shell_walls", "shell_ceiling"]:       # "shell_walls": what hangs off them, and the skirting
 		var parts := _parts(file)
 		for id: String in parts:
-			_stand(b, parts[id], low).lod_bias = 0.2 if id in ["rim", "skirting", "tongues"] else 0.28      # the boxes behind throw the shadows
+			_stand(b, parts[id], HeroWalls.of("lobby") if file == "plaster" else low).lod_bias = 0.2 if id in ["rim", "skirting", "tongues"] else 0.28      # the boxes behind throw the shadows
+
+
+## How far the stone round the two puddles is dark with them.
+static func _pools() -> PackedVector4Array:
+	return PackedVector4Array([Vector4(DressLobby.POOL.x, DressLobby.POOL.y, 1.25, 1.1), Vector4(4.35, 12.2, 1.05, 0.65)])
 
 
 static func _floor(b: Building) -> void:
@@ -81,21 +87,17 @@ static func _floor(b: Building) -> void:
 	slab.set_shader_parameter(&"detail_mean", 0.25)
 	slab.set_shader_parameter(&"detail_colour", 0.3)
 	slab.set_shader_parameter(&"detail_bump", 0.45)
-	var soil := Mats._organic("mud_forest", {"tint": Color(0.52, 0.47, 0.40), "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
-	var silt := Mats._organic("mud_forest", {"tint": Color(0.60, 0.60, 0.55), "tex_size": 1.6, "moss_amount": 0.0, "roughness": 0.62, "normal_strength": 0.8})
+	var soil := Mats._organic("mud_forest", {"tint": Color(0.52, 0.49, 0.44), "dull": 0.55, "tex_size": 0.7, "moss_amount": 0.24, "moss_tint": Color(0.17, 0.18, 0.12), "roughness": 0.95, "normal_strength": 1.5})
+	var silt := Mats._organic("mud_forest", {"tint": Color(0.76, 0.74, 0.69), "dull": 0.80, "tex_size": 1.1, "moss_amount": 0.0, "roughness": 0.36, "normal_strength": 0.8})
 	for id: String in parts:
 		_stand(b, parts[id], soil if id == "soil" else silt if id == "silt" else slab).lod_bias = 0.26
-	# Rain water over silt: brown, and the bottom just to be seen.
+	slab.set_shader_parameter(&"pools", _pools())
+	# The flat floor is the bottom of the water. It lies in the shadow of its own slabs, and so would its baked light:
+	# it reads the air above it instead.
 	var under := b.floors[&"lobby"] as ShaderMaterial
-	under.set_shader_parameter(&"murk", Vector3(1.1, 1.3, 1.8))
 	under.set_shader_parameter(&"tint", Color(0.74, 0.71, 0.62))
 	under.set_shader_parameter(&"moss_amount", 0.0)       # it grows on the slabs now
-	# The flat floor lies in the shadow of its own slabs, and so would its baked light: read the air above it instead.
-	var lit := under.shader.code.replace("shell_light_at(UV2, n, bumped)", "air_light_at(wpos, n)")
-	if lit != under.shader.code:
-		var by_air := Shader.new()
-		by_air.code = lit
-		under.shader = by_air
+	under.set_shader_parameter(&"by_air", true)
 
 
 # ---------------------------------------------------------------- what grows
@@ -180,6 +182,17 @@ static func _undergrowth(b: Building) -> void:
 		bed.lod_bias = 0.5
 		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "fern_a" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b._put(bed)
+		if kind == "fern_a" and Edition.light() and Greens._parts.get("fern_a_1") != null:
+			# In the light edition the middle version of the fern throws the shadow of the full one.
+			bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var shade := MultiMeshInstance3D.new()
+			shade.name = "fern_shade"
+			shade.multimesh = mm.duplicate()
+			shade.multimesh.mesh = Greens._parts["fern_a_1"]
+			shade.material_override = bed.material_override
+			shade.layers = bed.layers
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			b._put(shade)
 
 
 ## How high the mound stands at `at` (mound.png: 3.6 m from x 3.5, z 9.2; white is 48 cm).
@@ -229,6 +242,7 @@ static func _ivy(b: Building) -> void:
 		Mats._plants.append([m, HeroIvy.SWAY])
 	var near := HeroIvy._near_mesh(table)
 	var far := HeroIvy._far_mesh(table)
+	var few := 0.4 if Edition.light() else 1.0      # of the folded leaves, so many from a few steps off
 	for c in plant.chunks.size() / 4:
 		var at := Vector3(plant.middles[c * 3], plant.middles[c * 3 + 1], plant.middles[c * 3 + 2])
 		for side in 2:
@@ -242,15 +256,18 @@ static func _ivy(b: Building) -> void:
 				continue
 			var shade := HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0)
 			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			for mmi: MultiMeshInstance3D in [shade, HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED), blade, at, room, 0.0, NEAR),
+			for mmi: MultiMeshInstance3D in [shade, HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED * few), blade, at, room, 0.0, NEAR),
+					HeroIvy._show(b, near, HeroIvy._part(floats, FOLDED * few, FOLDED), blade, at, room, 0.0, HeroIvy.MIDDLE), HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED * few, FOLDED), blade, at, room, HeroIvy.MIDDLE, NEAR),
 					HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED, 1.0), blade, at, room, 0.0, NEAR), HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, 0.0)]:
-				mmi.remove_from_group(HeroIvy.GROUP)      # the corridor counts its own
+				if mmi != null:
+					mmi.remove_from_group(HeroIvy.GROUP)      # the corridor counts its own
 	var stems := _parts("ivy")
 	for id: String in stems:          # stems_near_2
 		var mi := _stand(b, stems[id], stem)
 		mi.layers = Building.PLANT_LAYER
 		mi.custom_aabb = mi.mesh.get_aabb().grow(0.12)
 		if id.contains("_near_"):
+			HeroIvy.lighter(mi)
 			mi.visibility_range_end = STEMS
 		else:
 			mi.visibility_range_begin = STEMS

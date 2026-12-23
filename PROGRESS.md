@@ -23,6 +23,30 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
   longer matches and the game falls back to live lamps until you re-bake.
 - Traps of the mobile renderer are listed in README and docs/DESIGN.md. No SSAO, SSR or volumetric fog there.
 
+## TWO EDITIONS (owner, 2026-12-23) - never mix them
+- **This branch is the full-quality game.** Nothing that lowers quality to save size, memory or triangles is ever merged here. Bookmark: tag `full-quality-2026-12-23`.
+- **Branch `phone-edition`, folder `.claude/worktrees/phone-test`, is the phone copy.** Everything shrunk goes there: smaller textures, packed light and meshes, lower detail. It takes new work from this branch by merging this branch into it, never the other way.
+- Experiments happen in a copy of their own. A build that works is stored as a finished product in `D:\GitHub Projects\AFTERWARD builds\<date> <name>\`, with a note of what it is.
+
+## THE ORDER (owner with Gemini, 2026-12-23, 15:15) - nothing outside it
+No new content. One heavy job at a time on the PC (`docs/swarm/heavy.sh`). Strictly in this order:
+1. **Phone.** Every view, corridor (07_, 24_) and open front door (03_) first, at or under 350,000 triangles; rooms behind shut doors not drawn; static debris and ivy merged. Then the APK on a **real Android phone**: frames a second, memory, heat, what holds it back. No visual polish before those numbers.
+2. **Visual fixes** against the owner's pictures. *Water* (kitchen above all): thin murky dark wet film, no mirror, no black or white edges. *Torch haze* about 60% weaker (it is a beam mesh and dust, not fog), deeper black in doorways, no burnt-out door frames.
+   *Ceilings* level with sagging plates and crisp broken edges, not crumpled foil; darker joints where walls meet skirting, leaves and grit in corners. *Creature* wet, clear film on ridges and teeth, warm light through the shelf edges, darker overall so it sinks into the corridor.
+3. **Sound.** Real recordings with a free licence for the five-minute loop: rain and wind, door scrape, bottle clink, slow breath, a far hum that stops dead. (Not from BigSoundBank or OpenGameArt: they bar AI tools.)
+4. **Paper only:** `docs/FUTURE_VARIETY.md` (creatures from parts, room states) and `docs/research/creature_minds_and_movement.md`. Written, not to be built yet.
+- Working now: weight afed2c055ff8cb2ef, phone ad1e4e72b177340da. Everyone else is stopped.
+- Parked: the night nurse. Her hunting is in the game but off; her body is unfinished on `worktree-agent-a48937e8edb4aeb49` (e085ddb; start at `tools/models/nurse_build.py`). The CC0 base meshes are kept in `%LOCALAPPDATA%\AfterwardCache\base_meshes`.
+- New owner pictures 16 to 22 in `look_targets/`. All show a **gloved** hand; ours is bare, as in picture 11. Ask before changing it.
+- Waiting for the owner: a phone on the cable; whether the apartment's story becomes "they only went to the shop" (`docs/FUTURE_VARIETY.md`).
+
+## After the blue screen (2026-12-23, 13:31) - read before starting anything heavy
+- The PC blue-screened (0x4E, PFN_LIST_CORRUPT) while 13 teams were being started. The cause is not proven. **Limit from now on: see THE ORDER above.**
+- Checked afterwards: git history intact, main checkout intact. Two worktrees were half-way through a merge and had zeroed files (comfort a33c255a1feb3748e, light size a9317d34c29d067ba): both put back to their last commit, nothing of their own lost. They still have to merge this branch.
+- Phone build: ad1e4e72b177340da had only just started, nothing written. It takes over from speed a3563362493f99b94. Creature round 4 is a6e18b41b0883d174, street round 2 is a3ae78b1f203e653d.
+- The white void behind the open front door is fixed in `_update_zones` ("outside" counts as a room in the graph, so the dark cards never showed). Check it with 01_,02_,03_ in one run: 03_ alone draws all rooms and hides the fault.
+- Last run: 441 checks, 0 failed.
+
 ## Now (2026-12-23, 01:15)
 - The owner's rule for everything: AS IS, like a scan of a real ruin (`docs/DESIGN.md`, `docs/swarm/WAVE4.md`). "Much more photorealistic, all in."
 - Joined on this branch, baked, 361 checks, 0 failed: ward with the nest, street and front door, lobby, corridor, kitchen, storeroom, exam room, stairs and upper hall, all pickup items, plants, creature round 2, hand and torch round 2 (with a free hand).

@@ -32,8 +32,8 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = vec3(0.42, 0.46, 0.44);
-	ALPHA = 0.7 * veil;
+	ALBEDO = vec3(0.17, 0.17, 0.15);      // clear water: it shows the dim floor behind it, and only its glints are bright
+	ALPHA = 0.5 * veil;
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.9;
 	IRRADIANCE = air_light_at(wpos, vec3(0.0, 1.0, 0.0));

@@ -245,7 +245,8 @@ static func _stand(b: Building, set_name: String, id: String, xf: Transform3D = 
 static func _shell(b: Building) -> void:
 	for id: String in KitchenSet.parts("walls"):
 		_stand(b, "walls", id, Transform3D.IDENTITY)
-	_stand(b, "ceiling", "flakes", Transform3D.IDENTITY)
+	HeroCeiling.room(b, "kitchen", &"kitchen", Vector4(9.0, 8.0, 7.0, 6.0))
+	b._zone = &"kitchen"
 	_floor(b)
 	# One twin-tube fitting, hanging on at one end.
 	b._deco(Props.build("mounted_fluorescent_lights", "lights_c"), Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.06) * Basis(Vector3.BACK, 0.05), Vector3(11.7, Building.H - 0.055, 9.9)))

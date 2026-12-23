@@ -4,7 +4,7 @@
 
 The kitchen's recipe (kitchen_shell.py): a coat of plaster, blown off in places down to the
 laths or the brick, and over it oil paint in plates that crack, lift and curl; painted by
-position (kitchen_shell.gdshader). What happened here: the skylight broke. Rain comes in at
+position (kitchen_shell.gdshader). The walls' own coats are made by room_walls.py. What happened here: the skylight broke. Rain comes in at
 its rim, runs along the ceiling to the east wall and down behind the plaster, which has come
 off there in sheets as big as doors. Under the balcony and along the west wall it stayed dry,
 and the paint only crazed and shed a few plates. True positions in the game's metres; the flat
@@ -27,14 +27,6 @@ KINDS = dict(ceiling=0, paint=1, coat=2, lath=3, dark=4, board=5)
 TOP = 6.2
 
 kit.reset()
-
-
-def hole(g, holes):
-    """Metres outside every opening."""
-    out = np.full(g.x.shape, 9.0, np.float32)
-    for x0, y0, x1, y1 in holes:
-        out = np.minimum(out, np.maximum(np.maximum(x0 - g.x, g.x - x1), np.maximum(y0 - g.y, g.y - y1)))
-    return out
 
 
 def laths(b, at, frame, area, seed, pitch=0.0385, far=False):
@@ -67,68 +59,20 @@ def laths(b, at, frame, area, seed, pitch=0.0385, far=False):
         y += pitch * rng.uniform(0.94, 1.06)
 
 
-def wall(name, origin, along, x0, x1, y0, y1, holes, seed, blown=(), torn=(), kept=(), dry=0.0, step=0.2, tol=0.0085, plate=0.42, foot=True):
-    """The stretch x0..x1, y0..y1 of one wall. `origin`: the wall's left foot as you face it. `blown`: plaster
-    gone to the laths; `torn`: paint gone; `kept`: paint that held. All (x, y, half width, half height)."""
-    b = Body(name)
-    at = flat(origin, along, (0, 1, 0))
-    g = Grid(x0, y0, x1, y1, 0.005)
-    wx, wy = jag(g.x, g.y, seed, 1.0)
-    whole = np.minimum(g.inside(0.0) + 0.0005, hole(g, holes))
-
-    def ragged(cx, cy, rx, ry, k):
-        r = min(rx, ry)
-        return (1 - np.hypot((wx - cx) / rx, (wy - cy) / ry) + 0.75 * fbm(wx + k, wy, 0.55 / r, 4, seed + 70)) * r
-    off = np.full(g.x.shape, -1.0, np.float32)
-    for cx, cy, rx, ry in blown:
-        off = np.maximum(off, ragged(cx, cy, rx, ry, cx * 3))
-    swell = 0.0045 * fbm(g.x, g.y, 0.8, 3, seed + 5)
-    # Where a hole has opened, what is left round it has let go of the laths and leans out.
-    belly = 0.022 * np.clip(1 - np.abs(off + 0.10) / 0.16, 0, 1) ** 2 * smooth(-0.2, 0.4, fbm(g.x, g.y, 1.6, 2, seed + 6))
-    coat = np.minimum(whole, -off)
-    b.sheet(coat, g, at, 0.011, "coat", depth=lambda p: g.read(swell, p) + g.read(belly, p) + 0.0012 * perlin(p[:, 0] * 19, p[:, 1] * 19, seed),
-            step=step * 1.8, tol=tol * 1.4, small=0.006, ring=0, wob=0.004)
-    frame = np.stack([np.array(along, float), np.array((0, 1.0, 0)), np.cross(along, (0, 1, 0))], 1)
-    for cx, cy, rx, ry in blown:
-        a = (max(cx - rx * 1.7, x0 + 0.002), max(cy - ry * 1.7, y0 + 0.002), min(cx + rx * 1.7, x1 - 0.002), min(cy + ry * 1.7, y1 - 0.002))
-        if a[2] - a[0] > 0.05 and a[3] - a[1] > 0.05:
-            laths(b, at, frame, a, seed + int(cx * 40) % 90, far=cy > 4.0)
-    cx_, cy_, own, crack = cells(wx, wy, plate, seed + 40)
-    F = 0.045 + 0.085 * fbm(wx, wy, 1.3, 4, seed + 50) + 0.016 * fbm(wx, wy, 9, 3, seed + 51) + dry * 0.06
-    if foot:                                  # damp rises out of the ground
-        F = F - 0.075 * (1 - smooth(0.0, 0.5 + 0.2 * fbm(g.x, 0 * g.x, 0.9, 2, seed + 8), g.y))
-    for cx, cy, rx, ry in torn:
-        F = np.minimum(F, -ragged(cx, cy, rx, ry, cx * 5) + 0.012 * fbm(wx, wy, 12, 3, seed + 52))
-    for cx, cy, rx, ry in kept:
-        F = np.maximum(F, ragged(cx, cy, rx, ry, cx * 7) + 0.012 * fbm(wx, wy, 12, 3, seed + 53))
-    gap = 0.0016 + 0.0075 * smooth(0.45, 0.95, own)
-    F = np.minimum(np.minimum(F, coat - 0.004 - 0.008 * smooth(-0.2, 0.6, fbm(wx, wy, 6, 3, seed + 54))), np.where(own > 0.35 + 0.3 * dry, crack - gap, 1.0))
-    near = distance(F > 0, g.g, 0.12)
-    loose = smooth(0.35, 0.95, own) * smooth(-0.5, 0.35, fbm(g.x, g.y, 2.3, 2, seed + 60))
-    # The big ones by a hole have peeled right over: a hand's breadth off the wall at the edge.
-    flag = smooth(0.62, 0.78, own) * np.clip(1 + off / 0.35, 0, 1) if len(blown) else np.zeros_like(own)
-
-    def curl(p):
-        k = 1 - np.clip(g.read(near, p) / 0.065, 0, 1)
-        f = 1 - np.clip(g.read(near, p) / 0.12, 0, 1)
-        return 0.0112 + g.read(swell, p) + g.read(belly, p) + 0.0008 + (0.0030 + 0.028 * g.read(loose, p)) * k ** 2.0 + 0.085 * g.read(flag, p) * f ** 1.7
-    b.sheet(F, g, at, 0.0026, "paint", depth=curl, step=step, tol=tol, small=0.005, ring=(0.018, 0.055) if len(blown) else 0.018, own=lambda p: g.read(own, p), under=None,
-            lift=lambda p: np.maximum(g.read(loose, p), g.read(flag, p)) * (1 - np.clip(g.read(near, p) / 0.065, 0, 1)), wob=0.0005)
-    return b
-
-
 def tongues(name, origin, along, rims, seed):
     """Paint that let go in lengths with a skin of plaster on its back, and hangs: down from above a hole,
-    folded out over itself from below, or by one side like an opened page. `rims`: (x, y, rx, ry, how many)."""
+    folded out over itself from below, or by one side like an opened page. `rims`: (x, y, rx, ry, how many, and
+    how far the real edge is at 24 angles, as room_walls.py prints it)."""
     b = Body(name)
     at = flat(origin, along, (0, 1, 0))
     rng = np.random.default_rng(seed)
-    for cx, cy, rx, ry, count in rims:
+    for cx, cy, rx, ry, count, reach in rims:
         for k in range(count):
             a = math.tau * (k + rng.uniform(0.2, 0.8)) / count
+            far = reach[int(a / math.tau * 24 + 0.5) % 24]
             out = np.array((math.cos(a) / rx, math.sin(a) / ry))
             out /= np.hypot(*out)                      # away from the middle of the hole
-            root = np.array((cx + rx * 0.96 * math.cos(a), cy + ry * 0.96 * math.sin(a))) + out * rng.uniform(0.03, 0.10)
+            root = np.array((cx + rx * far * math.cos(a), cy + ry * far * math.sin(a))) + out * rng.uniform(0.02, 0.07)
             peel = -out + np.array((0, rng.uniform(-0.25, 0.05)))                # it came away from the hole's side first
             peel /= np.hypot(*peel)
             edge = np.array((peel[1], -peel[0]))
@@ -167,6 +111,8 @@ def tongues(name, origin, along, rims, seed):
             mask = np.stack([1 - smooth(0.0, 0.03, near), np.clip(t.ravel() * 1.2, 0, 1), np.full(n * m, rng.random()), np.zeros(n * m)], 1)
             thick = rng.uniform(0.0022, 0.0045)
             back = (v - nor * thick).reshape(-1, 3)
+            if far == 0:              # no edge there to hang from
+                continue
             b.add(w, tri, "paint", flow, mask)
             b.add(back, tri[:, ::-1], "coat", flow, mask)
             ring = np.concatenate([np.arange(m), np.arange(1, n) * m + m - 1, np.arange(m - 2, -1, -1) + (n - 1) * m, np.arange(n - 2, 0, -1) * m])
@@ -185,31 +131,13 @@ def tongues(name, origin, along, rims, seed):
 
 
 def walls():
-    out = []
-    E, W, N, S = (8.9, 0, 8.1), (0.1, 0, 13.9), (0.1, 0, 8.1), (8.9, 0, 13.9)
-    # East, on the right as you come in: the water's way down. Laths bare in two places as big as a door.
-    blown = [(2.45, 3.15, 0.92, 1.05), (1.25, 4.75, 0.40, 0.46), (4.2, 2.0, 0.46, 0.66), (3.7, 5.3, 0.42, 0.32)]
-    torn = [(2.5, 3.15, 1.12, 1.3), (1.3, 4.7, 0.6, 0.72), (4.2, 2.0, 0.66, 0.9), (3.7, 5.3, 0.8, 0.55), (2.9, 0.9, 0.6, 0.45), (5.2, 3.9, 0.35, 0.8)]
-    kept = [(0.55, 2.2, 0.38, 0.6), (0.6, 0.9, 0.4, 0.35), (3.35, 1.75, 0.28, 0.42), (1.75, 1.7, 0.42, 0.5), (5.2, 1.3, 0.4, 0.5), (4.9, 5.0, 0.35, 0.3), (0.45, 5.5, 0.3, 0.4)]
-    out.append((wall("e", E, (0, 0, 1), 0, 5.8, 0.0, TOP, [], 131, blown, torn, kept, step=0.2, tol=0.0078), 2, (11.0,), 3.1))
-    out.append(tongues("tongues", E, (0, 0, 1), [(2.45, 3.15, 0.92, 1.05, 15), (4.2, 2.0, 0.46, 0.66, 8), (1.25, 4.75, 0.40, 0.46, 7), (3.7, 5.3, 0.42, 0.32, 5)], 517))
-    # West, behind the chairs: dry. The paint has crazed, and gone where backs and rain in the door reached it.
-    torn = [(3.0, 0.42, 1.0, 0.18), (0.9, 1.9, 0.35, 0.5), (4.6, 2.6, 0.45, 0.3), (1.6, 4.6, 0.8, 0.5), (5.3, 0.6, 0.35, 0.4)]
-    out.append((wall("w", W, (0, 0, -1), 0, 5.8, 0.0, TOP, [], 151, [(0.95, 1.85, 0.15, 0.2)], torn, dry=0.65, step=0.25, tol=0.0098, plate=0.55), 2, (11.0,), 3.1))
-    # North, under the balcony: the opening to the corridor and the dead door, both in their casings.
-    holes = [(3.24, -1, 4.66, 2.28), (6.32, -1, 7.78, 2.28)]
-    torn = [(5.55, 1.6, 0.42, 1.0), (5.6, 2.6, 0.7, 0.3), (2.2, 0.7, 0.5, 0.35), (8.3, 2.3, 0.4, 0.4), (3.0, 2.6, 0.35, 0.22)]
-    out.append((wall("n", N, (1, 0, 0), 0, 8.8, 0.0, 2.985, holes, 171, [(5.7, 1.35, 0.17, 0.34), (1.95, 0.75, 0.16, 0.12)], torn, dry=0.45, step=0.18, tol=0.0070, plate=0.48), 0, (3.0, 6.0), 9.0))
-    # South, behind you: windows and the front door. Water ran down from every sill.
-    sill = lambda x: 8.8 - (x - 0.1)
-    holes = [(sill(5.21), -1, sill(3.79), 2.28)]
-    for x in (1.95, 7.75):
-        holes.append((sill(x) - 0.88, 0.90, sill(x) + 0.88, 2.42))
-    for x in (1.95, 4.75, 7.75):
-        holes.append((sill(x) - 0.88, 3.90, sill(x) + 0.88, 5.42))
-    torn = [(sill(1.95), 0.55, 0.8, 0.35), (sill(7.75), 0.55, 0.7, 0.33), (sill(1.95), 3.3, 0.6, 0.5), (sill(4.75), 3.4, 0.7, 0.35), (sill(7.75), 3.2, 0.6, 0.6), (sill(6.3), 2.0, 0.3, 0.7)]
-    out.append((wall("s", S, (-1, 0, 0), 0, 8.8, 0.0, TOP, holes, 191, [(sill(6.45), 1.7, 0.16, 0.3)], torn, dry=0.25, step=0.28, tol=0.0112), 0, (3.05, 5.95), 3.1))
-    return out
+    """Only what hangs off them: the paint, plaster and laths themselves are room_walls.py's."""
+    # East, on the right as you come in, round the places where the laths are bare: (along, up, half width, half height, how many).
+    return [tongues("tongues", (8.9, 0, 8.1), (0, 0, 1), [
+        (2.45, 3.15, 0.92, 1.05, 15, (0.92, 0.88, 0.81, 0.67, 1.11, 0.81, 0.82, 0.88, 0.99, 1.04, 0.96, 0.98, 1.03, 1.09, 1.05, 0.84, 1.09, 0.83, 0.60, 0.78, 1.33, 1.37, 1.21, 1.20)),
+        (4.2, 2.0, 0.46, 0.66, 8, (1.21, 1.13, 1.31, 0.77, 0.87, 0.63, 0.67, 0.59, 0.82, 1.15, 0, 1.29, 1.37, 1.17, 0.95, 0.95, 0, 0.99, 1.46, 0, 0, 0.96, 0.89, 1.12)),
+        (1.25, 4.75, 0.4, 0.46, 7, (1.47, 1.22, 1.18, 1.19, 0.88, 0.60, 0.67, 1.06, 1.41, 0, 0.99, 0, 0.91, 0.85, 0.61, 0.54, 0.42, 0.39, 0.48, 0.52, 0.58, 0.57, 1.10, 0.99)),
+        (3.7, 5.3, 0.42, 0.32, 5, (1.36, 1.02, 1.02, 0.99, 1.19, 1.31, 1.56, 1.36, 1.08, 1.25, 0, 0, 0, 0, 0, 1.51, 0, 0, 0, 1.44, 1.26, 1.50, 1.57, 1.44))], 517)]
 
 
 def skirting():
