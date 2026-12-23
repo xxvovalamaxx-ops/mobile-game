@@ -15,7 +15,7 @@ uniform sampler2D plank_tex : source_color, repeat_enable, filter_linear_mipmap_
 uniform sampler2D plank_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;    // relief of the wood
 uniform sampler2D coat_tex : repeat_enable, filter_linear_mipmap_anisotropic;                     // rg relief of the paint, b its cracks
 uniform vec3 casing_paint = vec3(0.262, 0.274, 0.233);     // linear: grey-white gone green
-uniform vec3 door_paint = vec3(0.138, 0.156, 0.143);
+uniform vec3 door_paint = vec3(0.146, 0.146, 0.120);      // the sky is blue enough
 uniform vec3 casing_under = vec3(0.135, 0.143, 0.119);      // the coat before the last one
 uniform vec3 door_under = vec3(0.108, 0.104, 0.08);
 uniform float thick = 0.0011;         // metres of paint: many coats
@@ -106,7 +106,7 @@ void fragment() {
 	// The coat before shows as a thin band round every bare place.
 	float second = 1.0 - smoothstep(0.022, 0.022 + soft * 2.0, wood.a - wear);
 	vec3 skin = mix(top, under, second);
-	skin *= mix(1.0, 0.3, clamp(coat.b * (0.9 + 0.5 * far), 0.0, 1.0));                                 // dirt sits in its cracks
+	skin *= mix(1.0, 0.45, smoothstep(0.5, 1.0, coat.b));                                                // dirt sits in its cracks: hairs, not strokes
 	skin *= (0.74 + 0.5 * specks) * (1.0 - 0.55 * abs(fibre.y));                                         // and dulls it in specks
 	skin = mix(skin, skin * vec3(0.9, 0.86, 0.74), smoothstep(0.45, 0.75, broad));      // yellowed in patches
 	skin *= mix(0.6, 1.08, smoothstep(0.28, 0.66, broad * 0.75 + runs * 0.25));     // hands, damp, soot: never evenly
@@ -119,7 +119,7 @@ void fragment() {
 	vec3 col = mix(bare, skin, paint);
 
 	// Fifty years: dirt that ran down, dirt nobody reached, rust from nails, damp from the floor.
-	float grime = smoothstep(0.42, 0.74, runs) * 0.2 + 0.1;
+	float grime = smoothstep(0.42, 0.74, runs) * (0.2 + 0.18 * board.y) + 0.1 + 0.22 * board.y * smoothstep(0.5, 0.66, broad * 0.6 + specks * 0.4);
 	col *= 1.0 - grime * vec3(0.8, 0.85, 0.95);
 	col *= 1.0 - told_.g * vec3(0.72, 0.76, 0.8);
 	col = mix(col, vec3(0.13, 0.046, 0.014) * (0.35 + 1.1 * broad), iron * smoothstep(0.38, 0.62, runs) * 0.85);
