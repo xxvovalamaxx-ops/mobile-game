@@ -6,6 +6,7 @@ render_mode unshaded, shadows_disabled;
 // towers stand up straight, lean in as you look up, and cost nothing elsewhere.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 zenith : source_color = vec3(0.86, 0.90, 0.91);
 uniform vec3 haze : source_color = vec3(0.74, 0.79, 0.79);
@@ -66,5 +67,5 @@ void fragment() {
 		float mist = 1.0 - exp(-hit.x * 0.0125);
 		col = mix(wall * 1.6, col, clamp(mist + 0.10, 0.0, 1.0));
 	}
-	ALBEDO = col * power * sky_left * mix(0.30, 1.0, step(0.99, sky_left.g));
+	ALBEDO = col * power * sky_left * mix(0.30, 1.0, as_day);
 }

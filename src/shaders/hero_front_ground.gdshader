@@ -67,7 +67,7 @@ void fragment() {
 	float low = texture(noise_tex, p * 0.23 + 0.17).r * 0.6 + texture(noise_tex, p * 0.9).r * 0.4;
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
 	float pool = data.g + rain * (1.05 * smoothstep(0.43, 0.60, low) - 0.30 * data.b - 0.35 * smoothstep(0.05, 0.22, lum) * smoothstep(0.62, 0.50, low));
-	float dry = step(0.99, sky_left.g);
+	float dry = as_day;
 	float water = smoothstep(mix(0.66, 0.70, dry), 0.80, pool) * (sheet || dry > 0.5 ? 1.0 : smoothstep(0.60, 0.70, low));      // among the leaves it seeps away
 	col = soaked(col, rain * (1.0 - 0.6 * data.b));
 	vec3 n = vec3(m.x, m.z, m.y);
@@ -81,7 +81,7 @@ void fragment() {
 	vec3 shine = street_gleam(look, n, 0.42 * gloss, data.r);
 	if (water > 0.0) {
 		vec3 r = reflect(-look, n);
-		vec3 seen = mix(vec3(0.05, 0.055, 0.042), vec3(0.62, 0.67, 0.66) * mix(0.25, 1.0, step(0.99, sky_left.g)), smoothstep(0.05, 0.55, r.y + (texture(noise_tex, r.xz * 1.3).r - 0.5) * 0.5)) * sky_left;
+		vec3 seen = mix(vec3(0.05, 0.055, 0.042), vec3(0.62, 0.67, 0.66) * mix(0.25, 1.0, as_day), smoothstep(0.05, 0.55, r.y + (texture(noise_tex, r.xz * 1.3).r - 0.5) * 0.5)) * sky_left;
 		float far = (14.1 - wpos.z) / min(r.z, -1e-3);
 		vec3 hit = wpos + r * far;
 		if (r.z < 0.0 && hit.y < 6.5 && hit.x > -0.1 && hit.x < 16.1) {

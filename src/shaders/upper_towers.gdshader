@@ -6,6 +6,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 // sky taken from the middle of the hole, so near and far towers part as you walk.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D towers : source_color, repeat_disable, filter_linear_mipmap;      // near ring left, far ring right
 uniform vec3 zenith : source_color = vec3(0.945, 0.95, 0.925);
@@ -47,5 +48,5 @@ void fragment() {
 	// Drift of mist between the two rings.
 	col = mix(col, haze, 0.18 * smoothstep(0.35, 0.65, cloud));
 	col = mix(col, near.rgb, near.a);
-	ALBEDO = col * power * sky_left * mix(0.30, 1.0, step(0.99, sky_left.g));
+	ALBEDO = col * power * sky_left * mix(0.30, 1.0, as_day);
 }
