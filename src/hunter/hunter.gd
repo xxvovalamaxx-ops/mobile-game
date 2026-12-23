@@ -137,7 +137,7 @@ func _on_noise(ev: Dictionary) -> void:
 		return
 	var level: float = NoiseBus.perceive(ev, ear_position()).level
 	# A bang right beside it overloads its hearing: stunned now, furious after.
-	if state != State.STUNNED and ev.loudness >= 70.0 and level >= 62.0 and (ev.pos as Vector3).distance_to(global_position) < 4.0:
+	if state != State.STUNNED and _deafened_by_a_bang() and ev.loudness >= 70.0 and level >= 62.0 and (ev.pos as Vector3).distance_to(global_position) < 4.0:
 		_stun(ev.pos)
 		return
 	if state == State.STUNNED:
@@ -145,11 +145,20 @@ func _on_noise(ev: Dictionary) -> void:
 	var thr := threshold()
 	if level < thr:
 		return
+	_notice(ev.pos, _guess(ev.pos, level), level, thr)
+
+
+func _deafened_by_a_bang() -> bool:
+	return true
+
+
+## Something gave you away at `pos`; `where` is where it thinks that was. What it does about it depends on
+## what it was doing, and on how far `level` is over `thr`, the least it would have noticed.
+func _notice(pos: Vector3, where: Vector3, level: float, thr: float) -> void:
 	var now := Game.now()
-	var room := Game.graph.room_at(ev.pos)
+	var room := Game.graph.room_at(pos)
 	suspicion[room] = minf(float(suspicion.get(room, 0.0)) + clampf(level / 30.0, 0.2, 1.5), 6.0)
 	last_heard_time = now
-	var where := _guess(ev.pos, level)
 	last_heard_pos = where
 	_recent.append(now)
 	while _recent.size() > 0 and now - _recent[0] > 6.0:

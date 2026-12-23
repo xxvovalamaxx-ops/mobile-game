@@ -25,7 +25,6 @@ const VIEWS := {
 	"cooker_near": [["cooker", "tiles/wall", "tiles/bed"], Vector3(3.12, 1.16, 0.98), Vector3(3.36, 0.88, 0.42), 48.0, Vector3(2.7, 1.25, 0.8)],
 	"chips": [["chips"], Vector3(2.2, 0.38, 1.72), Vector3(2.2, 0.0, 1.42), 50.0, Vector3(1.6, 0.35, 1.6)],
 	"floor": [["floor"], Vector3(11.6, 0.62, 10.9), Vector3(11.95, 0.0, 10.45), 52.0, Vector3(11.0, 0.5, 10.9)],
-	"flakes": [["ceiling/flakes"], Vector3(11.5, 2.25, 11.2), Vector3(11.95, 2.98, 10.5), 60.0, Vector3(10.9, 2.55, 11.0)],
 	"plaster": [["walls"], Vector3(12.25, 1.75, 13.0), Vector3(12.5, 1.85, 13.9), 58.0, Vector3(11.6, 1.95, 13.45)],
 }
 

@@ -16,7 +16,8 @@ decay has a cause, sizes and construction are real. In short: it must look like 
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
-- No raw AI-generated meshes or textures in the shipped game.
+- AI-made models (Tripo, Meshy and the like) may be in the game once we have cleaned them up and they pass the gate in docs/PIPELINE.md
+  (owner, 23 December; before that: none). Never raw. No AI-made textures on walls, floors, ceilings or doors: those stay real scans.
 - HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
 - Solo first, then async friend layer, then optional live co-op.
 - No forced ads, timers, energy or pay-to-win.
@@ -129,6 +130,16 @@ wet orange frills of fungus, tendrils, torn jeans. The brief is docs/swarm/CREAT
 **Director (light touch).** Chooses which ROOM it drifts to when idle. Never your exact spot,
 never your own room, and it backs off after a scare so tension comes in waves.
 
+## Hunter #2: the night nurse (23 December; plays with `-- --monster=nurse`, her own body is being made)
+The owner asked for a different monster beside the first, which stays as it is. She is of the staff who chose to stay.
+Tall, grey, no mouth, a torn blue dress and apron, and far too many small milky eyes on her skull and one shoulder.
+- **The opposite of the first:** she sees light and hardly hears. The torch, safe until now, is what brings her.
+- **Tell:** at the first glint she stops and stares. A second later she comes, a second after that she hunts: that is your time to put it out.
+- **Counterplay:** torch off and step aside; or point the beam at a wall, and she goes there. Into her eyes from close by it holds her
+  for four seconds, once, and then she is faster (`src/hunter/nurse.gd`).
+- One building with both would make every step a choice: light brings her, noise brings the child.
+- Her pictures came from Meshy and a turnaround from Tripo; the model in the game is our own, sculpted after them.
+
 ## Things
 Every prop has a material, tags and a state; rules read those, not item names
 (anything `fragile` + `glass` shatters loudly, bottle or jar).
@@ -145,7 +156,7 @@ A run ends when you walk away carrying something worth having.
 ## How the building is made to look and move
 - **Surfaces and props are real.** Photo-scanned materials and scanned or artist-made models, all
   CC0 from Poly Haven (`assets/CREDITS.md`; `tools/fetch_assets.py` downloads the exact set).
-  No generated meshes or textures. Shaders add what a scan cannot know about this building:
+  Where an AI-made model is used it is listed in the credits. Shaders add what a scan cannot know about this building:
   where the damp runs, where paint let go, where leaves drift, which tiles are under water.
 - **Light.** Daylight only gets in where there is a hole for it: gaps between window boards
   (with branches moving behind them), the skylight, the front door as far as it is open. The

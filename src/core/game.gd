@@ -27,6 +27,7 @@ var haptics_enabled := true
 var camera_motion := true
 var render_scale := 1.0
 var brightness := 1.0
+var show_numbers := false        # the readout for the first runs on a real phone (src/ui/readout.gd)
 
 ## True when the touch HUD drives the game (phones, or desktop with `-- --touch`).
 var touch_ui := false
@@ -55,12 +56,16 @@ func _ready() -> void:
 	if touch_ui and not is_mobile():
 		Input.emulate_touch_from_mouse = true
 	load_settings()
+	if args.has("--numbers"):
+		show_numbers = true
 
 
-## A phone's screen has far more pixels than its chip can light: the 3D picture is
-## 720 lines whatever the screen, and the interface over it stays sharp.
+## A phone's screen has far more pixels than its chip can light: the 3D picture has
+## the same number of lines whatever the screen, and the interface over it stays sharp.
+## The number, like every other picture setting for phones, is in project.godot (docs/PHONE.md).
 static func phone_scale(screen: Vector2i) -> float:
-	return clampf(720.0 / maxf(mini(screen.x, screen.y), 1.0), 0.5, 1.0)
+	var lines := float(ProjectSettings.get_setting_with_override("afterward/phone/render_lines"))
+	return clampf(lines / maxf(mini(screen.x, screen.y), 1.0), 0.5, 1.0)
 
 
 func is_mobile() -> bool:
@@ -142,6 +147,7 @@ func load_settings() -> void:
 	render_scale = cfg.get_value("video", "render_scale", render_scale)
 	brightness = cfg.get_value("video", "brightness", brightness)
 	runs = cfg.get_value("run", "count", runs)
+	show_numbers = cfg.get_value("video", "show_numbers", show_numbers)
 
 
 func save_settings() -> void:
@@ -153,6 +159,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "brightness", brightness)
 	cfg.set_value("run", "count", runs)
+	cfg.set_value("video", "show_numbers", show_numbers)
 	cfg.save(SETTINGS_PATH)
 	settings_changed.emit()
 

@@ -58,7 +58,17 @@ static func build(b: Building) -> void:
 			mmi.remove_from_group(HeroIvy.GROUP)      # the corridor counts its own
 			mmi.add_to_group(GROUP)
 	var mi := MeshInstance3D.new()
-	mi.mesh = _stems.commit()
+	if Edition.light():
+		# With simpler versions for a distance, which a mesh built here does not get by itself.
+		_stems.index()
+		var levels := ImporterMesh.new()
+		levels.add_surface(Mesh.PRIMITIVE_TRIANGLES, _stems.commit_to_arrays())
+		levels.generate_lods(25.0, 60.0, [])
+		mi.mesh = levels.get_mesh()
+		mi.lod_bias = 0.22
+	else:
+		mi.mesh = _stems.commit()
+	mi.name = "stems"
 	mi.material_override = stem
 	mi.layers = Building.PLANT_LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

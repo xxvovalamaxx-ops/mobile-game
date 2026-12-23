@@ -25,13 +25,13 @@ func run(tests: Node) -> void:
 	await _everything()
 	await _cycles()
 	await _falling()
-	await _held_shut()
 	await _rebuilt()
 	await _hunted()
 	await _caught()
 	await _out_alive()
 	await _often_enough()
 	await _bad_files()
+	await _held_shut()
 	_wipe()
 	DirAccess.remove_absolute(DIR)
 	t.check(theirs == (FileAccess.get_modified_time(SaveGame.PATH) if FileAccess.file_exists(SaveGame.PATH) else 0), "and a player's own run was not touched")
@@ -292,7 +292,7 @@ func _everything() -> void:
 		await t.frames(1)
 		guard += 1
 	t.check(spoon.global_position.y < Building.UP + 0.2 and not spoon.freeze, "a spoon brushed against falls off its nail", "%.2f" % spoon.global_position.y)
-	t.check(t.b.find_children("*", "Shatter", true, false).size() == 2 and b.surfaces.size() == glass_before + 1, "two bottles are broken, one of them upstairs", "%d patches, after %.1f s" % [b.surfaces.size() - glass_before, guard / 60.0])
+	t.check(t.b.find_children("*", "Shatter", true, false).size() == 2 and b.surfaces.size() == glass_before + 2, "two bottles are broken, one of them upstairs, and crunch where they lie", "%d patches, after %.1f s" % [b.surfaces.size() - glass_before, guard / 60.0])
 	# And in the middle of things: a bottle in the air, a tin rolling, the front door swinging.
 	player.throw_item()
 	tin.wake()

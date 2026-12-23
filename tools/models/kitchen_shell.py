@@ -1,4 +1,4 @@
-"""What is left of the kitchen's plaster and paint: walls and ceiling as real sheets.
+"""What is left of the kitchen's plaster and paint: the walls as real sheets, and what fell off the ceiling.
 
   blender -b --factory-startup -P tools/models/kitchen_shell.py -- [--only walls|ceiling]
 
@@ -115,32 +115,8 @@ def walls():
 
 
 def ceiling():
-    b = Body("flakes")
-    at = flat((9.1, H, 8.1), (1, 0, 0), (0, 0, 1))              # looks down
-    g = Grid(0.0, 0.0, 4.25, 5.8, 0.0045)
-    wx, wy = jag(g.x, g.y, 5, 0.55, 1.5)
-    cx, cz, own, crack = cells(wx, wy, 0.44, 9)
-    whole = g.inside(0.0) - 0.004
-    F = 0.15 + 0.17 * fbm(wx, wy, 0.95, 4, 60) + 0.010 * fbm(wx, wy, 7, 3, 61)
-    # Bare over the sink, where the pipe sweated, and by the window.
-    for x, z, rx, rz in ((3.3, 2.1, 0.7, 0.5), (1.9, 4.9, 0.8, 0.5), (1.2, 1.4, 0.45, 0.6)):
-        F = np.minimum(F, (np.hypot((wx - x) / rx, (wy - z) / rz) - 1) * min(rx, rz) + 0.012 * fbm(wx, wy, 8, 3, 62))
-    F = np.minimum(np.minimum(F, whole), crack - 0.0035 - 0.012 * smooth(0.45, 1.0, own) * smooth(-0.3, 0.5, fbm(wx, wy, 3, 3, 63)))
-    F = np.where(own > 0.93, -1.0, F).astype(np.float32)
-    near = distance(F > 0, g.g, 0.20)
-    way = own * 47.0                                             # each plate droops towards its own side
-    # Half of them have let go along one side and hang by the other: flat where they hold, then steeper and steeper.
-    free = smooth(0.66, 0.70, own)
-    out_ = np.clip((wx - cx) * np.cos(way) + (wy - cz) * np.sin(way) + 0.13, 0, 0.5)
-    hang = np.clip(out_ * 0.012 * (1 - free) + free * (0.10 + 1.5 * np.mod(own * 13.7, 1.0)) * out_ ** 1.7, 0, 0.21).astype(np.float32)
-    soft = smooth(0.2, 0.8, fbm(g.x, g.y, 2.6, 2, 64))
-
-    def droop(p):
-        k = 1 - np.clip(g.read(near, p) / 0.13, 0, 1)
-        return 0.002 + g.read(hang, p) + (0.0035 + 0.020 * g.read(soft, p)) * k ** 2.0
-    b.sheet(F, g, at, 0.003, "ceiling", depth=droop, step=0.10, tol=0.0052, small=0.009, ring=(0.016, 0.044), own=lambda p: g.read(own, p), under="coat",
-            lift=lambda p: np.clip(droop(p) / 0.08, 0, 1), wob=0.0008)
-    out = [b]
+    """What fell off the ceiling, for the floor (DressKitchen._fallen). The ceiling itself is room_ceilings.py's."""
+    out = []
     for k in range(10):
         size = float(np.random.default_rng(700 + k).uniform(0.045, 0.15))
         s = Body("slab_%d" % k)

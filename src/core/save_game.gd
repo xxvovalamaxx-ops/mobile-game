@@ -234,6 +234,7 @@ func capture() -> Dictionary:
 		"made": made,
 		"touched": _touched(),
 		"player": Game.player.to_save(),
+		"monster": "nurse" if Game.hunter is Nurse else "child",
 		"hunter": Game.hunter.to_save(),
 		"director": Game.director.to_save(),
 		"run": _main.to_save(),

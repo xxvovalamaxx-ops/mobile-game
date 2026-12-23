@@ -3,7 +3,7 @@ extends Node3D
 ## and owns the two endings of a run: thrown out, or out alive.
 
 const OUTSIDE_AMBIENT := 0.9
-const INSIDE_AMBIENT := 0.07
+const INSIDE_AMBIENT := 0.045
 const STREET_FOG := Color(0.835, 0.838, 0.809)    # the mist, and the sky where the two meet (street_light.gdshaderinc has it too)
 const STREET_FOG_DENSITY := 0.0035               # thin in the yard itself: its depth comes in sheets (dress_street.gd)
 const STREET_FOG_ON_SKY := 0.35
@@ -65,7 +65,7 @@ func _ready() -> void:
 	player.place(building.spawn_pos, building.spawn_yaw)
 	Game.player = player
 
-	hunter = Hunter.new()
+	hunter = Nurse.new() if _monster() == "nurse" else Hunter.new()
 	hunter.name = "Hunter"
 	add_child(hunter)
 	hunter.global_position = building.nest_pos
@@ -101,6 +101,7 @@ func _ready() -> void:
 	overlays.name = "Overlays"
 	overlays.hud = hud
 	ui.add_child(overlays)
+	ui.add_child(Readout.new(hud))
 
 	_outside_amb = _ambience(&"outside_loop", &"Outside", -4.0)
 	_room_tone = _ambience(&"room_tone_loop", &"Body", -60.0)
@@ -138,6 +139,14 @@ func _ambience(clip: StringName, bus: StringName, db: float) -> AudioStreamPlaye
 	if p.stream != null:
 		p.play()
 	return p
+
+
+## Which of the two lives here: the child, unless this run was begun with the nurse.
+func _monster() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--monster="):
+			return arg.get_slice("=", 1)
+	return SaveFile.field(saver.kept, "monster", "child")
 
 
 # ------------------------------------------------------------ look of the world

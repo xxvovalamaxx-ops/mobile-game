@@ -145,6 +145,8 @@ static func load_on(d: Draggable, target: float, push: float) -> float:
 		if at.z * turn > 0.0:      # behind the leaf: it is moving away from it
 			continue
 		if l.brittle() and push > float(of(l.material).brace) and pinned(l, way):
+			if d.player_driven():
+				l.blame_player(4.0)
 			l.crush()
 			continue
 		total += resist(l, way, 0, seen) * _lever(d, at)
@@ -242,9 +244,10 @@ static func _against(l: Loose, by: Vector3, but: Array = []) -> Array[Loose]:
 	return out
 
 
-## `l` is going, or has begun to move: what it carried has to fall. Things that
-## lay on it only as loot become things with a weight of their own.
-static func unsettle(l: Loose) -> void:
+## `l` has begun to move: what stands on it is awake too, and yours if it is yours.
+## `taken` when it is really going: then the loot on it gets a weight of its own at
+## once. Otherwise that waits until it has moved, for old crates settle by a hair.
+static func unsettle(l: Loose, taken: bool = true) -> void:
 	if not l.is_inside_tree() or Game.building == null:
 		return
 	for o in pile(l):
@@ -254,12 +257,14 @@ static func unsettle(l: Loose) -> void:
 			o.blame_player(4.0)
 		if o.sleeping and not o.freeze:
 			o.wake()
-		_shed(o, l.blamed())
-	_shed(l, l.blamed())
+		if taken:
+			shed(o, l.blamed())
+	if taken:
+		shed(l, l.blamed())
 
 
 ## Loot lying on it gets a weight of its own.
-static func _shed(l: Loose, blamed: bool) -> void:
+static func shed(l: Loose, blamed: bool) -> void:
 	if l.small:
 		return
 	# Loot has no body to feel the floor go: look for it over the whole top.

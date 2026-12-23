@@ -68,8 +68,10 @@ static func mat(id: String) -> Material:
 			m.set_shader_parameter(&"craze_tex", load(HeroWalls.DIR + "walls_craze.png"))
 			m.set_shader_parameter(&"craze_normal", load(HeroWalls.DIR + "walls_craze_nrm.png"))
 			m.set_shader_parameter(&"moss_tex", Mats.tex("concrete_moss", "diff"))
+		"walls":
+			m = HeroWalls.of("store")
 		"board":
-			m = _sheet({"core": Color(0.42, 0.38, 0.3), "core_from": 0.62, "tint": Color(0.86, 0.84, 0.79)})
+			m = _sheet({"core": Color(0.42, 0.38, 0.3), "core_from": 0.62, "tint": Color(0.80, 0.795, 0.75), "soil": 0.2, "soil_tex": Mats.noise(), "albedo_tex": _tex("store_tile_diff.jpg"), "normal_tex": _tex("store_tile_nor.jpg"), "arm_tex": null})
 		"fallen":
 			m = _sheet({"core": Color(0.36, 0.33, 0.28), "core_from": 0.62, "tint": Color(0.52, 0.5, 0.45), "soil": 0.8, "soil_tex": Mats.noise()})
 		"page":
@@ -211,15 +213,16 @@ static func dead_torch() -> Node3D:
 static func dress(b: Building) -> void:
 	var kept := b._rng.state
 	b._rng.seed = 1971
-	var names := ["plaster", "mortar", "brick", "veneer", "bar", "crumb"]
+	var names := ["plaster", "mortar", "brick", "veneer", "bar", "crumb", "walls"]
 	var mats := {}
 	for id: String in names:
 		mats[id] = mat(id)
-	for mi: MeshInstance3D in Hero.place(b, "store", "walls", mats, &"store", [&"wall"]):
-		if not mi.name.begins_with("pier"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # there is nothing behind a wall
-			mi.lod_bias = 0.28
-	for file: String in ["partition", "paper", "ceiling", "debris"]:
+	for file: String in ["plaster", "walls"]:       # what they are made of; the pier and the skirting
+		for mi: MeshInstance3D in Hero.place(b, "store", file, mats, &"store", [&"wall"]):
+			if not mi.name.begins_with("pier"):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # there is nothing behind a wall
+				mi.lod_bias = 0.28
+	for file: String in ["partition", "skirt", "paper", "ceiling", "debris"]:
 		var n := Node3D.new()
 		for key: String in _open(file):
 			if key != "spots" and not key.begins_with("slab_"):
@@ -251,7 +254,6 @@ static func dress(b: Building) -> void:
 	wet.set_shader_parameter(&"wet_amount", 0.5)
 	wet.set_shader_parameter(&"band_tone", Vector3(0.7, 0.68, 0.6))
 	wet.set_shader_parameter(&"tint", Color(0.59, 0.57, 0.53))
-	wet.set_shader_parameter(&"murk", Vector3(2.0, 2.05, 2.7))              # rust and paper in it: brown, not sea green
 	wet.set_shader_parameter(&"litter_amount", 0.12)
 	wet.set_shader_parameter(&"moss_amount", 0.12)
 	b._puddle(&"store", Vector2(13.6, 1.35), Vector2(0.55, 0.7))
@@ -448,7 +450,7 @@ static func _grey_light(b: Building) -> void:
 	b.bake_lights.append({"at": HOLE + Vector3(0, 0.04, 0), "facing": Vector3.DOWN, "size": Vector2(0.72, 0.55), "level": 2.0, "color": Color(0.8, 0.9, 1.0)})
 	if b.for_baking:
 		return
-	if not ResourceLoader.exists(Hero.LIT % "store_walls_wall_north"):
+	if not ResourceLoader.exists(Hero.LIT % "store_plaster_wall_north"):
 		_stand_in_lamp(b)
 	# The damp in it: wide and faint, a paleness rather than a beam.
 	var haze := (Mats.get_mat(&"shaft") as ShaderMaterial).duplicate() as ShaderMaterial

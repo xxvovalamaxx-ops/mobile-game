@@ -2,7 +2,7 @@ extends RefCounted
 ## Checks for what things are made of and what can be done with them: src/world/matter.gd,
 ## src/player/carry.gd, the doors in src/world/draggable.gd, src/world/changes.gd.
 ## Everything happens in the real building, with the real hunter. Called by run_tests.gd (`t`);
-## alone with `-- --skip-intro --matter`.
+## alone with `-- --skip-intro --only=matter`.
 
 const KITCHEN_SIDE := Vector3(11.55, 0.05, 9.55)
 const HALL_SIDE := Vector3(11.55, 0.05, 6.6)

@@ -49,3 +49,5 @@ breakdown), land in `tests/shots/`:
 ```bash
 godot --rendering-method mobile res://tests/shots.tscn -- --skip-intro
 ```
+
+Building the APK here, the picture settings a phone gets, and the numbers on the screen: [docs/PHONE.md](docs/PHONE.md).

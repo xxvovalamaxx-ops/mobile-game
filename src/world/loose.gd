@@ -27,6 +27,7 @@ const LOOK_AROUND := 0.4      # s between looks at which room it is in and who c
 const OUT_OF_SIGHT := 14.0    # m from the player: nothing further off is worth simulating for long
 const RESTLESS := 12.0        # s awake, and hardly moving: enough
 const HUNTER := 1 << 2
+const TILT := 0.02            # m: moved this far, what only lay on it as loot falls off
 const JAM_SLIP := 0.36        # m: dragged this far, it no longer holds the door it was set against
 
 static var _hulls: Dictionary = {}    # model and size -> ConvexPolygonShape3D
@@ -60,6 +61,7 @@ var _look := 0.0
 var _far := false
 var _strike_until := -1.0
 var _stirred_on := -1
+var _rest_at := Vector3.INF        # where it last lay still; INF once it has shed what lay on it
 
 
 ## `visual` has its origin at the middle of its base; `round` gives it a
@@ -222,6 +224,7 @@ func _ready() -> void:
 	body_entered.connect(_on_hit)
 	sleeping_state_changed.connect(_on_sleep_changed)
 	set_physics_process(not sleeping)
+	_rest_at = global_position
 	if not blamed():
 		_quiet_until = Game.now() + 1.5
 
@@ -278,6 +281,8 @@ func shove(velocity: Vector3, by_player: bool, strength: float = 1.0) -> void:
 ## Waking it by hand: the engine only signals what it changed itself.
 func wake() -> void:
 	var slept := sleeping
+	if slept:
+		_rest_at = global_position
 	sleeping = false
 	set_physics_process(true)
 	if slept and not small:
@@ -288,6 +293,7 @@ func wake() -> void:
 func _on_sleep_changed() -> void:
 	set_physics_process(not sleeping)
 	_awake = 0.0
+	_rest_at = global_position
 	if sleeping:
 		_prev_velocity = Vector3.ZERO
 		_prev_spin = Vector3.ZERO
@@ -309,7 +315,7 @@ func _stirred() -> void:
 		for o in Matter._against(self, Vector3.DOWN * 0.04):
 			if o.blamed():
 				blame_player(4.0)
-	Matter.unsettle(self)
+	Matter.unsettle(self, false)
 
 
 ## Thrown: until it has hit something, it can hit the hunter as well.
@@ -420,6 +426,9 @@ func _look_about() -> void:
 
 func _physics_process(delta: float) -> void:
 	_awake += delta
+	if not small and _rest_at.is_finite() and global_position.distance_squared_to(_rest_at) > TILT * TILT:
+		_rest_at = Vector3.INF
+		Matter.shed.call_deferred(self, blamed())
 	_look -= delta
 	if _look <= 0.0 and not carried:
 		_look = LOOK_AROUND
