@@ -44,8 +44,8 @@ static func _seal(b: Building) -> void:
 	var v := PackedVector3Array()
 	for side: Array in [[4.655, [3.5, 4.6, 6.6, 7.7, 8.5, 9.6, 12.5, 13.6]], [7.945, [3.5, 4.6, 6.6, 7.7, 11.0, 12.1]]]:
 		var strips: Array = []
-		for x: float in side[1]:
-			strips.append([x - 0.07, x + 0.07, 2.12])
+		for i in range(0, (side[1] as Array).size(), 2):      # over each door, from jamb to jamb
+			strips.append([side[1][i] - 0.07, side[1][i + 1] + 0.07, 2.12])
 		for x: float in [1.6, 6.0, 10.0, 14.15]:
 			strips.append([x - 0.22, x + 0.22, 0.0])
 		for s: Array in strips:

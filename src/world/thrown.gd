@@ -80,3 +80,20 @@ func _land() -> void:
 		l.linear_velocity = linear_velocity
 		l.angular_velocity = angular_velocity
 	queue_free()
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func _init() -> void:
+	add_to_group(SaveGame.GROUP)
+
+
+func to_save() -> Dictionary:
+	return {"item": item_id, "at": global_transform, "move": linear_velocity, "turn": angular_velocity}
+
+
+func from_save(d: Dictionary) -> void:
+	global_transform = SaveFile.field(d, "at", global_transform)
+	linear_velocity = SaveFile.field(d, "move", Vector3.ZERO)
+	angular_velocity = SaveFile.field(d, "turn", Vector3.ZERO)
+	_prev_velocity = linear_velocity

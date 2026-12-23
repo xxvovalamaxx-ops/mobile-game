@@ -363,7 +363,7 @@ func _small_things() -> void:
 	await t.sim(3.0)
 	t.check(s.count() < left, "a tin thrown at the table takes what stands there with it", "%d things" % (left - s.count()))
 	t.check(t.loudest_heard(&"impact") > 10.0 or t.loudest_heard(&"smash") > 10.0, "loudly")
-	t.check(s.untouched().size() == s.count(), "a saved run can ask what is still in its place")
+	t.check(s.touched.size() == before + 0 - s.count(), "and the room remembers which those were", str(s.touched.keys()))
 	p.inventory.clear()
 
 
@@ -522,7 +522,7 @@ func _doors() -> void:
 	var wedged: bool = await set_down(Vector3(11.8, 0.9, 8.03))
 	await settle(wedge)
 	t.check(wedged and wedge.jam_door == d and wedge.global_position.y < 0.12, "a piece of wood is pushed in under the door", "holds %.0f N" % wedge.jam_hold)
-	t.check(wedge.jam_state() == {"door": &"kitchen", "hold": wedge.jam_hold}, "and can say so by name, for a saved run")
+	t.check(wedge.jam_state() == {"door": "kitchen", "hold": wedge.jam_hold}, "and can say so by name, for a saved run")
 	await clear_out([wedge])
 
 	# Smooth things do not wedge, rough ones do, whatever they are called.

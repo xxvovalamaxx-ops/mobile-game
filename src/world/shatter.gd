@@ -50,6 +50,9 @@ var _crumbs: MeshInstance3D
 var _age := 0.0
 var _tinkle_after := 0.0
 var _tinkles := 7
+var _lie: Array = []                    # where the pieces came to rest: [which one, Transform3D]
+var _spot := Vector3.INF                # the floor under it
+var _crumb_seed := randi()
 
 
 ## Break `id` where it is. `from` is the item's own space (origin at the middle
@@ -78,6 +81,12 @@ func _ready() -> void:
 	_pieces = cut(def.get("shape", &"bottle"))
 	if _plain:      # the glass comes first in the list, so the numbers stay what they were
 		_pieces = _pieces.filter(func(p: Dictionary) -> bool: return p.kind == &"glass")
+	if settled:      # broken in an earlier session
+		set_physics_process(false)
+		if _spot.is_finite():
+			_crumble(_spot, def)
+		_lay()
+		return
 	var away := _change.normalized() if _change.length() > 0.2 else Vector3.UP
 	var into := maxf(-_velocity.dot(away), 0.0)
 	var along := _velocity + away * into
@@ -128,29 +137,31 @@ func _ready() -> void:
 	var ray := PhysicsRayQueryParameters3D.create(middle + away * 0.05, middle + away * 0.05 + Vector3.DOWN * 4.5, MASK)
 	var floor_hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if not floor_hit.is_empty():
-		var spot: Vector3 = floor_hit.position
-		_crumble(spot, def)
-		# On a floor, not on a table: only what lies on a floor is trodden on.
-		if absf(spot.y - roundf(spot.y / Building.UP) * Building.UP) < 0.4:
-			Game.building.surfaces.push_front({"rect": Rect2(spot.x - 0.75, spot.z - 0.75, 1.5, 1.5), "type": &"glass", "up": spot.y > 1.5})
+		_spot = floor_hit.position
+		_crumble(_spot, def)
 
 
 ## What is too small to be a piece: crumbs and dust of glass, thickest where it
 ## broke. They are down before you could see them fall.
 func _crumble(spot: Vector3, def: Dictionary) -> void:
+	# On a floor, not on a table: only what lies on a floor is trodden on.
+	if absf(spot.y - roundf(spot.y / Building.UP) * Building.UP) < 0.4:
+		Game.building.surfaces.push_front({"rect": Rect2(spot.x - 0.75, spot.z - 0.75, 1.5, 1.5), "type": &"glass", "up": spot.y > 1.5})
+	var dice := RandomNumberGenerator.new()
+	dice.seed = _crumb_seed
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var here := Transform3D(Basis.IDENTITY, -(spot - global_position))
 	for i in 90:
-		var turn := randf() * TAU
-		var from := Vector3(cos(turn), 0.0, sin(turn)) * absf(randfn(0.0, 0.3))
-		var wide := lerpf(0.0018, 0.0085, pow(randf(), 2.2))
-		var lean := (Vector3.UP + _jitter(0.45)).normalized()
+		var turn := dice.randf() * TAU
+		var from := Vector3(cos(turn), 0.0, sin(turn)) * absf(dice.randfn(0.0, 0.3))
+		var wide := lerpf(0.0018, 0.0085, pow(dice.randf(), 2.2))
+		var lean := Vector3(dice.randf_range(-0.45, 0.45), dice.randf_range(0.55, 1.45), dice.randf_range(-0.45, 0.45)).normalized()
 		var corners: Array = []
 		for k in 3:
-			var a := turn + TAU * (k + randf_range(-0.3, 0.3)) / 3.0
-			corners.append(from + Vector3(cos(a) * wide, 0.003 + randf() * wide * 0.5, sin(a) * wide))
-		_tri(st, here, corners, lean, randf_range(0.3, 1.0))
+			var a := turn + TAU * (k + dice.randf_range(-0.3, 0.3)) / 3.0
+			corners.append(from + Vector3(cos(a) * wide, 0.003 + dice.randf() * wide * 0.5, sin(a) * wide))
+		_tri(st, here, corners, lean, dice.randf_range(0.3, 1.0))
 	_crumbs = MeshInstance3D.new()
 	_crumbs.mesh = st.commit()
 	_crumbs.material_override = _mat(&"glass", def)
@@ -193,21 +204,27 @@ func _tinkle(at: Vector3, hit: float) -> void:
 func _fuse() -> void:
 	settled = true
 	set_physics_process(false)
-	var tools: Dictionary = {}
 	for i in bodies.size():
 		var b := bodies[i]
 		# Still in the air or gone through a gap: better lost than hanging there.
 		if (not b.freeze and absf(b.linear_velocity.y) > 0.6) or b.global_position.y < global_position.y - 6.0:
 			b.queue_free()
 			continue
-		var kind: StringName = _pieces[i].kind
+		_lie.append([i, b.transform])
+		b.queue_free()
+	bodies.clear()
+	_lay()
+
+
+func _lay() -> void:
+	var tools: Dictionary = {}
+	for rest: Array in _lie:
+		var kind: StringName = _pieces[rest[0]].kind
 		if not tools.has(kind):
 			var fresh := SurfaceTool.new()
 			fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
 			tools[kind] = fresh
-		(tools[kind] as SurfaceTool).append_from(_pieces[i].mesh, 0, b.transform)
-		b.queue_free()
-	bodies.clear()
+		(tools[kind] as SurfaceTool).append_from(_pieces[rest[0]].mesh, 0, rest[1])
 	if _crumbs != null and tools.has(&"glass"):
 		(tools[&"glass"] as SurfaceTool).append_from(_crumbs.mesh, 0, _crumbs.transform)
 		_crumbs.queue_free()
@@ -432,3 +449,38 @@ static func _add_whole(out: Array, id: StringName, kind: StringName, where: Tran
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.append_from(from, 0, Transform3D(Basis.IDENTITY, -box.get_center()))
 	out.append({"mesh": st.commit(), "size": box.size, "at": where * Transform3D(Basis.IDENTITY, box.get_center()), "mass": mass, "kind": kind})
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func _init() -> void:
+	add_to_group(SaveGame.GROUP)
+
+
+## A pile is kept piece by piece. What is still flying breaks once more.
+func to_save() -> Dictionary:
+	if settled:
+		var d := {"item": item_id, "at": global_position, "lie": _lie.duplicate(true), "crumbs": _crumb_seed, "plain": _plain, "china": _china}
+		if _spot.is_finite():
+			d["floor"] = _spot
+		return d
+	return {"item": item_id, "from": _from, "move": _velocity, "change": _change, "plain": _plain, "china": _china}
+
+
+## Before it joins the building.
+func from_save(d: Dictionary) -> void:
+	name = "Shatter"
+	item_id = SaveFile.field(d, "item", &"bottle")
+	_from = SaveFile.field(d, "from", Transform3D.IDENTITY)
+	_velocity = SaveFile.field(d, "move", Vector3.ZERO)
+	_change = SaveFile.field(d, "change", Vector3.ZERO)
+	position = SaveFile.field(d, "at", _from.origin)
+	settled = d.has("lie")
+	_spot = SaveFile.field(d, "floor", Vector3.INF)
+	_crumb_seed = SaveFile.field(d, "crumbs", 0)
+	_plain = SaveFile.field(d, "plain", false)
+	_china = SaveFile.field(d, "china", false)
+	var count := cut(_was().get("shape", &"bottle")).size()
+	for rest: Variant in SaveFile.field(d, "lie", []):
+		if rest is Array and rest.size() == 2 and rest[0] is int and rest[0] >= 0 and rest[0] < count and rest[1] is Transform3D:
+			_lie.append(rest)

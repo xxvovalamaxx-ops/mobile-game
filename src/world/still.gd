@@ -8,6 +8,7 @@ extends StaticBody3D
 
 var _things: Dictionary = {}       # shape owner -> { mesh, mat, xf, matter, mass, label, round, many, i }
 var _waiting: Array = []           # added, not built yet: [draw key, thing]
+var touched: Dictionary = {}       # what has gone from its place: name -> the Loose it became, for as long as that lasts
 
 
 ## `xf` is where the model's own origin goes. The draw zone is the one being built.
@@ -117,6 +118,7 @@ func _loosen(id: int) -> Loose:
 	var b := Game.building
 	var l := Loose.create(vis, box.size.max(Vector3.ONE * 0.012), thing.matter, thing.mass, true, thing.round)
 	l.display_name = thing.label
+	touched[_id(thing)] = l
 	b.add_child(l)
 	b.loose.append(l)
 	l.hear()
@@ -126,23 +128,21 @@ func _loosen(id: int) -> Loose:
 	return l
 
 
-# ------------------------------------------------------------ for a saved run
+# ------------------------------------------------------------ for a saved run (save_game.gd)
 
-## What has gone from its place, by what it was and where it stood, to the centimetre.
-func untouched() -> Array[String]:
-	var out: Array[String] = []
-	for thing: Dictionary in _things.values():
-		out.append(_id(thing))
-	return out
-
-
-## Take away what a saved run no longer had here.
-func keep_only(ids: Array) -> void:
-	for id: int in _things.keys():
-		if not ids.has(_id(_things[id])):
-			_loosen(id).queue_free()
+## One of them by the name it is kept under. Null when it has gone already.
+func take_id(id: String) -> Loose:
+	for at: int in _things:
+		if _id(_things[at]) == id:
+			return _loosen(at)
+	return null
 
 
+func has_id(id: String) -> bool:
+	return _things.values().any(func(thing: Dictionary) -> bool: return _id(thing) == id)
+
+
+## What it was and where it stood, to the centimetre.
 static func _id(thing: Dictionary) -> String:
 	var at := ((thing.xf as Transform3D).origin * 100.0).round()
 	return "%s %d %d %d" % [thing.label, at.x, at.y, at.z]

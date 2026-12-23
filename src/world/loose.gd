@@ -348,13 +348,14 @@ func dragged(by: Vector3) -> void:
 func jam_state() -> Dictionary:
 	if jam_door == null or not is_instance_valid(jam_door):
 		return {}
-	return {"door": Game.building.doors.find_key(jam_door), "hold": jam_hold}
+	return {"door": String(Game.building.doors.find_key(jam_door)), "hold": jam_hold}
 
 
 func restore_jam(d: Dictionary) -> void:
-	var door: Draggable = Game.building.doors.get(d.get("door", &""))
+	free_jam()
+	var door: Draggable = Game.building.doors.get(StringName(SaveFile.field(d, "door", "")))
 	if door != null:
-		jam(door, float(d.get("hold", 0.0)))
+		jam(door, SaveFile.field(d, "hold", 0.0))
 
 
 func free_jam() -> void:
@@ -539,3 +540,9 @@ func _sound(k: float, soft: float = 0.0) -> void:
 func _emit(loud: float, kind: StringName) -> void:
 	if blamed():
 		NoiseBus.emit_noise(global_position, loud, kind, self, true)
+
+
+# Kept between sessions: src/core/save_game.gd knows how.
+func _init() -> void: add_to_group(SaveGame.GROUP)
+func to_save() -> Dictionary: return SaveGame.read_loose(self)
+func from_save(d: Dictionary) -> void: SaveGame.put_loose(self, d)

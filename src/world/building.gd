@@ -91,8 +91,9 @@ var _dust_cooldown := 0.0
 var _ambient_cd := 14.0
 var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
-## Everything the building is made from. Kept with a run, and set before
-## `assemble` when it is taken up again. visit 0 is the first, directed one.
+## Everything the building is made from. They are kept with a run, and set again
+## before `assemble` when it is taken up later. visit 0 is the first, directed
+## one; any other changes a few things (changes.gd).
 var seeds := {"decoration": 20261221, "visit": 0}
 
 # Baked daylight (src/world/baked_light.gd). Every box of the shell is noted as
@@ -1850,3 +1851,24 @@ func snap_to_nav(p: Vector3) -> Vector3:
 	if not nav_map.is_valid():
 		return p
 	return NavigationServer3D.map_get_closest_point(nav_map, p)
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func to_save() -> Dictionary:
+	var open: Array[StringName] = []
+	for id: StringName in graph.rooms:
+		if (graph.rooms[id] as RoomGraph.Room).wanderable:
+			open.append(id)
+	return {"clock": _clock, "gust": gust, "gust_due": _gust_due, "next_sound": _ambient_cd, "dice": _rng.state, "open": open}
+
+
+func from_save(d: Dictionary) -> void:
+	_clock = SaveFile.field(d, "clock", _clock)
+	gust = SaveFile.field(d, "gust", 0.0)
+	_gust_due = SaveFile.field(d, "gust_due", 0.0)
+	_ambient_cd = SaveFile.field(d, "next_sound", _ambient_cd)
+	_rng.state = SaveFile.field(d, "dice", _rng.state)
+	for id: Variant in SaveFile.field(d, "open", []):
+		if graph.rooms.has(id):
+			(graph.rooms[id] as RoomGraph.Room).wanderable = true
