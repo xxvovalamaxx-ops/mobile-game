@@ -83,8 +83,8 @@ func build(flare: Mesh) -> void:
 	_fill.position = Vector3(-0.28, 0.42, -0.16)
 	_fill.omni_range = 1.5
 	_fill.omni_attenuation = 1.0
-	_fill.light_energy = 0.27
-	_fill.light_color = Color(1.0, 0.94, 0.85)
+	_fill.light_energy = 0.13       # it sits behind the lamp: in shadow, seen by what the room gives back
+	_fill.light_color = Color(0.93, 0.95, 0.96)
 	_fill.light_cull_mask = LAYER
 	_fill.shadow_enabled = false
 	add_child(_fill)
@@ -265,7 +265,7 @@ func _add_glare(flare: Mesh) -> void:
 	var cone := MeshInstance3D.new()
 	cone.mesh = flare
 	var thick := Mats.get_mat(&"beam").duplicate() as ShaderMaterial
-	thick.set_shader_parameter(&"strength", 0.32)
+	thick.set_shader_parameter(&"strength", 0.13)
 	cone.material_override = thick
 	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glare.add_child(cone)
