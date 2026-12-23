@@ -6,6 +6,7 @@ render_mode unshaded, shadows_disabled, cull_disabled;
 // the glazing bars as you walk.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.84, 0.92, 0.88);
 uniform vec3 leaf : source_color = vec3(0.16, 0.24, 0.08);
@@ -28,5 +29,5 @@ void fragment() {
 	float crowd = smoothstep(1.0, 7.5, length(at - vec2(4.3, 11.0)));
 	float open_sky = smoothstep(0.44, 0.56, boughs * 0.45 + twigs * 0.33 + leaves * 0.22 + 0.13 - crowd * 0.2);
 	// Leaves with the sky behind them glow a little.
-	ALBEDO = mix(leaf * (0.35 + 1.1 * leaves), color * energy, open_sky) * sky_left * mix(0.30, 1.0, step(0.99, sky_left.g));
+	ALBEDO = mix(leaf * (0.35 + 1.1 * leaves), color * energy, open_sky) * sky_left * mix(0.30, 1.0, as_day);
 }

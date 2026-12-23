@@ -7,6 +7,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 // and down the blade. UV2: width at this end, and how strong it is.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.7, 0.75, 0.66);
 uniform float strength = 0.2;
@@ -25,7 +26,7 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	seed = fract(UV2.y * 7.31) * 9.0;
 	// Looking straight up the beam there is nothing to see it against.
-	power = UV2.y * strength * smoothstep(0.1, 0.5, off_axis) * mix(1.0, mix(1.0, light_levels.x / 6.0, light_levels.w), step(0.99, sky_left.g));
+	power = UV2.y * strength * smoothstep(0.1, 0.5, off_axis) * mix(1.0, mix(1.0, light_levels.x / 6.0, light_levels.w), as_day);
 }
 
 void fragment() {
@@ -35,6 +36,6 @@ void fragment() {
 	float dust = texture(noise_tex, vec2(UV.x * 0.35 + seed, UV.y * 0.5 - TIME * 0.008)).r;
 	float fine = texture(noise_tex, vec2(UV.x * 1.3 - TIME * 0.005, UV.y * 1.7 + seed + TIME * 0.012)).r;
 	float near = smoothstep(0.3, 1.8, length(VERTEX));
-	ALBEDO = color * sky_left * mix(0.30, 1.0, step(0.99, sky_left.g));
+	ALBEDO = color * sky_left * mix(0.30, 1.0, as_day);
 	ALPHA = power * across * across * along * near * (0.35 + 1.1 * dust * (0.55 + 0.9 * fine));
 }

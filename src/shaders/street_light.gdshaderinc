@@ -1,6 +1,7 @@
 #ifndef STREET_SKY_KNOWN
 #define STREET_SKY_KNOWN
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 // Daylight in the yard on a wet, overcast morning. Nothing out here is in the light bake, and nothing
 // that shades it moves: the scripts that model it (tools/models/front_kit.py) work out how much sky each
 // spot sees, and this says what that sky sends. Brightest overhead, warmer where the mist glows on the left.
@@ -10,7 +11,7 @@ const vec3 STREET_MIST = vec3(0.665, 0.672, 0.620);     // the far end of everyt
 
 // The mist itself shines with what lights it, and at night that is next to nothing: a shade more than the trees in it.
 vec3 mist_tone() {
-	return STREET_MIST * sky_left * mix(0.20, 1.0, step(0.99, sky_left.g));
+	return STREET_MIST * sky_left * mix(0.20, 1.0, as_day);
 }
 
 // How much of what stands at `p` the mist has taken: nothing in the yard, a grey shape at 20 m, white at 35.
@@ -36,7 +37,7 @@ vec3 street_gleam(vec3 look, vec3 bumped, float gloss, float open) {
 	float f = 0.03 + 0.97 * pow(1.0 - clamp(dot(look, bumped), 0.0, 1.0), 5.0);
 	// Trees stand all round: what is mirrored near the horizon is dark, except towards the glow.
 	float high = smoothstep(0.02, 0.45, r.y + 0.25 * max(dot(r, STREET_GLOW), 0.0));
-	return mix(vec3(0.06, 0.065, 0.05), vec3(0.85, 0.92, 0.93) * mix(0.35, 1.0, step(0.99, sky_left.g)), high) * f * gloss * open * sky_left;
+	return mix(vec3(0.06, 0.065, 0.05), vec3(0.85, 0.92, 0.93) * mix(0.35, 1.0, as_day), high) * f * gloss * open * sky_left;
 }
 
 #endif

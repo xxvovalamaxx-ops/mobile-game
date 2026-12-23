@@ -7,7 +7,7 @@ const vec4 RAIN_PORCH = vec4(2.7, 6.5, 13.9, 15.35);      // dry under the canop
 float rain_reaches(vec3 p) {
 	vec2 in_from = min(p.xz - RAIN_PORCH.xz, RAIN_PORCH.yw - p.xz);
 	float under = smoothstep(-0.10, 0.45, min(in_from.x, in_from.y)) * step(p.y, 2.9);
-	return (1.0 - 0.72 * under) * (1.0 - step(0.99, sky_left.g));      // the day keeps its drier look
+	return (1.0 - 0.72 * under) * (1.0 - as_day);      // the day keeps its drier look
 }
 
 // Wet stone keeps its colour and loses half its light.

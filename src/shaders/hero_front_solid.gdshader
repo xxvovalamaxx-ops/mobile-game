@@ -75,7 +75,7 @@ void fragment() {
 	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col;
-	ROUGHNESS = mix(mix(0.92, mix(0.42, 0.5, step(0.99, sky_left.g)), gloss), 0.08, skin);
+	ROUGHNESS = mix(mix(0.92, mix(0.42, 0.5, as_day), gloss), 0.08, skin);
 	SPECULAR = mix(0.35, 0.5, skin);
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = 0.7;
