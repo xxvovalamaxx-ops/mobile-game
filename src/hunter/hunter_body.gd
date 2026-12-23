@@ -155,6 +155,9 @@ func _sizes(scene: Node3D, dress: Dictionary) -> void:
 			var id := String(made.resource_name) if made != null else "body"
 			mi.set_surface_override_material(i, dress.get(id, dress["body"]))
 		var size := String(mi.name)
+		# A shadow pays no heed to distances, so all three used to throw it, always. The plainest does it for
+		# them: it is the stoutest, and what the other two threw lay inside its shadow.
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if size.ends_with("far") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if size.ends_with("near"):
 			mi.visibility_range_end = NEAR
 			mi.visibility_range_end_margin = 0.4

@@ -182,6 +182,17 @@ static func _undergrowth(b: Building) -> void:
 		bed.lod_bias = 0.5
 		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "fern_a" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b._put(bed)
+		if kind == "fern_a" and Edition.light() and Greens._parts.get("fern_a_1") != null:
+			# In the light edition the middle version of the fern throws the shadow of the full one.
+			bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var shade := MultiMeshInstance3D.new()
+			shade.name = "fern_shade"
+			shade.multimesh = mm.duplicate()
+			shade.multimesh.mesh = Greens._parts["fern_a_1"]
+			shade.material_override = bed.material_override
+			shade.layers = bed.layers
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			b._put(shade)
 
 
 ## How high the mound stands at `at` (mound.png: 3.6 m from x 3.5, z 9.2; white is 48 cm).
@@ -231,6 +242,7 @@ static func _ivy(b: Building) -> void:
 		Mats._plants.append([m, HeroIvy.SWAY])
 	var near := HeroIvy._near_mesh(table)
 	var far := HeroIvy._far_mesh(table)
+	var few := 0.4 if Edition.light() else 1.0      # of the folded leaves, so many from a few steps off
 	for c in plant.chunks.size() / 4:
 		var at := Vector3(plant.middles[c * 3], plant.middles[c * 3 + 1], plant.middles[c * 3 + 2])
 		for side in 2:
@@ -244,15 +256,18 @@ static func _ivy(b: Building) -> void:
 				continue
 			var shade := HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, SHADE), blade, at, room, 0.0, 0.0)
 			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			for mmi: MultiMeshInstance3D in [shade, HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED), blade, at, room, 0.0, NEAR),
+			for mmi: MultiMeshInstance3D in [shade, HeroIvy._show(b, near, HeroIvy._part(floats, 0.0, FOLDED * few), blade, at, room, 0.0, NEAR),
+					HeroIvy._show(b, near, HeroIvy._part(floats, FOLDED * few, FOLDED), blade, at, room, 0.0, HeroIvy.MIDDLE), HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED * few, FOLDED), blade, at, room, HeroIvy.MIDDLE, NEAR),
 					HeroIvy._show(b, far, HeroIvy._part(floats, FOLDED, 1.0), blade, at, room, 0.0, NEAR), HeroIvy._show(b, far, HeroIvy._part(floats, 0.0, FAR), blade, at, room, NEAR, 0.0)]:
-				mmi.remove_from_group(HeroIvy.GROUP)      # the corridor counts its own
+				if mmi != null:
+					mmi.remove_from_group(HeroIvy.GROUP)      # the corridor counts its own
 	var stems := _parts("ivy")
 	for id: String in stems:          # stems_near_2
 		var mi := _stand(b, stems[id], stem)
 		mi.layers = Building.PLANT_LAYER
 		mi.custom_aabb = mi.mesh.get_aabb().grow(0.12)
 		if id.contains("_near_"):
+			HeroIvy.lighter(mi)
 			mi.visibility_range_end = STEMS
 		else:
 			mi.visibility_range_begin = STEMS

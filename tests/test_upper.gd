@@ -84,8 +84,14 @@ func _drawn() -> void:
 	var player: Player = t.player
 	var shown := func() -> int:
 		var n := 0
+		var off := {}           # what portal_cull.gd holds back, and the plain twins, which only stand in
+		for thing: PortalCull.Thing in (b.get_node("PortalCull") as PortalCull)._things:
+			if thing.off:
+				off[thing.g] = true
+			if thing.twin != null:
+				off[thing.twin] = true
 		for g: GeometryInstance3D in (b._zones[&"corridor"] as Node3D).find_children("*", "GeometryInstance3D", true, false):
-			n += 1 if g.is_visible_in_tree() else 0
+			n += 1 if g.is_visible_in_tree() and not off.has(g) else 0
 		return n
 	player.place(Vector3(3.0, 0.05, 6.3), 0.0)
 	await t.frames(6)

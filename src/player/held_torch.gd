@@ -57,6 +57,8 @@ func build(flare: Mesh) -> void:
 	lens.emission_energy_multiplier = 6.0
 	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The version with a quarter of the triangles strays by half a millimetre (tools/stray).
+		mi.lod_bias = 0.18 if Edition.light() else 128.0
 		mi.layers = Building.MOVING_LAYER | LAYER
 		match String(mi.name):
 			"Hand":
