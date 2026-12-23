@@ -1378,7 +1378,7 @@ func _update_zones() -> void:
 			if zone == &"corridor":
 				on = on and DressUpper.corridor_from(self, room, Game.player.global_position)
 		_show(zone, on)
-	_shut_the_dark(front_open and not graph.rooms.has(room))
+	_shut_the_dark(front_open and not inside)
 
 
 ## From the yard only the lobby and the corridor are drawn. What lies beyond them is dark, not sky:
