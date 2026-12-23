@@ -255,6 +255,14 @@ func _build_pause() -> void:
 		Game.camera_motion = on
 		Game.save_settings())
 	box.add_child(sway)
+	var dark := CheckButton.new()
+	dark.text = "Night (from the next start)"
+	dark.button_pressed = Game.night
+	dark.custom_minimum_size.y = 52
+	dark.toggled.connect(func(on: bool) -> void:
+		Game.night = on
+		Game.save_settings())
+	box.add_child(dark)
 	_slider(box, "Look sensitivity", 0.4, 2.4, Game.look_sensitivity, func(v: float) -> void:
 		Game.look_sensitivity = v
 		Game.save_settings())

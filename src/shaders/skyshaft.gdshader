@@ -25,7 +25,7 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	seed = fract(UV2.y * 7.31) * 9.0;
 	// Looking straight up the beam there is nothing to see it against.
-	power = UV2.y * strength * smoothstep(0.1, 0.5, off_axis) * 1.0;
+	power = UV2.y * strength * smoothstep(0.1, 0.5, off_axis) * mix(1.0, mix(1.0, light_levels.x / 6.0, light_levels.w), step(0.99, sky_left.g));
 }
 
 void fragment() {

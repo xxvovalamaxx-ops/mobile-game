@@ -4,8 +4,8 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 // slow curls of mist in it, specks of dust that flash, and no edge to point to.
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 color : source_color = vec3(1.0, 0.90, 0.74);
-uniform float strength = 0.026;      // a hint of damp air, not fog: more than this turns the blacks grey
+uniform vec3 color : source_color = vec3(0.93, 0.98, 0.95);
+uniform float strength = 0.10;       // a hint of damp air, not fog: more than this turns the blacks grey
 
 varying float along;
 varying vec3 wpos;

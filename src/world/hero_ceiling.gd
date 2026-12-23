@@ -7,7 +7,6 @@ extends RefCounted
 
 const LID := preload("res://src/shaders/hero_ceiling.gdshader")
 const SERVICES := preload("res://src/shaders/hero_services.gdshader")
-const HAZE := preload("res://src/shaders/hero_haze.gdshader")
 const SKYLINE := preload("res://src/shaders/hero_skyline.gdshader")
 const MARKS := preload("res://assets/models/own/corridor/ceiling_marks.png")
 const BROKEN := preload("res://assets/models/own/corridor/broken_concrete_diff.jpg")
@@ -17,9 +16,10 @@ const BROKEN_N := preload("res://assets/models/own/corridor/broken_concrete_nor_
 const NEAR := 3.6
 ## How bright the sky is on the broken edges until the light is baked.
 const SKY_POWER := 2.6
-## The far doorway: middle of the opening, and the size of the card behind it.
-const DOOR_AT := Vector3(15.859, 1.2, 6.3)
-const DOOR_SIZE := Vector2(1.75, 2.5)
+## The opening of the far doorway in the wall behind the torn plaster.
+const DOORWAY := AABB(Vector3(15.95, -0.1, 5.5), Vector3(0.20, 2.35, 1.6))
+## The wing beyond it is drawn whole from closer than this to its middle: some six metres from the doorway.
+const WING_NEAR := 7.4
 
 
 static func build(b: Building) -> void:
@@ -39,6 +39,7 @@ static func build(b: Building) -> void:
 			if String(mi.name).begins_with("way_out") and mi.get_surface_override_material(i) == mats["plaster"]:
 				mi.set_surface_override_material(i, wall)
 	_outdoors(b)
+	_wing(b)
 	b._zone = &"corridor"
 
 
@@ -189,10 +190,63 @@ static func _card(b: Building, mat: Material, size: Vector2, xf: Transform3D) ->
 	b._put(mi)
 
 
-## The dust the sky lights up under the hole, and the dark beyond the doorway.
+## The dust the sky lights up under the hole.
 static func _outdoors(b: Building) -> void:
 	var back := Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
 	b._zone = &"corridor"
-	_card(b, Mats._shader_mat(HAZE, {}), DOOR_SIZE, Transform3D(back, DOOR_AT))
 	var hole := Building.COLLAPSE.get_center()
 	_card(b, Mats._shader_mat(Mats.SHAFT, {"slats": 0.0, "strength": 0.05, "color": Color(0.70, 0.80, 0.82)}), Vector2(1.5, 3.1), Transform3D(back, Vector3(hole.x, 1.55, hole.y)))
+
+
+## Beyond the far doorway the corridor went on, and that wing has come down (tools/models/corridor_wing.py).
+## Its bare bulk throws the shadows, in one draw: near or far, for a shadow knows no distances.
+static func _wing(b: Building) -> void:
+	if b.for_baking:
+		return
+	var mats := materials()
+	mats["plaster"] = _plaster({"tint": Color(0.68, 0.70, 0.62), "skin_tint": Color(0.80, 0.815, 0.72)})
+	for key: String in mats:
+		(mats[key] as ShaderMaterial).set_shader_parameter(&"buried", true)
+	for mi in Hero.place(b, "corridor", "wing", mats):
+		if String(mi.name).ends_with("_shade"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			mi.material_override = Mats.get_mat(&"concrete")
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if String(mi.name).ends_with("_near"):
+			mi.visibility_range_end = WING_NEAR
+		else:
+			mi.visibility_range_begin = WING_NEAR
+
+
+## So nothing flat may stand in that doorway any more, neither to be seen nor to stop the torch: the
+## filler that closed it and the outer wall behind it. Their colliders and the light bake keep them.
+## Called when the walls have got their light, for that hands them their meshes anew.
+static func open_far_end(b: Building) -> void:
+	if b.for_baking:
+		return
+	for s: Dictionary in b.shell:
+		var lo: Vector3 = s.a
+		var hi: Vector3 = s.b
+		if lo.x > 15.85 and lo.y < 0.1 and lo.z >= 4.4 and hi.z <= 8.2 and is_instance_valid(s.mesh):
+			(s.mesh as MeshInstance3D).mesh = null
+	for mi in b.hero_meshes:
+		if String(mi.get_meta(&"hero")) == "corridor_walls_fillers":
+			mi.mesh = _without(mi.mesh, mi.transform, DOORWAY)
+
+
+## A mesh less the triangles that lie wholly inside `gap`.
+static func _without(mesh: Mesh, xf: Transform3D, gap: AABB) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var from: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var kept := PackedInt32Array()
+		for t in range(0, from.size(), 3):
+			if not (gap.has_point(xf * at[from[t]]) and gap.has_point(xf * at[from[t + 1]]) and gap.has_point(xf * at[from[t + 2]])):
+				kept.append_array([from[t], from[t + 1], from[t + 2]])
+		arrays[Mesh.ARRAY_INDEX] = kept
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	return out

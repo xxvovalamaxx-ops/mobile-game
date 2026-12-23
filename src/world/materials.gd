@@ -173,7 +173,7 @@ static func get_mat(id: StringName) -> Material:
 		&"hole_shaft":
 			m = _shader_mat(SHAFT, {"strength": 0.05, "color": Color(0.9, 0.89, 0.8)})
 		&"beam":
-			m = _shader_mat(BEAM, {})
+			m = _shader_mat(BEAM, {} if Night.is_day() else {"strength": 0.026, "color": Color(1.0, 0.90, 0.74)})
 		&"blades":
 			m = _shader_mat(SHAFT, {"slats": 3.0, "strength": 0.03, "color": Color(0.75, 0.82, 0.74)})
 		&"glass":

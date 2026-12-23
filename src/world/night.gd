@@ -1,21 +1,36 @@
 class_name Night
-## Two in the morning, rain, no moon to speak of. The building was lit and baked for a dull day; this is how much of
-## that day's light is left. Everything that shows sky or daylight multiplies by it: the bake (Building), the yard
-## (street_light.gdshaderinc), and each shader that draws sky by itself (`sky_left`).
+## The game has two times of day, side by side: the dull day it was built and baked for, and two in the morning, in rain,
+## with no moon to speak of. The player chooses ("Night" on the pause screen, from the next start on); the day is what you
+## get if you never touch it. Neither may change the other: whatever is made for one asks `is_day()` first.
 ##
-## `-- --day` shows the old day, for looking at walls and finding holes.
+## At night this is how much of that day's light is left. Everything that shows sky or daylight multiplies by it: the bake
+## (Building), the yard (street_light.gdshaderinc), and each shader that draws sky by itself (`sky_left`).
+##
+## `-- --day` and `-- --night` choose from the command line, for pictures and tests.
 
 const LEFT := Vector3(0.115, 0.124, 0.134)      # of the open sky: enough for the shape of a roof against it, no more
 const INDOORS := 0.050                          # of what came in through windows and holes
 const LEAST := 0.0065                           # what the eye makes out where nothing comes in at all
 
-static var _day := -1
+static var _day := true
 
 
 static func is_day() -> bool:
-	if _day < 0:
-		_day = 1 if OS.get_cmdline_user_args().has("--day") else 0
-	return _day == 1
+	return _day
+
+
+## Once per start, before anything is built.
+static func choose() -> void:
+	var args := OS.get_cmdline_user_args()
+	var was := _day
+	_day = args.has("--day") or not (Game.night or args.has("--night"))
+	if was != _day:
+		Mats._cache.erase(&"beam")      # made once and kept, in the other one's colour
+
+
+## The one value or the other.
+static func pick(day: Variant, night: Variant) -> Variant:
+	return day if _day else night
 
 
 ## What the open sky still gives, by colour.

@@ -15,7 +15,7 @@ const MODEL := preload(DIR + "hand_torch.glb")
 const SKIN := preload("res://src/shaders/skin.gdshader")
 const METAL := preload("res://src/shaders/held_metal.gdshader")
 const LAYER := 1 << 11          # only what is held: `_fill` lights this and nothing else
-const WARM := Color(1.0, 0.94, 0.85)
+const WARM := Color(1.0, 0.95, 0.85)
 
 var lit := false:
 	set(on):
@@ -23,7 +23,7 @@ var lit := false:
 		lens.emission_enabled = on
 		glare.visible = on
 		_fill.visible = on
-		_rim.visible = on
+		_rim.visible = on and not Night.is_day()
 var lens := StandardMaterial3D.new()
 var glare := MeshInstance3D.new()
 var hand: MeshInstance3D
@@ -87,7 +87,7 @@ func build(flare: Mesh) -> void:
 	_fill.position = Vector3(-0.28, 0.42, -0.16)
 	_fill.omni_range = 1.5
 	_fill.omni_attenuation = 1.0
-	_fill.light_energy = 0.030      # it sits behind the lamp: in shadow, seen by what little the room gives back
+	_fill.light_energy = Night.pick(0.13, 0.030)      # it sits behind the lamp: in shadow, seen by what little the room gives back
 	_fill.light_color = Color(0.93, 0.95, 0.96)
 	_fill.light_cull_mask = LAYER
 	_fill.shadow_enabled = false
@@ -96,7 +96,7 @@ func build(flare: Mesh) -> void:
 	_rim.position = Vector3(-0.05, 0.10, -0.30)
 	_rim.omni_range = 0.75
 	_rim.omni_attenuation = 1.2
-	_rim.light_energy = 0.085
+	_rim.light_energy = Night.pick(0.0, 0.085)
 	_rim.light_color = WARM
 	_rim.light_cull_mask = LAYER
 	_rim.shadow_enabled = false
@@ -278,7 +278,7 @@ func _add_glare(flare: Mesh) -> void:
 	var cone := MeshInstance3D.new()
 	cone.mesh = flare
 	var thick := Mats.get_mat(&"beam").duplicate() as ShaderMaterial
-	thick.set_shader_parameter(&"strength", 0.055)
+	thick.set_shader_parameter(&"strength", Night.pick(0.13, 0.055))
 	cone.material_override = thick
 	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glare.add_child(cone)

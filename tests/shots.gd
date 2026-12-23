@@ -76,12 +76,12 @@ func _ready() -> void:
 			if part.a.y < 2.9 and part.b.y > 0.1 and part.b.z > 4.4 and part.a.z < 8.2 and (part.mesh as MeshInstance3D).material_override.shader == Mats.WALL and Hero.kind_of(Vector3.BACK) == &"wall" and not Game.building.hero_meshes.is_empty():
 				if minf(absf(part.b.z - 4.7), absf(part.a.z - 7.9)) < 0.2 or part.a.x > 15.7 or part.b.x < 0.2:
 					(part.mesh as MeshInstance3D).visible = false
-	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, true, 0.0)
-	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, true, 0.0)
+	await view("01_street", Vector3(4.5, 0.05, 19.6), 0.0, 0.02, not Night.is_day(), 0.0)
+	await view("02_at_the_door", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, not Night.is_day(), 0.0)
 	Game.building.entry_door.auto_close = 0.0
 	Game.building.entry_door.value = 1.2
 	Game.building.entry_door._apply()
-	await view("03_door_open", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, true, 0.0)
+	await view("03_door_open", Vector3(4.6, 0.05, 15.6), 0.0, -0.05, not Night.is_day(), 0.0)
 	Game.building.entry_door.force_closed()
 	await view("04_lobby_dark", Vector3(4.5, 0.05, 13.2), 0.0, 0.05, false, 1.0)
 	await view("05_lobby_torch", Vector3(4.5, 0.05, 13.2), 0.0, 0.05, true, 1.0)
@@ -156,6 +156,12 @@ func _ready() -> void:
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
 	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	# What is left of the wing beyond the torn doorway: from down the corridor, from three steps, and leaning in.
+	await view("x_wing_9m", Vector3(6.9, 0.05, 6.3), -PI * 0.5, -0.03, true, 1.0)
+	await view("x_wing_3m", Vector3(12.9, 0.05, 6.15), -PI * 0.5, -0.05, true, 1.0)
+	await view("x_wing_door", Vector3(15.05, 0.05, 5.95), -PI * 0.5 - 0.12, -0.04, true, 1.0)
+	await view("x_wing_left", Vector3(15.0, 0.05, 6.75), -PI * 0.5 + 0.42, -0.02, true, 1.0)
+	await view("x_wing_dark", Vector3(12.9, 0.05, 6.15), -PI * 0.5, -0.05, false, 1.0)
 	await ladder_view("x_walls_lintel", Vector3(2.9, 2.35, 7.2), -PI * 0.5 - 0.85, 0.05)
 	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
 	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)
@@ -473,9 +479,9 @@ func _door_views() -> void:
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
 	await _iron_views()
 	# The street face: from the gate, and up close.
-	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, true, 0.0)
-	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, true, 0.0)
-	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, true, 0.0)
+	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, not Night.is_day(), 0.0)
+	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, not Night.is_day(), 0.0)
+	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, not Night.is_day(), 0.0)
 	await view("x_front_right", Vector3(6.0, 0.05, 17.6), -0.50, 0.10, false, 0.0)
 	await view("x_front_porch", Vector3(4.2, 0.05, 16.4), -0.12, 0.12, false, 0.0)
 	await view("x_front_wall", Vector3(6.75, 0.05, 15.1), 0.05, 0.12, false, 0.0)
