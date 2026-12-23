@@ -13,5 +13,5 @@ vec4 hero_light(vec2 uv2, vec3 wpos, vec3 n, vec3 bumped) {
 
 // What the years did here: x water, y plaster lost, z growth, w dust. Zero until baked.
 vec4 hero_age(vec2 uv2) {
-	return lightmapped > 0.5 ? textureLod(shell_age, uv2, 0.0) : vec4(0.0);
+	return lightmapped > 0.5 ? textureLod(shell_age, shell_uv(uv2), 0.0) : vec4(0.0);
 }

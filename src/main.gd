@@ -159,6 +159,7 @@ func _build_environment() -> void:
 	sky_mat.sky_curve = 0.3
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_32      # nothing is lit by it or mirrors it: it is only looked at
 	_env.sky = sky
 	_env.background_mode = Environment.BG_SKY
 	# Flat colour ambient that we dim by hand at the threshold. No sky light
