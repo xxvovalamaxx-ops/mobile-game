@@ -30,16 +30,17 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 
 ## THE ORDER: the owner's master plan with Gemini (2026-12-23, 18:50) - nothing outside it
 One heavy job at a time on the PC. No quests, no scripts, no AI-made models or textures. Strictly:
-1. **Phone:** phone edition 2 runs on Android (Google's emulator, 23 Dec 19:30): 25 of 25 spots, most at the 30 a second limit, 617 MB of pictures and meshes on a real chip,
-   about 300 MB for the game. First start 68 s, later ones 25 to 29 s. Two faults: **the creature's head is not drawn on Android**, and about one start in nine freezes on the title
-   (a race while files are read). Both with PHONE for edition 3. Still over 350,000 triangles: 06_, 17_, and the lobby seen from the corridor door. A real phone is still missing; the emulator says nothing about speed or heat.
-2. **Visual fixes: done**, in the main game (fadb67c, 517 checks, 0 failed). Pictures in `AFTERWARD builds\2026-12-23 full quality 3`.
-3. **Real sound and five minutes with headphones:** 38 of 42 sounds are recordings now (the heartbeat, a pickup and the two dread layers are still made by code), the hum and the music box share one tune, rain falls on the street. **Nobody has listened yet.**
-   Left: the clues upstairs (height marks the torch grazes, a music box that stalls, a toy sunk in the nest), then someone with headphones.
+1. **Phone:** phone edition 2 runs on Android (Google's emulator, 23 Dec 19:30): 25 of 25 spots, most at the 30 a second limit, about 620 MB of pictures and meshes on a real chip,
+   about 300 MB for the game. First start 68 s, later ones 25 to 29 s. All 26 views are now at or under 350,000 triangles and 260 draws in the light edition (8c8fc16).
+   Open, with PHONE for edition 3: about one start in nine froze on the title (a race while files are read), and the long first start. The head that was missing in the Android pictures was the
+   measuring tour's own fault; an Android picture with the head on is still wanted. A real phone is still missing; the emulator says nothing about speed or heat.
+2. **Visual fixes: done**, in the main game.
+3. **Real sound and five minutes with headphones:** 38 of 42 sounds are recordings (the heartbeat, a pickup and the two dread layers are still made by code), the hum and the music box share
+   one tune, rain falls on the street, the clues upstairs are in. `tests/film.tscn` films the first 90 seconds with their real sound; the owner has the film. **No person has listened yet.**
+   The walk showed that an ordinary pace got you caught after 50 s: it now wakes slowly (`drowsy` in `hunter.gd`). Main game: 03a8f7c, 555 checks, 0 failed; stored as "full quality 4".
 4. **Paper only:** `docs/PHASE4.md`. No code for it before 1 to 3 are done and tested on a real phone.
-- Working now: phone ad1e4e72b177340da (edition 3), weight afed2c055ff8cb2ef (light edition only), bedroom a7d80fd622733f92d (the clues).
-- Finished but NOT in the game, wait until 1 to 3 are done: MATTER `worktree-agent-a099a26aee5ada2e3` (4a18c2c: hold, stack, wedge a chair under a handle; its own 77 checks pass, the full run was never made),
-  LIVING ROOM `worktree-agent-a2ec7fe589e8263d9` (54fc5b8: half done, models with faults, still the old "packing" story).
+- Working now: phone ad1e4e72b177340da (edition 3, merges 03a8f7c), living room a2ec7fe589e8263d9 (the apartment's hall first, then the living room, story "untouched"; needs a bake after).
+- Finished but NOT in the game, wait until 1 to 3 are done: MATTER `worktree-agent-a099a26aee5ada2e3` (4a18c2c: hold, stack, wedge a chair under a handle; its own 77 checks pass, the full run was never made).
 - Android tools: `docs/PHONE.md` on `phone-edition`.
 - Parked: the night nurse. Her hunting is in the game but off; her body is unfinished on `worktree-agent-a48937e8edb4aeb49` (e085ddb; start at `tools/models/nurse_build.py`). The CC0 base meshes are kept in `%LOCALAPPDATA%\AfterwardCache\base_meshes`.
 - New owner pictures 16 to 22 in `look_targets/`. All show a **gloved** hand; ours is bare, as in picture 11. Ask before changing it.
