@@ -60,7 +60,7 @@ func _ready() -> void:
 	player.place(building.spawn_pos, building.spawn_yaw)
 	Game.player = player
 
-	hunter = Hunter.new()
+	hunter = Nurse.new() if _monster() == "nurse" else Hunter.new()
 	hunter.name = "Hunter"
 	add_child(hunter)
 	hunter.global_position = building.nest_pos
@@ -134,6 +134,14 @@ func _ambience(clip: StringName, bus: StringName, db: float) -> AudioStreamPlaye
 	if p.stream != null:
 		p.play()
 	return p
+
+
+## Which of the two lives here: the child, unless this run was begun with the nurse.
+func _monster() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--monster="):
+			return arg.get_slice("=", 1)
+	return SaveFile.field(saver.kept, "monster", "child")
 
 
 # ------------------------------------------------------------ look of the world
