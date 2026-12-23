@@ -1,28 +1,28 @@
 class_name DressFlatLiving
 extends RefCounted
-## The apartment's living room and the near half of its hall: one hour, stopped.
+## The family's living room and hall on an ordinary afternoon. Two of them had gone out to the shop.
 ##
-## Read it in the order it happened. Four people were at supper. Somebody ran in;
-## chairs went back, one went over. They had an hour. The map came out, and the
-## suitcase: one side of it folded, the other thrown. The plates were wrapped,
-## the photographs taken down, a drawer pulled right out and left where it fell.
-## The smallest one's scarf was put ready on the box by the door. Then they ran.
-## Nothing here says who was missing: three spoons, one pair of shoes, one hook.
+## The table is laid for supper. A book lies open on the low table, face up, because its reader was
+## coming back to it. The slippers are where the shoes were put on. Washing hangs by the stove, the
+## shopping list is still on the counter. Somebody small had been told to wait, and sat by the door.
+## Then fifty years: rain through one window, dust on all of it. Nobody packed, nobody ran, and nothing
+## here says who is missing. (owner_17_hall_untouched.jpg, owner_18_living_room_untouched.jpg)
 ##
 ## Everything a hand could lift is a body of its own. Only what is too heavy to
-## lift alone (sofa, dresser, the laid table) stands still.
+## lift alone (sofa, dresser, bookcases, the laid table) stands still.
 
 const F := Building.UP
 const WEST := 9.1            # faces of the walls
 const EAST := 15.9
 const NORTH := 8.1
 const SOUTH := 13.9
-const TABLE := Vector3(12.98, F, 12.32)
+const TABLE := Vector3(14.52, F, 11.62)
 const TABLE_TOP := F + 0.762
-const SOFA := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.60, F, 10.36))
-const DRESSER := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.345, F, 12.58))
+const SOFA := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.905, F, 10.68))
+const LOW := Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.035), Vector3(11.10, F + 0.006, 10.74))      ## the low table, on the rug
+const DRESSER := Transform3D(Basis.IDENTITY, Vector3(13.06, F, 8.350))
 const HOOKS := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.012), Vector3(12.80, F + 1.68, 7.882))
-const W_WINDOW := 11.35      # still whole
+const W_WINDOW := 11.35      # the balcony door, and the window beside it
 const BROKEN := 14.35        # and the one the rain comes through
 const HUSH := Color(0.0, 0.0, 0.0, 0.55)
 
@@ -39,12 +39,17 @@ static func dress(b: Building) -> void:
 	_windows(b)
 	_supper(b, marks)
 	_sofa(b, marks)
+	_shelves(b, marks)
+	_low_table(b, marks)
+	_corner(b, marks)
 	_dresser(b, marks)
 	_kitchenette(b, marks)
+	_washing(b, marks)
 	_rain(b)
 	_litter(b)
 	marks.build()
 	b._put(marks)
+	_cobwebs(b)
 	b._zone = &"flat_hall"
 	var hall := Home.Marks.new()
 	_hall(b, hall)
@@ -64,7 +69,7 @@ static func _thrift(b: Building) -> void:
 			if mi.mesh == null or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 				continue
 			var long := mi.mesh.get_aabb().get_longest_axis_size()
-			if long < 0.22 or String(mi.name).begins_with("curtain"):
+			if long < 0.22 or String(mi.name).begins_with("curtain"):      # lace; the long drapes do throw one
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if long < 0.13 and mi.visibility_range_end == 0.0:
 				mi.visibility_range_end = 6.0
@@ -149,13 +154,9 @@ static func _bar(b: Building, from: Vector3, to: Vector3, radius: float, mat: St
 # ---------------------------------------------------------------- walls
 
 static func _walls(b: Building) -> void:
-	# Two still hang. The rest were taken down in a minute, nails and all.
-	var gilt := _hung(b, "frame_gilt", &"landscape", Vector2(0.626, 0.47), Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 0.035), Vector3(WEST + 0.020, F + 1.78, 10.28)))
+	var gilt := _hung(b, "frame_gilt", &"landscape", Vector2(0.626, 0.47), Transform3D(Basis(Vector3.BACK, 0.028), Vector3(14.47, F + 1.76, NORTH + 0.020)))
 	gilt.name = "Landscape"
-	_hung(b, "frame_oval", &"ancestor", Vector2(0.222, 0.28), Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.02), Vector3(12.86, F + 1.72, SOUTH - 0.020)))
-	# The nails stayed. (The paler paper where the pictures hung is in living_shell.gdshader, GAPS.)
-	for nail: Array in [[Vector3(WEST, F + 2.09, 9.42), Vector3.RIGHT], [Vector3(WEST, F + 1.72, 11.02), Vector3.RIGHT], [Vector3(WEST, F + 2.17, 11.06), Vector3.RIGHT], [Vector3(EAST, F + 1.85, 12.28), Vector3.LEFT], [Vector3(10.05, F + 1.99, SOUTH), Vector3.FORWARD]]:
-		_bar(b, nail[0], (nail[0] as Vector3) + (nail[1] as Vector3) * 0.038 + Vector3.UP * 0.007, 0.0017, &"metal")
+	_hung(b, "frame_oval", &"ancestor", Vector2(0.222, 0.28), Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.02), Vector3(12.92, F + 1.74, SOUTH - 0.020)))
 
 
 static func _hung(b: Building, frame: String, cell: StringName, size: Vector2, xf: Transform3D) -> Node3D:
@@ -169,32 +170,42 @@ static func _hung(b: Building, frame: String, cell: StringName, size: Vector2, x
 # ---------------------------------------------------------------- windows
 
 static func _windows(b: Building) -> void:
-	for x: float in [W_WINDOW, BROKEN]:
-		b._box(Vector3(x - 0.86, F + 0.568, 13.66), Vector3(x + 0.86, F + 0.604, SOUTH), &"casing", true, 1, false)
-	b._box(Vector3(15.68, F + 0.568, 10.04), Vector3(EAST, F + 0.604, 11.76), &"casing", true, 1, false)
-	# [piece, corner of its rod, yaw, width of the panel compared with the model].
-	for c: Array in [["curtain_a", Vector3(12.24, F + 2.44, SOUTH), PI, 1.0, 0.45], ["curtain_b", Vector3(10.90, F + 2.44, SOUTH), PI, 1.0, 0.5],
-			["curtain_b", Vector3(15.20, F + 2.44, SOUTH), PI, 0.92, 0.75], ["curtain_c", Vector3(13.92, F + 2.44, SOUTH), PI, 1.0, 0.8],
+	# Something to stand things on; what is seen of it are the boards of living_window.py.
+	for ledge: Array in [[Vector3(BROKEN - 0.86, F + 0.568, 13.66), Vector3(BROKEN + 0.86, F + 0.604, SOUTH)], [Vector3(15.68, F + 0.568, 10.04), Vector3(EAST, F + 0.604, 11.76)], [Vector3(10.55, F + 0.717, 13.66), Vector3(11.33, F + 0.753, SOUTH)]]:
+		b._mesh_of(b._box(ledge[0], ledge[1], &"casing", true, 1, false)).visible = false
+	var sash := HeroLiving.parts("window")
+	for w: Array in [["sill_wide", Vector3(BROKEN, F + 0.604, SOUTH), PI], ["sill_wide", Vector3(EAST, F + 0.604, 10.9), -PI * 0.5], ["sill_half", Vector3(10.95, F + 0.753, SOUTH), PI]]:
+		var board := MeshInstance3D.new()
+		board.name = w[0]
+		board.mesh = sash[w[0]][0]
+		board.material_override = HeroLiving.material()
+		b._deco(board, Transform3D(Basis(Vector3.UP, w[2]), w[1]))
+	# [piece, corner of its rod, yaw, width of the panel compared with the model, how rotten].
+	for c: Array in [["curtain_b", Vector3(15.20, F + 2.44, SOUTH), PI, 0.92, 0.75], ["curtain_c", Vector3(13.92, F + 2.44, SOUTH), PI, 1.0, 0.8],
 			["curtain_a", Vector3(EAST, F + 2.44, 10.02), -PI * 0.5, 0.95, 0.55], ["curtain_c", Vector3(EAST, F + 2.44, 11.36), -PI * 0.5, 1.0, 0.5]]:
 		var cloth := Home.lace(c[0], 0.07 if c[4] < 0.7 else 0.13, c[4])
 		cloth.layers = Building.PLANT_LAYER          # they move, so only the torch may shadow them
 		b._deco(cloth, Transform3D(Basis(Vector3.UP, c[2]).scaled_local(Vector3(c[3], 1.0, 1.0)), (c[1] as Vector3) + Basis(Vector3.UP, c[2]) * Vector3(0.0, 0.0, 0.062)))      # clear of the casing
-	for rod: Array in [[Vector3(10.42, F + 2.445, 13.785), Vector3(12.30, F + 2.445, 13.785)], [Vector3(13.40, F + 2.445, 13.785), Vector3(15.28, F + 2.425, 13.785)], [Vector3(15.785, F + 2.445, 9.95), Vector3(15.785, F + 2.445, 11.84)]]:
-		_bar(b, rod[0], rod[1], 0.009, &"metal")
+	# At the balcony the long ones, linen, down to the floor. Drawn back: it was afternoon.
+	for d: Array in [["drape_a", 12.47, 1.0], ["drape_b", 10.60, 0.94]]:
+		var drape := Home.drape(d[0])
+		drape.layers = Building.PLANT_LAYER
+		b._deco(drape, Transform3D(Basis(Vector3.UP, PI).scaled_local(Vector3(d[2], 1.0, 1.0)), Vector3(d[1], F + 2.44, SOUTH - 0.055)))
+	for rod: Array in [[Vector3(10.16, F + 2.445, 13.775), Vector3(12.56, F + 2.445, 13.775), 0.012], [Vector3(13.40, F + 2.445, 13.785), Vector3(15.28, F + 2.425, 13.785), 0.009], [Vector3(15.785, F + 2.445, 9.95), Vector3(15.785, F + 2.445, 11.84), 0.009]]:
+		_bar(b, rod[0], rod[1], rod[2], &"home_deal")
 		for end: Vector3 in [rod[0], rod[1]]:
 			var ball := SphereMesh.new()
-			ball.radius = 0.019
-			ball.height = 0.038
-			ball.radial_segments = 10
-			ball.rings = 5
-			b._batch(ball, Transform3D(Basis.IDENTITY, end), &"metal")
-	# The wireless, on the sill where the reception was; behind it a plant that did not wait.
-	_thing(b, &"radio", Vector3(11.12, F + 0.604, 13.772), PI + 0.10)
-	var pot := _stand(b, Home.build("living/things", ["pot"]), Vector3(0.138, 0.115, 0.138), Vector3(11.72, F + 0.604, 13.77), 0.4, &"glass", 1.1, true, "Flowerpot", true)
+			ball.radius = float(rod[2]) * 2.1
+			ball.height = float(rod[2]) * 4.2
+			ball.radial_segments = 12
+			ball.rings = 6
+			b._batch(ball, Transform3D(Basis.IDENTITY, end), &"home_deal")
+	# On the window board by the balcony: a plant that did not wait.
+	var pot := _stand(b, Home.build("living/things", ["pot"]), Vector3(0.138, 0.115, 0.138), Vector3(11.10, F + 0.753, 13.775), 0.4, &"glass", 1.1, true, "Flowerpot", true)
 	pot.loud_scale = 0.9
 	for i in 7:
 		var a := b._rng.randf() * TAU
-		var foot := Vector3(11.72 + cos(a) * 0.02, F + 0.71, 13.77 + sin(a) * 0.02)
+		var foot := Vector3(11.10 + cos(a) * 0.02, F + 0.855, 13.775 + sin(a) * 0.02)
 		_bar(b, foot, foot + Vector3(cos(a) * 0.06, b._rng.randf_range(0.08, 0.2), sin(a) * 0.05), 0.0018, &"bark")
 
 
@@ -212,41 +223,36 @@ static func _supper(b: Building, marks: Home.Marks) -> void:
 		var at := TABLE + (seat[0] as Vector3)
 		at.y = TABLE_TOP
 		var who: StringName = seat[2]
-		_thing(b, &"supper_plate", at + face * Vector3(0.0, 0.0, 0.165), b._rng.randf() * TAU)
+		_thing(b, &"plate", at + face * Vector3(0.0, 0.0, 0.165), b._rng.randf() * TAU)
 		for tool: Array in [["fork", 0.165, 0.10], ["knife", -0.155, -0.06], ["spoon", -0.192, 0.05]]:
 			if tool[0] == "spoon" and who != &"mother":
 				continue           # three of them are laid in a row, one floor up and forty steps from here
 			var lie: Vector3 = at + face * Vector3(tool[1], 0.0, 0.16)
 			var turn: float = seat[1] + PI + float(tool[2]) * b._rng.randf_range(0.4, 1.6)
-			if who == &"older" and tool[0] == "fork":
-				lie = at + face * Vector3(0.02, 0.022, 0.13)       # put down on the plate, half a mouthful on it
-				turn += 0.7
 			var piece := _stand(b, Home.build("living/things", [tool[0]]), Vector3(0.024, 0.012, 0.21), lie, turn, &"metal", 0.05, true, (tool[0] as String).capitalize())
 			(piece.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if who == &"smallest":
 			_thing(b, &"cup", at + face * Vector3(-0.13, 0.0, 0.31), 2.2)      # a cup: glasses got broken
-		elif who == &"father":
-			_thing(b, &"tumbler", at + face * Vector3(-0.17, 0.0, 0.33), 1.0, Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, 0.4)).position.y = TABLE_TOP + 0.034
 		else:
 			_thing(b, &"tumbler", at + face * Vector3(-0.15, 0.0, 0.32))
-	_stand(b, Home.build("living/things", ["jug"]), Vector3(0.15, 0.22, 0.15), Vector3(13.10, TABLE_TOP, 12.27), 2.3, &"metal", 0.7, true, "Enamel jug", true)
-	_thing(b, &"road_map", Vector3(12.86, TABLE_TOP + 0.001, 12.40), 0.62)
-	# Chairs: three pushed back, one that went over with whoever was on it.
-	for c: Array in [["chair_a", Vector3(12.70, F, 11.46), 0.42], ["chair_b", Vector3(13.32, F, 13.24), PI + 0.24], ["chair_a", Vector3(14.16, F, 12.24), -PI * 0.5 - 0.36]]:
-		marks.under(_stand(b, Home.build("living/wood", [c[0]]), Vector3(0.40, 0.87, 0.46), c[1], c[2], &"wood", 4.2, false, "Chair"), F, 0.5, 1.15)
-	var fallen := _stand(b, Home.build("living/wood", ["chair_b"]), Vector3(0.40, 0.87, 0.46), Vector3(11.92, F, 12.02), 1.15, &"wood", 4.2, false, "Chair", false, Basis(Vector3.RIGHT, -PI * 0.5 - 0.05))
-	fallen.position.y = F + 0.249
-	marks.under(fallen, F, 0.5, 1.0)
-	# A plate went with it.
-	for piece: Dictionary in Shatter.cut(&"plate"):
-		var bit := MeshInstance3D.new()
-		bit.mesh = piece.mesh
-		bit.material_override = Mats.flat(Color(0.62, 0.59, 0.51), 0.45)
-		bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := b._rng.randf() * TAU
-		var far := 0.05 + 0.30 * b._rng.randf()
-		var flat := (piece.at as Transform3D).basis * Basis(Vector3.RIGHT, b._rng.randf_range(-0.2, 0.2))
-		b._deco(bit, Transform3D(flat, Vector3(12.02 + cos(a) * far, F + 0.006, 11.48 + sin(a) * far * 0.8)))
+	_stand(b, Home.build("living/things", ["jug"]), Vector3(0.15, 0.22, 0.15), TABLE + Vector3(0.10, 0.762, -0.04), 2.3, &"metal", 0.7, true, "Enamel jug", true)
+	_thing(b, &"candles", TABLE + Vector3(-0.12, 0.763, 0.06), 0.7)
+	# Wax crayons at the smallest place, one of them on the floor. The drawing went on the fridge.
+	for c: Array in [[Vector3(-0.38, 0.768, -0.22), 0.3, Color(0.16, 0.030, 0.022)], [Vector3(-0.33, 0.768, -0.25), 1.9, Color(0.030, 0.055, 0.115)], [Vector3(-0.41, 0.768, -0.29), 2.6, Color(0.185, 0.125, 0.020)], [Vector3(-0.92, 0.006, -0.42), 0.9, Color(0.040, 0.080, 0.030)]]:
+		var stick := CylinderMesh.new()
+		stick.top_radius = 0.0022
+		stick.bottom_radius = 0.0042
+		stick.height = b._rng.randf_range(0.045, 0.072)
+		stick.radial_segments = 8
+		stick.rings = 1
+		var wax := MeshInstance3D.new()
+		wax.mesh = stick
+		wax.material_override = Mats.flat(c[2], 0.7)
+		wax.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b._deco(wax, Transform3D(Basis(Vector3.UP, c[1]) * Basis(Vector3.BACK, PI * 0.5), TABLE + (c[0] as Vector3)))
+	# Chairs pushed in, as one leaves them; the smallest one's stands out, turned to the window.
+	for c: Array in [["chair_a", Vector3(-0.22, 0.0, -0.60), 0.04], ["chair_b", Vector3(0.25, 0.0, 0.62), PI - 0.05], ["chair_a", Vector3(0.86, 0.0, 0.03), -PI * 0.5 + 0.03], ["chair_b", Vector3(-1.02, 0.0, -0.10), PI * 0.5 - 0.62]]:
+		marks.under(_stand(b, Home.build("living/wood", [c[0]]), Vector3(0.40, 0.87, 0.46), TABLE + (c[1] as Vector3), c[2], &"wood", 4.2, false, "Chair"), F, 0.5, 1.15)
 	var lamp := Home.part("living/things", "pendant", _shade())
 	b._deco(lamp, Transform3D(Basis(Vector3.BACK, 0.035) * Basis(Vector3.UP, 0.7), Vector3(TABLE.x - 0.04, Building.TOP - 0.002, TABLE.z)))
 
@@ -263,22 +269,104 @@ static func _shade() -> ShaderMaterial:
 # ---------------------------------------------------------------- the sofa
 
 static func _sofa(b: Building, marks: Home.Marks) -> void:
+	var rug := Home.part("living/rug", "rug")
+	rug.lod_bias = 3.0
+	rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b._deco(rug, Transform3D(Basis(Vector3.UP, -0.022), Vector3(11.16, F + 0.001, 10.80)))
+	marks.add(Vector3(11.16, F, 10.80), Vector3.UP, Vector2(2.12, 3.02), Color(0, 0, 0, 0.5), 0.12, false)
 	var vis := Node3D.new()
-	var frame := Home.part("living/sofa", "sofa")
-	frame.lod_bias = 0.8
-	vis.add_child(frame)
-	vis.add_child(Home.lace("throw", 0.0, 0.5))
-	_fixed(b, vis, SOFA, [[Vector3(-0.83, 0.0, -0.32), Vector3(0.83, 0.475, 0.42)], [Vector3(-0.955, 0.0, -0.39), Vector3(-0.82, 0.62, 0.41)], [Vector3(0.82, 0.0, -0.39), Vector3(0.955, 0.62, 0.41)], [Vector3(-0.84, 0.0, -0.42), Vector3(0.84, 0.83, -0.22)]])
-	marks.add(SOFA.origin + Vector3(0.03, 0, 0), Vector3.UP, Vector2(1.22, 2.35), Color(0, 0, 0, 0.72), 0.6, false)
-	# The suitcase. The lid leans on the back of the sofa.
-	var case_ := Home.build("living/case", ["base", "lid", "folded", "thrown"])
-	var lid := case_.get_node("lid") as Node3D
-	lid.position = Vector3(0.0, 0.135, -0.215)
-	lid.rotation.x = -deg_to_rad(101.0)
-	var l := _stand(b, case_, Vector3(0.64, 0.14, 0.43), SOFA * Vector3(-0.30, 0.476, 0.09), PI * 0.5 + 0.13, &"wood", 6.5, true, "Suitcase", false, Basis(Vector3.RIGHT, 0.03))
-	_hollow(l, [[Vector3(-0.32, 0.0, -0.215), Vector3(0.32, 0.12, 0.215)], [Vector3(-0.32, 0.135, -0.30), Vector3(0.32, 0.55, -0.235)]])
-	l.as_item(&"suitcase")
-	_stand(b, Home.build("living/sofa", ["cushion"]), Vector3(0.40, 0.16, 0.40), SOFA * Vector3(-0.60, 0.60, -0.10), PI * 0.5, &"cloth", 0.5, true, "Cushion", false, Basis(Vector3.BACK, 0.5) * Basis(Vector3.RIGHT, 1.15)).position.y = F + 0.655
+	for id: String in ["sofa", "throw"]:
+		var part := Home.part("living/sofa", id)
+		part.lod_bias = 0.8
+		vis.add_child(part)
+	_fixed(b, vis, SOFA, [[Vector3(-0.90, 0.0, -0.40), Vector3(0.90, 0.47, 0.44)], [Vector3(-1.11, 0.0, -0.45), Vector3(-0.89, 0.64, 0.45)], [Vector3(0.89, 0.0, -0.45), Vector3(1.11, 0.64, 0.45)], [Vector3(-0.90, 0.0, -0.46), Vector3(0.90, 0.86, -0.18)]])
+	marks.add(SOFA.origin + Vector3(0.03, 0.009, 0), Vector3.UP, Vector2(1.25, 2.55), Color(0, 0, 0, 0.75), 0.5, false)
+	marks.add(Vector3(WEST + 0.004, F + 0.5, 10.68), Vector3.RIGHT, Vector2(2.7, 1.3), Color(0, 0, 0, 0.5), 0.5, false)
+	_stand(b, Home.build("living/sofa", ["cushion"]), Vector3(0.42, 0.17, 0.42), SOFA * Vector3(0.62, 0.60, 0.10), PI * 0.5 - 0.35, &"cloth", 0.5, true, "Cushion", false, Basis(Vector3.RIGHT, 1.02)).position.y = F + 0.665
+
+
+## The two bookcases behind the sofa: what they read, whom they loved. The low shelves nobody sees.
+static func _shelves(b: Building, marks: Home.Marks) -> void:
+	var turned := Basis(Vector3.UP, PI * 0.5)
+	for k in 2:
+		var at := Transform3D(turned * Basis(Vector3.BACK, 0.004 if k == 0 else -0.006), Vector3(WEST + 0.150, F, 10.195 + k * 0.995))
+		var boxes: Array = [[Vector3(-0.49, 0.0, -0.145), Vector3(-0.468, 1.98, 0.145)], [Vector3(0.468, 0.0, -0.145), Vector3(0.49, 1.98, 0.145)], [Vector3(-0.50, 1.976, -0.145), Vector3(0.50, 2.0, 0.16)], [Vector3(-0.47, 0.0, -0.145), Vector3(0.47, 1.98, -0.137)]]
+		for y: float in [0.075, 0.470, 0.845, 1.206, 1.583]:
+			boxes.append([Vector3(-0.47, y, -0.14), Vector3(0.47, y + 0.0205, 0.145)])
+		_fixed(b, Home.part("living/still", "bookcase"), at, boxes)
+		marks.add(at.origin + Vector3(0.06, 0, 0), Vector3.UP, Vector2(0.5, 1.15), Color(0, 0, 0, 0.7), 0.4, false)
+		var low := 0.867
+		var mid := 1.2275
+		var high := 1.6045
+		# Rows of books and lying ones: [piece, along the shelf, which shelf, out from the back, turned by].
+		for g: Array in ([["row_a", -0.24, high, -0.03, 0.0], ["stack_b", 0.22, low, -0.01, 0.15], ["row_c", -0.27, low, -0.03, 0.0], ["stack_a", 0.06, mid, 0.0, -0.1]] if k == 0
+				else [["row_b", 0.31, high, -0.03, 0.0], ["row_a", 0.24, low, -0.035, 0.0], ["stack_a", -0.29, low, 0.0, 0.2], ["stack_b", -0.05, high, 0.0, 0.05]]):
+			var size := Home.piece("living/still", g[0]).get_aabb().size
+			var books := _stand(b, Home.build("living/still", [g[0]]), size, at * Vector3(g[1], g[2], g[3]) + Vector3.UP * 0.001, PI * 0.5 + float(g[4]), &"wood", size.x * size.y * size.z * 420.0, true, "Books")
+			books.loud_scale = 0.8
+		for f: Array in ([["photo_big", &"family", Vector2(0.15, 0.1125), 0.20, high, 0.12], ["photo_small", &"wedding", Vector2(0.080, 0.096), 0.36, high, -0.2], ["photo_mid", &"children", Vector2(0.105, 0.105), -0.26, mid, 0.18]] if k == 0
+				else [["photo_mid", &"wedding", Vector2(0.105, 0.105), -0.30, mid, 0.1], ["photo_big", &"children", Vector2(0.15, 0.1125), -0.02, mid, -0.12], ["photo_small", &"house", Vector2(0.080, 0.096), -0.32, high, 0.25]]):
+			_photo(b, f[0], f[1], f[2], at * Vector3(f[3], f[4], 0.055), PI * 0.5 + float(f[5]), 0.20)
+		_thing(b, &"family_photo" if k == 0 else &"letters", at * Vector3(-0.02, low, 0.05) if k == 0 else at * Vector3(0.28, mid, 0.03), PI * 0.5 + 0.3)
+		if k == 1:
+			_thing(b, &"cup", at * Vector3(0.05, high, 0.03), 1.0)
+			_thing(b, &"tumbler", at * Vector3(0.06, low, 0.06))
+
+
+## A book left open for an hour, the remote, a cup gone dry; slippers on the rug where the shoes were put on.
+static func _low_table(b: Building, marks: Home.Marks) -> void:
+	_fixed(b, Home.part("living/still", "coffee_table"), LOW, [[Vector3(-0.58, 0.40, -0.30), Vector3(0.58, 0.43, 0.30)], [Vector3(-0.535, 0.125, -0.255), Vector3(0.535, 0.143, 0.255)], [Vector3(-0.565, 0.0, -0.285), Vector3(-0.505, 0.40, 0.285)], [Vector3(0.505, 0.0, -0.285), Vector3(0.565, 0.40, 0.285)]])
+	marks.add(LOW.origin + Vector3(0, 0.006, 0), Vector3.UP, Vector2(0.86, 1.42), Color(0, 0, 0, 0.62), 0.5, false)
+	var top := func(x: float, z: float) -> Vector3: return LOW * Vector3(x, 0.4305, z)
+	_stand(b, Home.build("living/still", ["open_book"]), Vector3(0.31, 0.030, 0.222), top.call(0.24, 0.02), PI * 0.5 + 0.30, &"cloth", 0.5, true, "Book, left open")
+	_stand(b, Home.build("living/still", ["remote"]), Vector3(0.047, 0.019, 0.168), top.call(-0.30, 0.06), PI * 0.5 + 1.05, &"wood", 0.12, true, "Remote control")
+	_thing(b, &"cup", top.call(-0.02, -0.17), 0.6)
+	_thing(b, &"road_map", LOW * Vector3(0.18, 0.1435, 0.02), 1.72)
+	for s: Array in [["slipper_l", Vector3(11.66, 0.0, 11.36), -0.42], ["slipper_r", Vector3(11.80, 0.0, 11.30), -0.60]]:
+		var on := (s[1] as Vector3) + Vector3.UP * (F + 0.0085)
+		var slipper := _stand(b, Home.build("living/still", [s[0]]), Vector3(0.10, 0.07, 0.27), on, float(s[2]), &"cloth", 0.18, true, "Slipper")
+		marks.under(slipper, F + 0.0085, 0.55, 1.15)
+
+
+## By the balcony: the dead plant on its little table; under the picture the television, turned to the sofa.
+static func _corner(b: Building, marks: Home.Marks) -> void:
+	var side := Vector3(9.43, F, 12.46)
+	_fixed(b, Home.part("living/still", "side_table"), Transform3D(Basis(Vector3.UP, 0.03), side), [[Vector3(-0.24, 0.41, -0.24), Vector3(0.24, 0.50, 0.24)], [Vector3(-0.23, 0.0, -0.23), Vector3(-0.19, 0.42, 0.23)], [Vector3(0.19, 0.0, -0.23), Vector3(0.23, 0.42, 0.23)]])
+	marks.add(side, Vector3.UP, Vector2(0.78, 0.78), Color(0, 0, 0, 0.65), 0.5, false)
+	marks.add(Vector3(WEST + 0.004, F + 0.85, 12.46), Vector3.RIGHT, Vector2(0.95, 1.5), Color(0, 0, 0, 0.35), 0.6, false)
+	var dead := _stand(b, Home.build("living/still", ["dead_plant"]), Vector3(0.32, 0.268, 0.32), side + Vector3(0.0, 0.501, 0.0), 0.8, &"glass", 9.0, false, "Dead plant", true)
+	dead.loud_scale = 1.0
+	var tv := Transform3D(Basis(Vector3.UP, PI), Vector3(13.09, F, 13.655))
+	_fixed(b, Home.part("living/still", "tv_cabinet"), tv, [[Vector3(-0.62, 0.0, -0.20), Vector3(0.0, 0.48, 0.20)], [Vector3(0.0, 0.456, -0.20), Vector3(0.62, 0.48, 0.21)], [Vector3(0.0, 0.0, -0.20), Vector3(0.62, 0.07, 0.20)], [Vector3(0.596, 0.0, -0.20), Vector3(0.62, 0.48, 0.20)], [Vector3(0.0, 0.0, -0.20), Vector3(0.62, 0.48, -0.19)]])
+	marks.add(tv.origin + Vector3(0, 0, -0.04), Vector3.UP, Vector2(1.55, 0.80), Color(0, 0, 0, 0.68), 0.5, false)
+	marks.add(Vector3(13.09, F + 0.45, SOUTH - 0.004), Vector3.FORWARD, Vector2(1.5, 1.3), Color(0, 0, 0, 0.4), 0.5, false)
+	_stand(b, Home.build("living/still", ["tv"]), Vector3(0.94, 0.62, 0.20), Vector3(13.03, F + 0.481, 13.64), PI + 0.34, &"glass", 9.5, false, "Television")
+
+
+## Washing by the stove, where it dried fastest. It has been dry for fifty years.
+static func _washing(b: Building, marks: Home.Marks) -> void:
+	var horse := _stand(b, Home.build("living/still", ["horse"]), Vector3(1.06, 0.93, 0.62), Vector3(14.50, F, 8.60), 0.09, &"metal", 3.6, false, "Clothes horse, washing on it")
+	marks.under(horse, F, 0.42, 1.1)
+
+
+static func _cobwebs(b: Building) -> void:
+	const T := Building.TOP - 0.03
+	const W := WEST + 0.014
+	const S := SOUTH - 0.022
+	const N := NORTH + 0.014
+	_webs(b, [
+		# the ceiling's corners
+		[1, Vector3(W, T, S), Vector3(W, T, 12.95), Vector3(9.95, T, S), 0.12], [0, Vector3(W, T, S), Vector3(W, 5.35, S), Vector3(9.85, T, S), 0.03], [1, Vector3(W, T, N), Vector3(9.85, T, N), Vector3(W, T, 8.95), 0.11], [0, Vector3(W, T, N), Vector3(W, 5.30, N), Vector3(W, T, 8.85), 0.03],
+		[1, Vector3(15.87, T, N), Vector3(15.05, T, N), Vector3(15.87, T, 8.85), 0.10],
+		# the bookcases: from top to wall, across the empty ends of the shelves
+		[1, Vector3(W, F + 2.0, 9.70), Vector3(W, F + 2.55, 9.55), Vector3(9.40, F + 2.0, 9.72), 0.05], [0, Vector3(9.405, F + 1.58, 10.66), Vector3(9.405, F + 1.58, 10.36), Vector3(9.40, F + 1.25, 10.665), 0.02], [1, Vector3(9.405, F + 1.21, 11.655), Vector3(9.40, F + 0.90, 11.66), Vector3(9.32, F + 1.21, 11.30), 0.04],
+		[0, Vector3(9.405, F + 1.97, 10.715), Vector3(9.405, F + 1.97, 11.10), Vector3(9.395, F + 1.63, 10.72), 0.02], [1, Vector3(W, F + 1.98, 11.68), Vector3(9.40, F + 1.96, 11.68), Vector3(W, F + 1.30, 12.10), 0.07],
+		# the sofa's arm to the floor and to the plant's table, the plant to the wall
+		[1, Vector3(10.33, F + 0.30, 11.79), Vector3(10.33, F + 0.03, 11.80), Vector3(9.90, F + 0.24, 11.79), 0.03], [0, Vector3(9.66, F + 0.42, 12.24), Vector3(9.66, F + 0.04, 12.22), Vector3(9.60, F + 0.50, 11.80), 0.06], [1, Vector3(W, F + 1.35, 12.48), Vector3(9.40, F + 1.28, 12.46), Vector3(W, F + 0.80, 12.85), 0.05],
+		# the low table's legs, the television, the drapes
+		[0, Vector3(11.34, F + 0.13, 11.24), Vector3(11.34, F + 0.40, 11.26), Vector3(11.36, F + 0.13, 10.95), 0.02], [1, Vector3(13.45, F + 1.05, 13.72), Vector3(13.52, F + 0.50, 13.80), Vector3(13.42, F + 1.45, S), 0.05], [0, Vector3(12.18, F + 2.36, 13.80), Vector3(12.18, F + 1.95, 13.80), Vector3(11.80, F + 2.36, 13.82), 0.03],
+		# the lamp's chain, the washing, under the dresser's cornice
+		[0, Vector3(14.48, T - 0.10, 11.62), Vector3(14.10, T, 11.35), Vector3(14.48, T - 0.42, 11.62), 0.05], [1, Vector3(14.02, F + 0.92, 8.55), Vector3(13.70, F + 1.10, N), Vector3(14.02, F + 0.50, 8.44), 0.06], [0, Vector3(13.72, F + 1.94, 8.42), Vector3(13.72, F + 1.60, 8.40), Vector3(13.98, F + 2.02, N), 0.04]])
 
 
 # ---------------------------------------------------------------- the dresser
@@ -290,8 +378,8 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 		[Vector3(-w, 0.684, -0.23), Vector3(w, 0.702, 0.22)], [Vector3(-0.011, 0.1, -0.23), Vector3(0.011, 0.88, 0.22)], [Vector3(-w, 0.10, -0.23), Vector3(w, 1.95, -0.222)], [Vector3(-w - 0.01, 0.88, -0.23), Vector3(w + 0.01, 0.909, 0.245)],
 		[Vector3(-w, 0.909, -0.23), Vector3(-w + 0.03, 2.0, 0.08)], [Vector3(w - 0.03, 0.909, -0.23), Vector3(w, 2.0, 0.08)], [Vector3(-w, 1.112, -0.23), Vector3(w, 1.13, 0.06)], [Vector3(-w, 1.39, -0.23), Vector3(w, 1.403, 0.045)],
 		[Vector3(-w, 1.65, -0.23), Vector3(w, 1.663, 0.045)], [Vector3(-w - 0.03, 1.94, -0.23), Vector3(w + 0.03, 2.024, 0.11)]])
-	marks.add(DRESSER.origin + Vector3(0.05, 0, 0), Vector3.UP, Vector2(0.86, 1.6), Color(0, 0, 0, 0.7), 0.6, false)
-	for d: Array in [["door_l", Vector3(-0.605, 0.104, 0.23), false, 0.578, 0.0], ["door_r", Vector3(0.605, 0.104, 0.23), true, 0.578, 0.34], ["glazed_l", Vector3(-0.605, 1.132, 0.08), false, 0.80, 0.0], ["glazed_r", Vector3(0.605, 1.132, 0.08), true, 0.80, 0.95]]:
+	marks.add(DRESSER.origin + Vector3(0, 0, 0.05), Vector3.UP, Vector2(1.6, 0.86), Color(0, 0, 0, 0.7), 0.6, false)
+	for d: Array in [["door_l", Vector3(-0.605, 0.104, 0.23), false, 0.578, 0.0], ["door_r", Vector3(0.605, 0.104, 0.23), true, 0.578, 0.0], ["glazed_l", Vector3(-0.605, 1.132, 0.08), false, 0.80, 0.0], ["glazed_r", Vector3(0.605, 1.132, 0.08), true, 0.80, 0.22]]:
 		var glazed: bool = (d[0] as String).begins_with("glazed")
 		var leaf := _hinged(b, body, Home.part("living/wood", d[0]), d[1], d[2], Vector3(0.585, d[3], 0.02), "Glass door" if glazed else "Cupboard")
 		leaf.value = d[4]
@@ -308,36 +396,25 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 				glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				glass.position = Vector3(pane[0], pane[1], 0.0095 if d[2] else -0.0095)
 				leaf.add_child(glass)
-	# One drawer still runs. The other is on the floor.
+	# Two drawers: one with the good candles and the letters, one that sticks.
 	var tray := _slide(b, body, Home.part("living/wood", "drawer"), Vector3(-0.305, 0.705, 0.229), Vector3(0.56, 0.13, 0.40), "Drawer")
 	b._item(&"candles", Vector3(-0.12, 0.022, -0.16), 1.2, tray)
 	b._item(&"letters", Vector3(0.14, 0.022, -0.20), 0.3, tray)
-	var out := Node3D.new()
-	out.name = "drawer"
-	var box := Home.part("living/wood", "drawer")
-	box.position.z = 0.20
-	out.add_child(box)
-	var dropped := _stand(b, out, Vector3(0.584, 0.158, 0.42), Vector3(10.42, F, 12.02), PI * 0.5 + 0.52, &"wood", 2.1, true, "Drawer")
-	_hollow(dropped, [[Vector3(-0.29, 0.0, -0.20), Vector3(0.29, 0.02, 0.20)], [Vector3(-0.29, 0.0, 0.18), Vector3(0.29, 0.155, 0.20)], [Vector3(-0.29, 0.0, -0.20), Vector3(0.29, 0.13, -0.188)],
-		[Vector3(-0.29, 0.0, -0.20), Vector3(-0.268, 0.135, 0.20)], [Vector3(0.268, 0.0, -0.20), Vector3(0.29, 0.135, 0.20)]])
-	marks.under(dropped, F, 0.6, 1.15)
-	var fork := _stand(b, Home.build("living/things", ["knife"]), Vector3(0.02, 0.012, 0.21), Vector3(10.47, F + 0.022, 11.98), 0.9, &"metal", 0.05, true, "Table knife")
-	fork.loud_scale = 0.7
-	# What was not worth taking, and what nobody noticed.
+	var other := _slide(b, body, Home.part("living/wood", "drawer"), Vector3(0.305, 0.705, 0.229), Vector3(0.56, 0.13, 0.40), "Drawer")
+	other.value = 0.045
+	b._item(&"good_knife", Vector3(-0.05, 0.022, -0.16), 1.5, other)
+	# The china for good days.
 	var at := func(x: float, y: float, z: float) -> Vector3: return DRESSER * Vector3(x, y, z)
 	_thing(b, &"plate_stack", at.call(-0.38, 1.13, -0.08))
 	for c: Array in [[-0.16, 1.13, -0.06, 0.3], [-0.07, 1.13, -0.13, 2.0], [0.44, 1.13, -0.10, 4.0], [0.20, 1.403, -0.10, 1.0]]:
 		_thing(b, &"cup", at.call(c[0], c[1], c[2]), c[3])
 	for c: Array in [[0.32, 1.403, -0.12], [0.40, 1.403, -0.06], [0.47, 1.403, -0.13]]:
 		_thing(b, &"tumbler", at.call(c[0], c[1], c[2]))
-	var books := _stand(b, Home.build("living/things", ["books"]), Vector3(0.24, 0.20, 0.13), at.call(-0.38, 1.403, -0.11), PI * 0.5, &"wood", 3.4, true, "Books")
+	var books := _stand(b, Home.build("living/things", ["books"]), Vector3(0.24, 0.20, 0.13), at.call(-0.38, 1.403, -0.11), 0.0, &"wood", 3.4, true, "Books")
 	books.loud_scale = 0.8
-	_photo(b, "photo_small", &"wedding", Vector2(0.08, 0.096), at.call(-0.42, 0.909, -0.10), PI * 0.5 + 0.35, 0.16)
-	_photo(b, "photo_big", &"", Vector2(0.15, 0.1125), at.call(-0.06, 0.909, -0.02), PI * 0.5 - 0.3, 1.45)      # its picture taken out in a hurry
-	_thing(b, &"family_photo", at.call(0.16, 0.909, 0.10), PI * 0.5 + 0.5)                                       # and then put down here, and left
-	# It stood up there for years before; since then it has had the room to itself.
-	var green := _stand(b, Home.build("living/things", ["pot"]), Vector3(0.138, 0.115, 0.138), at.call(0.20, 2.024, -0.06), 1.0, &"glass", 1.3, true, "Flowerpot", true)
-	green.loud_scale = 0.9
+	_thing(b, &"radio", at.call(-0.26, 0.910, 0.02), 0.10)
+	_photo(b, "photo_big", &"family", Vector2(0.15, 0.1125), at.call(0.22, 0.910, -0.06), -0.25, 0.18)
+	_thing(b, &"tumbler", at.call(0.44, 0.910, 0.04))
 
 
 ## A hinged leaf on a piece of furniture. `right`: hung on its right-hand side.
@@ -407,34 +484,6 @@ static func _photo(b: Building, frame: String, cell: StringName, size: Vector2, 
 	return l
 
 
-# ---------------------------------------------------------------- the boxes
-
-static func _packing(b: Building, marks: Home.Marks) -> void:
-	var half := Vector3(0.25, 0.33, 0.18)
-	var at := Vector3(10.92, F, 11.34)
-	var turn := PI - 0.26
-	var open := _stand(b, Home.build("cardboard_box/cardboard_box", ["open", "packing"]), Vector3(0.50, 0.33, 0.36), at, turn, &"wood", 3.0, false, "Box, half packed")
-	open.material = &"cloth"       # card thuds and slides like cloth, not like a plank
-	_hollow(open, [[Vector3(-half.x, 0.0, -half.z), Vector3(half.x, 0.178, half.z)], [Vector3(-half.x, 0.0, half.z - 0.008), Vector3(half.x, half.y, half.z)], [Vector3(-half.x, 0.0, -half.z), Vector3(half.x, half.y, -half.z + 0.008)],
-		[Vector3(-half.x, 0.0, -half.z), Vector3(-half.x + 0.008, half.y, half.z)], [Vector3(half.x - 0.008, 0.0, -half.z), Vector3(half.x, half.y, half.z)]])
-	marks.under(open, F, 0.72, 1.3)
-	var into := Transform3D(Basis(Vector3.UP, turn), at)
-	_thing(b, &"plate_stack", into * Vector3(-0.09, 0.180, 0.025), 0.4, Basis(Vector3.BACK, 0.06))
-	_photo(b, "photo_big", &"family", Vector2(0.15, 0.1125), into * Vector3(0.135, 0.186, -0.075), turn - 0.12, 0.42)
-	_photo(b, "photo_mid", &"children", Vector2(0.105, 0.105), into * Vector3(0.115, 0.192, 0.035), turn + 0.35, 1.05)
-	_photo(b, "photo_small", &"house", Vector2(0.080, 0.096), into * Vector3(0.18, 0.190, 0.10), turn - 0.9, 1.25)
-	var taped := _stand(b, Home.build("cardboard_box/cardboard_box", ["taped"]), Vector3(0.50, 0.335, 0.37), Vector3(11.55, F, 11.66), PI + 0.38, &"wood", 11.0, false, "Box, taped shut")
-	taped.material = &"cloth"
-	marks.under(taped, F, 0.75, 1.3)
-	# Put ready, on the thing nearest the door, so that it would not be forgotten.
-	_thing(b, &"child_scarf", Vector3(11.52, F + 0.326, 11.65), PI + 0.75)
-	for wad: Array in [[Vector3(10.58, F, 10.98), 0.4], [Vector3(11.20, F, 10.92), 2.0], [Vector3(10.98, F, 11.86), 4.0]]:
-		marks.under(_stand(b, Home.build("cardboard_box/cardboard_box", ["wad"]), Vector3(0.12, 0.09, 0.12), wad[0], wad[1], &"cloth", 0.03, true, "Newspaper"), F, 0.5, 1.2)
-	for sheet: Array in [[Vector3(10.52, F + 0.004, 11.50), 0.5, 0.012], [Vector3(11.30, F + 0.004, 11.28), 2.6, 0.018]]:
-		var news := Home.print_of(&"news", Vector2(0.29, 0.3625), sheet[2])
-		b._deco(news, Transform3D(Basis(Vector3.UP, sheet[1]) * Basis(Vector3.RIGHT, -PI * 0.5), sheet[0]))
-
-
 # ---------------------------------------------------------------- the kitchen corner
 
 static func _kitchenette(b: Building, marks: Home.Marks) -> void:
@@ -462,8 +511,10 @@ static func _kitchenette(b: Building, marks: Home.Marks) -> void:
 	b._box(Vector3(15.68, F + 1.42, 8.2), Vector3(EAST, F + 1.444, 9.25), &"wood", true, 1, false)
 	_thing(b, &"coffee", Vector3(15.78, F + 1.446, 8.98), 2.2 - PI)
 	_thing(b, &"cup", Vector3(15.76, F + 1.446, 8.55), 1.0)
-	_thing(b, &"good_knife", Vector3(15.50, F + 0.90, 8.78), 1.9)
-	_thing(b, &"plate", Vector3(15.60, F + 0.90, 8.42), 0.6)
+	# Washed, and put to dry upside down; and what they went out for.
+	_thing(b, &"plate_stack", Vector3(15.62, F + 0.897, 8.40), 0.6)
+	_thing(b, &"cup", Vector3(15.44, F + 0.897, 8.62), 0.4, Basis(Vector3.RIGHT, PI))
+	b._item(&"note_list", Vector3(15.50, F + 0.899, 9.02), -PI * 0.5 + 0.25)
 	_fridge(b, marks)
 
 

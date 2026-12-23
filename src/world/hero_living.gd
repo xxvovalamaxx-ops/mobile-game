@@ -11,7 +11,7 @@ const GLASS := preload("res://src/shaders/living_glass.gdshader")
 const VIEW := preload("res://src/shaders/living_view.gdshader")
 const ROOMS: Array[StringName] = [&"flat_living", &"flat_hall"]
 ## [middle of the opening on the wall's face, turned by, which window].
-const WINDOWS := [[Vector3(11.35, Building.UP + 1.45, 13.9), PI, "a"], [Vector3(14.35, Building.UP + 1.45, 13.9), PI, "b"], [Vector3(15.9, Building.UP + 1.45, 10.9), -PI * 0.5, "a"]]
+const WINDOWS := [[Vector3(11.35, Building.UP + 1.45, 13.9), PI, "c"], [Vector3(14.35, Building.UP + 1.45, 13.9), PI, "b"], [Vector3(15.9, Building.UP + 1.45, 10.9), -PI * 0.5, "a"]]
 
 static var _mats: Dictionary = {}
 
@@ -24,8 +24,9 @@ static func material(id: StringName = &"shell") -> ShaderMaterial:
 	match id:
 		&"glass":
 			m.shader = GLASS
-		&"view":
+		&"view", &"balcony":
 			m.shader = VIEW
+			m.set_shader_parameter(&"balcony", 1.0 if id == &"balcony" else 0.0)
 			m.set_shader_parameter(&"far_tex", load(DIR + "view_far.jpg"))
 			m.set_shader_parameter(&"near_tex", load(DIR + "view_near.png"))
 		_:
@@ -61,7 +62,7 @@ static func build(b: Building) -> void:
 		for kind: StringName in [&"wall", &"ceiling", &"floor"]:
 			b.hero_kinds.append([room, kind])
 	_drop_flat(b)
-	for set_name: String in ["shell_living", "shell_hall", "shell_ceiling", "shell_floor"]:
+	for set_name: String in ["shell_living", "shell_hall", "shell_ceiling", "shell_floor", "shell_parquet"]:
 		var got := parts(set_name)
 		for id: String in got:
 			b._zone = &"flat_hall" if id.begins_with("h_") else &"flat_living"
@@ -70,7 +71,7 @@ static func build(b: Building) -> void:
 			mi.mesh = got[id][0]
 			mi.transform = got[id][1]
 			mi.material_override = material()
-			mi.lod_bias = 4.0 if set_name == "shell_floor" else 0.35      # boards that melt together lose their grain
+			mi.lod_bias = 8.0 if set_name == "shell_parquet" else 4.0 if set_name == "shell_floor" else 0.35      # boards that melt together lose their grain
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b._put(mi)
 	b._zone = &"flat_living"
@@ -79,18 +80,20 @@ static func build(b: Building) -> void:
 		var place := Transform3D(Basis(Vector3.UP, w[1]), w[0])
 		var out := MeshInstance3D.new()
 		var card := QuadMesh.new()
-		card.size = Vector2(1.5, 1.7)
+		var door: bool = w[2] == "c"          # to the balcony: down to the floor
+		card.size = Vector2(1.5, 2.297 if door else 1.7)
 		out.mesh = card
-		out.material_override = material(&"view")
+		out.material_override = material(&"balcony" if door else &"view")
 		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		b._deco(out, place * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0095)))
+		b._deco(out, place * Transform3D(Basis.IDENTITY, Vector3(0, -0.2985 if door else 0.0, 0.0095)))
 		for id: String in ["frame_" + w[2], "glass_" + w[2]]:
 			var mi := MeshInstance3D.new()
 			mi.name = "Window_" + id
 			mi.mesh = sash[id][0]
 			mi.material_override = material(&"glass") if id.begins_with("glass") else material()
 			mi.lod_bias = 0.6
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if id.begins_with("glass"):      # the bars throw their cross on the floor, the glass does not
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b._deco(mi, place * (sash[id][1] as Transform3D))
 	ivy(b)
 

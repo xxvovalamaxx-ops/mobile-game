@@ -55,7 +55,7 @@ const DB := {
 	},
 	# From the apartment. `weight` is in kilograms; `model` names the piece in Home.item.
 	&"suitcase": {
-		"name": "Suitcase, half packed", "material": &"wood", "tags": [&"container", &"heavy"],
+		"name": "Suitcase", "material": &"wood", "tags": [&"container", &"heavy"],
 		"shape": &"model", "model": "suitcase", "color": Color(0.24, 0.15, 0.1), "value": 3, "weight": 6.5,
 	},
 	&"radio": {
@@ -134,6 +134,11 @@ const DB := {
 		"name": "Note taped to the desk", "material": &"paper", "tags": [&"readable", &"flammable"],
 		"shape": &"paper", "color": Color(0.66, 0.62, 0.5), "value": 0,
 		"text": "WARD 2 IS STAYING.\n\nDo not send the buses back for us. We have the lamps and we have each other.\n\n- M.",
+	},
+	&"note_list": {
+		"name": "Shopping list", "material": &"paper", "tags": [&"readable", &"flammable"],
+		"shape": &"paper", "color": Color(0.64, 0.6, 0.48), "value": 0, "like": &"note_reception",
+		"text": "milk\nbread\nmatches\n2 onions, if there are any\n\nsomething sweet (for waiting so nicely)",
 	},
 	&"note_kitchen": {
 		"name": "Card pinned by the door", "material": &"paper", "tags": [&"readable", &"flammable"],
@@ -225,7 +230,7 @@ static func build_visual(id: StringName) -> Node3D:
 	root.name = String(id)
 	if _pieces.is_empty():
 		_load_pieces()
-	var of: Dictionary = _pieces.get(id, {})
+	var of: Dictionary = _pieces.get(def(id).get("like", id), {})       # a second sheet of the same pad
 	if of.has(&"solid"):
 		_part(root, "Solid", of[&"solid"][0], material_of(of[&"solid"][1]))
 	if of.has(&"glass"):

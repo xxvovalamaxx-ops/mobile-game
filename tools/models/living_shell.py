@@ -224,7 +224,7 @@ def living():
         wall("l_west", (W, UP, S), (0, 0, -1), 5.8, [], 411, blown=[(5.35, 2.55, 0.20, 0.24)], torn=[(5.3, 2.35, 0.34, 0.75), (0.35, 0.9, 0.24, 0.5), (3.4, 2.75, 0.5, 0.14)],
              kept=[(3.6, 1.7, 1.0, 0.55), (1.6, 1.4, 0.6, 0.8)], tongues=[(9, 2.02, 0.52, 0.075), (1, 2.18, 0.34, 0.06)], loose_=0.35),
         # South: from the wet corner (left, by the broken window) to the dry one.
-        wall("l_south", (E, UP, S), (-1, 0, 0), 6.8, [(0.80, 0.60, 2.30, 2.30), (3.80, 0.60, 5.30, 2.30)], 431, stone=True,
+        wall("l_south", (E, UP, S), (-1, 0, 0), 6.8, [(0.80, 0.60, 2.30, 2.30), (3.80, -1, 4.57, 2.30), (4.53, 0.75, 5.30, 2.30)], 431, stone=True,
              blown=[(0.36, 2.35, 0.34, 0.62), (1.45, 0.30, 0.62, 0.22), (2.62, 2.72, 0.42, 0.20), (0.30, 0.50, 0.22, 0.34)],
              torn=[(0.40, 1.7, 0.5, 1.5), (1.5, 0.32, 1.1, 0.36), (2.75, 2.35, 0.55, 0.85), (6.5, 2.5, 0.3, 0.4), (4.5, 0.22, 0.6, 0.18)],
              kept=[(3.12, 1.35, 0.34, 0.75), (5.9, 1.3, 0.35, 0.7)], tongues=[(5, 1.62, 1.0, 0.085), (11, 2.10, 0.42, 0.06)], loose_=0.7, bare=0.02),
@@ -336,14 +336,14 @@ def ceilings():
     wet = lambda X, Z: np.clip(1.25 - 1.0 * np.hypot((X - 15.6) / 2.5, (Z - 13.6) / 2.3), 0, 1)
     hole_ = lambda X, Z: (np.hypot((X - 14.6) / 1.35, (Z - 6.5) / 1.20) - 1) * 0.8
     damp = lambda X, Z: np.clip(1.3 - np.hypot((X - 14.5) / 2.2, (Z - 6.5) / 2.0), 0, 1)
-    return [lid("l_lid", W, E, N_, S, fallen, wet, 605, scars=[(10.1, 9.0, 0.30, 0.22), (12.2, 13.35, 0.26, 0.2)], lamp=(12.94, 12.32)), lid("h_lid", 10.3, E, 4.7, 7.9, hole_, damp, 633, scars=[(11.1, 5.4, 0.22, 0.3)])]
+    return [lid("l_lid", W, E, N_, S, fallen, wet, 605, scars=[(10.1, 9.0, 0.30, 0.22), (12.2, 13.35, 0.26, 0.2)], lamp=(14.52, 11.62)), lid("h_lid", 10.3, E, 4.7, 7.9, hole_, damp, 633, scars=[(11.1, 5.4, 0.22, 0.3)])]
 
 
 # ---------------------------------------------------------------- the floor
 
 PITCH, GAP, THICK, BAY = 0.128, 0.0035, 0.021, 0.44
 # Bare feet. In by the front door, in by the living room door, round the table to the low chair, and back.
-TRAIL = [[(10.3, 6.75), (11.3, 6.8), (11.6, 7.5), (11.55, 8.6), (11.7, 9.7), (12.0, 10.7), (12.02, 11.4)], [(11.4, 6.6), (12.05, 5.7), (12.05, 4.7)]]
+TRAIL = [[(10.3, 6.75), (11.3, 6.8), (11.6, 7.5), (11.55, 8.6), (11.8, 9.6), (12.25, 10.4), (12.05, 12.6), (11.75, 13.5)], [(11.8, 9.6), (12.9, 10.4), (13.75, 11.2)], [(11.4, 6.6), (12.05, 5.7), (12.05, 4.7)]]
 
 
 def off_trail(x, z):
@@ -424,6 +424,80 @@ def boards(name, x0, x1, z0, z1, seed, along_x):
     return b
 
 
+def parquet(name, x0, x1, z0, z1, seed, along=0.42, wide=0.070):
+    """Herringbone, six to one, laid at half a right angle to the walls: every block its own piece of oak.
+    Where the rain came in the glue let go: they swelled, tipped up against each other, or are gone."""
+    b = Body(name)
+    rng = np.random.default_rng(seed)
+    n = int(round(along / wide))
+    c = math.cos(math.pi / 4) * wide
+    mid = np.array(((x0 + x1) / 2, (z0 + z1) / 2))
+    def clip(poly, axis, side, value):
+        out = []
+        for a, q in zip(poly, poly[1:] + poly[:1]):
+            da, dq = side * (a[axis] - value), side * (q[axis] - value)
+            if da >= 0:
+                out.append(a)
+            if da * dq < 0:
+                t = da / (da - dq)
+                out.append(tuple(a[i] + (q[i] - a[i]) * t for i in range(4)))
+        return out
+    reach = 78
+    for k in range(-reach, reach):
+        for m in range(-9, 10):
+            for lying in (0, 1):
+                ox, oy = (k + 2 * n * m, k) if not lying else (k + n + 2 * n * m, k - n + 1)
+                w, h = (n, 1) if not lying else (1, n)
+                gap = 0.006
+                corners = [(ox + gap, oy + gap), (ox + w - gap, oy + gap), (ox + w - gap, oy + h - gap), (ox + gap, oy + h - gap)]
+                pts = [(mid[0] + (p - q) * c, mid[1] + (p + q) * c) for p, q in corners]
+                if max(p[0] for p in pts) < x0 or min(p[0] for p in pts) > x1 or max(p[1] for p in pts) < z0 or min(p[1] for p in pts) > z1:
+                    continue
+                flow = [((q - oy) * wide, (p - ox) * wide) if not lying else ((p - ox) * wide, (q - oy) * wide) for p, q in corners]
+                poly = [(*p, *f) for p, f in zip(pts, flow)]
+                for axis, side, value in ((0, 1, x0), (0, -1, x1), (1, 1, z0), (1, -1, z1)):
+                    poly = clip(poly, axis, side, value) if poly else poly
+                if len(poly) < 3:
+                    continue
+                q = np.array(poly)
+                cx, cz = q[:, 0].mean(), q[:, 1].mean()
+                hurt = float(eaten(np.array([cx]), np.array([cz]))[0]) + 0.05 * rng.normal()
+                if hurt > -0.02 or rng.random() < 0.004:
+                    continue
+                bad = float(smooth(-0.30, -0.02, hurt))
+                off = float(off_trail(np.array([cx]), np.array([cz]))[0])
+                walked = math.exp(-(off / 0.34) ** 2)
+                up = rng.normal(0, 0.0005) - 0.0007 * walked + bad * rng.uniform(0.0, 0.016)
+                lean = rng.normal(0, 0.0035 + 0.075 * bad, 2) * (1 - 0.7 * walked)
+                if bad > 0.25 and rng.random() < 0.16:      # it came right out and lies on its neighbours
+                    a = rng.uniform(0, 6.3)
+                    co, si = math.cos(a), math.sin(a)
+                    dx, dz = q[:, 0] - cx, q[:, 1] - cz
+                    q[:, 0], q[:, 1] = cx + dx * co - dz * si + rng.normal(0, 0.05), cz + dx * si + dz * co + rng.normal(0, 0.05)
+                    up += 0.013
+                y = UP + up + (q[:, 0] - cx) * lean[0] + (q[:, 1] - cz) * lean[1]
+                # A top, its worn edge, and the four sides as far down as one can look.
+                inner = q[:, :2] + (np.array((cx, cz)) - q[:, :2]) * (0.0011 / np.maximum(np.linalg.norm(q[:, :2] - (cx, cz), axis=1), 0.01))[:, None] * 1.6
+                N = len(q)
+                v = np.vstack([np.stack([inner[:, 0], y, inner[:, 1]], 1), np.stack([q[:, 0], y - 0.0011, q[:, 1]], 1), np.stack([q[:, 0], y - 0.013, q[:, 1]], 1)])
+                area = sum(q[i, 0] * q[(i + 1) % N, 1] - q[(i + 1) % N, 0] * q[i, 1] for i in range(N))
+                t = [(0, i + 1, i) if area > 0 else (0, i, i + 1) for i in range(1, N - 1)]
+                for r0 in (0, N):
+                    for i in range(N):
+                        j = (i + 1) % N
+                        quad = [(r0 + i, r0 + j, r0 + N + j), (r0 + i, r0 + N + j, r0 + N + i)]
+                        t += quad if area > 0 else [p[::-1] for p in quad]
+                own = float(rng.random())
+                fl = np.vstack([q[:, 2:]] * 3)
+                mask = np.zeros((len(v), 4))
+                mask[:, 2], mask[:, 3] = own, walked * 0.9
+                mask[N:, 0] = 0.5
+                b.add(v, t, "plank", fl, mask)
+    v = np.array([(x0, -z1), (x1, -z1), (x1, -z0), (x0, -z0)])
+    b.add(flat((0, UP - 0.0125, 0), (1, 0, 0), (0, 0, -1))(v, np.zeros(4)), [(0, 1, 2), (0, 2, 3)], "dark", v)
+    return b
+
+
 def fallen():
     """What came off the ceiling lies where it fell: plates of plaster, face up or face down, and laths."""
     b = Body("l_fallen")
@@ -483,7 +557,7 @@ def scrolls():
 
 
 def floors():
-    return [boards("l_boards", W, E, N_ - 0.1, S, 808, False), boards("h_boards", 10.3, E, 4.7 - 0.1, 7.9 + 0.1, 829, True), fallen()] + scrolls()
+    return [boards("h_boards", 10.3, E, 4.7 - 0.1, 7.9 + 0.1, 829, True), fallen()] + scrolls()
 
 
 def ship(name, bodies, angle=35, keep=1.0):
@@ -522,6 +596,6 @@ def ship(name, bodies, angle=35, keep=1.0):
     print("total", sum(len(o.data.polygons) for o in obs), "tris", name, flush=True)
 
 
-for name, make, angle, keep in (("living", living, 35, 0.6), ("hall", hall, 35, 0.6), ("ceiling", ceilings, 62, 0.42), ("floor", floors, 40, 0.32)):
+for name, make, angle, keep in (("living", living, 35, 0.6), ("hall", hall, 35, 0.6), ("ceiling", ceilings, 62, 0.42), ("floor", floors, 40, 0.32), ("parquet", lambda: [parquet("l_parquet", W, E, N_ - 0.06, S, 808)], 30, 1.0)):
     if ONLY in ("", name):
         ship("shell_" + name, make(), angle, keep)

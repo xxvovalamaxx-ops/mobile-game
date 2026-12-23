@@ -19,6 +19,13 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 kit.reset()
 
 
+def soiled(g, col, seed=0.0, amount=0.5):
+    """Wide soft clouds of damp and use, darkest near the floor. Tide lines on cloth this rough do not stay sharp."""
+    n = g.noise(1.7, 4, 0.55, offset=seed + 31, distort=0.4) * 0.75 + g.noise(9, 4, 0.6, offset=seed + 32) * 0.25
+    k = g.step(n, 0.42, 0.70) * amount + g.step(g.y + g.noise(7, 3, offset=seed) * 0.10, 0.20, 0.02) * 0.45
+    return g.mix(g.math('MINIMUM', k, 0.85), col, g.times(col, (0.56, 0.45, 0.32)))
+
+
 def coarse(seed=0.0, tone=(0.225, 0.190, 0.136), dust=0.55):
     """Upholstery: a slubby weave, greasy where heads and hands were, tide marks, mice at the corners."""
     def recipe(g):
@@ -29,7 +36,7 @@ def coarse(seed=0.0, tone=(0.225, 0.190, 0.136), dust=0.55):
         col = g.shade(col, 0.82 + crush * 0.28)
         grease = g.step(g.noise(5, 4, 0.55, offset=seed + 11) + g.edge(0.05) * 0.10, 0.54, 0.70)
         col = g.mix(grease * 0.55, col, g.times(col, (0.60, 0.50, 0.38)))
-        col = kit.stained(g, col, 0.85, 3.2, seed)
+        col = soiled(g, col, seed)
         bare = g.step(g.edge(0.012) + g.noise(42, 5, 0.7, offset=seed + 7) * 0.75, 0.80, 0.92)
         col = g.mix(bare * 0.8, col, g.shade((0.115, 0.085, 0.052), 0.6 + slub))
         mould = g.step(g.noise(64, 6, 0.72, offset=seed + 9) * 0.55 + g.noise(3.5, 3, offset=seed + 10) * 0.45, 0.56, 0.63)
@@ -41,14 +48,14 @@ def coarse(seed=0.0, tone=(0.225, 0.190, 0.136), dust=0.55):
 
 def knit(g):
     """Plain and purl, four stitches a hand's width and more, by somebody who had the time."""
-    u, v = g.flow()
+    u, v = g.x, g.y - g.z          # across it; and down it, whether it hangs or lies
     rib = g.abs(g.sin(u * 300.0))
     vee = g.abs(g.sin(v * 420.0 + g.abs(g.sin(u * 300.0)) * 1.8))
     band = g.step(g.sin(v * 26.0), -0.15, 0.15)
     pat = g.lerp(band, rib * 0.65 + vee * 0.35, vee * 0.70 + rib * 0.30)
     n = g.wide(g.noise(7, 5, 0.6))
     col = g.shade(g.mix(n * 0.6, (0.315, 0.275, 0.195), (0.205, 0.168, 0.108)), 0.42 + pat * 0.62 + g.noise(500, 2) * 0.15)
-    col = kit.stained(g, col, 0.75, 7.0, 3)
+    col = soiled(g, col, 8.0, 0.35)
     hole = g.step(g.noise(36, 5, 0.7, offset=6), 0.70, 0.73)
     col = g.mix(hole, col, (0.035, 0.028, 0.020))
     return kit.settle(g, g.shade(col, 1.0 - g.crease(0.03) * 0.6), 0.98, 0.45, pat * 0.0026 - hole * 0.003)
@@ -166,8 +173,8 @@ def build_throw():
         p, n = at(v)
         wide = 0.40 + 0.20 * v ** 1.5 + 0.03 * math.sin(v * 7)
         x = -0.40 + 0.15 * v ** 1.4 + (u - 0.5) * wide
-        fold = 0.5 + 0.5 * math.sin(u * 17.0 + 1.4 * math.sin(v * 4.0) + 0.8)
-        out = 0.010 + 0.024 * fold ** 1.6 * (0.55 + 0.45 * math.sin(v * 5 + u * 3)) + 0.010 * max(wob(u * 3, v * 7, 2, 1.0), 0)
+        fold = 0.5 + 0.5 * math.sin(u * 23.0 + 1.8 * math.sin(v * 3.3) + 0.8)
+        out = 0.009 + 0.034 * fold ** 1.8 * (0.55 + 0.45 * math.sin(v * 5 + u * 3)) + 0.010 * max(wob(u * 3, v * 7, 2, 1.0), 0)
         end = 0.030 * (v > 0.9) * math.sin(u * 5.0) * (v - 0.9) / 0.1
         return x, p[1] - n[1] * -out + end, p[2] - n[2] * -out
     s.sheet(lambda u, v: fn(1 - u, v), 34, 62, 'knit', 0.0055)

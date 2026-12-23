@@ -107,7 +107,47 @@ def window(tag, seed, state, drop):
     return [f, g]
 
 
-bodies = window("a", 31, [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0], 0.004) + window("b", 47, [1, 2, 0, 3, 3, 0, 2, 0, 0, 2, 3, 1], 0.017)
+def balcony():
+    """The door to the balcony with the window beside it: from outside left to the wall, as in the owner's picture.
+    The same frame as the others' above; the door goes down to the floor, H + 0.60 below the middle."""
+    rng = np.random.default_rng(63)
+    f, g = Body("frame_c"), Body("glass_c")
+    o = lambda: float(rng.random())
+    foot, sill = -1.447, -0.700
+    for lo, hi in (((-W - 0.095, foot, 0.0), (-W + 0.004, H + 0.095, 0.026)), ((W - 0.004, sill - 0.02, 0.0), (W + 0.095, H + 0.095, 0.026)), ((-W, H - 0.004, 0.0), (W, H + 0.093, 0.0245)), ((-W - 0.115, H + 0.093, 0.0), (W + 0.115, H + 0.117, 0.052)),
+                   ((-W - 0.022, foot, 0.0), (-W + 0.012, H + 0.02, 0.040)), ((W - 0.012, sill, 0.0), (W + 0.022, H + 0.02, 0.040)), ((-W, H - 0.012, 0.0), (W, H + 0.022, 0.039)),
+                   ((-0.030, foot, 0.002), (0.045, H, 0.054)), ((-W, foot, 0.002), (-0.03, foot + 0.022, 0.075)), ((0.045, sill, 0.002), (W, sill + 0.030, 0.050))):
+        bar(f, lo, hi, o(), turned(0, 0, rng.normal(0, 0.0012)), int(rng.integers(90)))
+    for x0, x1, y0, y1, st, low, state in ((-W + 0.014, -0.032, foot + 0.024, H - 0.014, 0.068, 0.150, 0), (0.047, W - 0.014, sill + 0.032, H - 0.014, 0.052, 0.062, 1)):
+        hang, about = turned(0, 0, 0.0035 if state == 0 else -0.002), (x0, y1, 0.0)
+        for lo, hi in (((x0, y0, 0.010), (x0 + st, y1, 0.046)), ((x1 - st, y0, 0.010), (x1, y1, 0.046)), ((x0 + st, y0, 0.010), (x1 - st, y0 + low, 0.045)), ((x0 + st, y1 - st, 0.010), (x1 - st, y1, 0.045))):
+            bar(f, lo, hi, o(), hang, int(rng.integers(90)), about)
+        for lo, hi in (((x0 + st, y0 + low, 0.012), (x0 + st + 0.009, y1 - st, 0.034)), ((x1 - st - 0.009, y0 + low, 0.012), (x1 - st, y1 - st, 0.034)), ((x0 + st, y0 + low, 0.012), (x1 - st, y0 + low + 0.009, 0.034)), ((x0 + st, y1 - st - 0.009, 0.012), (x1 - st, y1 - st, 0.034))):
+            bar(f, lo, hi, o(), hang, int(rng.integers(90)), about)          # the beads that hold the glass
+        pane(g, x0 + st - 0.003, y0 + low - 0.003, x1 - st + 0.003, y1 - st + 0.003, 0.0185, state, rng, hang, about)
+        # Its handle: a plate and a lever that points down when shut.
+        hx, hy = (x1 - st * 0.5 if state == 0 else x0 + st * 0.5), (-0.41 if state == 0 else -0.02)
+        bar(f, (hx - 0.014, hy - 0.075, 0.044), (hx + 0.014, hy + 0.075, 0.050), 0.95, hang, 7, about)
+        bar(f, (hx - 0.007, hy - 0.095, 0.074), (hx + 0.007, hy + 0.012, 0.088), 0.97, hang, 9, about)
+        bar(f, (hx - 0.007, hy - 0.007, 0.048), (hx + 0.007, hy + 0.007, 0.080), 0.96, hang, 9, about)
+    return [f, g]
+
+
+def sill(tag, wide, seed):
+    """The board under a window: a rounded nose, split along its middle, its paint standing up in flakes."""
+    b = Body("sill_" + tag)
+    rng = np.random.default_rng(seed)
+    cut = rng.uniform(0.085, 0.135)
+    for z0, z1, tip in ((0.0, cut - 0.0012, 0.0), (cut + 0.0012, 0.236, 0.006)):
+        k = len(b.parts)
+        b.block((-wide / 2, -0.034, z0), (wide / 2, 0.0, z1), "board", 0.007, grain=0, wob=0.0024, seed=seed, step=0.13)
+        q, t, mat, flow, _ = b.parts[k]
+        q = np.array((0, 0, z0)) + (q - np.array((0, 0, z0))) @ np.array(turned(tip, 0, 0)).T
+        b.parts[k] = (q, t, mat, flow, np.broadcast_to(np.array((0, 0, float(rng.random()), 0)), (len(q), 4)))
+    return b
+
+
+bodies = [sill("wide", 1.74, 5), sill("half", 0.86, 15)] + balcony() + window("a", 31, [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0], 0.004) + window("b", 47, [1, 2, 0, 3, 3, 0, 2, 0, 0, 2, 3, 1], 0.017)
 obs = [b.bare(KINDS, 40) for b in bodies]
 kit.pick(obs)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "window.glb"), export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_yup=True, export_apply=True)

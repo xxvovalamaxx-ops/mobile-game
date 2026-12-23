@@ -88,7 +88,7 @@ def soil(g):
 
 M = {k: kit.material(k, r, ao) for k, r, ao in (
     ('dx', kit.varnished(DARK, 'x', 0.0, 0.85), 0.25), ('dy', kit.varnished(DARK, 'y', 4.0, 0.7, tide=0.03), 0.25), ('dz', kit.varnished(DARK, 'z', 7.0, 0.9), 0.2),
-    ('mx', kit.varnished(MID, 'x', 21.0, 0.95), 0.12), ('my', kit.varnished(MID, 'y', 25.0, 0.7, tide=0.03), 0.12), ('mz', kit.varnished(MID, 'z', 29.0, 0.9), 0.12),
+    ('mx', kit.varnished(MID, 'x', 21.0, 0.66), 0.12), ('my', kit.varnished(MID, 'y', 25.0, 0.7, tide=0.03), 0.12), ('mz', kit.varnished(MID, 'z', 29.0, 0.9), 0.12),
     ('black', plastic((0.018, 0.018, 0.019), 2.0), 0.04), ('key', plastic((0.085, 0.085, 0.082), 5.0, 0.6), 0.01), ('screen', screen, 0.0),
     ('pages', pages, 0.02), ('red', book((0.105, 0.026, 0.020), 1.0), 0.03), ('blue', book((0.030, 0.045, 0.060), 7.0), 0.03), ('green', book((0.040, 0.052, 0.032), 11.0), 0.03), ('ochre', book((0.155, 0.095, 0.035), 15.0), 0.03),
     ('grey', book((0.110, 0.102, 0.088), 19.0), 0.03), ('felt', kit.cloth((0.215, 0.175, 0.115), None, 2.0, 0.7, 0.3, 500), 0.03), ('sole', kit.cloth((0.085, 0.066, 0.046), None, 6.0, 0.8, 0.2, 300), 0.02),

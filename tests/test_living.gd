@@ -1,6 +1,6 @@
 extends RefCounted
-## Checks for the apartment's living room and hall (src/world/dress_flat_living.gd): one hour,
-## stopped, and all of it matter. Called by run_tests.gd (`t`).
+## Checks for the apartment's living room and hall (src/world/dress_flat_living.gd): an ordinary
+## afternoon, stopped, and all of it matter. Called by run_tests.gd (`t`).
 
 const ROOMS: Array[StringName] = [&"flat_living", &"flat_hall"]
 
@@ -25,14 +25,22 @@ func _here() -> Array[Loose]:
 	return out
 
 
-## The story is in the counting: laid for four, one spoon left, no shoes and no coat for the smallest.
+## They only went out to the shop. Nothing is packed, nothing is overturned; the counting tells the rest.
 func _told() -> void:
 	var got := {}
 	for l in _here():
 		got[l.label()] = int(got.get(l.label(), 0)) + 1
-	t.check(got.get("Plate, supper still on it", 0) == 4 and got.get("Chair", 0) == 4, "the table is laid for four", str(got.get("Plate, supper still on it", 0)))
-	t.check(got.get("Fork", 0) == 4 and got.get("Spoon", 0) == 1, "and three spoons are gone", "%s forks, %s spoons" % [got.get("Fork", 0), got.get("Spoon", 0)])
-	t.check(got.get("Shoe", 0) == 6 and got.get("Stuffed rabbit", 0) == 1, "three pairs of shoes in the row, and a rabbit by the door", str(got.get("Shoe", 0)))
+	t.check(got.get("Chair", 0) == 4 and got.get("Fork", 0) == 4 and got.get("Knife", 0) == 4, "the table is laid for four", "%s chairs, %s forks" % [got.get("Chair", 0), got.get("Fork", 0)])
+	t.check(got.get("Spoon", 0) == 1, "and three spoons are gone", "%s spoons" % got.get("Spoon", 0))
+	t.check(got.get("Shoe", 0) == 8 and got.get("Bowl of keys", 0) == 1 and got.get("Sunglasses", 0) == 1, "four pairs of shoes on the mat, the keys in their bowl", str(got.get("Shoe", 0)))
+	t.check(got.get("Slipper", 0) == 2 and got.get("Book, left open", 0) == 1 and got.get("Stuffed rabbit", 0) == 1, "slippers, an open book, a rabbit by the door")
+	var packed := got.keys().filter(func(id: String) -> bool: return id.contains("Box") or id.contains("Suitcase"))
+	t.check(packed.is_empty(), "nobody packed", str(packed))
+	var over := []
+	for l in _here():
+		if l.label() == "Chair" and l.global_basis.y.y < 0.98:
+			over.append(l.global_position)
+	t.check(over.is_empty(), "every chair stands", str(over))
 	var worth := 0
 	for l in _here():
 		worth += int(Items.def(l.item_id).get("value", 0)) if l.item_id != &"" else 0
@@ -41,14 +49,16 @@ func _told() -> void:
 
 func _opens() -> void:
 	var doors := 0
-	var tray: Draggable = null
+	var trays: Array[Draggable] = []
 	for d: Draggable in t.b.draggables:
-		if t.b.graph.room_at(d.global_position) == &"flat_living":
+		if ROOMS.has(t.b.graph.room_at(d.global_position)):
 			doors += 1 if d.mode == Draggable.Mode.HINGE else 0
-			tray = d if d.mode == Draggable.Mode.SLIDE else tray
+			if d.mode == Draggable.Mode.SLIDE:
+				trays.append(d)
 	t.check(doors >= 5, "dresser and fridge open", "%d hinged" % doors)
-	var kept := tray.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is Pickup) if tray != null else []
-	t.check(kept.size() >= 2, "one drawer is still in, with something in it", "%d things" % kept.size())
+	t.check(trays.size() == 3, "three drawers run", str(trays.size()))
+	var empty := trays.filter(func(d: Draggable) -> bool: return d.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is Pickup).is_empty())
+	t.check(empty.is_empty(), "and there is something in each", str(empty.size()))
 
 
 ## Wake everything. What was put down sensibly stays where it was put.
@@ -80,22 +90,22 @@ func _at_rest() -> void:
 func _breaks() -> void:
 	var plate := Loose.from_item(&"plate")
 	t.b.add_child(plate)
-	plate.global_position = Vector3(13.2, Building.UP + 1.5, 10.2)
+	plate.global_position = Vector3(12.6, Building.UP + 1.5, 9.6)
 	plate.linear_velocity = Vector3(0.0, -4.0, 0.0)
 	await t.sim(1.2)
 	t.check(not is_instance_valid(plate), "a dropped plate is a plate no more")
 
 
 func _taken() -> void:
-	var case_: Loose = null
+	var set_: Loose = null
 	for l in _here():
-		if l.item_id == &"suitcase":
-			case_ = l
-	t.check(case_ != null, "the suitcase lies open on the sofa")
-	if case_ == null:
+		if l.item_id == &"radio":
+			set_ = l
+	t.check(set_ != null, "the wireless stands on the dresser")
+	if set_ == null:
 		return
 	var before: Array[StringName] = t.player.inventory.duplicate()
 	t.player.inventory.clear()
-	t.player._collect_loose(case_)
-	t.check(t.player.has_item(&"suitcase") and case_.is_queued_for_deletion(), "and can be shut and carried off")
+	t.player._collect_loose(set_)
+	t.check(t.player.has_item(&"radio") and set_.is_queued_for_deletion(), "and can be carried off")
 	t.player.inventory = before

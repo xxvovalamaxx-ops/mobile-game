@@ -188,8 +188,12 @@ void fragment() {
 		// A deal floorboard: varnish long gone, grey where only air got at it, black where rain did,
 		// and polished again down the one way it is still walked.
 		vec2 bq = vec2(UV.x + own * 7.0, UV.y * 0.42 + own * 3.0);
-		vec3 scan = texture(plank_albedo, bq.yx / 0.62).rgb;
-		m = normal_from_rg(texture(plank_normal, bq.yx / 0.62).gr, 0.9);
+		vec2 sq = bq.yx / 0.62;
+		if (!hall) {      // oak blocks: each cut from the middle of one plank of the scan, not across two
+			sq.y = (floor(own * 12.99) + 0.16 + 0.68 * clamp(UV.x / 0.07, 0.0, 1.0)) / 13.0;
+		}
+		vec3 scan = texture(plank_albedo, sq).rgb;
+		m = normal_from_rg(texture(plank_normal, sq).gr, 0.9);
 		float g1 = texture(noise_tex, vec2(UV.x * 21.0, UV.y * 0.55) + own * 9.0).r;
 		float g2 = texture(noise_tex, vec2(UV.x * 120.0, UV.y * 1.9) + own * 5.0).r;
 		float lum = dot(scan, vec3(0.3, 0.59, 0.11));
@@ -202,8 +206,14 @@ void fragment() {
 		vec2 on = hall ? vec2(wpos.z - 4.6, wpos.x - 10.32) : vec2(wpos.x - 9.1, wpos.z - 8.02);
 		vec2 nail = vec2(abs(fract(on.x / 0.128) - 0.5) - 0.32, fract(on.y / 0.44 + 0.5) - 0.5) * vec2(0.128, 0.44);
 		float nd = length(nail);
-		col = mix(col, vec3(0.045, 0.026, 0.016), smoothstep(0.016, 0.003, nd + (grit - 0.5) * 0.008) * 0.75);
-		col = mix(col, vec3(0.030, 0.026, 0.022), smoothstep(0.0042, 0.003, nd));
+		if (hall) {
+			col = mix(col, vec3(0.045, 0.026, 0.016), smoothstep(0.016, 0.003, nd + (grit - 0.5) * 0.008) * 0.75);
+			col = mix(col, vec3(0.030, 0.026, 0.022), smoothstep(0.0042, 0.003, nd));
+		} else {
+			// Varnish that outlasted the family: amber where nothing touched it, rubbed off down the way they walked.
+			float coat = (1.0 - smoothstep(0.25, 0.85, lift + (noise.y - 0.5) * 0.7)) * (1.0 - rain);
+			col = mix(col, col * vec3(1.05, 0.72, 0.42), coat * 0.75) * (1.0 - 0.45 * smoothstep(0.3, 0.6, edge));
+		}
 		col *= mix(1.0, 0.30, smoothstep(0.35, 0.95, rain + (g1 - 0.5) * 0.7));
 		col *= mix(1.0, 0.45 + 0.5 * g2, torn);
 		rough = mix(0.9, 0.50, lift * 0.8);

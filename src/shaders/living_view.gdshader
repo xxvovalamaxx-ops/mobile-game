@@ -7,6 +7,7 @@ render_mode unshaded, shadows_disabled;
 uniform sampler2D far_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D near_tex : source_color, repeat_enable, filter_linear_mipmap;
 global uniform vec3 sky_left;             // night.gd: 1 by day
+uniform float balcony = 0.0;             // 1: a railing and a wet slab outside, before the trees
 uniform float energy = 2.1;
 
 varying vec3 wpos;
@@ -30,6 +31,17 @@ void fragment() {
 	near.x += air * 0.006 * (near.y + 0.6);
 	vec4 bough = texture(near_tex, vec2(near.x + 0.55, clamp(0.36 - near.y, 0.02, 0.98)), 1.2);
 	col = mix(col, bough.rgb * 0.9, bough.a);
+	if (balcony > 0.5) {
+		// A step out stands the rail: flat bars a hand apart, one of them gone; under them the slab's edge.
+		vec2 r = here + slope * 1.15;
+		r.y += 1.5;
+		float px = fwidth(r.x) + 0.0015;
+		float bar = smoothstep(px, 0.0, abs(fract(r.x / 0.115) - 0.5) * 0.115 - 0.0065) * step(r.y, 1.0) * (1.0 - step(0.5, float(int(floor(r.x / 0.115)) == 3)));
+		float rail = smoothstep(px, 0.0, abs(r.y - 1.0) - 0.020) + smoothstep(px, 0.0, abs(r.y - 0.12) - 0.011);
+		float slab = smoothstep(px, -px, r.y - 0.02);
+		col = mix(col, vec3(0.030, 0.029, 0.027), clamp(bar + rail, 0.0, 1.0));
+		col = mix(col, vec3(0.115, 0.120, 0.112) * (0.7 + 0.5 * texture(far_tex, r * 0.7).g), slab);
+	}
 	// The mist takes the green out of it, and the whole of it is brighter than anything in the room.
 	ALBEDO = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.92) * energy * vec3(1.0, 1.0, 0.97) + vec3(0.045);
 	ALBEDO *= sky_left * mix(0.45, 1.0, step(0.9, sky_left.g));      // at two in the morning the leaves are only a darker dark

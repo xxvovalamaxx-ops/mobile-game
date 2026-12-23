@@ -10,18 +10,19 @@ extends RefCounted
 const OWN := "res://assets/models/own/"
 const SKIN := preload("res://src/shaders/home.gdshader")
 const LACE := preload("res://src/shaders/lace.gdshader")
+const LINEN := preload("res://src/shaders/linen.gdshader")
 const SHEER := preload("res://src/shaders/lace_sheer.gdshader")
 const MARK := preload("res://src/shaders/soft_mark.gdshader")
 
 ## What the fine grain over each atlas is, how often it repeats, how deep it goes.
 const FINE := {
 	"cardboard_box/cardboard_box": ["detail_grain", 13.0, 0.8], "living/case": ["detail_grain", 12.0, 0.6], "living/sofa": ["detail_weave", 22.0, 0.9],
-	"living/worn": ["detail_weave", 18.0, 0.9], "living/wood": ["detail_grain", 12.0, 0.45], "living/things": ["detail_grain", 12.0, 0.3], "living/prints": ["detail_grain", 9.0, 0.5],
+	"living/worn": ["detail_weave", 18.0, 0.9], "living/wood": ["detail_grain", 12.0, 0.45], "living/things": ["detail_grain", 12.0, 0.3], "living/prints": ["detail_grain", 9.0, 0.5], "living/rug": ["detail_weave", 26.0, 1.6], "living/hall": ["detail_grain", 12.0, 0.4], "living/still": ["detail_grain", 18.0, 0.4],
 }
 ## How much of its painted brightness each set keeps: enamel, china and cream wool burn out under
 ## the torch at arm's length if they are as light as they were when new. The rest is dust.
 const TONE := {
-	"fridge/fridge_body": 0.40, "fridge/fridge_door": 0.40, "living/worn": 0.46, "living/things": 0.52, "living/wood": 0.70, "living/case": 0.60, "living/hall": 0.66, "living/still": 0.72,
+	"fridge/fridge_body": 0.40, "fridge/fridge_door": 0.40, "living/worn": 0.46, "living/things": 0.52, "living/wood": 0.70, "living/case": 0.60, "living/hall": 0.66, "living/still": 0.72, "living/rug": 0.80,
 	"living/sofa": 0.72, "living/prints": 0.70, "cardboard_box/cardboard_box": 0.72,
 }
 ## Cells of living/prints (tools/models/living_prints.py): x, y, w, h of 1024.
@@ -127,6 +128,19 @@ static func lace(id: String, sway: float = 0.0, rot: float = 0.45) -> MeshInstan
 		m.set_shader_parameter(&"rot", rot)
 		_mats[key] = m
 	return part("living/lace", id, _mats[key])
+
+
+## The long curtains: linen, thick enough to throw a shadow, thin enough to glow when the sun stands behind it.
+static func drape(id: String) -> MeshInstance3D:
+	if not _mats.has("lace linen"):
+		var m := ShaderMaterial.new()
+		m.shader = LINEN
+		m.set_shader_parameter(&"noise_tex", Mats.noise())
+		m.set_shader_parameter(&"weave_tex", load(OWN + "living/detail_weave.png"))
+		_mats["lace linen"] = m
+	var mi := part("living/lace", id, _mats["lace linen"])
+	mi.lod_bias = 1.5
+	return mi
 
 
 ## Curtains answer the same gusts as the leaves.

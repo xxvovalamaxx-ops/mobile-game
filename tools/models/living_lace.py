@@ -109,7 +109,8 @@ def curtain(name, wide, gathered, drop, folds, seed, lost=None, torn=None):
 
 
 pieces = [table_cloth(), throw(), curtain("curtain_a", 0.80, 0.36, 1.92, 7.0, 1.0), curtain("curtain_b", 0.80, 0.42, 1.86, 7.0, 4.0, None, (0.42, 0.55)),
-          curtain("curtain_c", 0.80, 0.40, 1.90, 7.0, 8.0, 0.52, (0.30, 0.30))]
+          curtain("curtain_c", 0.80, 0.40, 1.90, 7.0, 8.0, 0.52, (0.30, 0.30)),
+          curtain("drape_a", 1.20, 0.36, 2.39, 6.0, 13.0, None, (0.36, 0.80)), curtain("drape_b", 1.20, 0.33, 2.40, 6.0, 21.0, 0.80, (0.55, 0.45))]
 for o in pieces:
     own = o.data.attributes.get("own")
     if own:
