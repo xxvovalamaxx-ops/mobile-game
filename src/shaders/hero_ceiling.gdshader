@@ -23,6 +23,7 @@ uniform vec3 skin_tint : source_color = vec3(1.0);
 uniform float tex_size = 1.5;
 uniform bool timber = false;          // the first UV is metres along and across the grain
 uniform vec4 lid = vec4(0.0, 4.55, 16.0, 3.5);      // where the map of marks lies: x, z, length, width
+uniform bool buried = false;          // the fallen wing: soaked through, and lit by nothing but the torch
 uniform bool loose = false;           // a plate of paint that hangs: the map knows the water in it, but not its edges
 // Until the light is baked: the sky over the broken roof as one large lamp (its middle and
 // half its size), and the opening it reaches this mesh through (x, z, half length, half width).
@@ -54,7 +55,8 @@ void fragment() {
 	vec2 uv;
 	vec3 t;
 	vec3 b;
-	planar_frame(n, wpos, uv, t, b);
+	// Rubble bends its normals round its corners: what the scan is laid on is the face itself.
+	planar_frame(buried ? cross(dFdx(wpos), dFdy(wpos)) : n, wpos, uv, t, b);
 	float n_mid = texture(noise_tex, uv * 0.31 + own * 3.7).r;
 	float n_fine = texture(noise_tex, uv * 2.3 + vec2(0.71, 0.53)).r;
 	float px = length(fwidth(wpos));
@@ -88,8 +90,11 @@ void fragment() {
 		bool painted = kind > 0.2 && kind < 0.5;
 		bool concrete = kind > 0.5 && kind < 0.85;
 		bool brick = kind > 0.85;
-		bool above = kind < 0.5 && wpos.y > 2.9;
+		bool above = kind < 0.5 && wpos.y > 2.9 && !buried;
 		vec4 marks = above ? texture(marks_tex, (wpos.xz - lid.xy) / lid.zw) : vec4(smoothstep(0.42, 0.8, n_mid) * 0.8, 1.0, 0.25 + 0.4 * n_fine, 0.0);
+		if (buried) {
+			marks = vec4(0.12 + 0.58 * smoothstep(0.38, 0.62, n_mid), 1.0, 0.30 + 0.45 * n_fine, 0.0);
+		}
 		if (loose) {
 			marks = vec4(marks.r * 0.8, 1.0, 0.10 + 0.25 * n_fine, 1.0);
 		}
@@ -130,7 +135,7 @@ void fragment() {
 			col *= 1.0 - 0.52 * crease;
 			wet_in = crease * 0.7;
 			float lip = smoothstep(0.05, 0.55, n.y + 0.35 * (n_mid - 0.5)) * smoothstep(0.40, 0.58, n_mid * 0.5 + n_fine * 0.5);
-			col = mix(col, vec3(0.040, 0.050, 0.018) * (0.5 + 1.2 * n_fine), lip * 0.9);
+			col = mix(col, vec3(0.040, 0.050, 0.018) * (0.5 + 1.2 * n_fine), lip * (buried ? 0.0 : 0.9));      // but none where it is always dark
 			// Lime has run out of it and dried on the way down.
 			float lime = smoothstep(0.66, 0.78, texture(noise_tex, vec2((wpos.x + wpos.z) * 1.9, wpos.y * 0.5)).r);
 			col = mix(col, vec3(0.30, 0.295, 0.27), lime * 0.35);
@@ -152,7 +157,7 @@ void fragment() {
 		float mould = smoothstep(0.74, 1.02, wet * 0.55 + n_fine * 0.75 + marks.b * 0.10);
 		col = mix(col, vec3(0.024, 0.026, 0.021), mould * 0.62);
 		float rising = above ? 0.0 : 0.30 * smoothstep(1.3, 0.1, wpos.y);       // damp comes up out of the floor
-		float green = smoothstep(0.66, 0.90, wet * 0.6 + n_mid * 0.6 + age.z * 0.5 + rising) * (1.0 - raw * 0.35);
+		float green = smoothstep(0.66, 0.90, wet * 0.6 + n_mid * 0.6 + age.z * 0.5 + rising) * (1.0 - raw * 0.35) * (buried ? 0.08 : 1.0);
 		vec3 moss = texture(moss_albedo, uv * 1.7).rgb;
 		col = mix(col, mix(moss, vec3(grey(moss)), 0.35) * vec3(0.46, 0.46, 0.33), green * 0.55);
 		// Hairlines: half a millimetre to a millimetre and a half, wider than a pixel or gone;
@@ -173,12 +178,15 @@ void fragment() {
 	vec3 bumped = normalize(t * m.x + b * m.y + n * m.z);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col;
-	ROUGHNESS = mix(rough, 0.42, max(wet * 0.5, wet_in));
-	SPECULAR = 0.35;
+	ROUGHNESS = buried ? mix(rough, 0.30, clamp(0.25 + wet * 0.75 + 0.25 * n.y, 0.0, 0.9)) : mix(rough, 0.42, max(wet * 0.5, wet_in));
+	SPECULAR = buried ? 0.5 : 0.35;
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.6;
 
-	vec4 light = hero_light(UV2, wpos, n, bumped);
+	vec4 light = buried ? buried_light_at(wpos, bumped) : hero_light(UV2, wpos, n, bumped);
+	if (buried) {
+		RADIANCE = vec4(light.rgb * 0.5, 1.0);      // and no sky in its puddles
+	}
 	if (sky_power > 0.0 && lightmapped < 0.5) {
 		vec3 near = vec3(clamp(wpos.x, sky_at.x - sky_half.x, sky_at.x + sky_half.x), sky_at.y, clamp(wpos.z, sky_at.z - sky_half.y, sky_at.z + sky_half.y));
 		vec3 to = near - wpos;

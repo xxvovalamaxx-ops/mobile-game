@@ -156,6 +156,12 @@ func _ready() -> void:
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_ceiling_up", Vector3(6.6, 0.05, 6.3), -PI * 0.5, 0.85, false, 1.0)
 	await view("x_ceiling_up_torch", Vector3(6.9, 0.05, 6.8), -PI * 0.5 + 0.35, 0.95, true, 1.0)
+	# What is left of the wing beyond the torn doorway: from down the corridor, from three steps, and leaning in.
+	await view("x_wing_9m", Vector3(6.9, 0.05, 6.3), -PI * 0.5, -0.03, true, 1.0)
+	await view("x_wing_3m", Vector3(12.9, 0.05, 6.15), -PI * 0.5, -0.05, true, 1.0)
+	await view("x_wing_door", Vector3(15.05, 0.05, 5.95), -PI * 0.5 - 0.12, -0.04, true, 1.0)
+	await view("x_wing_left", Vector3(15.0, 0.05, 6.75), -PI * 0.5 + 0.42, -0.02, true, 1.0)
+	await view("x_wing_dark", Vector3(12.9, 0.05, 6.15), -PI * 0.5, -0.05, false, 1.0)
 	await ladder_view("x_walls_lintel", Vector3(2.9, 2.35, 7.2), -PI * 0.5 - 0.85, 0.05)
 	await ladder_view("x_ceiling_lid", Vector3(2.55, 1.75, 6.3), -PI * 0.5, 0.30)
 	await ladder_view("x_ceiling_plate", Vector3(3.5, 2.35, 6.5), -PI * 0.5 + 0.35, 0.60)

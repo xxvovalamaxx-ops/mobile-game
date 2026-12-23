@@ -106,7 +106,7 @@ func _show(file: String, nodes: Array, mats: Dictionary) -> bool:
 		var paths := [_from.path_join(file + ".glb")]
 		if file == "*":
 			paths = []
-			for part in ["ceiling", "services", "roof"]:
+			for part in ["ceiling", "services", "roof", "wing"]:
 				paths.append(ProjectSettings.globalize_path("res://assets/models/own/corridor/%s.glb" % part))
 			var over := MeshInstance3D.new()
 			over.mesh = QuadMesh.new()
@@ -114,12 +114,6 @@ func _show(file: String, nodes: Array, mats: Dictionary) -> bool:
 			over.material_override = Mats._shader_mat(HeroCeiling.SKYLINE, {})
 			over.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(7.9, 6.44, 6.3))
 			root.add_child(over)
-			var beyond := MeshInstance3D.new()
-			beyond.mesh = QuadMesh.new()
-			(beyond.mesh as QuadMesh).size = HeroCeiling.DOOR_SIZE
-			beyond.material_override = Mats._shader_mat(HeroCeiling.HAZE, {})
-			beyond.transform = Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), HeroCeiling.DOOR_AT)
-			root.add_child(beyond)
 		for path: String in paths:
 			var doc := GLTFDocument.new()
 			var state := GLTFState.new()
