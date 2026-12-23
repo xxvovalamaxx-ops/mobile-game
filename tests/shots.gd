@@ -171,6 +171,19 @@ func _ready() -> void:
 	await view("31_flat_hall", Vector3(10.6, Building.UP + 0.05, 7.2), -PI * 0.5 + 0.12, -0.05, false, 1.0)
 	await view("32_flat_living", Vector3(11.5, Building.UP + 0.05, 8.5), PI + 0.35, -0.06, false, 1.0)
 	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.06, false, 1.0)
+	await view("x_bed_owner", Vector3(12.05, Building.UP + 0.05, 4.25), -0.42, -0.24, true, 1.0)
+	await view("x_bed_torch", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.10, true, 1.0)
+	await view("x_bed_frame", Vector3(12.00, Building.UP + 0.05, 5.30), -0.50, -0.30, true, 1.0)
+	await view("x_bed_marks", Vector3(12.10, Building.UP + 0.05, 4.95), -0.92, -0.74, true, 1.0)
+	await view("x_bed_cot", Vector3(11.40, Building.UP + 0.05, 0.72), 0.85, -0.60, true, 1.0)
+	await view("x_bed_table", Vector3(14.45, Building.UP + 0.05, 1.15), -PI * 0.5 + 0.32, -0.42, true, 1.0)
+	await view("x_bed_corner", Vector3(13.6, Building.UP + 0.05, 1.0), -0.95, -0.30, true, 1.0)
+	await view("x_bed_wide", Vector3(14.6, Building.UP + 0.05, 3.5), 0.85, -0.16, true, 1.0)
+	await view("x_bed_night", Vector3(12.45, Building.UP + 0.05, 0.62), 1.88, -0.42, true, 1.0)
+	await view("x_bed_chest", Vector3(14.30, Building.UP + 0.05, 3.25), -0.98, -0.45, true, 1.0)
+	Game.hunter.visible = false      # the nest without its owner
+	await view("x_bed_toy", Vector3(1.75, Building.UP + 0.05, 0.98), 0.85, -0.95, true, 1.0)
+	Game.hunter.visible = true
 	await view("x_torch_down", Vector3(4.0, 0.05, 6.3), -PI * 0.5, -0.9, true, 1.0)
 	await view("x_torch_off", Vector3(4.5, 0.05, 13.2), 0.0, -0.1, false, 1.0)
 
@@ -441,6 +454,13 @@ func _store_views() -> void:
 	door.force_closed()
 ## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
 func _door_views() -> void:
+	# The floor under two doors, where rooms meet.
+	await view("x_sill_front", Vector3(4.55, 0.05, 15.4), 0.0, -0.80, false, 0.0)
+	if wants("x_sill_bed"):
+		var bed: Draggable = Game.building.doors[&"flat_bed"]
+		bed.value = 1.4
+		bed._apply()
+		await view("x_sill_bed", Vector3(12.0, Building.UP + 0.05, 3.5), PI, -0.55, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_doors_casing", Vector3(3.02, 0.05, 5.2), -0.75, -0.1, true, 1.0)
 	await view("x_doors_foot", Vector3(2.9, 0.05, 5.4), -0.72, -0.95, true, 1.0)

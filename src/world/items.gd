@@ -68,6 +68,25 @@ const DB := {
 		"shape": &"paper", "color": Color(0.74, 0.72, 0.66), "value": 2,
 		"text": "A photograph, nearly white with age.\n\nAn open door, and a made bed under a window. Up the side of the frame somebody has marked how tall, and when. The marks stop a little above the door handle.\n\nThat corner has been touched so many times that the paper has worn through.",
 	},
+	# The family's bedroom (dress_flat_bed.gd). Models in bed_kit.gd, weights in kilos.
+	&"music_box": {"name": "Music box", "material": &"wood", "tags": [&"throwable", &"rare"], "piece": "music_box", "mass": 0.62, "value": 9},
+	&"silver_locket": {"name": "Silver locket", "material": &"metal", "tags": [&"rare", &"pocket"], "piece": "silver_locket", "mass": 0.018, "value": 8},
+	&"winter_gloves": {"name": "Small winter gloves", "material": &"cloth", "tags": [&"flammable"], "piece": "winter_gloves", "mass": 0.06, "value": 2},
+	&"torch_battery": {"name": "Torch battery", "material": &"metal", "tags": [&"conductive", &"powered", &"throwable"], "piece": "torch_battery", "mass": 0.16, "value": 4},
+	&"hairbrush": {"name": "Hairbrush", "material": &"wood", "tags": [&"throwable"], "piece": "hairbrush", "mass": 0.14, "value": 1},
+	&"bedside_photo": {"name": "Framed photograph", "material": &"glass", "tags": [&"rare", &"throwable"], "piece": "photo_frame", "mass": 0.31, "value": 2},
+	&"alarm_clock": {"name": "Alarm clock", "material": &"metal", "tags": [&"throwable"], "piece": "alarm_clock", "mass": 0.34, "value": 2},
+	&"scent": {"name": "Scent bottle", "material": &"glass", "tags": [&"throwable"], "piece": "scent_a", "mass": 0.12, "value": 1},
+	&"toy_bear": {"name": "Bear", "material": &"cloth", "tags": [&"throwable"], "ward": "toy", "mass": 0.25, "value": 1},
+	&"toy_dog": {"name": "Toy dog", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_dog", "mass": 0.28, "value": 1},
+	&"toy_rabbit": {"name": "Rabbit", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_rabbit", "mass": 0.21, "value": 1},
+	&"toy_elephant": {"name": "Elephant", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_elephant", "mass": 0.17, "value": 1},
+	&"toy_doll": {"name": "Rag doll", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_doll", "mass": 0.19, "value": 1},
+	&"small_shoe": {"name": "Child's shoe", "material": &"cloth", "tags": [&"throwable"], "piece": "shoe_l", "mass": 0.11, "value": 0},
+	&"child_drawing": {
+		"name": "Folded drawing", "material": &"paper", "tags": [&"readable", &"flammable"], "piece": "child_drawing", "mass": 0.006, "value": 0,
+		"text": "Wax crayon, folded in four.\n\nA house with a red roof, and a very large sun. Four people stand in front of it holding hands. The smallest has a brown bear in the other hand.",
+	},
 }
 
 ## Loudness of a hard impact per material (scaled by impact speed).
@@ -114,6 +133,15 @@ static var _mats: Dictionary = {}
 static func build_visual(id: StringName) -> Node3D:
 	if id == &"can_beans":
 		return _tin()
+	if def(id).has("piece"):
+		return BedKit.thing(def(id).piece)
+	if def(id).has("ward"):
+		var holder := Node3D.new()
+		holder.name = String(id)
+		var body := DressWard.piece(def(id).ward)
+		body.mesh = _coarser(body.mesh)
+		holder.add_child(body)
+		return holder
 	var root := Node3D.new()
 	root.name = String(id)
 	if _pieces.is_empty():
@@ -129,6 +157,27 @@ static func build_visual(id: StringName) -> Node3D:
 	if of.is_empty():
 		_mesh(root, BoxMesh.new(), Vector3(0, 0.05, 0), Mats.flat(Color(1, 0, 1))).scale = Vector3.ONE * 0.1
 	return root
+
+
+## The ward's own things are modelled for a face a hand's breadth away. In a pack, a hand or the air half will do.
+static var _coarse := {}
+
+
+static func _coarser(mesh: Mesh) -> Mesh:
+	if mesh == null or _coarse.has(mesh):
+		return _coarse.get(mesh)
+	var whole := ImporterMesh.new()
+	for s in mesh.get_surface_count():
+		whole.add_surface(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(s))
+	whole.generate_lods(25.0, 60.0, [])
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		if whole.get_surface_lod_count(s) > 0:
+			arrays[Mesh.ARRAY_INDEX] = whole.get_surface_lod_indices(s, 0)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_coarse[mesh] = out
+	return out
 
 
 ## The same thing for the player's own hand: lit by the light that is there for

@@ -145,7 +145,7 @@ func save_settings() -> void:
 func to_save() -> Dictionary:
 	return {
 		"state": state, "clock": _clock, "catches": catches, "time_inside": time_inside, "loudest": loudest,
-		"tension": tension, "notes": notes_read.duplicate(), "dice": rng.state,
+		"tension": tension, "notes": notes_read.duplicate(), "dice": rng.state, "spring": MusicBox.kept,
 	}
 
 
@@ -161,3 +161,4 @@ func from_save(d: Dictionary) -> void:
 		if title is String:
 			notes_read.append(title)
 	rng.state = SaveFile.field(d, "dice", rng.state)
+	MusicBox.kept = SaveFile.field(d, "spring", 0)      # the music box, if it is in your pack
