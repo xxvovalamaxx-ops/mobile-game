@@ -94,7 +94,7 @@ func _act() -> void:
 	await pull(tray, tray.max_value * 0.95, 0.22)
 	await rest(1.6)
 	_say("into the corner, down, still")
-	await go(Vector3(14.0, 0.0, 10.3), 0.45)
+	await go(_corner(), 0.45)
 	p.toggle_crouch()
 	await gaze(Vector3(11.6, 1.3, 8.4), 1.2)
 	for i in int(34.0 / STEP):
@@ -110,6 +110,28 @@ func _act() -> void:
 
 func _say(what: String) -> void:
 	print("%6.1f  %s" % [_clock, what])
+
+
+## Somewhere in the kitchen to crouch, three or four metres off, from where both the drawer and the door can be seen.
+func _corner() -> Vector3:
+	var space := Game.building.get_world_3d().direct_space_state
+	var best := Vector3(14.0, 0.0, 10.3)
+	var least := 99.0
+	for x in range(94, 156, 4):
+		for z in range(86, 136, 4):
+			var on := NavigationServer3D.map_get_closest_point(Game.building.nav_map, Vector3(x * 0.1, 0.0, z * 0.1))
+			if Vector2(on.x - x * 0.1, on.z - z * 0.1).length() > 0.1 or Game.graph.room_at(on + Vector3.UP) != &"kitchen":
+				continue
+			var eye := on + Vector3(0.0, 0.95, 0.0)
+			var clear := true
+			for to: Vector3 in [Vector3(12.0, 1.3, 8.9), Vector3(11.7, 1.2, 9.6), Vector3(11.55, 1.2, 8.3)]:
+				clear = clear and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, to, 1, [p.get_rid(), h.get_rid()])).is_empty()
+			var miss := absf(eye.distance_to(Vector3(11.9, 1.2, 9.0)) - 3.4)
+			if clear and miss < least:
+				least = miss
+				best = on
+	print("%6.1f    hides at %s" % [_clock, best])
+	return best
 
 
 func _nearest(at: Vector3) -> Draggable:

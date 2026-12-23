@@ -306,6 +306,24 @@ func zone_of(room: StringName) -> StringName:
 	return &"upper" if room == &"upper_hall" else room
 
 
+## The clinic's upper hall and the apartment's hall lie on one slab and under one roof. Sculpted boards and plaster cover the
+## clinic's end; this is the share of such a face, in its own u and v, that belongs to the apartment.
+func _under_the_flat(f: Dictionary) -> Rect2:
+	var hall := Rect2(10.2, 4.4, 5.8, 3.7)      # to under the doors on both sides
+	var at: Vector3 = f.corner
+	if absf((f.normal as Vector3).y) < 0.5 or at.y < UP - 0.01:
+		return Rect2()
+	var along: Vector3 = f.u
+	var over: Vector3 = f.v
+	if absf(along.x) < 0.01 or absf(over.z) < 0.01:
+		return Rect2()
+	var u := Vector2((hall.position.x - at.x) / along.x, (hall.end.x - at.x) / along.x)
+	var v := Vector2((hall.position.y - at.z) / over.z, (hall.end.y - at.z) / over.z)
+	var lo := Vector2(clampf(minf(u.x, u.y), 0.0, 1.0), clampf(minf(v.x, v.y), 0.0, 1.0))
+	var hi := Vector2(clampf(maxf(u.x, u.y), 0.0, 1.0), clampf(maxf(v.x, v.y), 0.0, 1.0))
+	return Rect2(lo, hi - lo)
+
+
 ## Swap the shell's boxes for only the faces somebody can see, joined per room
 ## and material, each knowing its patch of the lightmap.
 func _dress_shell() -> void:
@@ -315,9 +333,16 @@ func _dress_shell() -> void:
 	for i in faces.size():
 		var f: Dictionary = faces[i]
 		var chart := baked.charts[i]
-		if f.facade or chart.z <= 0.0 or hero_covers(baked.zones[i], f.normal):
+		if f.facade or chart.z <= 0.0:
 			continue
-		var key := [StringName(baked.zones[i]), f.material]
+		var part := Rect2(0.0, 0.0, 1.0, 1.0)
+		var zone := StringName(baked.zones[i])
+		if hero_covers(zone, f.normal):
+			part = _under_the_flat(f)
+			if not part.has_area():
+				continue
+			zone = &"flat_hall"
+		var key := [zone, f.material]
 		if not tools.has(key):
 			var fresh := SurfaceTool.new()
 			fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -328,8 +353,9 @@ func _dress_shell() -> void:
 		var from := (Vector2(chart.x, chart.y) + Vector2(0.5, 0.5)) * texel
 		var span := Vector2(chart.z - 1.0, chart.w - 1.0) * texel
 		var flip := (f.u as Vector3).cross(f.v).dot(n) > 0.0
-		for c: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
+		for corner: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
 				else [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]):
+			var c := part.position + part.size * corner
 			st.set_normal(n)
 			st.set_uv2(from + span * c)
 			st.add_vertex(f.corner + f.u * c.x + f.v * c.y)
@@ -559,7 +585,7 @@ func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, ma
 		_casing_bit(turned, Vector3(x0 - 0.17, top + 0.132, face), Vector3(x1 + 0.17, top + 0.158, face + s * 0.062), mat, layers)
 		_casing_bit(turned, Vector3(x0 - 0.14, y0, face), Vector3(x0 + 0.004, y0 + 0.17, face + s * 0.05), mat, layers)
 		_casing_bit(turned, Vector3(x1 - 0.004, y0, face), Vector3(x1 + 0.14, y0 + 0.17, face + s * 0.05), mat, layers)
-	_casing_bit(turned, Vector3(x0, y0 - 0.01, z - half - 0.01), Vector3(x1, y0 + 0.012, z + half + 0.01), &"metal", layers)
+	_casing_bit(turned, Vector3(x0, y0 - 0.01, z - half - 0.01), Vector3(x1, y0 + 0.012, z + half + 0.01), &"wood", layers)      # the sill, trodden bare
 
 
 ## `turned` swaps x and z, so one set of casings serves walls that run either way.

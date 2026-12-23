@@ -454,6 +454,13 @@ func _store_views() -> void:
 	door.force_closed()
 ## The corridor's joinery (src/world/hero_doors.gd), from as near as a face gets.
 func _door_views() -> void:
+	# The floor under two doors, where rooms meet.
+	await view("x_sill_front", Vector3(4.55, 0.05, 15.4), 0.0, -0.80, false, 0.0)
+	if wants("x_sill_bed"):
+		var bed: Draggable = Game.building.doors[&"flat_bed"]
+		bed.value = 1.4
+		bed._apply()
+		await view("x_sill_bed", Vector3(12.0, Building.UP + 0.05, 3.5), PI, -0.55, true, 1.0)
 	place_hunter(Game.building.nest_pos, 2.2, Hunter.State.DORMANT)
 	await view("x_doors_casing", Vector3(3.02, 0.05, 5.2), -0.75, -0.1, true, 1.0)
 	await view("x_doors_foot", Vector3(2.9, 0.05, 5.4), -0.72, -0.95, true, 1.0)
