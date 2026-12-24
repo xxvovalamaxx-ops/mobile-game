@@ -241,8 +241,8 @@ void fragment() {
 	float rough = 0.03 + 0.10 * scum;
 	float facing_it = clamp(dot(look, n), 0.0, 1.0);
 	float g = 1.0 - facing_it;
-	// A little more than clean water sends back (0.02 and the fifth power): there is a film on it, and years of silt just below.
-	float back = 0.035 + 0.95 * pow(g, 3.4);
+	// What water sends back, no more: little from above, nearly all at a flat angle.
+	float back = 0.02 + 0.98 * pow(g, 5.0);
 	vec3 r = reflect(-look, n);
 	r = normalize(vec3(r.x, max(r.y, 0.012), r.z));
 	vec3 seen = vec3(0.0);

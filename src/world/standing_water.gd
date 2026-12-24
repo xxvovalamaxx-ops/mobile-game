@@ -403,5 +403,4 @@ func _find_water(torch: SpotLight3D) -> void:
 		widest = maxf(widest, (h - from).normalized().angle_to(far))
 	_wide = clampf(rad_to_deg(widest) * 1.15, 5.0, 38.0)
 	var covered := (1.0 - cos(deg_to_rad(_wide))) / (1.0 - edge)
-	# Two and a half times what the sum says: beside the lamp's own spill the true amount is there, but nobody would see it.
-	_strength = torch.light_energy * minf(2.5 * got / all / maxf(covered, 0.02), 0.35)
+	_strength = torch.light_energy * minf(got / all / maxf(covered, 0.02), 0.35)
