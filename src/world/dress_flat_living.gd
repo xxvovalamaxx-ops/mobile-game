@@ -730,7 +730,10 @@ static func _webs(b: Building, hung: Array) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Webs"
 	mi.mesh = st.commit()
-	mi.material_override = BedKit.mat(&"webs")
+	if not Home._mats.has("webs"):
+		Home._mats["webs"] = BedKit.mat(&"webs").duplicate()
+		(Home._mats["webs"] as ShaderMaterial).set_shader_parameter(&"grey", 0.55)
+	mi.material_override = Home._mats["webs"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = Building.PLANT_LAYER
 	b._put(mi)

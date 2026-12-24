@@ -6,6 +6,7 @@ render_mode cull_disabled, depth_draw_never;
 
 #include "res://src/shaders/baked.gdshaderinc"
 
+uniform float grey = 1.0;             // how light the dust on it is, against the bedroom's
 uniform sampler2D web_tex : repeat_disable, filter_linear_mipmap_anisotropic;
 
 varying vec3 wpos;
@@ -21,7 +22,7 @@ void fragment() {
 	float thread = texture(web_tex, UV).r;
 	float away = -VERTEX.z;
 	ALPHA = clamp(thread * mix(0.95, 0.62, smoothstep(0.6, 3.5, away)), 0.0, 0.85);
-	ALBEDO = vec3(0.235, 0.225, 0.195);
+	ALBEDO = vec3(0.235, 0.225, 0.195) * grey;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

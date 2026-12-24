@@ -125,7 +125,7 @@ void fragment() {
 		} else {
 			bool news = own > 0.5;
 			vec2 cell = news ? vec2(at.x / 0.30, at.y / 0.60) : vec2(at.x / 0.26, at.y / 0.52);
-			vec2 half_ = vec2(clamp(fract(cell.x), 0.004, 0.996) * 0.5 + (news ? 0.5 : 0.0), cell.y);
+			vec2 half_ = vec2(clamp(fract(cell.x), 0.004, 0.996) * 0.5 + (news ? 0.5 : 0.0), cell.y + (news ? floor(cell.x) * 0.37 : 0.0));      // no sheet hangs level with the next
 			ink = textureGrad(paper_old, half_, dFdx(cell) * vec2(0.5, 1.0), dFdy(cell) * vec2(0.5, 1.0)).rgb;
 			// Fifty years behind the other paper took the green out of it; newsprint went grey.
 			float lum = dot(ink, vec3(0.3, 0.59, 0.11));
@@ -146,8 +146,9 @@ void fragment() {
 		m.xy += vec2(texture(noise_tex, p * 1.9 + vec2(0.006, 0.0)).r - hill, texture(noise_tex, p * 1.9 + vec2(0.0, 0.006)).r - hill) * 1.1;
 		// Browned at every edge, foxed, greasy where hands and heads were.
 		col *= mix(vec3(1.0), vec3(0.62, 0.50, 0.34), smoothstep(0.05, 0.75, edge + (noise.z - 0.5) * 0.35) * 0.75);
-		float fox = smoothstep(0.66, 0.74, texture(noise_tex, p * 4.7).r * 0.7 + grit * 0.3);
-		col = mix(col, col * vec3(0.60, 0.42, 0.25), fox * 0.7);
+		// Foxing comes in swarms, most of it no bigger than a match head.
+		float fox = smoothstep(0.60, 0.70, texture(noise_tex, p * 19.0).r * 0.55 + texture(noise_tex, p * 7.3).r * 0.25 + grit * 0.20) * smoothstep(0.50, 0.68, noise.x * 0.7 + noise.y * 0.3);
+		col = mix(col, col * vec3(0.66, 0.50, 0.33), fox * 0.7);
 		if (!hall && kind == 1) {
 			// What fifty suppers did to the wall by the stove.
 			float grease = (1.0 - smoothstep(0.3, 1.5, length(vec2(wpos.z - 9.5, wpos.y - room_floor - 1.35)))) * smoothstep(14.9, 15.6, wpos.x);
@@ -228,11 +229,17 @@ void fragment() {
 		float g2 = texture(noise_tex, vec2(UV.x * 90.0, UV.y * 2.1) + own * 5.0).r;
 		col = mix(vec3(0.060, 0.046, 0.034), vec3(0.195, 0.160, 0.122), smoothstep(0.3, 0.7, g1 * 0.6 + g2 * 0.4)) * (0.65 + 0.6 * own);
 		if (kind == 5) {
-			// Skirting: cream once, flaked to the wood along its grain.
-			float flake = texture(noise_tex, vec2(UV.x * 24.0, UV.y * 4.1) + own * 3.0).r * 0.52 + texture(noise_tex, vec2(UV.x * 70.0, UV.y * 15.0)).r * 0.20 + noise.y * 0.28;
-			float paint = smoothstep(0.425, 0.455, flake + 0.05 * own - 0.10 * rain);
-			col = mix(col * 1.15, vec3(0.300, 0.283, 0.228) * (0.62 + 0.30 * noise.y + 0.25 * g2), paint);
-			col *= 1.0 - 0.45 * smoothstep(0.03, 0.0, abs(flake + 0.05 * own - 0.10 * rain - 0.425)) * close;      // the lifted rim of each flake
+			// Skirting and frames: cream once. The paint cracked along the grain and across it, and came off scale by scale.
+			vec2 fq = vec2(UV.x * 1.9, UV.y * 0.85) + own * 3.0;
+			vec3 fz = texture(craze_tex, fq).rgb;
+			float bare = texture(noise_tex, vec2(UV.x * 2.6, UV.y * 0.9) + own * 5.0).r * 0.62 + noise.y * 0.22 + g1 * 0.16;
+			float gone = smoothstep(0.44, 0.66, bare - 0.05 * own + 0.12 * rain) * 1.15 - fz.g;
+			float soft = max(fwidth(gone), 0.03);
+			float paint = 1.0 - smoothstep(-soft, soft, gone);
+			vec3 coat = vec3(0.300, 0.283, 0.228) * (0.62 + 0.30 * noise.y + 0.10 * g2);
+			coat *= 1.0 - 0.45 * fz.r * clamp(1.4 - (length(dFdx(UV)) + length(dFdy(UV))) / 0.003, 0.0, 1.0);
+			col = mix(col * 1.15, coat, paint);
+			col *= 1.0 - 0.30 * paint * (1.0 - smoothstep(0.0, 0.10 + soft, -gone)) * close;      // the lifted rim of each scale
 		}
 		col *= kind == 7 ? mix(0.55, 0.3, rain) : 1.0;
 		m = vec3((g2 - 0.5) * 0.9, 0.0, 1.0);

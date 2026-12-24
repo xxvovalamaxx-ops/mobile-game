@@ -18,7 +18,9 @@ void fragment() {
 	float n1 = texture(noise_tex, at * 1.3 + COLOR.b * 3.0).r;
 	float n2 = texture(noise_tex, at * 9.0).r;
 	float run = texture(noise_tex, vec2(at.x * 7.0, at.y * 0.4)).r * 0.7 + texture(noise_tex, vec2(at.x * 27.0, at.y * 1.5)).r * 0.3;
-	float film = smoothstep(0.30, 0.85, n1 * 0.62 + n2 * 0.14 + run * 0.35 - 0.05);
+	// Dust on a pane is fine and even, thickest low down and in the corners; the rain drew runs through it. No clouds.
+	float grain = texture(noise_tex, at * 31.0).r;
+	float film = smoothstep(0.18, 1.0, n1 * 0.16 + n2 * 0.16 + grain * 0.22 + run * 0.62);
 	film = clamp(film * (0.35 + 0.6 * COLOR.b) + 0.25 * smoothstep(0.35, 0.9, COLOR.g) - 0.35 * smoothstep(0.55, 0.68, run), 0.05, 0.8) * 0.62;
 	float edge = smoothstep(0.90, 0.98, COLOR.g);
 	float a = mix(film, 0.85, edge);

@@ -57,7 +57,7 @@ nightstand, coats still on the hooks: they only went out to the shop, and the ch
 - **It is the child of this family.** It was told to wait, they never came back, and it never left. Nothing ever says so. You can work it out:
   - Height marks on the bedroom door frame. The pencil stops at 1.20 m. Scratches carry on alone: 1.60, 2.00, 2.40.
   - One toy is missing from the row on the small bed. It is in the nest, worn smooth.
-  - The nest is laid out like that bed. The spoons in a row are the family's; the laid table is one short.
+  - The nest is laid out like that bed. The spoons in a row are the family's; there is not one on the laid table.
   - It hums the tune of the music box on the dressing table.
 - **The music box** is the one thing in the game it will come to without hunting. Wind it and it stops, listens, and comes slowly.
   When the tune runs out, it remembers that you are there.

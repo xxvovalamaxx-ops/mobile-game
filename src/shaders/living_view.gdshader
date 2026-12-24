@@ -55,8 +55,9 @@ void fragment() {
 	ALBEDO *= sky_left * mix(0.13, 1.0, step(0.9, sky_left.g));      // at two in the morning the leaves are only a darker dark
 	if (real_sky > 0.5) {
 		// The gaps between the leaves are the sky that is really there; the leaves have what it and the sun give them.
-		vec3 up = normalize(vec3(0.0, 1.0, 0.0) + wnrm * 0.5);
-		vec3 lit = vec3(dot(vec4(up, 1.0), sky_red), dot(vec4(up, 1.0), sky_green), dot(vec4(up, 1.0), sky_blue)) + beam_light * max(dot(up, beam_dir), 0.0) * 0.6;
+		// What faces the window: lit by the sky on this side; a sun behind the crowns only comes through the leaves.
+		vec3 up = normalize(vec3(0.0, 0.45, 0.0) + wnrm);
+		vec3 lit = max(vec3(dot(vec4(up, 1.0), sky_red), dot(vec4(up, 1.0), sky_green), dot(vec4(up, 1.0), sky_blue)), vec3(0.0)) + beam_light * (max(dot(up, beam_dir), 0.0) * 0.6 + max(-dot(up, beam_dir), 0.0) * 0.12);
 		vec3 air = texture(sky_look, vec2(atan(ray.x, ray.z) / TAU + 0.5, sqrt(acos(clamp(ray.y, 0.02, 1.0)) / (PI * 0.5)))).rgb * sky_look_power;
 		ALBEDO = mix(col * lit, air, smoothstep(0.42, 0.66, dot(col, vec3(0.3, 0.59, 0.11))));
 	}
