@@ -176,6 +176,16 @@ func _ready() -> void:
 	await view("30_flat_door", Vector3(8.6, Building.UP + 0.05, 6.8), -PI * 0.5, -0.03, true, 1.0)
 	await view("31_flat_hall", Vector3(10.6, Building.UP + 0.05, 7.2), -PI * 0.5 + 0.12, -0.05, false, 1.0)
 	await view("32_flat_living", Vector3(11.5, Building.UP + 0.05, 8.5), PI + 0.35, -0.06, false, 1.0)
+	await view("x_living_wide", Vector3(12.0, Building.UP + 0.05, 8.9), PI - 0.02, -0.12, false, 1.0)
+	await view("x_living_sofa", Vector3(13.0, Building.UP + 0.05, 9.5), 2.21, -0.13, true, 1.0)
+	await view("x_living_table", Vector3(12.55, Building.UP + 0.05, 10.55), PI + 0.95, -0.36, true, 1.0)
+	await view("x_living_corner", Vector3(12.9, Building.UP + 0.05, 9.9), -PI * 0.5 - 0.75, -0.12, true, 1.0)
+	await view("x_living_dresser", Vector3(12.75, Building.UP + 0.05, 10.9), -0.18, -0.10, true, 1.0)
+	await view("x_living_coats", Vector3(11.9, Building.UP + 0.05, 6.35), PI + 0.59, -0.32, true, 1.0)
+	await view("x_living_heap", Vector3(12.35, Building.UP + 0.05, 6.35), -PI * 0.5 - 0.08, -0.18, true, 1.0)
+	await view("x_living_chest", Vector3(11.75, Building.UP + 0.05, 6.35), 0.55, -0.38, true, 1.0)
+	await low_view("x_living_low", Vector3(12.05, Building.UP + 0.05, 9.75), 2.55, -0.30)
+	await low_view("x_living_rabbit", Vector3(11.75, Building.UP + 0.05, 6.75), PI * 0.5 - 0.28, -0.52)
 	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.06, false, 1.0)
 	await view("x_bed_owner", Vector3(12.05, Building.UP + 0.05, 4.25), -0.42, -0.24, true, 1.0)
 	await view("x_bed_torch", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.10, true, 1.0)
@@ -483,6 +493,7 @@ func _door_views() -> void:
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
 	await _iron_views()
+	await _pop_views()
 	# The street face: from the gate, and up close.
 	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, not Night.is_day(), 0.0)
 	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, not Night.is_day(), 0.0)
@@ -532,6 +543,18 @@ func _iron_views() -> void:
 		if d != null:
 			d.value = was
 			d._apply()
+
+
+## Walking up to the exam room's cabinet: nothing about it may change on the way, so the triangles must not step.
+func _pop_views() -> void:
+	if not wants("x_exam_pop"):
+		return
+	var near := Game.building.find_children("Exam_cabinet", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mid := near.global_transform * near.mesh.get_aabb().get_center()
+	for off: float in [1.6, 2.6, 2.8, 3.6, 4.6]:
+		var eye := Vector3(mid.x, 1.65, mid.z) + Vector3(sin(-0.12), 0.0, cos(0.12)) * sqrt(off * off - pow(1.65 - mid.y, 2.0))
+		var way := mid - eye
+		await ladder_view("x_exam_pop_%d" % roundi(off * 10.0), eye, atan2(-way.x, -way.z), asin(way.normalized().y))
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).

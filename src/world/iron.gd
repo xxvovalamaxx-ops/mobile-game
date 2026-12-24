@@ -364,8 +364,9 @@ static func hang_hinge(door: Heap, frame: Heap, door_marks: Array, frame_marks: 
 
 ## Everything a hinged door carries, in one mesh, and its two knobs in another
 ## that turns. `swing`: +1 it opens towards its -Z, -1 towards +Z. The hinges'
-## other halves stay on the frame: see on_frame().
+## other halves stay on the frame: see on_frame(). From here on it turns about their pin.
 static func on_door(d: Draggable, size: Vector3, wear: Array, swing: float = 1.0) -> void:
+	d.pivot = pin(d, swing)
 	var half: float = float(THIN.get(d.name, size.z)) * 0.5
 	var seed := int(float(wear[0]) * 9973.0)
 	var iron := Heap.new()
@@ -428,6 +429,11 @@ static func on_frame(d: Draggable, wear: Array, swing: float = 1.0) -> Node3D:
 	root.add_child(plates)
 	root.add_child(stains(marks, seed + 1))
 	return root
+
+
+## Where the pin of a door's hinges stands: what the leaf must turn about.
+static func pin(d: Draggable, swing: float) -> Vector3:
+	return _hinge_pose(d, float(THIN.get(d.name, d.leaf_size.z)) * 0.5, 0.0, swing).origin
 
 
 ## The pin stands in the corner between the door's face and the frame.

@@ -24,25 +24,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bake  # noqa: E402
 
-FRONT = 160.0       # compass bearing of +z (heavens.gd has it too)
-# Where sun and moon can stand at 48.5 degrees north: height, first and last bearing, how many.
-RINGS = ((3.0, 50.0, 310.0, 13), (13.0, 60.0, 300.0, 12), (24.0, 70.0, 290.0, 10), (36.0, 84.0, 276.0, 8), (49.0, 102.0, 258.0, 5), (64.0, 150.0, 210.0, 2))
-SIDES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, -1))
-NOT_OPEN = ((15.895, 1.7, 6.3),)     # the corridor's far window: the fallen wing lies behind it
-
-
-def directions():
-    out = []
-    for height, first, last, count in RINGS:
-        for i in range(count):
-            bearing = first if count == 1 else first + (last - first) * i / (count - 1)
-            a, e = math.radians(bearing - FRONT), math.radians(height)
-            out.append((-math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)))
-    return out
-
-
-def layers():
-    return [f"side{i}" for i in range(5)] + ["ground"] + [f"sun{i:02d}" for i in range(len(directions()))]
+from heavens_dirs import SIDES, directions, layers  # noqa: E402
 
 
 def main():
@@ -63,11 +45,7 @@ def main():
         return
     info = json.load(open(at("scene.json")))
     sc = setup(args.samples)
-    openings = [w for w in info["windows"] if not any(np.allclose(w["center"], p, atol=0.02) for p in NOT_OPEN)]
-    # The bricks missing from the exam room's west wall are a small window too.
-    for hole in info["lights"]:
-        if abs(hole["facing"][0]) > 0.9:
-            openings.append({"center": [0.105, hole["at"][1], hole["at"][2]], "normal": hole["facing"], "size": hole["size"]})
+    openings = info["openings"]      # Building.sky_holes()
     shell_img, air_img = bake.image("shell", info["atlas"], info["atlas"]), bake.image("air", bake.AIR_W, bake.AIR_H)
     shell = bake.build_shell(args.scene, openings, shell_img, set(info.get("hero", [])))
     hero = sculpted(args.scene, shell_img)

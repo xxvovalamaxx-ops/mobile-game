@@ -609,7 +609,10 @@ func _run() -> void:
 	NoiseBus.emit_noise(hunter.global_position + Vector3(1.2, 0.1, 0.0), 85.0, &"smash", null, false)
 	await frames(2)
 	check(hunter.state == Hunter.State.STUNNED, "glass smashing next to it stuns it", str(hunter.state))
-	await sim(4.3)
+	guard = 0      # looked at as it comes round: what it goes for is a step away, and it may be there within a third of a second
+	while hunter.state == Hunter.State.STUNNED and guard < 60 * 5:
+		await frames(1)
+		guard += 1
 	check(hunter.state == Hunter.State.HUNT and hunter.enraged > 0.0, "then it hunts harder", "%s enraged %.0f" % [hunter.state, hunter.enraged])
 
 	print("\n== caught")
@@ -814,12 +817,13 @@ func _run() -> void:
 	check(absf(kd.value) > let_go + 0.15, "a door let go mid-swing keeps swinging", "%.2f -> %.2f rad" % [let_go, absf(kd.value)])
 	var knocked := 0
 	for i in bottles.size():
-		if bottles[i].hits > 0 or bottles[i].global_position.distance_to(stand[i]) > 0.08:
+		# Glass struck hard enough is gone by now, and that is knocked over too.
+		if not is_instance_valid(bottles[i]) or bottles[i].hits > 0 or bottles[i].global_position.distance_to(stand[i]) > 0.08:
 			knocked += 1
 	check(knocked > 0, "and knocks over what was stood behind it", "%d of %d" % [knocked, bottles.size()])
 	var blamed := false
 	for ev in heard:
-		if ev.source is Loose and ev.by_player:
+		if ev.by_player and (ev.kind == &"smash" or (is_instance_valid(ev.source) and ev.source is Loose)):
 			blamed = true
 	check(blamed, "which counts as the player's noise")
 
@@ -1037,6 +1041,7 @@ func _run() -> void:
 	preload("res://tests/test_iron.gd").new().run(self)
 	await preload("res://tests/test_phone.gd").new().run(self)
 	await preload("res://tests/test_upper.gd").new().run(self)
+	await preload("res://tests/test_living.gd").new().run(self)
 	await preload("res://tests/test_flat_bed.gd").new().run(self)
 
 	await _hud()
