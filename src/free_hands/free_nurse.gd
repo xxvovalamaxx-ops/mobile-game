@@ -34,7 +34,10 @@ func _move(delta: float, speed: float) -> bool:
 
 
 func _work_door(delta: float) -> void:
-	brawn.work_door(delta)
+	if _door is FreeDoor:
+		brawn.work_door(delta)
+	else:
+		super(delta)      # a door nobody told about the extra: as it always was
 
 
 func _footsteps(step: float, speed: float) -> void:

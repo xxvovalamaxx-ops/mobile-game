@@ -423,7 +423,7 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 	# The china for good days.
 	var at := func(x: float, y: float, z: float) -> Vector3: return DRESSER * Vector3(x, y, z)
 	_thing(b, &"plate_stack", at.call(-0.38, 1.13, -0.08))
-	for c: Array in [[-0.16, 1.13, -0.06, 0.3], [-0.07, 1.13, -0.13, 2.0], [0.44, 1.13, -0.10, 4.0], [0.20, 1.403, -0.10, 1.0]]:
+	for c: Array in [[-0.135, 1.13, -0.06, 0.3], [-0.02, 1.13, -0.13, 2.0], [0.44, 1.13, -0.10, 4.0], [0.20, 1.403, -0.10, 1.0]]:
 		_thing(b, &"cup", at.call(c[0], c[1], c[2]), c[3])
 	for c: Array in [[0.32, 1.403, -0.12], [0.40, 1.403, -0.06], [0.47, 1.403, -0.13]]:
 		_thing(b, &"tumbler", at.call(c[0], c[1], c[2]))
@@ -436,7 +436,7 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 
 ## A hinged leaf on a piece of furniture. `right`: hung on its right-hand side.
 static func _hinged(b: Building, on: Node3D, vis: Node3D, at: Vector3, right: bool, size: Vector3, called: String) -> Draggable:
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = vis.name.capitalize().replace(" ", "")
 	d.mode = Draggable.Mode.HINGE
 	d.display_name = called
@@ -460,7 +460,7 @@ static func _hinged(b: Building, on: Node3D, vis: Node3D, at: Vector3, right: bo
 
 ## A drawer with our own model for a face.
 static func _slide(b: Building, on: Node3D, vis: Node3D, at: Vector3, inside: Vector3, called: String) -> Draggable:
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Drawer"
 	d.mode = Draggable.Mode.SLIDE
 	d.display_name = called
@@ -544,7 +544,7 @@ static func _fridge(b: Building, marks: Home.Marks) -> void:
 			[Vector3(lo.x + 0.05, lo.y + 0.72, lo.z), Vector3(hi.x, lo.y + 0.735, hi.z)], [Vector3(lo.x + 0.05, lo.y + 1.18, lo.z), Vector3(hi.x, lo.y + 1.195, hi.z)]]:
 		b._mesh_of(b._box(wall[0], wall[1], &"metal")).visible = false
 	b._deco(Home.part("fridge/fridge", "body", Home.skin("fridge/fridge_body")), Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(lo.x - 0.03, lo.y + 0.03, lo.z)))
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "FlatFridgeDoor"
 	d.mode = Draggable.Mode.HINGE
 	d.display_name = "Fridge"

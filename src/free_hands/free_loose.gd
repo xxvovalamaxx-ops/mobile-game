@@ -12,7 +12,13 @@ const JAM_SLIP := 0.36        # m: dragged this far, it no longer holds the door
 const CLIP := {&"china": &"clink", &"stone": &"knock", &"paper": &"rustle", &"card": &"rustle", &"organic": &"rustle"}      # besides HIT_CLIP
 const LOUD := {&"china": 46.0, &"stone": 44.0, &"card": 12.0}                 # besides Items.IMPACT_LOUDNESS
 
-var shape_node: CollisionShape3D
+## What it takes up, for asking what is in its way. A hollow box is made of several shapes: then it is
+## the box round them, which itself touches nothing.
+var shape_node: CollisionShape3D:
+	get:
+		if not is_instance_valid(shape_node) or shape_node.get_parent() != self:
+			shape_node = _whole_shape()
+		return shape_node
 var carried := false              # in somebody's hands: it weighs on nothing
 var hauled := false               # dragged by one end: the legs do not push it as well
 var jam_door: FreeDoor            # the door it was set against on purpose
@@ -29,10 +35,6 @@ var _rest_at := Vector3.INF        # where it last lay still; INF once it has sh
 
 
 func _ready() -> void:
-	for c in get_children():
-		if c is CollisionShape3D:
-			shape_node = c
-			break
 	if not MATTER.has(material):
 		var made := Matter.of(material)
 		physics_material_override.friction = made.friction
@@ -40,6 +42,20 @@ func _ready() -> void:
 		center_of_mass = Vector3(0.0, -size.y * float(made.low), 0.0)
 	super()
 	_rest_at = global_position
+
+
+func _whole_shape() -> CollisionShape3D:
+	var all: Array[CollisionShape3D] = []
+	for c in get_children():
+		if c is CollisionShape3D and not c.is_queued_for_deletion():
+			all.append(c)
+	if all.size() == 1:
+		return all[0]
+	var round_it := CollisionShape3D.new()
+	round_it.shape = shape_for(size, false)
+	round_it.disabled = true
+	add_child(round_it)
+	return round_it
 
 
 ## The points of its outline, seen from its middle.

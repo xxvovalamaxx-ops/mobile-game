@@ -75,7 +75,7 @@ func take(node: Node3D) -> StringName:
 	for c in l.get_children():
 		if c is Hung:           # off its nail
 			c.queue_free()
-			l.freeze = false
+	l.freeze = false            # or off its hook
 	_since = 0.0
 	if too_much(l):
 		hauled = l

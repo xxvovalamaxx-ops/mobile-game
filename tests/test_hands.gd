@@ -272,7 +272,29 @@ func _hands() -> void:
 	chair.global_position = stood      # back where it came from, out of the way
 	chair.linear_velocity = Vector3.ZERO
 	chair.wake()
-	t.check(far[0] > 4.0 and far[1] < 3.2, "a throw goes as far as the thing is light", "tin %.1f m, chair %.1f m" % far)
+	t.check(far[0] > 4.0 and far[1] < far[0] * 0.5, "a throw goes as far as the thing is light", "tin %.1f m, chair %.1f m" % far)
+
+	# What hangs on a hook, and a hollow box, are things like any other.
+	var coat := add(&"coat_man", Vector3(2.4, 0.4, 6.9)) if Items.DB.has(&"coat_man") else null
+	if coat != null:
+		coat.freeze = true
+		p.place(Vector3(1.4, 0.05, 6.6), -PI * 0.5)
+		p.hands.take(coat)
+		await t.sim(0.8)
+		t.check(p.hands.held == coat and not coat.freeze and coat.global_position.distance_to(p.global_position) < 1.7, "a coat comes off its hook into the hands")
+		p.hands.drop()
+		await clear_out([coat])
+	var box := solid(Vector3(0.5, 0.3, 0.4), &"wood", 3.0, Vector3(2.6, 0.0, 6.9))
+	var old := box.shape_node
+	box.remove_child(old)
+	old.queue_free()
+	for side: float in [-0.23, 0.23]:
+		var wall := CollisionShape3D.new()
+		wall.shape = FreeLoose.shape_for(Vector3(0.04, 0.3, 0.4), false)
+		wall.position.x = side
+		box.add_child(wall)
+	t.check(box.shape_node.disabled and (box.shape_node.shape as BoxShape3D).size.is_equal_approx(box.size), "a hollow box takes up the room of a whole one")
+	await clear_out([box])
 
 	# Too heavy to lift: it is dragged for as long as the finger stays on it.
 	var heavy: FreeLoose = null
