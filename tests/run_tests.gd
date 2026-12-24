@@ -48,9 +48,11 @@ func _check_held_torch() -> void:
 	check(shadows == 0, "nothing held casts a shadow into the beam", "%d do" % shadows)
 	var was := player.flashlight_on
 	player._set_flashlight(true, true)
-	var lit := player._held.lens.emission_enabled and player._light.visible and player._held.glare.visible
+	var lit := player._held.lens.emission_energy_multiplier > 0.0 and player._light.visible and player._held.glare.visible
 	player._set_flashlight(false, true)
-	check(lit and not player._held.lens.emission_enabled and not player._held.glare.visible, "the lens glows only while the torch is on")
+	if Extras.on(&"heavens"):
+		player._held.dim(1.0)      # the real sky does this in every picture, torch or no torch
+	check(lit and is_zero_approx(player._held.lens.emission_energy_multiplier) and not player._held.glare.visible, "the lens glows only while the torch is on")
 	player._set_flashlight(was, true)
 	_check_hands()
 
