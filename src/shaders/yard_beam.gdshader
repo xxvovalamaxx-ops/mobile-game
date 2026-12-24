@@ -20,7 +20,7 @@ uniform vec2 outer = vec2(1.0);      // which is this wide,
 uniform vec2 shift = vec2(0.0);      // and need not be straight before the first
 uniform vec3 room_lo;
 uniform vec3 room_hi;
-uniform float dust = 0.022;          // share of the light a metre of this air throws aside
+uniform float dust = 0.0034;         // share of the light a metre of this air throws aside: an old house, nobody sweeps
 uniform float open = 1.0;            // a door, ajar
 
 const int STEPS = 9;
@@ -81,10 +81,11 @@ void fragment() {
 	if (far <= 0.0) {
 		discard;
 	}
-	// One side of the box is enough: the near one from without, the far one from within.
+	// One side of the box is enough: the near one from without, the far one from within, or when the near one lies
+	// between the eye and the player's own hand: then the hand covers the light behind it as it should.
 	float here = length(wpos - eye);
 	bool nearer = abs(here - span.x) < abs(here - span.y);
-	if (nearer == (within > 0.5)) {
+	if (nearer == (within > 0.5 || span.x < 0.95)) {
 		discard;
 	}
 	float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
@@ -103,10 +104,12 @@ void fragment() {
 		float bough = textureLod(noise_tex, wood * 0.16 + vec2(sin(TIME * 0.4) * 0.004, TIME * 0.0011), 0.0).r;
 		got *= mix(1.0, smoothstep(0.36, 0.56, bough), smoothstep(0.62, 0.30, beam_dir.y));
 		vec3 p = eye + look * s;
-		float puff = textureLod(noise_tex, p.xy * 0.21 + p.z * 0.13 + vec2(TIME * 0.006, -TIME * 0.004), 0.0).r;
-		// Its edges are soft: the sun is half a degree wide, and the dust throws light about.
-		vec2 rim = smoothstep(vec2(0.5), vec2(0.44), abs(at / size));
-		sum += got * (0.35 + 1.25 * puff) * rim.x * rim.y * smoothstep(0.15, 1.1, s);
+		// The dust hangs in veils and drifts; between them there is next to none.
+		float veil = textureLod(noise_tex, p.xy * 0.21 + p.z * 0.13 + vec2(TIME * 0.006, -TIME * 0.004), 0.0).r;
+		float puff = textureLod(noise_tex, p.zy * 0.83 + p.x * 0.37 + vec2(-TIME * 0.011, -TIME * 0.007), 0.0).r;
+		// Its edges are soft: broken edges, twigs and the dust itself throw the light about.
+		vec2 rim = smoothstep(vec2(0.5), vec2(0.27), abs(at / size)) * smoothstep(vec2(0.5), vec2(0.30), abs((at + slide - shift) / outer));
+		sum += got * (0.10 + 1.7 * smoothstep(0.30, 0.68, veil * 0.62 + puff * 0.38)) * rim.x * rim.y * smoothstep(0.15, 1.1, s);
 	}
 	float c = dot(look, beam_dir);
 	float bent = 1.36 - 1.2 * c;

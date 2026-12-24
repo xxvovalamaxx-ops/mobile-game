@@ -5,7 +5,7 @@ extends Node3D
 
 const FRONT := "res://assets/models/own/front/"
 const GAPS := "res://assets/textures/street/gaps.png"      ## The boards of every opening, seen square on (tools/yard/gaps.gd).
-const GAP_CELLS := Vector2i(8, 2)
+const GAP_CELLS := Vector2i(8, 3)
 
 ## Hour, how thick the mist is, how high it lies. It forms on the ground in the small hours, is worst about sunrise,
 ## and the sun has eaten most of it by noon. The end of the world stays hidden all day.
@@ -24,6 +24,8 @@ const DIMMEST := 0.004         ## A beam weaker than this on a white card is not
 var b: Building
 var beams: Array[MeshInstance3D] = []
 var _openings: Array[Dictionary] = []
+var _shades: Array[GeometryInstance3D] = []        # everything here that throws a shadow,
+var _boxes: Array[AABB] = []                       # and the room it takes
 var _since := 0.0
 var _hour := -1.0
 
@@ -42,6 +44,11 @@ func begin() -> void:
 	_leaves()
 	_shadows()
 	_beams()
+	for n in get_children():
+		var g := n as GeometryInstance3D
+		if g != null and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			_shades.append(g)
+			_boxes.append(g.global_transform * (g.custom_aabb if g.custom_aabb.has_volume() else g.get_aabb()))
 	_tell()
 
 
@@ -59,6 +66,16 @@ func _tell() -> void:
 	var by_sun := Heavens.sun_beam.length() * 0.2 > Heavens.moon_beam.length()      # as RealLight chooses
 	var way := Heavens.sun_dir if by_sun else Heavens.moon_dir
 	var power := (Heavens.sun_beam if by_sun else Heavens.moon_beam).length() * Eye.open
+	# With the yard out of sight behind a shut door only that counts whose shadow falls into a window or a hole of a room
+	# that is drawn just now.
+	var seen := (b._zones[&"outside"] as Node3D).visible
+	var lit: Array[Dictionary] = []
+	for o in _openings:
+		var holder: Node3D = o.get("holder")
+		if holder == null or holder.visible:
+			lit.append(o)
+	for i in _shades.size():
+		_shades[i].visible = seen or falls_in(_boxes[i], way, lit)
 	for i in beams.size():
 		var o := _openings[i]
 		var ajar := b.entry_door.open_fraction() if o.get("door", false) else 1.0
@@ -71,8 +88,13 @@ func _tell() -> void:
 func _put_out() -> void:
 	for n in b.find_children("*", "MeshInstance3D", true, false):
 		var m := (n as MeshInstance3D).material_override as ShaderMaterial
-		if m != null and m.shader != null and m.shader.resource_path.get_file() in ["shaft.gdshader", "skyshaft.gdshader"]:
-			(n as MeshInstance3D).visible = false
+		if m == null or m.shader == null:
+			continue
+		match m.shader.resource_path.get_file():
+			"shaft.gdshader", "skyshaft.gdshader":
+				(n as MeshInstance3D).visible = false
+			"daylight.gdshader", "skyhole.gdshader":
+				m.set_shader_parameter(&"trees", load(FRONT + "forest.png"))      # what stands before the windows
 
 
 static func mist(hour: float) -> Vector2:
@@ -144,6 +166,7 @@ func _haze() -> void:
 			st.add_vertex(v)
 	var mi := MeshInstance3D.new()
 	mi.name = "Haze"
+	mi.add_to_group(&"yard_haze")
 	mi.mesh = st.commit()
 	mi.position = Vector3(MIDDLE.x, 0.0, MIDDLE.y)
 	mi.material_override = Mats._shader_mat(load("res://src/shaders/yard_haze.gdshader"), {})
@@ -227,7 +250,9 @@ func _shadows() -> void:
 			lumps[key] = ShadeBody.Lump.new()
 		for s in g.mesh.get_surface_count():
 			if ShadeBody._is_solid(g.get_active_material(s)) or String(g.name).begins_with("Tree"):
+				var had: int = lumps[key].index.size()
 				ShadeBody._add(lumps[key], g.mesh, s, g.global_transform, 1 if String(g.name).begins_with("Tree") else 0)
+				lumps[key].of[String(g.name)] = int(lumps[key].of.get(String(g.name), 0)) + (lumps[key].index.size() - had) / 3
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ShadeBody._coarse.clear()
 	var paint := StandardMaterial3D.new()
@@ -245,6 +270,7 @@ func _shadows() -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var mi := MeshInstance3D.new()
 		mi.name = "YardShade_%d_%d" % [key.x, key.y]
+		mi.set_meta(&"of", lump.of)
 		mi.mesh = mesh
 		mi.material_override = paint
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -262,7 +288,7 @@ static func throws(g: MeshInstance3D) -> bool:
 	if g.mesh == null or not g.visible or g.is_queued_for_deletion() or g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 		return false
 	var called := String(g.name).to_lower()
-	for word: String in ["near", "ground", "forest", "haze", "glass", "void", "moss", "street_mist", "street_shaft", "street_rain"]:
+	for word: String in ["near", "leaves", "ground", "forest", "haze", "glass", "void", "moss", "street_mist", "street_shaft", "street_rain"]:
 		if called.contains(word):
 			return false
 	if called.begins_with("far_"):          # the wall and the ground again
@@ -276,7 +302,7 @@ static func throws(g: MeshInstance3D) -> bool:
 ## second edge, and how wide and how far aside that one is.
 static func openings(house: Building) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for w: Dictionary in house.window_spots:
+	for w: Dictionary in house.sky_holes():
 		var outward: Vector3 = -(w.normal as Vector3)
 		out.append({"middle": w.center + w.normal * 0.03, "outward": outward, "across": Vector3.UP.cross(outward), "upward": Vector3.UP, "size": w.size, "deep": 0.24, "outer": w.size})
 	var hole := DressLobby.HOLE
@@ -307,6 +333,19 @@ static func gets_in(o: Dictionary, way: Vector3) -> float:
 	return share * minf(side * 4.0, 1.0)
 
 
+## Does the shadow of something in this box touch any of the openings, with the light from `way`?
+static func falls_in(box: AABB, way: Vector3, holes: Array[Dictionary]) -> bool:
+	for o in holes:
+		if way.dot(o.outward) <= 0.0 or o.get("door", false):
+			continue
+		var wide: Vector2 = (o.size as Vector2).max(o.outer)
+		var half: Vector3 = (o.across as Vector3).abs() * wide.x * 0.5 + (o.upward as Vector3).abs() * wide.y * 0.5 + Vector3.ONE * (0.15 + float(o.deep))
+		var wider := AABB(box.position - half, box.size + half * 2.0)
+		if wider.has_point(o.middle) or wider.intersects_ray(o.middle, way) != null:
+			return true
+	return false
+
+
 func _beams() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
@@ -324,6 +363,8 @@ func _beams() -> void:
 		var inside: Vector3 = o.middle - o.outward * 0.3
 		var room: RoomGraph.Room = b.graph.rooms.get(b.graph.room_at(inside))
 		var space := AABB(inside - Vector3.ONE * 3.0, Vector3.ONE * 6.0)
+		var called := b.graph.room_at(inside)
+		o["holder"] = b._zones.get(&"upper" if called == &"upper_hall" else called)
 		if room != null:
 			for part: AABB in room.boxes:
 				if part.has_point(inside):
@@ -349,5 +390,6 @@ func _beams() -> void:
 		mi.custom_aabb = AABB(lo, hi - lo)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
+		mi.add_to_group(&"yard_beams")
 		add_child(mi)
 		beams.append(mi)
