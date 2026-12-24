@@ -29,6 +29,8 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - Experiments happen in a copy of their own. A build that works is stored as a finished product in `D:\GitHub Projects\AFTERWARD builds\<date> <name>\`, with a note of what it is.
 
 ## RESUME HERE (24 December 2026, afternoon)
+- **Newest rule (owner): optimize, never lower quality** (`docs/PIPELINE.md`, "Our standard"). The phone edition breaks it in six places: 720 lines stretched, less MSAA and anisotropy, smaller textures, smaller shadow maps,
+  193 plainer meshes, fewer leaves and plant shadows. It is a measuring tool until those are won back. Research goes into `docs/OPTIMIZE_SPEED.md` and `docs/OPTIMIZE_MEMORY.md`.
 - Working copy: branch `next-version` (folder `.claude/worktrees/torch-light`). Main game: 347150f, uploaded; nothing of `heavens`, `fallen` or the new apartment is in it yet.
 - Joined in the working copy: real sun and moon with the painted sky, yard step 1, fallen plaster round 1, the apartment's hall and living room (LIVING says walls and big furniture are final), hinge and cabinet repairs.
   Last full runs, before the apartment was joined: 601 checks with extras off, 594 with `--extras=all`, 0 failed.

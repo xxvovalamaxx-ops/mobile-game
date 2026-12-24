@@ -1,5 +1,12 @@
 # How we build a building
 
+## Our standard (owner, 24 December 2026)
+"We never lower our standards and our quality to get it to phone or better FPS or whatever. We always optimize ... always optimizing, never going down in quality. This is our company, our standards."
+- Resolution, textures, meshes, light, shadows, leaves and effects are never cut to gain speed, memory or package size.
+- **A change is an optimization only if the picture stays the same.** It is compared with the full game side by side and by measured difference; whatever can be seen is rejected.
+- Too slow means: search widely (papers, engine sources, the chip makers' guides, newer engine versions, our own changes to the engine), measure, build, prove.
+- What has not been measured on a real phone is said to be not measured.
+
 The bar: it should feel as if somebody lifted a real building out of the ground, people's lives and fifty
 years of weather included, and set it down in the game. Not a set that was decorated to look abandoned.
 
