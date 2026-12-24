@@ -66,10 +66,16 @@ func _tell() -> void:
 	var by_sun := Heavens.sun_beam.length() * 0.2 > Heavens.moon_beam.length()      # as RealLight chooses
 	var way := Heavens.sun_dir if by_sun else Heavens.moon_dir
 	var power := (Heavens.sun_beam if by_sun else Heavens.moon_beam).length() * Eye.open
-	# With the yard out of sight behind a shut door only that counts whose shadow falls into a window or a hole.
+	# With the yard out of sight behind a shut door only that counts whose shadow falls into a window or a hole of a room
+	# that is drawn just now.
 	var seen := (b._zones[&"outside"] as Node3D).visible
+	var lit: Array[Dictionary] = []
+	for o in _openings:
+		var holder: Node3D = o.get("holder")
+		if holder == null or holder.visible:
+			lit.append(o)
 	for i in _shades.size():
-		_shades[i].visible = seen or falls_in(_boxes[i], way, _openings)
+		_shades[i].visible = seen or falls_in(_boxes[i], way, lit)
 	for i in beams.size():
 		var o := _openings[i]
 		var ajar := b.entry_door.open_fraction() if o.get("door", false) else 1.0
@@ -244,7 +250,9 @@ func _shadows() -> void:
 			lumps[key] = ShadeBody.Lump.new()
 		for s in g.mesh.get_surface_count():
 			if ShadeBody._is_solid(g.get_active_material(s)) or String(g.name).begins_with("Tree"):
+				var had: int = lumps[key].index.size()
 				ShadeBody._add(lumps[key], g.mesh, s, g.global_transform, 1 if String(g.name).begins_with("Tree") else 0)
+				lumps[key].of[String(g.name)] = int(lumps[key].of.get(String(g.name), 0)) + (lumps[key].index.size() - had) / 3
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ShadeBody._coarse.clear()
 	var paint := StandardMaterial3D.new()
@@ -262,6 +270,7 @@ func _shadows() -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var mi := MeshInstance3D.new()
 		mi.name = "YardShade_%d_%d" % [key.x, key.y]
+		mi.set_meta(&"of", lump.of)
 		mi.mesh = mesh
 		mi.material_override = paint
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -279,7 +288,7 @@ static func throws(g: MeshInstance3D) -> bool:
 	if g.mesh == null or not g.visible or g.is_queued_for_deletion() or g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 		return false
 	var called := String(g.name).to_lower()
-	for word: String in ["near", "ground", "forest", "haze", "glass", "void", "moss", "street_mist", "street_shaft", "street_rain"]:
+	for word: String in ["near", "leaves", "ground", "forest", "haze", "glass", "void", "moss", "street_mist", "street_shaft", "street_rain"]:
 		if called.contains(word):
 			return false
 	if called.begins_with("far_"):          # the wall and the ground again
@@ -354,6 +363,8 @@ func _beams() -> void:
 		var inside: Vector3 = o.middle - o.outward * 0.3
 		var room: RoomGraph.Room = b.graph.rooms.get(b.graph.room_at(inside))
 		var space := AABB(inside - Vector3.ONE * 3.0, Vector3.ONE * 6.0)
+		var called := b.graph.room_at(inside)
+		o["holder"] = b._zones.get(&"upper" if called == &"upper_hall" else called)
 		if room != null:
 			for part: AABB in room.boxes:
 				if part.has_point(inside):
