@@ -371,18 +371,11 @@ static func _cobwebs(b: Building) -> void:
 	const S := SOUTH - 0.022
 	const N := NORTH + 0.014
 	_webs(b, [
-		# the ceiling's corners
-		[1, Vector3(W, T, S), Vector3(W, T, 12.95), Vector3(9.95, T, S), 0.12], [0, Vector3(W, T, S), Vector3(W, 5.35, S), Vector3(9.85, T, S), 0.03], [1, Vector3(W, T, N), Vector3(9.85, T, N), Vector3(W, T, 8.95), 0.11], [0, Vector3(W, T, N), Vector3(W, 5.30, N), Vector3(W, T, 8.85), 0.03],
-		[1, Vector3(15.87, T, N), Vector3(15.05, T, N), Vector3(15.87, T, 8.85), 0.10],
-		# the bookcases: from top to wall, across the empty ends of the shelves
-		[1, Vector3(W, F + 2.0, 9.70), Vector3(W, F + 2.55, 9.55), Vector3(9.40, F + 2.0, 9.72), 0.05], [0, Vector3(9.405, F + 1.58, 10.66), Vector3(9.405, F + 1.58, 10.36), Vector3(9.40, F + 1.25, 10.665), 0.02], [1, Vector3(9.405, F + 1.21, 11.655), Vector3(9.40, F + 0.90, 11.66), Vector3(9.32, F + 1.21, 11.30), 0.04],
-		[0, Vector3(9.405, F + 1.97, 10.715), Vector3(9.405, F + 1.97, 11.10), Vector3(9.395, F + 1.63, 10.72), 0.02], [1, Vector3(W, F + 1.98, 11.68), Vector3(9.40, F + 1.96, 11.68), Vector3(W, F + 1.30, 12.10), 0.07],
-		# the sofa's arm to the floor and to the plant's table, the plant to the wall
-		[1, Vector3(10.33, F + 0.30, 11.79), Vector3(10.33, F + 0.03, 11.80), Vector3(9.90, F + 0.24, 11.79), 0.03], [0, Vector3(9.66, F + 0.42, 12.24), Vector3(9.66, F + 0.04, 12.22), Vector3(9.60, F + 0.50, 11.80), 0.06], [1, Vector3(W, F + 1.35, 12.48), Vector3(9.40, F + 1.28, 12.46), Vector3(W, F + 0.80, 12.85), 0.05],
-		# the low table's legs, the television, the drapes
-		[0, Vector3(11.34, F + 0.13, 11.24), Vector3(11.34, F + 0.40, 11.26), Vector3(11.36, F + 0.13, 10.95), 0.02], [1, Vector3(13.45, F + 1.05, 13.72), Vector3(13.52, F + 0.50, 13.80), Vector3(13.42, F + 1.45, S), 0.05], [0, Vector3(12.18, F + 2.36, 13.80), Vector3(12.18, F + 1.95, 13.80), Vector3(11.80, F + 2.36, 13.82), 0.03],
-		# the lamp's chain, the washing, under the dresser's cornice
-		[0, Vector3(14.48, T - 0.10, 11.62), Vector3(14.10, T, 11.35), Vector3(14.48, T - 0.42, 11.62), 0.05], [1, Vector3(14.02, F + 0.92, 8.55), Vector3(13.70, F + 1.10, N), Vector3(14.02, F + 0.50, 8.44), 0.06], [0, Vector3(13.72, F + 1.94, 8.42), Vector3(13.72, F + 1.60, 8.40), Vector3(13.98, F + 2.02, N), 0.04]])
+		# the ceiling's corners, except the one the rain washes
+		[1, Vector3(W, T, S), Vector3(W, T, 13.05), Vector3(9.85, T, S), 0.09], [0, Vector3(W, T, N), Vector3(9.80, T, N), Vector3(W, T, 8.85), 0.10], [0, Vector3(15.87, T, N), Vector3(15.20, T, N), Vector3(15.87, T, 8.75), 0.08],
+		# an empty shelf, the plant's table to the wall, the lamp's chain, under the dresser's cornice
+		[0, Vector3(9.405, F + 1.58, 10.66), Vector3(9.405, F + 1.58, 10.36), Vector3(9.40, F + 1.30, 10.665), 0.02], [0, Vector3(9.66, F + 0.42, 12.24), Vector3(9.66, F + 0.06, 12.22), Vector3(W, F + 0.50, 12.30), 0.04],
+		[0, Vector3(14.48, T - 0.10, 11.62), Vector3(14.16, T, 11.40), Vector3(14.48, T - 0.38, 11.62), 0.05]])
 
 
 # ---------------------------------------------------------------- the dresser
@@ -667,15 +660,10 @@ static func _hall(b: Building, marks: Home.Marks) -> void:
 	const N := 4.716
 	const T := Building.TOP - 0.03
 	_webs(b, [
-		# where walls meet the ceiling, and across the doors nobody has opened
-		[1, Vector3(10.32, T, S), Vector3(10.32, T, 7.0), Vector3(11.05, T, S), 0.10], [0, Vector3(10.32, T, S), Vector3(10.32, 5.45, S), Vector3(10.95, T, S), 0.03], [1, Vector3(10.32, T, N), Vector3(10.95, T, N), Vector3(10.32, T, 5.45), 0.12],
-		[0, Vector3(10.32, T, N), Vector3(10.32, 5.35, N), Vector3(10.33, T, 5.40), 0.03], [0, Vector3(12.10, 5.24, S), Vector3(12.10, 4.72, S - 0.02), Vector3(11.55, 5.26, S), 0.02], [1, Vector3(13.35, T, S), Vector3(12.62, T, S), Vector3(13.35, T, 7.20), 0.10],
-		# from the hooks to the wall, from the coats to each other
-		[0, Vector3(12.54, F + 1.72, 7.87), Vector3(12.54, F + 2.12, S), Vector3(12.22, F + 1.70, S), 0.02], [1, Vector3(13.07, F + 1.74, 7.82), Vector3(13.40, F + 1.96, S), Vector3(13.09, F + 1.40, 7.80), 0.05],
-		# the chest: to the wall, under its top, round the bowl
-		[1, Vector3(11.14, F + 0.80, 4.74), Vector3(11.14, F + 0.80, 5.06), Vector3(11.17, F + 1.34, N), 0.06], [0, Vector3(11.145, F + 0.02, 4.74), Vector3(11.145, F + 0.62, 4.76), Vector3(11.44, F + 0.02, N), 0.04], [0, Vector3(10.70, F + 0.885, 4.80), Vector3(10.60, F + 1.28, N), Vector3(10.90, F + 0.82, 4.74), 0.02],
-		# the lamp
-		[1, Vector3(11.90, T - 0.02, 6.30), Vector3(12.09, T - 0.05, 6.30), Vector3(12.55, T + 0.01, 6.85), 0.10], [0, Vector3(11.74, T - 0.05, 6.22), Vector3(11.30, T + 0.01, 5.95), Vector3(11.78, T - 0.09, 6.42), 0.05]])
+		# where walls meet the ceiling, from the last hook to the wall, behind the chest, the lamp
+		[1, Vector3(10.32, T, S), Vector3(10.32, T, 7.15), Vector3(10.95, T, S), 0.09], [0, Vector3(10.32, T, N), Vector3(10.90, T, N), Vector3(10.32, T, 5.35), 0.10], [0, Vector3(13.35, T, S), Vector3(12.70, T, S), Vector3(13.35, T, 7.30), 0.08],
+		[0, Vector3(13.07, F + 1.74, 7.82), Vector3(13.36, F + 1.92, S), Vector3(13.09, F + 1.46, 7.80), 0.04], [0, Vector3(11.145, F + 0.70, 4.74), Vector3(11.145, F + 0.30, 4.74), Vector3(11.42, F + 0.74, N), 0.03],
+		[0, Vector3(11.90, T - 0.02, 6.30), Vector3(12.09, T - 0.05, 6.30), Vector3(12.50, T + 0.01, 6.80), 0.08]])
 
 
 ## Beside the door, with what people empty out of their pockets.
@@ -730,10 +718,7 @@ static func _webs(b: Building, hung: Array) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Webs"
 	mi.mesh = st.commit()
-	if not Home._mats.has("webs"):
-		Home._mats["webs"] = BedKit.mat(&"webs").duplicate()
-		(Home._mats["webs"] as ShaderMaterial).set_shader_parameter(&"grey", 0.55)
-	mi.material_override = Home._mats["webs"]
+	mi.material_override = BedKit.mat(&"webs")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = Building.PLANT_LAYER
 	b._put(mi)
