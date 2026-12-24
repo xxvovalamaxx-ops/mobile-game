@@ -5,7 +5,7 @@ extends Node3D
 
 const FRONT := "res://assets/models/own/front/"
 const GAPS := "res://assets/textures/street/gaps.png"      ## The boards of every opening, seen square on (tools/yard/gaps.gd).
-const GAP_CELLS := Vector2i(8, 2)
+const GAP_CELLS := Vector2i(8, 3)
 
 ## Hour, how thick the mist is, how high it lies. It forms on the ground in the small hours, is worst about sunrise,
 ## and the sun has eaten most of it by noon. The end of the world stays hidden all day.
@@ -282,7 +282,7 @@ static func throws(g: MeshInstance3D) -> bool:
 ## second edge, and how wide and how far aside that one is.
 static func openings(house: Building) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for w: Dictionary in house.window_spots:
+	for w: Dictionary in house.sky_holes():
 		var outward: Vector3 = -(w.normal as Vector3)
 		out.append({"middle": w.center + w.normal * 0.03, "outward": outward, "across": Vector3.UP.cross(outward), "upward": Vector3.UP, "size": w.size, "deep": 0.24, "outer": w.size})
 	var hole := DressLobby.HOLE
