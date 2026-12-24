@@ -14,15 +14,15 @@ const VIEWS := [
 	["05_1750", 17.83, 262.0, 16.0, 75.0, -1.0, 0.0],
 	["06_1755_east", 17.9, 85.0, 16.0, 75.0, 0.0, 0.0],
 	["07_1830", 18.5, 250.0, 20.0, 75.0, -1.0, 0.0],
-	["08_north", 19.6, 0.0, 42.0, 62.0, 0.0, 0.0],
-	["09_moonrise", 20.5, -2.0, 9.0, 40.0, -1.0, 0.0],
-	["10_moon", 23.5, -2.0, 38.0, 62.0, -1.0, 0.0],
+	["08_north", 19.6, 0.0, 42.0, 62.0, 0.0, 40000.0],
+	["09_moonrise", 20.5, -2.0, 9.0, 40.0, -1.0, 9000.0],
+	["10_moon", 23.5, -2.0, 38.0, 62.0, -1.0, 16000.0],
 	["11_moon_near", 23.5, -2.0, -99.0, 1.1, 0.0, 0.6],
 	["12_dawn", 5.9, 92.0, 14.0, 75.0, -1.0, 0.0],
 	["13_noon", 12.0, 120.0, 25.0, 75.0, 0.42, 0.0],
-	["14_noon_sun", 12.6, 190.0, 30.0, 75.0, 0.55, 0.0],
-	["15_grey", 11.0, 60.0, 25.0, 75.0, 1.0, 0.0],
-	["16_west_stars", 19.5, 250.0, 50.0, 62.0, 0.0, 0.0],
+	["14_grey", 11.0, 60.0, 25.0, 75.0, 1.0, 0.0],
+	["15_west_stars", 19.5, 250.0, 50.0, 62.0, 0.0, 40000.0],
+	["16_veiled_moon", 22.0, -2.0, 24.0, 40.0, 0.5, 9000.0],
 ]
 
 var checks := 0
@@ -142,6 +142,9 @@ func _take(v: Array, out: String) -> void:
 	Heavens.hour = v[1]
 	Heavens.forced = v[5]
 	Heavens.work_out()
+	while String(v[0]).contains("veiled") and absf(Heavens._passes(Heavens.moon_dir) - 0.5) > 0.25:      # the moment a cloud's edge stands before it
+		Heavens.hour += 0.004
+		Heavens.work_out()
 	var at := Heavens.sun_dir if v[2] == -1.0 else Heavens.moon_dir
 	var d := Vector3(at.x, 0.0, at.z).normalized()
 	if v[2] >= 0.0:
