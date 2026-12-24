@@ -7,10 +7,16 @@ where they really stand, and every surface gets the light that would really reac
 
 ## Facts everybody uses
 - Place 48.5 degrees north; the front of the clinic (+Z) looks to compass bearing 160, so the noon sun stands before the front, the evening sun comes from -X, the morning sun from +X.
-- The story begins on 14 October 2126, true local solar time. Sunrise about 6:33, sunset about 17:27. One hour lasts 3 minutes (`Heavens.HOUR_LASTS`), a whole day 72.
-- A run starts at 15:30: low sun, sunset after six minutes, dark after ten, then the moon. `Night` and `heavens` together start at 2:00. `-- --extras=heavens --hour=17.2` for pictures.
+- The story begins on **5 October 2126**, true local solar time (it was the 14th in the first plan: that day the real moon is new and never seen).
+  Sunrise 6:16, sunset 17:44 (upper edge, with the lift of the air). The moon is three days past full, 84 % lit: it rises at 19:47 from +X, stands 55 degrees high
+  before the front at 2:00, sets at 10:53 the next morning. Next evening it comes at 20:26. One hour lasts 3 minutes (`Heavens.HOUR_LASTS`), a whole day 72.
+- A run starts at 15:30: low sun, sunset after seven minutes, dark after ten, moonrise after thirteen. `Night` and `heavens` together start at 2:00. `-- --extras=heavens --hour=17.2` for pictures.
 - Unit: 1.0 = a white card under the overcast the game was built with (2500 cd/m2). Clear noon sun about 10, blue sky about 1, full moon about 0.00003, stars and airglow about 0.0000001.
   **Never brighten one of them to look nice.** `Eye.open` is the only thing that decides how bright a picture is, and it is one number for everything on the screen, the torch included.
+
+- Weather runs by itself: `Heavens.cover` (0..1), `Heavens.ice` (high veils), `Heavens.rain` (only under thick cover; first on the morning of the 6th). `Heavens.forced = 0.4` sets the
+  cover by hand, -1 gives it back. `sun_beam` / `moon_beam` fall at the very moment a cloud on the screen passes before the sun or the moon: both read the same pattern.
+- The sky alone: `tests/x_bench_sky.tscn` (`--hour=`, `--check`, `--agree`). How its data is made: `tools/sky/README.md`.
 
 ## Who sets what (`src/world/real_light.gd`, the lead)
 | shader global | meaning |

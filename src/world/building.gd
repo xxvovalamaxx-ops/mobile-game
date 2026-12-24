@@ -136,6 +136,9 @@ func assemble() -> void:
 	HeroCeiling.open_far_end(self)
 	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
 	Night.set_sky()
+	for s: Dictionary in shell:
+		if is_instance_valid(s.mesh):
+			(s.mesh as Node).set_meta(&"shell", true)
 	_build_lights()
 	_flush_trims()
 	Greens.dress(self)
@@ -155,7 +158,7 @@ func _physics_process(delta: float) -> void:
 		_door_light.visible = _door_light.light_energy > 0.02
 	# Clouds crossing the sun: every patch of daylight breathes together.
 	var cloud := 0.8 + 0.2 * sin(_clock * 0.13) * sin(_clock * 0.041 + 1.3) + 0.03 * sin(_clock * 0.9)
-	if baked != null:
+	if baked != null and not Heavens.on:
 		if Night.is_day():
 			BakedLight.set_levels(DAY_GAIN * cloud, DOOR_GAIN * ajar, LEAST_LIGHT, true)
 		else:
@@ -368,6 +371,7 @@ func _dress_shell() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (tools[key] as SurfaceTool).commit()
 		mi.material_override = key[1]
+		mi.set_meta(&"shell", true)
 		_zone = key[0]
 		_put(mi)
 	for s: Dictionary in shell:
@@ -1072,7 +1076,8 @@ func _build_lobby() -> void:
 	leaf_quad.size = Vector2(0.085, 0.085)
 	# They are only ever seen in the beam, so they carry its light with them.
 	var lit := (Mats.get_mat(&"falling_leaf") as StandardMaterial3D).duplicate() as StandardMaterial3D
-	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if not Heavens.on:      # under the real sky they fall through sun and moon as well, and are as dark as the room without them
+		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lit.albedo_color = Color(0.66, 0.5, 0.25)
 	leaf_quad.material = lit
 	_leaf_fall.mesh = leaf_quad

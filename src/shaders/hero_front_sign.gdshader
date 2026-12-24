@@ -40,5 +40,5 @@ void fragment() {
 	ROUGHNESS = mix(0.4, 0.9, bare);
 	AO = COLOR.a;
 	IRRADIANCE = vec4(street_light(wn, wb, 1.0), 1.0);
-	EMISSION = street_gleam(look, wb, 0.5 * (1.0 - bare), COLOR.a);
+	EMISSION = street_gleam(look, wb, 0.5 * (1.0 - bare), COLOR.a) + col * street_bounce(wn, COLOR.a);
 }

@@ -11,7 +11,7 @@ func run(t: Node) -> void:
 		seen[extra.id] = true
 		plain = plain and String(extra.name) != "" and String(extra.tells) != ""
 	t.check(seen.size() == Extras.LIST.size() and plain, "every extra has its own id, a name and a line that says what it is", str(seen.keys()))
-	t.check(Extras.on(&"night") != Night.is_day(), "the night is one of them")
+	t.check((Extras.on(&"night") or Extras.on(&"heavens")) != Night.is_day(), "the night is one of them")
 	t.check(not Extras.on(&"no_such_thing") and not Extras.wanted(&"no_such_thing"), "what is not on the list is off")
 	var was := Extras.on(&"night")
 	Game.extras["night"] = not was
