@@ -583,7 +583,7 @@ func _run() -> void:
 		hung.free()
 	var kept := {}      # what it looks after stays where it was put until somebody touches it
 	for l: Loose in b.loose:
-		if is_instance_valid(l) and l.display_name in ["Bear", "Family photograph", "Spoon", "Small shoe", "Jar of buttons", "Enamel mug"]:
+		if is_instance_valid(l) and l.global_position.x < 6.0 and l.global_position.z < 4.7 and l.display_name in ["Bear", "Family photograph", "Spoon", "Small shoe", "Jar of buttons", "Enamel mug"]:      # in its nest: the flat has spoons of its own
 			kept[l.display_name] = kept.get(l.display_name, 0) + (1 if l.global_position.y > Building.UP + 0.02 else 0)
 	check(kept == {"Bear": 1, "Family photograph": 1, "Spoon": 4, "Small shoe": 2, "Jar of buttons": 1, "Enamel mug": 2}, "its things are where it left them", str(kept))
 

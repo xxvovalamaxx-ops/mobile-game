@@ -14,15 +14,15 @@ const VIEWS := [
 	["05_1750", 17.83, 262.0, 16.0, 75.0, -1.0, 0.0],
 	["06_1755_east", 17.9, 85.0, 16.0, 75.0, 0.0, 0.0],
 	["07_1830", 18.5, 250.0, 20.0, 75.0, -1.0, 0.0],
-	["08_north", 19.6, 0.0, 42.0, 62.0, 0.0, 0.0],
-	["09_moonrise", 20.5, -2.0, 9.0, 40.0, -1.0, 0.0],
-	["10_moon", 23.5, -2.0, 38.0, 62.0, -1.0, 0.0],
+	["08_north", 19.6, 0.0, 42.0, 62.0, 0.0, 40000.0],
+	["09_moonrise", 20.5, -2.0, 9.0, 40.0, -1.0, 9000.0],
+	["10_moon", 23.5, -2.0, 38.0, 62.0, -1.0, 16000.0],
 	["11_moon_near", 23.5, -2.0, -99.0, 1.1, 0.0, 0.6],
 	["12_dawn", 5.9, 92.0, 14.0, 75.0, -1.0, 0.0],
 	["13_noon", 12.0, 120.0, 25.0, 75.0, 0.42, 0.0],
-	["14_noon_sun", 12.6, 190.0, 30.0, 75.0, 0.55, 0.0],
-	["15_grey", 11.0, 60.0, 25.0, 75.0, 1.0, 0.0],
-	["16_west_stars", 19.5, 250.0, 50.0, 62.0, 0.0, 0.0],
+	["14_grey", 11.0, 60.0, 25.0, 75.0, 1.0, 0.0],
+	["15_west_stars", 19.5, 250.0, 50.0, 62.0, 0.0, 40000.0],
+	["16_veiled_moon", 22.0, -2.0, 24.0, 40.0, 0.5, 9000.0],
 ]
 
 var checks := 0
@@ -142,6 +142,9 @@ func _take(v: Array, out: String) -> void:
 	Heavens.hour = v[1]
 	Heavens.forced = v[5]
 	Heavens.work_out()
+	while String(v[0]).contains("veiled") and absf(Heavens._passes(Heavens.moon_dir) - 0.5) > 0.25:      # the moment a cloud's edge stands before it
+		Heavens.hour += 0.004
+		Heavens.work_out()
 	var at := Heavens.sun_dir if v[2] == -1.0 else Heavens.moon_dir
 	var d := Vector3(at.x, 0.0, at.z).normalized()
 	if v[2] >= 0.0:
@@ -159,7 +162,8 @@ func _take(v: Array, out: String) -> void:
 			sum += minf(Heavens.look((_cam.basis * Vector3(tan(deg_to_rad(_cam.fov * 0.5)) * 1.7778 * (i - 6) / 6.0, h, -1.0)).normalized()).dot(Heavens.LUM), 30.0) / 91.0
 	var open: float = v[6] if v[6] > 0.0 else minf(Eye.open, 0.40 / maxf(sum, 1e-9))
 	Heavens.show(_mat, open)
-	_lens.set_shader_parameter(&"rods", 0.0 if v[6] > 0.0 else Eye.rods)
+	# A camera sees colour in the dark, the player's eye does not: `--rods` shows it as the game does.
+	_lens.set_shader_parameter(&"rods", Eye.rods if OS.get_cmdline_user_args().has("--rods") else 0.0)
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
