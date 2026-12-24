@@ -112,7 +112,9 @@ static func get_mat(id: StringName) -> Material:
 		&"wall_flat":
 			m = _wall("grey_plaster_02", {"tint": Color(0.95, 0.88, 0.7), "dado": 0.0, "peel": 0.35, "damp": 0.5, "fade": 0.2, "paper": 0.5, "paper_tint": Color(0.5, 0.42, 0.28)})
 		&"wall_living":
-			m = _wall("grey_plaster_02", {"tint": Color(1.0, 0.92, 0.72), "dado": 0.0, "peel": 0.3, "damp": 0.4, "fade": 0.2, "paper": 0.75, "paper_tint": Color(0.52, 0.4, 0.2)})
+			# Papered plaster, 0.40 / 0.34 / 0.25 in linear light: the scan is darker than any wall, so the tint lifts it.
+			m = _wall("grey_plaster_02", {"paint_albedo": tex("damaged_plaster", "diff"), "tint": Color(1.26, 1.24, 1.2), "dado": 0.0, "peel": 0.3, "damp": 0.4, "fade": 0.2,
+				"paper": 0.75, "paper_tint": Color(0.7, 0.58, 0.4)})
 		&"wall_bedroom":
 			# Behind the sculpted papers (hero_flat_bed.gd); the light bake still takes its colour from here.
 			m = _wall("grey_plaster_02", {"tint": Color(1.12, 1.15, 1.12), "dado": 0.0, "peel": 0.35, "damp": 0.4, "fade": 0.2, "paper": 0.7, "paper_tint": Color(0.5, 0.42, 0.34)})
@@ -249,6 +251,7 @@ static func sways(m: ShaderMaterial, sway: float) -> void:
 ## A draught moving through: 0 is still air, 1 is the height of a gust.
 static func set_wind(amount: float) -> void:
 	(get_mat(&"leaf") as ShaderMaterial).set_shader_parameter("wind", 0.05 + amount * 0.11)
+	Home.set_wind(amount)
 	for entry: Array in _plants:
 		(entry[0] as ShaderMaterial).set_shader_parameter("sway", float(entry[1]) * (1.0 + amount * 2.2))
 

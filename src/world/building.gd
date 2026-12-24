@@ -105,6 +105,20 @@ var hero_kinds: Array = []            # [room, &"wall" / &"floor" / &"ceiling"] 
 ## Only the path tracer sees them (tools/bake); the game shows what it worked out.
 var bake_lights: Array[Dictionary] = []
 var window_spots: Array[Dictionary] = []   # what the path tracer needs to know about each window
+## Every hole through which sun, moon and sky reach the rooms, as { center, normal, size }: the windows as they were built, less the one
+## the fallen wing lies behind, the bricks missing from the exam room's wall, and the lower half of the living room's balcony door.
+func sky_holes() -> Array[Dictionary]:
+	var holes: Array[Dictionary] = []
+	for w: Dictionary in window_spots:
+		if (w.center as Vector3).distance_to(Vector3(15.895, 1.7, 6.3)) > 0.05:
+			holes.append({"center": w.center, "normal": w.normal, "size": w.size})
+	for l: Dictionary in bake_lights:
+		if absf((l.facing as Vector3).x) > 0.9:
+			holes.append({"center": Vector3(0.105, l.at.y, l.at.z), "normal": l.facing, "size": l.size})
+	holes.append({"center": Vector3(11.725, UP + 0.3, 13.895), "normal": Vector3.FORWARD, "size": Vector2(0.75, 0.6)})
+	return holes
+
+
 var _open_frames := 90                # draw every room at first, while the reflection captures are taken
 
 
@@ -347,7 +361,7 @@ func _dress_shell() -> void:
 		var zone := StringName(baked.zones[i])
 		if hero_covers(zone, f.normal):
 			part = _under_the_flat(f)
-			if not part.has_area():
+			if not part.has_area() or hero_covers(&"flat_hall", f.normal):      # it has boards and a ceiling of its own
 				continue
 			zone = &"flat_hall"
 		var key := [zone, f.material]
@@ -953,7 +967,6 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
-	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
 	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
@@ -1091,12 +1104,13 @@ func _build_lobby() -> void:
 ## the hour it was left in, belong to dress_flat.gd.
 func _build_flat() -> void:
 	_zone = &"flat_living"
-	_window(Vector3(11.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
-	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
-	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, true, false)
+	_window(Vector3(11.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, false, false, true)
+	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, false, false, true)
+	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, false, false, true)
 	_zone = &"flat_bed"
 	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false, true)
 	DressFlatBed.dress(self)
+	DressFlatLiving.dress(self)
 
 
 func _build_corridor() -> void:
@@ -1254,16 +1268,10 @@ func _build_upstairs() -> void:
 	_model("trashbag", Vector3(9.5, 0, 1.3), 1.0)
 	_litter(Rect2(8.2, -0.7, 1.7, 5.2), 70, false)
 
-	# Upper hall: rubble where the roof gave in at the east end.
+	# Upper hall: where the roof gave in.
 	_zone = &"upper"
-	_rubble(Vector3(14.7, UP, 6.75), Vector3(2.2, 0.9, 2.1), 0.12)
-	_rubble(Vector3(13.25, UP, 7.15), Vector3(0.9, 0.4, 1.1), -0.3)
-	_rubble(Vector3(13.4, UP, 6.0), Vector3(0.7, 0.3, 0.6), 0.6)
-	for i in 3:
-		var branch := Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][i])
-		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
-	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
-	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
+	HeroLiving.fall(self)       # and the same roof, at the far end of the family's hall
+	_zone = &"upper"
 	DressUpper.dress(self)      # the hall where the roof came down and went on through the floor
 	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
 	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
@@ -1481,13 +1489,6 @@ func _deco(vis: Node3D, xf: Transform3D) -> Node3D:
 	vis.transform = xf
 	_put(vis)
 	return vis
-
-
-## A chunk of fallen concrete, never quite square to anything.
-func _rubble(center: Vector3, size: Vector3, yaw: float) -> void:
-	var body := _box(-size * 0.5, size * 0.5, &"concrete")
-	body.position = center + Vector3(0, size.y * 0.5, 0)
-	body.rotation = Vector3(_rng.randf_range(-0.06, 0.06), yaw, _rng.randf_range(-0.06, 0.06))
 
 
 # ---------------------------------------------------------------- overgrowth
