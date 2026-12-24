@@ -7,7 +7,7 @@ This repository is the **first playable**: one building, one hunter. Design deci
 [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Play it
-**Android:** every push that changes more than notes builds a debug APK. Open the latest run under *Actions > Test and build
+**Android:** every push builds a debug APK. Open the latest run under *Actions > Test and build
 Android*, download the `afterward-android-debug` artifact, unzip it and install the APK.
 Use headphones.
 
