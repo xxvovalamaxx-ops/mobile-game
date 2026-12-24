@@ -49,7 +49,7 @@ void fragment() {
 		// Its paint, as an old wall was scanned: cracked, let go in scales, the plaster showing brown under it.
 		vec3 skin = texture(skin_tex, UV / SKIN).rgb;
 		float stain = texture(noise_tex, UV * 1.3 + 0.71).r - 0.5;
-		col *= mix(vec3(dot(skin, vec3(0.3, 0.55, 0.15))), skin * vec3(0.92, 1.0, 1.18), 0.55) / 0.40;
+		col *= mix(vec3(dot(skin, vec3(0.3, 0.55, 0.15))), skin * vec3(0.94, 1.02, 1.22), 0.45) / 0.56;
 		col *= 1.0 + 0.55 * stain;
 		col *= mix(vec3(1.0), vec3(0.74, 0.58, 0.38), smoothstep(0.0, 0.16, stain) * 0.75);      // where the leak came through
 		slope = (texture(skin_normal, UV / SKIN).rg * 2.0 - 1.0) * vec2(1.3, -1.3);
@@ -90,7 +90,7 @@ void fragment() {
 		vec3 sheet = texture(paper_tex, UV).rgb;
 		float lum = dot(sheet, vec3(0.3, 0.59, 0.11));
 		sheet = FRONT_FACING ? sheet : vec3(lum) * vec3(0.9, 0.82, 0.66);
-		col = sheet * vcol.rgb * 2.0 * 0.62;
+		col = sheet * vcol.rgb * 2.0 * 0.52;
 		slope = vec2(lump, broad) * 0.5;
 		rough = 0.8;
 		dirt = dirt * 0.8 + 0.12 * smoothstep(0.05, 0.0, rim);
@@ -123,9 +123,9 @@ void fragment() {
 		if (FRONT_FACING) {
 			col *= (0.8 + 0.35 * cz.b + 0.5 * lump) * (1.0 - 0.4 * cz.r * near);
 		} else {
-			col = mix(vec3(0.17, 0.135, 0.088), vec3(0.25, 0.232, 0.19), smoothstep(-0.02, 0.10, lump + stain)) * (0.85 + 0.6 * grain);
+			col = mix(vec3(0.150, 0.124, 0.088), vec3(0.205, 0.186, 0.148), smoothstep(-0.30, 0.35, lump * 0.5 + stain + broad)) * (0.95 + 0.5 * grain);
 		}
-		col *= mix(vec3(1.0), vec3(0.7, 0.54, 0.35), smoothstep(0.0, 0.2, stain) * 0.8);
+		col *= mix(vec3(1.0), vec3(0.72, 0.58, 0.42), smoothstep(-0.10, 0.35, stain + broad) * 0.7);
 		slope = vec2(lump, stain) * 0.7;
 		rough = 0.84;
 	} else if (kind == 8) {
@@ -143,7 +143,7 @@ void fragment() {
 	col *= mix(vec3(1.0), vec3(0.47, 0.44, 0.38), wet * 0.95);
 	rough = mix(rough, 0.24, wet * wet * 0.75 * level);
 	shine = mix(shine, 0.5, wet);
-	// The piece lies any way up: which way its UV runs is read off the picture.
+	// The piece lies any way up: which way its UV runs is read off the picture. (On a broken end it runs nowhere.)
 	vec3 across = dFdx(VERTEX);
 	vec3 upward = dFdy(VERTEX);
 	vec2 ua = dFdx(UV);
@@ -152,11 +152,12 @@ void fragment() {
 	vec3 along_u = (across * ub.y - upward * ua.y) * sign(turn);
 	vec3 along_v = (upward * ua.x - across * ub.x) * sign(turn);
 	vec3 bent = along_u * inversesqrt(max(dot(along_u, along_u), 1e-20)) * slope.x + along_v * inversesqrt(max(dot(along_v, along_v), 1e-20)) * slope.y;
-	NORMAL = normalize(NORMAL + bent * step(1e-16, abs(turn)));
+	NORMAL = normalize(NORMAL + bent * step(0.02 * length(ua) * length(ub) + 1e-16, abs(turn)));
+	NORMAL = normalize(NORMAL + VIEW * max(0.12 - dot(NORMAL, VIEW), 0.0));      // bent past the edge of what one can see it would flash
 	ALBEDO = col * mix(0.4, 1.0, shade);
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	SPECULAR = shine;
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.5;
-	IRRADIANCE = daylight;
+	IRRADIANCE = clamp(daylight, vec4(0.0), vec4(1.0));      // a sliver seen edge-on reads beyond its corners
 }

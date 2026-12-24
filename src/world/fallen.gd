@@ -87,7 +87,7 @@ static func build(b: Building) -> void:
 		var meshes := _open(String(room))
 		for called: String in meshes:
 			if called.begins_with("solid"):
-				_solid(b, meshes[called], called)
+				_solid(b, meshes[called], "%s_%s" % [called, room])
 				continue
 			var mi := _shown(meshes[called])
 			mi.name = "Fallen_" + called

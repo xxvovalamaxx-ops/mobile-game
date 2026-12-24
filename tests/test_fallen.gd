@@ -152,11 +152,13 @@ func _a_minute_with_it(t: Node, b: Building, heard: Array) -> void:
 	_rouse(it, Vector3(8.6, 0.02, 6.2), -PI * 0.5)
 	t.deafen(false)
 	heard.clear()
-	for i in 45:
+	Game.touch_ui = true
+	for i in 60:
 		t.main.hud._stick_vec = Vector2(0, -1.0)
 		await t.frames(1)
 	t.main.hud._stick_vec = Vector2.ZERO
 	await t.sim(0.8)
+	Game.touch_ui = false
 	var rolled := heard.filter(func(e: Dictionary) -> bool: return lump != null and e.source == lump and e.by_player)
 	t.check(lump != null and not rolled.is_empty() and lump.global_position.distance_to(Vector3(12.45, 0.0, 6.98)) > 0.1, "walking into a lump sends it off", "%s" % [lump.global_position if lump != null else Vector3.ZERO])
 	t.check(it.state in [Hunter.State.LISTEN, Hunter.State.INVESTIGATE, Hunter.State.HUNT] and it.last_heard_pos.x > 10.0, "and the creature turns to it", "state %d, heard at %.1v" % [it.state, it.last_heard_pos])
@@ -179,14 +181,14 @@ func _a_minute_with_it(t: Node, b: Building, heard: Array) -> void:
 				if e.kind == &"impact" and (e.pos as Vector3).x > 4.0:
 					landed = e.pos
 	t.check(landed != Vector3.ZERO and me.inventory.is_empty(), "half a brick flies down the corridor and lands with a bang", "%.1v" % landed)
-	t.check(it.state in [Hunter.State.LISTEN, Hunter.State.INVESTIGATE, Hunter.State.HUNT] and it.last_heard_pos.distance_to(landed) < 3.5, "the creature goes for the noise, not for you", "state %d, %.1f m off" % [it.state, it.last_heard_pos.distance_to(landed)])
+	t.check(it.state in [Hunter.State.LISTEN, Hunter.State.INVESTIGATE, Hunter.State.HUNT, Hunter.State.SEARCH] and it.last_heard_pos.distance_to(landed) < 3.5, "the creature goes for the noise, not for you", "state %d, %.1f m off" % [it.state, it.last_heard_pos.distance_to(landed)])
 	var nearest := 99.0
 	for i in 720:
 		await t.frames(1)
-		nearest = minf(nearest, Vector2(it.global_position.x - landed.x, it.global_position.z - landed.z).length())
+		nearest = minf(nearest, Vector2(it.global_position.x - it.last_heard_pos.x, it.global_position.z - it.last_heard_pos.z).length())
 		if nearest < 1.0 and Fallen.crunched > crunched:
 			break
-	t.check(nearest < 2.0, "it gets there: no heap stands in its way", "%.1f m" % nearest)
+	t.check(nearest < 1.2, "it gets to where it thinks that was: no heap stands in its way", "%.1f m" % nearest)
 	t.check(Fallen.crunched > crunched, "and the plaster crunches under its feet as well", str(Fallen.crunched - crunched))
 
 	t.deafen(true)

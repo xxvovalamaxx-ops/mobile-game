@@ -7,8 +7,10 @@ upper_walls.py). A thing falls under the place it came from; then feet push it a
 (WAYS) only crumbs and dust are left and the rest lies along the walls. The pieces are laid down one after another on a map
 of heights, so they lie on the floor and on each other.
 
-Writes assets/models/own/fallen/<room>.glb, a few stretches to a room, `big_*` (they throw shadows) and `small_*`, and
-loose.glb, the pieces that can be kicked. src/world/fallen.gd shows them, fallen.gdshader colours them:
+The great pieces are placed by hand in fallen_great.py, before the small ones are strewn over them.
+
+Writes assets/models/own/fallen/<room>.glb, a few stretches to a room: `big_*`, `small_*`, `film_*` (powder), `glass_0`, and never
+seen `shade_0` (what throws their shadows, a finger under each face) and `solid_*` (what a body meets); and loose.glb, the pieces that can be kicked. src/world/fallen.gd shows them, fallen.gdshader colours them:
 UV in metres (paper: its place in papers.jpg), UV2 = what it is, how wet, colour = tone / 2, alpha = light that gets to it.
 """
 import json
@@ -219,7 +221,7 @@ def plate(pile, rng, land, x, z, size, thick, paint, wet, up=True, fine=2, corne
     P, nrm = lay(np.concatenate([top, [[0.0, 0.0]]]), thick, x, z, a, b, y)
     tone = np.array(paint) * rng.uniform(0.75, 1.1)
     if shade is not None and size > 0.15:
-        shade.add(P, nrm, np.concatenate([top, [[0, 0]]]), CHALK, 0, (0, 0, 0), 1.0, np.stack([ring, turn, np.full(n, n)], 1))
+        shade.add(P - nrm * thick * 0.7, nrm, np.concatenate([top, [[0, 0]]]), CHALK, 0, (0, 0, 0), 1.0, np.stack([ring, turn, np.full(n, n)], 1))
     pile.add(P, nrm, np.concatenate([top, [[0, 0]]]) + off, PAINT if up else COAT, wet, tone if up else np.array((0.2, 0.177, 0.142)) * rng.uniform(0.8, 1.15), 1.0, np.stack([ring, turn, np.full(n, n)], 1))
     if up and size > 0.085:         # where the paint has chipped off its edge the plaster shows white
         A, _ = lay(top, thick, x, z, a, b, y)
@@ -515,9 +517,9 @@ def build(name):
     for c in causes:
         much = c[2]
         flat = 0 if only_small else 1
-        jobs += [("plate", c, float(np.clip(0.20 * math.exp(rng.normal(0, 0.45)), 0.10, 0.56))) for _ in range(int(round(9 * much * flat)))]
-        jobs += [("chip", c, float(np.clip(0.055 * math.exp(rng.normal(0, 0.35)), 0.028, 0.095))) for _ in range(int(round(17 * much)))]
-        jobs += [("lump", c, float(np.clip(0.017 * math.exp(rng.normal(0, 0.4)), 0.009, 0.04))) for _ in range(int(round(17 * much)))]
+        jobs += [("plate", c, float(np.clip(0.20 * math.exp(rng.normal(0, 0.45)), 0.10, 0.56))) for _ in range(int(round(6 * much * flat)))]
+        jobs += [("chip", c, float(np.clip(0.055 * math.exp(rng.normal(0, 0.35)), 0.028, 0.095))) for _ in range(int(round(12 * much)))]
+        jobs += [("lump", c, float(np.clip(0.017 * math.exp(rng.normal(0, 0.4)), 0.009, 0.04))) for _ in range(int(round(14 * much)))]
         jobs += [("brick", c, float(np.clip(0.034 * math.exp(rng.normal(0, 0.4)), 0.012, 0.06))) for _ in range(int(round((0 if c[5] else 5) * much)))]
         jobs += [("lath", c, float(np.clip(0.26 * math.exp(rng.normal(0, 0.5)), 0.08, 0.62)) * (0.5 if only_small else 1)) for _ in range(int(round((6 if c[5] else 0) * much)))]
     order = rng.permutation(len(jobs))

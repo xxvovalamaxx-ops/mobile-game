@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_never, shadows_disabled;
+render_mode cull_disabled, depth_draw_never;
 // What was plaster before people walked on it, and the dirt washed up against the bigger pieces
 // (tools/models/fallen.py): a film over the tiles, thick in the middle and thinning out in grains.
 // UV: metres. UV2: 6 powder or 7 dirt, how far out it lies 0..1. Colour: rgb half its tone.

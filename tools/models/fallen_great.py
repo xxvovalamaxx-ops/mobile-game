@@ -24,7 +24,7 @@ GREAT = {
     "corridor": [
         ("mound", 6.72, 7.9, 0.86, 0.66, 0.33), ("mound", 5.25, 7.9, 0.52, 0.44, 0.17), ("mound", 2.62, 7.9, 0.68, 0.5, 0.24), ("mound", 9.2, 7.9, 0.62, 0.46, 0.25), ("mound", 12.9, 7.9, 0.66, 0.56, 0.28),
         ("mound", 2.35, 4.7, 0.72, 0.52, 0.27), ("mound", 5.15, 4.7, 0.56, 0.7, 0.22), ("mound", 11.05, 4.7, 0.72, 0.56, 0.29), ("mound", 15.6, 5.15, 0.52, 0.6, 0.30),
-        ("scar", 6.30, 6.97, 9.05, 7.46, 2.963), ("hang", (6.27, 2.955, 7.22), (7.12, 0.12, 7.20), 0.52, "ceiling"),
+        ("scar", 6.30, 6.97, 9.05, 7.46, 2.963), ("hang", (6.27, 2.955, 7.24), (7.55, 0.12, 7.30), 0.66, "ceiling"),
         ("halves", "s", 6.62, 0.84, 0.44, 0.50, "ceiling"), ("lean", "s", 7.92, 0.56, 0.62, 0.26, "sage", 0.10), ("halves", "n", 5.22, 0.74, 0.40, 0.46, "ceiling"), ("lean", "s", 5.30, 0.56, 0.70, 0.24, "sage", -0.08), ("lean", "s", 2.45, 0.66, 0.62, 0.30, "ceiling", 0.12),
         ("halves", "s", 9.02, 0.62, 0.36, 0.40, "ceiling"), ("back", "s", 12.75, 0.72, 0.62, 0.34, "ceiling", -0.1), ("lean", "s", 13.3, 0.42, 0.5, 0.18, "sage", 0.2),
         ("lean", "n", 2.2, 0.58, 0.68, 0.28, "sage", -0.1), ("lean", "n", 2.78, 0.44, 0.46, 0.2, "ceiling", 0.25), ("halves", "n", 11.1, 0.78, 0.40, 0.46, "sage"), ("lean", "n", 10.55, 0.46, 0.62, 0.2, "ceiling", 0.1),
@@ -42,8 +42,8 @@ GREAT = {
         ("board", 5.75, 10.5, 7.35, 11.55, 0.13, "wood"), ("board", 4.45, 11.85, 5.95, 11.35, 0.11, "wood"), ("board", 6.1, 12.75, 7.75, 12.95, 0.12, "wood"), ("board", 4.95, 9.55, 5.35, 10.75, 0.10, "wood"),
         ("paper", (2.92, 2.42, 8.13), 0.46, "sage"), ("casing", (7.9, 13.35), (6.95, 13.45), (6.85, 13.15)),
         ("sash", "s", 5.78, 0.66, 1.12, 0.36), ("bars", (4.62, 10.15), (5.62, 9.72), 0.62),
-        ("dagger", 5.45, 13.28, 0.46, 0.9), ("dagger", 5.95, 13.42, 0.34, 2.2), ("dagger", 5.22, 13.52, 0.28, 0.2), ("dagger", 3.55, 13.42, 0.40, 2.6), ("dagger", 3.30, 13.18, 0.26, 1.1), ("dagger", 3.72, 13.66, 0.3, 0.4), ("dagger", 6.3, 13.55, 0.38, 1.5),
-        ("dagger", 4.85, 10.42, 0.5, 0.5), ("dagger", 5.35, 10.3, 0.36, 1.9), ("dagger", 4.42, 9.95, 0.42, 2.8), ("dagger", 3.35, 11.45, 0.34, 1.2), ("dagger", 4.72, 11.7, 0.44, 0.1), ("dagger", 5.0, 9.6, 0.3, 2.3), ("dagger", 5.85, 11.15, 0.3, 0.8),
+        ("prop", "s", 6.36, 0.26, 0.74, 0.22, 0.16), ("prop", "s", 5.24, 0.17, 0.46, 0.14, -0.2), ("prop", "s", 3.62, 0.22, 0.58, 0.2, -0.12), ("dagger", 5.45, 13.28, 0.60, 0.9), ("dagger", 5.95, 13.42, 0.44, 2.2), ("dagger", 5.22, 13.52, 0.28, 0.2), ("dagger", 3.55, 13.42, 0.52, 2.6), ("dagger", 3.30, 13.18, 0.26, 1.1), ("dagger", 3.72, 13.66, 0.3, 0.4), ("dagger", 6.3, 13.55, 0.38, 1.5),
+        ("dagger", 4.85, 10.42, 0.62, 0.5), ("dagger", 5.35, 10.3, 0.36, 1.9), ("dagger", 4.42, 9.95, 0.42, 2.8), ("dagger", 3.35, 11.45, 0.34, 1.2), ("dagger", 4.72, 11.7, 0.56, 0.1), ("dagger", 5.25, 11.75, 0.42, 1.4), ("dagger", 4.15, 11.55, 0.36, 2.9), ("dagger", 5.0, 9.6, 0.3, 2.3), ("dagger", 5.85, 11.15, 0.3, 0.8),
     ],
     "exam": [
         ("mound", 0.42, -0.8, 0.78, 0.62, 0.30), ("mound", 0.1, 0.35, 0.42, 0.5, 0.2), ("lean", "n", 0.72, 0.7, 0.74, 0.3, "ceiling", 0.08), ("halves", "w", 0.25, 0.62, 0.36, 0.42, "sage"), ("lean", "e", 1.25, 0.5, 0.58, 0.22, "sage", 0.12),
@@ -53,7 +53,7 @@ GREAT = {
         ("mound", 11.2, 13.9, 0.84, 0.74, 0.32), ("mound", 9.1, 13.55, 0.42, 0.4, 0.18),
         ("halves", "s", 11.32, 0.86, 0.46, 0.52, "ceiling"), ("lean", "s", 10.62, 0.54, 0.66, 0.26, "sage", -0.12), ("back", "s", 11.98, 0.5, 0.56, 0.24, "ceiling", 0.15),
         ("flat", 11.55, 12.92, 0.66, "ceiling"), ("flat", 10.92, 13.12, 0.5, "ceiling"), ("flat", 12.15, 13.25, 0.52, "ceiling"), ("flat", 11.75, 12.55, 0.36, "ceiling"), ("flat", 12.62, 13.1, 0.34, "ceiling"),
-        ("board", 10.45, 13.62, 12.05, 12.82, 0.11, "wood"), ("hang", (10.62, 2.965, 12.70), (10.90, 2.24, 12.70), 0.48, "ceiling"),
+        ("board", 10.45, 13.62, 12.05, 12.82, 0.11, "wood"), ("hang", (11.12, 2.965, 12.46), (11.06, 2.12, 12.80), 0.62, "ceiling"),
     ],
 }
 
@@ -136,7 +136,7 @@ def slab(big, shade, rng, o, e1, e2, pts, thick, paint, wet, up=True, laths=0.0,
     swell = np.concatenate([out * 0.05, rng.normal(0, 0.045, (n, 2)), [[0, 0]]])
     big.add(P, N + swell[:, :1] * e1 + swell[:, 1:] * e2, face + off, f.PAINT if up else f.COAT, wet, tone if up else np.array(SAND) * 0.95, lit(face), T)
     if shade is not None:
-        shade.add(P[:n].copy(), N, pts, f.CHALK, 0, (0, 0, 0), 1.0, [(0, i, i + 1) for i in range(1, n - 1)])
+        shade.add(P[:n] - N * thick * 0.65, N, pts, f.CHALK, 0, (0, 0, 0), 1.0, [(0, i, i + 1) for i in range(1, n - 1)])
     if up:
         big.add(np.concatenate([put(top, np.full(n, thick)), put(pts, np.full(n, thick - 0.0014))]), N, np.concatenate([top, pts]) + off, f.CHALK, wet, WHITE, np.tile(lit(pts), 2), sides)
     edge = out[:, :1] * e1 + out[:, 1:] * e2
@@ -217,7 +217,7 @@ def mound(ctx, x, z, rx, rz, high):
         area = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])[:, [0, 1, 2]], axis=1)
         T = T[area > 1e-6]
         if pile is shade:
-            pile.add(P - (0, 0.02, 0), UP, P[:, [0, 2]], f.CHALK, 0, (0, 0, 0), 1.0, T)
+            pile.add(P - (0, 0.05, 0), UP, P[:, [0, 2]], f.CHALK, 0, (0, 0, 0), 1.0, T)
             continue
         Q = P[T].reshape(-1, 3)
         n = np.cross(Q[1::3] - Q[0::3], Q[2::3] - Q[0::3])
@@ -396,7 +396,7 @@ def timber(ctx, a, b, wide, thick, wet, kind=None, tone=(1.0, 0.95, 0.86), roll_
         nn = np.broadcast_to(n + (np.linspace(-0.12, 0.12, cols)[:, None] * side if h > 0 else 0), (6, cols, 3)).reshape(-1, 3)
         big.add(P.reshape(-1, 3), nn, uv.reshape(-1, 2), kind, wet, tone, 1.0 if h > 0 else 0.4, T)
         if h > 0:
-            shade.add(P[[0, 0, -1, -1], [0, -1, -1, 0]], n, np.zeros((4, 2)), f.CHALK, 0, (0, 0, 0), 1.0, [(0, 1, 2), (0, 2, 3)])
+            shade.add(P[[0, 0, -1, -1], [0, -1, -1, 0]] - high * thick * 0.6, n, np.zeros((4, 2)), f.CHALK, 0, (0, 0, 0), 1.0, [(0, 1, 2), (0, 2, 3)])
     for col, n in ((0, -side), (cols - 1, side)):
         P = np.concatenate([a + along[:, col, None] * way + across[col] * side + (h + bow)[:, None] * high for h in (thick, 0.0)])
         uv = np.stack([np.tile(along[:, col], 2) / 1.024, np.repeat([0.0, thick / 0.512], 6)], 1) + off + 0.31
@@ -405,7 +405,7 @@ def timber(ctx, a, b, wide, thick, wet, kind=None, tone=(1.0, 0.95, 0.86), roll_
     for e, n in ((0, -way), (5, way)):
         P = np.concatenate([a + along[e][:, None] * way + across[:, None] * side + np.reshape(h, (-1, 1)) * high for h in (thick + cup, np.zeros(cols))])
         k = np.arange(cols - 1)
-        big.add(P, n, np.tile(np.stack([across, across], 1), (2, 1)) + off, f.WOOD, wet, (0.2, 0.158, 0.108), 0.8, np.concatenate([np.stack([k, k + 1, k + cols + 1], 1), np.stack([k, k + cols + 1, k + cols], 1)]))
+        big.add(P, n, np.stack([np.repeat([0.0, thick], cols), np.tile(across, 2)], 1) + off, f.WOOD, wet, (0.2, 0.158, 0.108), 0.8, np.concatenate([np.stack([k, k + 1, k + cols + 1], 1), np.stack([k, k + cols + 1, k + cols], 1)]))
 
 
 SECTION = np.array([(0.0, 0.0), (0.0, 0.011), (0.010, 0.014), (0.018, 0.009), (0.026, 0.017), (0.074, 0.021), (0.084, 0.024), (0.095, 0.024), (0.095, 0.0)])    # across the moulding, and out from its back
@@ -448,7 +448,7 @@ def casing(ctx, p, q, r):
         tip = idx[:9, 5]
         big.add(P[tip], np.array((one[0], 0, one[1])), uv[tip], f.WOOD, wet, (0.2, 0.158, 0.108), 0.8, [(0, i, i + 1) for i in range(1, 8)])
         big.add(P[idx[:9, 0]], -np.array((one[0], 0, one[1])), uv[idx[:9, 0]], f.WOOD, wet, (0.17, 0.135, 0.095), 0.7, [(0, i, i + 1) for i in range(1, 8)])
-        ctx["shade"].add(P[[idx[1, 0], idx[1, 5], idx[7, 5], idx[7, 0]]], n, np.zeros((4, 2)), f.CHALK, 0, (0, 0, 0), 1.0, [(0, 1, 2), (0, 2, 3)])
+        ctx["shade"].add(P[[idx[1, 0], idx[1, 5], idx[7, 5], idx[7, 0]]] - n * 0.010, n, np.zeros((4, 2)), f.CHALK, 0, (0, 0, 0), 1.0, [(0, 1, 2), (0, 2, 3)])
         w = (q + end) / 2 + other * 0.047
         way = one * long * 0.5
         land.cover(w[0], w[1], np.array([way + other * 0.047, -way + other * 0.047, -way - other * 0.047, way - other * 0.047]), a, b, y + a * (w - mid)[0] + b * (w - mid)[1], 0.022)
@@ -471,14 +471,14 @@ def iron(ctx, x, z, w, h, yaw):
     idx = np.arange(nu * nv).reshape(nu, nv)
     T = np.concatenate([np.stack([idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:]], -1).reshape(-1, 3), np.stack([idx[:-1, :-1], idx[1:, 1:], idx[:-1, 1:]], -1).reshape(-1, 3)])
     big.add(P.reshape(-1, 3), N.reshape(-1, 3), np.stack([U, V], 2).reshape(-1, 2), f.RUST, ctx["wet"](x, z), RED, 1.0, T)
-    ctx["shade"].add(P[[0, -1, -1, 0], [0, 0, -1, -1]], UP, np.zeros((4, 2)), f.CHALK, 0, (0, 0, 0), 1.0, [(0, 1, 2), (0, 2, 3)])
+    ctx["shade"].add(P[[0, -1, -1, 0], [0, 0, -1, -1]] - (0, 0.012, 0), UP, np.zeros((4, 2)), f.CHALK, 0, (0, 0, 0), 1.0, [(0, 1, 2), (0, 2, 3)])
     land.cover(x, z, ring, a, b, y, 0.012)
     skirt(ctx, x, z, ring, 0.01)
 
 
 def sheet(ctx, spine, width, paint, wet):
     """Lath and plaster that still holds together, along a line of points: cells the size of one lath, some of the plaster gone
-    between them. Its old underside, the paint, looks to +x."""
+    between them. Its old underside, the paint, looks back to where it still hangs."""
     rng, big, shade = ctx["rng"], ctx["big"], ctx["shade"]
     seg = np.linalg.norm(np.diff(spine, axis=0), axis=1)
     run = np.concatenate([[0], np.cumsum(seg)])
@@ -488,14 +488,16 @@ def sheet(ctx, spine, width, paint, wet):
     C = np.stack([np.interp(s, run, spine[:, k]) for k in range(3)], 1)
     D = np.gradient(C, axis=0)
     D /= np.linalg.norm(D, axis=1)[:, None]
-    W = np.array((0.0, 0.0, 1.0))
-    twist = 0.10 * np.sin(s / run[-1] * 3 + 0.4)
-    side = W * np.cos(twist)[:, None] + np.array((1.0, 0, 0)) * np.sin(twist)[:, None]
+    ahead = (spine[-1] - spine[0]) * (1, 0, 1)
+    ahead /= np.linalg.norm(ahead)
+    W = np.cross(ahead, UP)
+    twist = np.interp(s / run[-1], (0, 0.35, 0.7, 1), (0, 0.20, -0.16, -0.05))
+    side = W * np.cos(twist)[:, None] + ahead * np.sin(twist)[:, None]
     side -= D * np.einsum("ij,ij->i", side, D)[:, None]
     side /= np.linalg.norm(side, axis=1)[:, None]
-    N = np.cross(D, side) * (1 if spine[-1, 0] > spine[0, 0] else -1)      # what was underneath, the paint, looks away from where it fell
+    N = np.cross(D, side)
     # Its two torn edges, and the holes in it.
-    torn = lambda: np.interp(s, s[::9], rng.uniform(-0.03, 0.30, len(s[::9])) * width) + np.interp(s, s[::2], rng.uniform(-0.02, 0.03, len(s[::2])))
+    torn = lambda: np.interp(s, s[::9], rng.uniform(-0.03, 0.24, len(s[::9])) * width) + np.interp(s, s[::2], rng.uniform(-0.02, 0.03, len(s[::2])))
     left, right = -0.5 * width + torn(), 0.5 * width - torn()
     g = np.linspace(0, 1, cols + 1)
     at = left[:, None] + (right - left)[:, None] * g + rng.normal(0, 0.006, (rows + 1, cols + 1))
@@ -520,7 +522,7 @@ def sheet(ctx, spine, width, paint, wet):
     n1 = nn + rng.normal(0, 0.05, nn.shape)
     deep = np.clip(0.55 + C[:, 1] / 0.5, 0, 1)
     light = np.repeat(deep[:, None], cols + 1, 1).ravel()
-    big.add(front.reshape(-1, 3), n1, uv.reshape(-1, 2), f.PAINT, wet, np.array(f.LEAD[paint]), light, T)
+    big.add(front.reshape(-1, 3), n1, uv.reshape(-1, 2), f.PAINT, wet, np.array(f.LEAD[paint]) * 0.66, light, T)
     big.add(back.reshape(-1, 3), -nn + rng.normal(0, 0.3, nn.shape), uv.reshape(-1, 2), f.COAT, wet, np.array(SAND) * 0.8, light * 0.7, T)
     full = np.pad(here, 1)
     for di, dj, e in ((0, -1, ((0, 0), (1, 0))), (0, 1, ((0, 1), (1, 1))), (-1, 0, ((0, 0), (0, 1))), (1, 0, ((1, 0), (1, 1)))):
@@ -540,32 +542,36 @@ def sheet(ctx, spine, width, paint, wet):
                 a, b = (a, rng.uniform(0, b)) if rng.random() < 0.5 else (rng.uniform(a, 0), b)
             strip(big, rng, p + side[i] * a, p + side[i] * b + D[i] * rng.normal(0, 0.007), D[i], -N[i], 0.026, 0.0062, wet, deep[i])
     for t in (-0.27, 0.24):
-        knots = [0, rows // 3, 2 * rows // 3, rows] if rows > 30 else [0, rows]
+        knots = np.linspace(0, rows, 9 if rows > 30 else 5).astype(int)      # nailed to the laths, they bend with it
         for i, j in zip(knots, knots[1:]):
             a, b = (C[k] - N[k] * 0.034 + side[k] * width * t for k in (i, j))
             timber(ctx, a, b, 0.036, 0.018, wet, f.WOOD, (0.12, 0.10, 0.076), 0.0)
-    a, b = front[::4, 0], front[::4, -1]
+    a, b = base[::4, 0], base[::4, -1]
     m = len(a)
     k = np.arange(m - 1)
-    shade.add(np.concatenate([a, b]), (1, 0, 0), np.zeros((2 * m, 2)), f.CHALK, 0, (0, 0, 0), 1.0, np.concatenate([np.stack([k, k + 1, k + m + 1], 1), np.stack([k, k + m + 1, k + m], 1)]))
+    shade.add(np.concatenate([a, b]), -ahead, np.zeros((2 * m, 2)), f.CHALK, 0, (0, 0, 0), 1.0, np.concatenate([np.stack([k, k + 1, k + m + 1], 1), np.stack([k, k + m + 1, k + m], 1)]))
 
 
 def hang(ctx, top, end, width, paint):
     """A strip of the ceiling let go at one end and swung down. top: where it still holds; end: where its other end is."""
     top, end = np.array(top, float), np.array(end, float)
-    t = np.linspace(0, 1, 24)
-    d = end - top
-    line = top + d * t[:, None]
-    away = 1.0 if d[0] > 0 else -1.0
-    line[:, 0] += away * (np.interp(t, (0, 0.33, 0.66, 1), (0, 0.10, 0.03, 0)) if d[1] < -1.5 else 0.05 * np.sin(t * np.pi))
-    line[:, 2] += 0.05 * np.sin(t * 2.6) if d[1] < -1.5 else 0
-    # The last hand's breadth before the ceiling is bent, not cut.
-    line = np.concatenate([[top - (0.10 * away, -0.004, 0)], line])
+    d = (end - top) * (1, 0, 1)
+    far = np.linalg.norm(d)
+    ahead = d / far
+    if end[1] < 1.0:        # it broke twice on the way down, and its last piece lies on the heap
+        path = np.array([(-0.10, top[1] + 0.004), (0, top[1]), (0.17 * far, 2.08), (0.25 * far, 1.28), (0.48 * far, 0.56), (0.62 * far, 0.30), (far, end[1])])
+    else:
+        path = np.array([(-0.10, top[1] + 0.004), (0, top[1]), (0.45 * far, top[1] - 0.35 * (top[1] - end[1])), (far, end[1])])
+    t = np.linspace(0, 1, 40)
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    line = top * (1, 0, 1) + np.interp(t * run[-1], run, path[:, 0])[:, None] * ahead + np.interp(t * run[-1], run, path[:, 1])[:, None] * UP
+    line[:, 1] = np.maximum(line[:, 1], ctx["land"].at(line[:, 0], line[:, 2]) + 0.05)
     sheet(ctx, line, width, paint, ctx["wet"](end[0], end[2]))
     if end[1] < 1.0:
-        low = line[line[:, 1] < 1.9]
-        ctx["solid"].append(("stop", np.array([(x, y, z) for x in (low[:, 0].min() - 0.03, low[:, 0].max() + 0.05) for y in (0.0, 1.9) for z in (end[2] - width * 0.5, end[2] + width * 0.5)])))
-        ctx["busy"].append((end[0] - 0.08 * away, end[2], 0.18))
+        low = line[(line[:, 1] < 1.9) & (line[:, 1] > 0.35)]
+        w = width * 0.5
+        ctx["solid"].append(("stop", np.array([(x, y, z) for x in (low[:, 0].min() - 0.03, low[:, 0].max() + 0.03) for y in (0.0, 1.9) for z in (end[2] - w, end[2] + w)])))
+        ctx["busy"].append((*(top + ahead * 0.6 * far)[[0, 2]], 0.25))
 
 
 def scar(ctx, x0, z0, x1, z1, y):
@@ -670,6 +676,14 @@ def dagger(ctx, x, z, long, yaw):
     pane(ctx, (x, y, z), e1, e2, pts if np.dot(e2, (-s, 0, c)) > 0 else pts * (1, -1))
 
 
+def prop(ctx, wall, s, wide, long, d, by):
+    """A long one that somebody stood against the wall, or that fell so."""
+    foot, along, back = against(ctx, wall, s, d, ctx["rng"].normal(0, 0.1))
+    o, e2 = stand(ctx, foot, along, back, wide, long, d)
+    e1, e2 = roll(along, e2, by)
+    pane(ctx, o + UP * 0.012, e1, e2, splinter(ctx["rng"], long, wide))
+
+
 def standing(ctx, rng, o, e1, e2, w, h, share=0.8, deep=0.30):
     """What the putty still holds: splinters all round the inside of a frame w by h, their points towards the middle."""
     sides = [((0, 0), (1, 0), (0, 1), w), ((w, 0), (0, 1), (-1, 0), h), ((w, h), (-1, 0), (0, -1), w), ((0, h), (0, -1), (1, 0), h)]
@@ -699,7 +713,7 @@ def bar(ctx, a, b, high, wide, thick, kind, tone, wet=0.3):
     for p, n in ((a, -way), (b, way)):
         P = [p + side * wide / 2 * i + high * thick / 2 * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         ctx["big"].add(P, n, np.array([(0, 0), (0.05, 0), (0.05, 0.05), (0, 0.05)]) + off, kind, wet, tone, 0.8, [(0, 1, 2), (0, 2, 3)])
-    ctx["shade"].add([p + side * wide / 2 * s + high * thick / 2 for p, s in ((a, -1), (a, 1), (b, 1), (b, -1))], high, np.zeros((4, 2)), f.CHALK, 0, (0, 0, 0), 1.0, [(0, 1, 2), (0, 2, 3)])
+    ctx["shade"].add([p + side * wide / 2 * s + high * 0.002 for p, s in ((a, -1), (a, 1), (b, 1), (b, -1))], high, np.zeros((4, 2)), f.CHALK, 0, (0, 0, 0), 1.0, [(0, 1, 2), (0, 2, 3)])
 
 
 def sash(ctx, wall, s, w, h, d):
@@ -752,7 +766,7 @@ def bars(ctx, a, b, wide):
         standing(ctx, rng, o - e1 * long * 0.34 + e2 * (wide * j + 0.017) + N * 0.012, e1, e2, long * 0.84, wide * 0.5 - 0.034, 0.7, 0.2)
 
 
-MAKE = dict(mound=mound, lean=lean, halves=halves, flat=flat, board=board, casing=casing, iron=iron, hang=hang, scar=scar, paper=paper, dagger=dagger, sash=sash, bars=bars, back=lambda ctx, *a: lean(ctx, *a, back=True))
+MAKE = dict(mound=mound, lean=lean, halves=halves, flat=flat, board=board, casing=casing, iron=iron, hang=hang, scar=scar, paper=paper, dagger=dagger, prop=prop, sash=sash, bars=bars, back=lambda ctx, *a: lean(ctx, *a, back=True))
 
 
 def place(ctx):
