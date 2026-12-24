@@ -16,6 +16,8 @@ render_mode blend_premul_alpha, depth_draw_never;
 global uniform float real_sky;
 global uniform sampler2D sky_look : filter_linear, repeat_disable;
 global uniform float sky_look_power;
+global uniform vec3 beam_dir;
+global uniform vec3 beam_light;
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D hollow_tex : repeat_disable, filter_linear_mipmap;      // depth, damp, silt
@@ -197,6 +199,7 @@ vec3 yard_seen(vec3 from, vec3 dir, float rough) {
 		}
 		if (a > 0.0) {
 			vec3 light = (facing.y < 0.0 ? street_light(facing, facing, 0.6) : street_light(facing, facing, 0.75)) + torch_on(hit, facing);
+			light += real_sky * beam_light * max(dot(beam_dir, facing), 0.0);      // sun or moon full on the front
 			seen = mix(seen, c * light, smoothstep(0.2, 0.8, a));
 			first = mix(first, far, step(0.5, a));
 		}
@@ -220,7 +223,7 @@ void fragment() {
 	if (cover > 0.0) {
 		for (int i = 0; i < 6; i++) {
 			if (ripples[i].z >= 0.0) {
-				wave += ring_train(p - ripples[i].xy, ripples[i].z, ripples[i].w * 0.55);
+				wave += ring_train(p - ripples[i].xy, ripples[i].z, ripples[i].w * 1.3);
 			}
 		}
 		if (spring.z > 0.0) {
@@ -254,12 +257,15 @@ void fragment() {
 
 	// Through it: brown as tea, the floor soaked dark below. Round it: stone that has drawn it up, and silt it left.
 	float deep = clamp(mm, 0.0, 24.0);
-	float hides = 1.0 - 0.58 * exp(-deep * 0.065);
+	float hides = 1.0 - 0.46 * exp(-deep * 0.075);      // wet stone is dark at once, whatever stands on it
 	vec3 tea = vec3(0.0085, 0.0066, 0.0044) * (1.0 - exp(-deep * 0.13));
 	float mud = clamp(hollow.b * smoothstep(0.30, 0.62, fine * 0.6 + slow * 0.5), 0.0, 1.0) * smoothstep(5.0, 1.0, deep);
 	vec3 silt = vec3(0.060, 0.049, 0.034) * (0.55 + 0.9 * fine);
-	float veil = mix(damp * 0.52, hides, cover);
-	vec3 body = tea * cover;
+	float veil = mix(damp * 0.36, hides, cover);
+	// Under a ring the light gathers and thins on the bottom.
+	float gather = clamp(1.0 + wave.z * 5.0, 0.4, 2.2);
+	vec3 body = tea * cover * gather;
+	hides = clamp(hides + (1.0 - gather) * 0.22, 0.0, 1.0);
 	body = mix(body, silt * mix(1.0, 0.62, cover), mud * 0.62);
 	veil = mix(veil, 1.0, mud * 0.62);
 	float clear = 1.0 - mud * 0.75;
@@ -281,7 +287,7 @@ void light() {
 	float nh = max(dot(NORMAL, h), 0.0);
 	float a = ROUGHNESS * ROUGHNESS + 0.003;
 	float d = nh * nh * (a * a - 1.0) + 1.0;
-	float spread = min(a * a / (PI * d * d), LIGHT_IS_DIRECTIONAL ? 90.0 : 12.0);
+	float spread = min(a * a / (PI * d * d), LIGHT_IS_DIRECTIONAL ? 600.0 : 12.0);
 	float f = 1.0 - max(dot(LIGHT, h), 0.0);
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * nl * spread * (0.02 + 0.98 * f * f * f * f * f) * 0.25 * open_water * min(SPECULAR_AMOUNT, 1.0);
 }

@@ -381,7 +381,7 @@ func _find_water(torch: SpotLight3D) -> void:
 			if p == null or not p.sheet.is_visible_in_tree():
 				continue
 			var g := 1.0 + dir.y
-			var back := (0.02 + 0.98 * g * g * g * g * g) * smoothstep(0.0, 2.0, p.depth(spot.x, spot.z))
+			var back := (0.035 + 0.95 * pow(g, 3.4)) * smoothstep(0.0, 2.0, p.depth(spot.x, spot.z))
 			spot.y = p.level
 			got += share * back
 			middle += spot * share * back

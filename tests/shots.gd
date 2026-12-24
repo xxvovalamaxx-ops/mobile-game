@@ -158,6 +158,17 @@ func _ready() -> void:
 	await view("x_pool_kitchen", Vector3(10.1, 0.05, 8.75), -2.35, -0.36, true, 1.0)
 	await view("x_pool_store", Vector3(13.2, 0.05, 4.1), 0.0, -0.30, true, 1.0)
 	await view("x_pool_thrown", Vector3(5.6, 0.05, 6.0), -PI * 0.5 - 0.25, -0.42, true, 1.0)
+	var pools := Game.building.get_node_or_null(^"StandingWater")
+	if pools != null and wants("x_pool_ring"):
+		# A foot went in a third of a second ago.
+		pools.set_physics_process(false)
+		for p in pools.pools:
+			if p.name == &"lobby":
+				p.rings[0] = Vector4(3.75, 11.75, 0.34, 1.3)
+				p.rings[1] = Vector4(3.35, 11.05, 0.80, 1.3)
+				p.mat.set_shader_parameter(&"ripples", p.rings)
+		await low_view("x_pool_ring", Vector3(3.9, 0.05, 13.0), 0.10, -0.40)
+		pools.set_physics_process(true)
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
 	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
 
