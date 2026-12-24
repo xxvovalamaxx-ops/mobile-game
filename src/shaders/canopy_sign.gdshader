@@ -20,7 +20,7 @@ void fragment() {
 	ROUGHNESS = clamp(orm.g * mix(1.0, 0.62, wet), 0.14, 1.0);
 	SPECULAR = 0.5;
 	AO = orm.r;
-	AO_LIGHT_AFFECT = 0.35;
+	AO_LIGHT_AFFECT = real_sky > 0.5 ? 0.15 : 0.35;      // real shadows shade the real beam
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 wb = (INV_VIEW_MATRIX * vec4(bumped, 0.0)).xyz;
 	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);

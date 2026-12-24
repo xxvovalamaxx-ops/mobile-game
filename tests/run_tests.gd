@@ -1031,6 +1031,9 @@ func _run() -> void:
 
 	await preload("res://tests/test_feel.gd").new().run(self)
 	preload("res://tests/test_extras.gd").new().run(self)
+	preload("res://tests/test_real_light.gd").new().run(self)
+	preload("res://tests/test_yard.gd").new().run(self)
+	preload("res://tests/test_heavens.gd").new().run(self)
 	await preload("res://tests/test_nurse.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
 	preload("res://tests/test_greens.gd").new().run(self)
@@ -1043,6 +1046,7 @@ func _run() -> void:
 
 	await _hud()
 	await preload("res://tests/test_weight.gd").run(self)
+	await preload("res://tests/test_fallen.gd").new().run(self)
 	# Last: it starts the game over and over, each time in a new building.
 	await preload("res://tests/test_save.gd").new().run(self)
 

@@ -56,6 +56,21 @@ static func build(b: Building) -> void:
 	b._zone = was
 
 
+## Under the real sky the yard melts everything it finds into a few plain lumps for the shadow, once, at the start. One of
+## these letters moves, so they stay out of sight until that is done and then throw their own.
+func _ready() -> void:
+	if not Extras.on(&"heavens"):
+		return
+	var letters := find_children("*", "MeshInstance3D", false, false).filter(func(m: Node) -> bool: return m.name != &"Drips")
+	for m: MeshInstance3D in letters:
+		m.visible = false
+		m.layers |= RealLight.CASTS
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for m: MeshInstance3D in letters:
+		m.visible = true
+
+
 static func _iron() -> ShaderMaterial:
 	if _mat == null:
 		_mat = ShaderMaterial.new()

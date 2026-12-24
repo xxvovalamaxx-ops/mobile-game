@@ -121,6 +121,8 @@ static func dress(building: Building) -> void:
 	s._air()
 	s._commit()
 	s._rain()
+	if Extras.on(&"heavens") and not building.for_baking:
+		building.add_child(load("res://src/world/yard_sky.gd").new())
 	if Extras.on(&"sign"):
 		CanopySign.build(building)
 

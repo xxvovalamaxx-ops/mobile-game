@@ -17,6 +17,18 @@ vec3 ivy_swing(float drop, float phase) {
 // The light in the air here, kept as how much comes from each of six sides
 // and one colour, so the pixels can ask for any direction without a lookup.
 void ivy_air(vec3 wpos, out vec3 plus, out vec3 minus, out vec3 tone) {
+	if (street > 0.5 && real_sky > 0.5) {
+		vec3 all = max(vec3(sky_red.w, sky_green.w, sky_blue.w), vec3(1e-9));
+		float whole = dot(all, vec3(0.3, 0.59, 0.11));
+		for (int axis = 0; axis < 3; axis++) {
+			vec3 n = vec3(0.0);
+			n[axis] = 1.0;
+			plus[axis] = dot(street_sky(n), vec3(0.3, 0.59, 0.11));
+			minus[axis] = dot(street_sky(-n), vec3(0.3, 0.59, 0.11));
+		}
+		tone = all / whole;
+		return;
+	}
 	if (street > 0.5) {
 		// The overcast sky of street_light.gdshaderinc from the same six sides.
 		plus = vec3(0.34, 0.98, 0.50);

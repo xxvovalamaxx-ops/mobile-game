@@ -83,6 +83,10 @@ const DB := {
 	&"toy_elephant": {"name": "Elephant", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_elephant", "mass": 0.17, "value": 1},
 	&"toy_doll": {"name": "Rag doll", "material": &"cloth", "tags": [&"throwable"], "piece": "toy_doll", "mass": 0.19, "value": 1},
 	&"small_shoe": {"name": "Child's shoe", "material": &"cloth", "tags": [&"throwable"], "piece": "shoe_l", "mass": 0.11, "value": 0},
+	# Off the floor, with the extra `fallen` (src/world/fallen.gd). Nothing else hands them out.
+	&"fallen_lump": {"name": "Lump of plaster", "material": &"plaster", "tags": [&"throwable"], "fallen": "lump", "mass": 0.55, "value": 0},
+	&"fallen_shard": {"name": "Piece of plaster", "material": &"plaster", "tags": [&"throwable"], "fallen": "shard", "mass": 0.6, "value": 0},
+	&"fallen_brick": {"name": "Half a brick", "material": &"brick", "tags": [&"throwable", &"heavy"], "fallen": "brick", "mass": 1.6, "value": 0},
 	&"child_drawing": {
 		"name": "Folded drawing", "material": &"paper", "tags": [&"readable", &"flammable"], "piece": "child_drawing", "mass": 0.006, "value": 0,
 		"text": "Wax crayon, folded in four.\n\nA house with a red roof, and a very large sun. Four people stand in front of it holding hands. The smallest has a brown bear in the other hand.",
@@ -92,7 +96,7 @@ const DB := {
 ## Loudness of a hard impact per material (scaled by impact speed).
 const IMPACT_LOUDNESS := {
 	&"glass": 50.0, &"metal": 48.0, &"wood": 38.0, &"plastic": 26.0,
-	&"cloth": 8.0, &"paper": 4.0, &"organic": 14.0,
+	&"cloth": 8.0, &"paper": 4.0, &"organic": 14.0, &"plaster": 36.0, &"brick": 46.0,
 }
 
 
@@ -135,6 +139,8 @@ static func build_visual(id: StringName) -> Node3D:
 		return _tin()
 	if def(id).has("piece"):
 		return BedKit.thing(def(id).piece)
+	if def(id).has("fallen"):
+		return Fallen.thing(def(id).fallen)
 	if def(id).has("ward"):
 		var holder := Node3D.new()
 		holder.name = String(id)

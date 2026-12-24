@@ -146,3 +146,7 @@ sky_look_power={
 "type": "float",
 "value": 1.0
 }
+yard_air={
+"type": "vec4",
+"value": Vector4(1, 8, 0, 0)
+}

@@ -42,6 +42,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
 	AO = mix(COLOR.a, 1.0, 0.25) * (0.6 + 0.4 * tip);
-	AO_LIGHT_AFFECT = 0.7;
+	AO_LIGHT_AFFECT = real_sky > 0.5 ? 0.15 : 0.7;      // real shadows shade the real beam
 	IRRADIANCE = vec4(street_light(n, bumped, 1.0), 1.0);
+	EMISSION = ALBEDO * street_bounce(n, AO);
 }
