@@ -23,7 +23,7 @@ His guess: "Six hours as written. With the five, maybe twenty."
 - "Lots of places" had shrunk to 40 flats. Some are now a shop, a school, a station, and new houses keep coming.
 - Winning switched the game off. A house full of lit windows now draws the street.
 - Three "yes" rows in the vision table were not honest. They say "partly" now.
-- "Simulation" was quietly reinterpreted. It is now asked openly.
+- "Simulation" was quietly reinterpreted. The owner was asked, and it means a world that runs itself on real rules.
 
 ## The story editor
 **Verdict:** the best idea was buried under four rules. Keep one: water on the skin wakes the body, water in the mouth wakes the person.

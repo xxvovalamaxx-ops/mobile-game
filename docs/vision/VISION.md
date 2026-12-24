@@ -168,10 +168,8 @@ Weeks are guesses. With five testers, a game only 40% of people like still passe
 3. Homes made by rules look made by rules.
 4. "One stair" gets built before five strangers have played.
 
-## 10. The one question only the owner can answer
-"A simulation" was read as *a world that runs itself on real rules*. Nobody in the story is inside a computer.
-
-If it was meant literally, [story C](stories/story_c.md) is ready: a shelter drill killed the town, and the creatures are a machine's guesses at people, made from their rooms. It is clever. It is weaker, because "none of it was real" is the ending players forgive least. **[J]**
+## 10. Decided
+**24 December 2026, by the owner:** "a simulation" means *a world that runs itself on real rules*. Nobody in the story is inside a computer. The story in section 1 stands, and [story C](stories/story_c.md) is kept only as a record.
 
 ## Where it comes from
 [`research/`](research) holds fourteen reports. Most web facts there come from search summaries, not from the pages themselves. [`stories/`](stories) holds three stories, [`designs/`](designs) three whole games, [`critics.md`](critics.md) what four AI critics said against it, [`toy/`](toy) the programs.
