@@ -26,6 +26,8 @@ const OF := {
 	&"paper": {"friction": 0.55, "bounce": 0.05, "low": 0.0, "soft": 0.4, "brace": 30.0, "jam": 60.0},
 	&"card": {"friction": 0.5, "bounce": 0.02, "low": 0.0, "soft": 0.5, "brace": 160.0, "jam": 190.0},
 	&"stone": {"friction": 0.7, "bounce": 0.05, "low": 0.0, "soft": 0.0, "brace": 3000.0, "jam": 700.0},
+	&"plaster": {"friction": 0.65, "bounce": 0.04, "low": 0.0, "soft": 0.05, "brace": 300.0, "jam": 90.0},
+	&"brick": {"friction": 0.7, "bounce": 0.05, "low": 0.0, "soft": 0.0, "brace": 3000.0, "jam": 700.0},
 	&"organic": {"friction": 0.7, "bounce": 0.0, "low": 0.0, "soft": 0.6, "brace": 60.0, "jam": 80.0},
 }
 
@@ -173,7 +175,7 @@ static func drag_wedges(d: FreeDoor, was: float) -> void:
 		var at := d.global_transform.affine_inverse() * l.global_position
 		if at.z * by < 0.0:
 			# Round the hinge with the leaf it leans on.
-			var hinge := Transform3D(Basis.IDENTITY, d.global_position)
+			var hinge := Transform3D(Basis.IDENTITY, d.to_global(d.pivot))
 			l.dragged(hinge * Transform3D(Basis(Vector3.UP, by), Vector3.ZERO) * hinge.affine_inverse() * l.global_transform)
 		else:
 			l.free_jam.call_deferred()      # the door has gone from it
@@ -256,6 +258,8 @@ static func footing(at: Vector3) -> float:
 			return 0.55
 		&"glass":
 			return 0.7
+		&"plaster":            # crumbs under the foot (the extra `fallen`)
+			return 0.8
 	return 1.0
 
 

@@ -72,6 +72,20 @@ static func light(b: Building) -> void:
 
 
 ## A copy of a hero mesh with its second UV filled in from the flat faces it covers.
+## Append copies of these corners to every list a mesh keeps per corner.
+static func _with_copies(arrays: Array, of: PackedInt32Array) -> void:
+	var before: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	for kind in Mesh.ARRAY_MAX:
+		if kind == Mesh.ARRAY_INDEX or kind == Mesh.ARRAY_TEX_UV2 or arrays[kind] == null:
+			continue
+		var list: Variant = arrays[kind]
+		var each: int = list.size() / before
+		for v in of:
+			for i in each:
+				list.append(list[v * each + i])
+		arrays[kind] = list
+
+
 static func with_light_uv(b: Building, mi: MeshInstance3D, faces: Array[Dictionary], charts: Array, zones: PackedStringArray, atlas: float) -> ArrayMesh:
 	var zone := String(b.zone_of(mi.get_meta(&"hero_room")))
 	var near: Array = []
@@ -86,8 +100,11 @@ static func with_light_uv(b: Building, mi: MeshInstance3D, faces: Array[Dictiona
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var uv2 := PackedVector2Array()
 		uv2.resize(verts.size())
-		var done := PackedByteArray()
-		done.resize(verts.size())
+		var owner := PackedInt32Array()      # the face a corner was given to, or -1
+		owner.resize(verts.size())
+		owner.fill(-1)
+		var twins := {}                      # [corner, face] -> its copy: a corner two walls share needs a place in each one's patch
+		var more := PackedInt32Array()       # what each added corner is a copy of
 		# Whole triangles choose one face, so none is stretched between two patches.
 		var order := range(index.size() / 3)
 		for t: int in order:
@@ -105,14 +122,26 @@ static func with_light_uv(b: Building, mi: MeshInstance3D, faces: Array[Dictiona
 				if gap < best:
 					best = gap
 					pick = entry
+			var mine: int = near.find(pick)
 			for k in 3:
-				if done[ids[k]] == 0:
-					done[ids[k]] = 1
+				if owner[ids[k]] != -1 and owner[ids[k]] != mine:
+					var twin := [ids[k], mine]
+					if not twins.has(twin):
+						twins[twin] = verts.size() + more.size()
+						more.append(ids[k])
+						owner.append(-1)
+						uv2.append(Vector2.ZERO)
+					ids[k] = twins[twin]
+					index[t * 3 + k] = ids[k]
+				if owner[ids[k]] == -1:
+					owner[ids[k]] = mine
 					var f: Dictionary = pick[0]
 					var ch: Array = pick[1]
 					var a := clampf(((p[k] as Vector3) - f.corner).dot(f.u) / (f.u as Vector3).length_squared(), 0.0, 1.0)
 					var c := clampf(((p[k] as Vector3) - f.corner).dot(f.v) / (f.v as Vector3).length_squared(), 0.0, 1.0)
 					uv2[ids[k]] = (Vector2(float(ch[3]) + 0.5 + a * (float(ch[1]) - 1.0), float(ch[4]) + 0.5 + c * (float(ch[2]) - 1.0))) / atlas
+		_with_copies(arrays, more)
+		arrays[Mesh.ARRAY_INDEX] = index
 		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, mi.mesh.surface_get_name(s) if mi.mesh is ArrayMesh else "")
 	out.generate_lods(25.0, 60.0, [])

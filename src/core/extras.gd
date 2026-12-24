@@ -17,6 +17,8 @@ const LIST: Array[Dictionary] = [
 	{"id": &"hands", "name": "Free hands", "tells": "Lift, stack and wedge things: a chair under a handle keeps a door shut", "at_first": false,
 		"brings": "res://src/free_hands/free_hands.gd"},
 	{"id": &"visits", "name": "Later visits", "tells": "After your first time inside, the keys and some things are not where they were", "at_first": false},
+	{"id": &"heavens", "name": "Real sun and moon", "tells": "The day goes by: evening, dark, moonlight, morning", "at_first": false},
+	{"id": &"fallen", "name": "Fallen plaster", "tells": "What fifty years dropped on the floors, and it crunches", "at_first": false},
 ]
 
 static var forced := ""                 # tests: as if this had been asked for with --extras=

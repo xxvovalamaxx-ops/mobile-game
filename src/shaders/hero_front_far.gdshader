@@ -33,4 +33,14 @@ void fragment() {
 	float mist = max(street_mist(vec3(foot.x, high, foot.y)), 0.0);
 	vec3 col = mix(vec3(0.030, 0.029, 0.023), vec3(0.085, 0.080, 0.045), t.r) * (0.8 + 0.5 * look.z) * sky_left;
 	ALBEDO = mix(col, mist_tone(), mist);
+	if (real_sky > 0.5) {
+		// Bark and the last leaves, by the sky over the wood and by the beam: full on the trees that face it, a rim
+		// and a little through the leaves on those that stand before it.
+		vec3 d = normalize(vec3(foot.x, high, foot.y) - CAMERA_POSITION_WORLD);
+		float up = clamp(high / 14.0, 0.0, 1.0);
+		vec3 skin = mix(vec3(0.050, 0.046, 0.036), vec3(0.150, 0.128, 0.056), t.r) * (0.8 + 0.5 * look.z);
+		float faces = 0.5 - 0.5 * dot(normalize(d.xz + vec2(1e-5)), normalize(beam_dir.xz + vec2(1e-5)));
+		vec3 lit = sky_card(vec3(-d.x, 0.6, -d.z)) * mix(0.30, 0.80, up) + beam_light * (0.08 + 0.50 * faces * faces) * mix(0.15, 1.0, up * up) * (0.4 + 0.9 * t.r);
+		ALBEDO = mix(skin * lit, mist_shine(d), mist);
+	}
 }

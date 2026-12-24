@@ -6,6 +6,8 @@ render_mode unshaded, shadows_disabled;
 // towers stand up straight, lean in as you look up, and cost nothing elsewhere.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
+#include "res://src/shaders/open_sky.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 zenith : source_color = vec3(0.86, 0.90, 0.91);
 uniform vec3 haze : source_color = vec3(0.74, 0.79, 0.79);
@@ -45,6 +47,7 @@ void fragment() {
 	if (next.x < hit.x) { hit = next; own = 4.0; }
 	next = tower(o, inv, vec3(-42.0, 0.0, 14.0), vec3(-22.0, 88.0, 36.0));
 	if (next.x < hit.x) { hit = next; own = 5.0; }
+	vec3 stone = vec3(0.0);
 	if (hit.x < 9e4) {
 		vec3 p = o + dir * hit.x;
 		float side = hit.y < 0.5 ? p.z : p.x;
@@ -62,9 +65,20 @@ void fragment() {
 		// Creeper hangs down them from every ledge.
 		float creeper = smoothstep(0.54, 0.66, texture(noise_tex, vec2(side * 0.060, p.y * 0.019) + own * 0.7).r + 0.16 * (1.0 - f.y) - 0.05);
 		wall = mix(wall, vec3(0.050, 0.075, 0.030) * (0.7 + wear), creeper * 0.8);
+		stone = wall;
 		// Broken tops: the wall gives way to air in bites.
 		float mist = 1.0 - exp(-hit.x * 0.0125);
 		col = mix(wall * 1.6, col, clamp(mist + 0.10, 0.0, 1.0));
 	}
-	ALBEDO = col * power * sky_left * mix(0.30, 1.0, step(0.99, sky_left.g));
+	ALBEDO = col * power * sky_left * mix(0.30, 1.0, as_day);
+	if (real_sky > 0.5) {
+		col = sky_seen(dir) + sky_disc(dir);
+		if (hit.x < 9e4) {
+			vec3 n = hit.y < 0.5 ? vec3(-sign(dir.x), 0.0, 0.0) : (hit.y < 1.5 ? vec3(0.0, 0.0, -sign(dir.z)) : vec3(0.0, -1.0, 0.0));
+			// Each face by its own half of the sky, and by the sun if it looks that way. Air lies between, more of it low down.
+			vec3 lit = sky_card(n) * 0.8 + beam_light * max(dot(n, beam_dir), 0.0);
+			col = mix(stone * lit, mist_shine(dir), mist_takes(hit.x * 0.5, (o + dir * hit.x).y * 0.5) * 0.8);
+		}
+		ALBEDO = col;
+	}
 }

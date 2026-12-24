@@ -110,3 +110,43 @@ sky_left={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+as_day={
+"type": "float",
+"value": 1.0
+}
+real_sky={
+"type": "float",
+"value": 0.0
+}
+sky_red={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+sky_green={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+sky_blue={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+beam_dir={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+beam_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+sky_look={
+"type": "sampler2D",
+"value": ""
+}
+sky_look_power={
+"type": "float",
+"value": 1.0
+}
+yard_air={
+"type": "vec4",
+"value": Vector4(1, 8, 0, 0)
+}

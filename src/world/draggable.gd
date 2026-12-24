@@ -21,6 +21,7 @@ var base_yaw := 0.0                   # hinge: yaw when closed
 var base_pos := Vector3.ZERO          # closed position
 var slide_axis := Vector3.BACK        # slide: direction it pulls out (parent space)
 var leaf_size := Vector3(1.0, 2.0, 0.05)
+var pivot := Vector3.ZERO           # hinge: where the pin stands, seen from the corner the leaf is measured from
 
 # Feel.
 var resistance := 1.0       # >1 needs more finger travel (heavy, rusted)
@@ -194,7 +195,10 @@ func _world_point_at(v: float) -> Vector3:
 
 func _transform_for(v: float) -> Transform3D:
 	if mode == Mode.HINGE:
-		return Transform3D(Basis(Vector3.UP, base_yaw + v), base_pos)
+		var turned := Basis(Vector3.UP, base_yaw + v)
+		if pivot == Vector3.ZERO:
+			return Transform3D(turned, base_pos)
+		return Transform3D(turned, base_pos + Basis(Vector3.UP, base_yaw) * pivot - turned * pivot)
 	return Transform3D(Basis(Vector3.UP, base_yaw), base_pos + slide_axis * v)
 
 

@@ -35,9 +35,9 @@ func run(tests: Node) -> void:
 func start(visit: int) -> void:
 	Visits.forced = visit
 	var on: PackedStringArray = ["visits"]
-	for id: StringName in [&"night", &"hands"]:
-		if Extras.on(id):
-			on.append(String(id))
+	for extra: Dictionary in Extras.LIST:
+		if extra.id != &"visits" and Extras.on(extra.id):
+			on.append(String(extra.id))
 	Extras.forced = ",".join(on)
 	await saves._start()
 	b = t.b

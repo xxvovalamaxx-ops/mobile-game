@@ -27,7 +27,7 @@ static func choose() -> void:
 		Extras._on[&"night"] = true
 	elif args.has("--day"):
 		Extras._on[&"night"] = false
-	_day = not Extras.on(&"night")
+	_day = not (Extras.on(&"night") or Extras.on(&"heavens"))      # under the real sky the torch and the camera are the night's; the light is real_light.gd's
 	if was != _day:
 		Mats._cache.erase(&"beam")      # made once and kept, in the other one's colour
 
@@ -55,3 +55,4 @@ static func mist(c: Color) -> Color:
 
 static func set_sky() -> void:
 	RenderingServer.global_shader_parameter_set(&"sky_left", sky())
+	RenderingServer.global_shader_parameter_set(&"as_day", 1.0 if is_day() else 0.0)

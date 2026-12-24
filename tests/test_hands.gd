@@ -40,9 +40,13 @@ func run(tests: Node) -> void:
 	Extras.forced = ""
 
 
-## A new game with the switch on, by night if this whole run is.
+## A new game with the switch on, and whatever else this whole run has on.
 func start() -> void:
-	Extras.forced = "hands,night" if not Night.is_day() else "hands"
+	var on: PackedStringArray = ["hands"]
+	for extra: Dictionary in Extras.LIST:
+		if extra.id != &"hands" and Extras.on(extra.id):
+			on.append(String(extra.id))
+	Extras.forced = ",".join(on)
 	await saves._start()
 	b = t.b
 	p = t.player

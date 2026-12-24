@@ -249,7 +249,7 @@ func _albedo(mat: Material) -> Color:
 			# Damp, dirt and litter take about a quarter off the clean scan.
 			return _mean(sm.get_shader_parameter(map)) * tint.srgb_to_linear() * (1.0 if sm.shader == Mats.MODEL else 0.75)
 	for key in [&"color", &"color_a"]:
-		if sm.get_shader_parameter(key) != null:
+		if sm.get_shader_parameter(key) is Color:
 			return (sm.get_shader_parameter(key) as Color).srgb_to_linear()
 	return Color(0.2, 0.2, 0.2)
 
