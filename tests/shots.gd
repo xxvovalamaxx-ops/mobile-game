@@ -149,6 +149,26 @@ func _ready() -> void:
 					Game.building.water._splash_age[i] = held[0]
 		await low_view("x_water_splash", Vector3(6.2, 0.05, 6.3), -PI * 0.5, -0.75)
 		Game.building.set_physics_process(true)
+	# The extra "water": from where the owner's pictures stand, and the torch turned down into it.
+	await view("x_pool_path", Vector3(4.45, 0.05, 21.4), 0.02, -0.16, not Night.is_day(), 0.0)
+	await view("x_pool_steps", Vector3(3.6, 0.05, 18.3), -0.22, -0.30, not Night.is_day(), 0.0)
+	await view("x_pool_corridor", Vector3(1.6, 0.05, 6.3), -PI * 0.5 - 0.10, -0.20, true, 1.0)
+	await view("x_pool_lobby", Vector3(4.05, 0.05, 13.75), -0.22, -0.20, true, 1.0)
+	await view("x_pool_lobby_off", Vector3(4.05, 0.05, 13.75), -0.22, -0.20, false, 1.0)
+	await view("x_pool_kitchen", Vector3(10.1, 0.05, 8.75), -2.35, -0.36, true, 1.0)
+	await view("x_pool_store", Vector3(13.2, 0.05, 4.1), 0.0, -0.30, true, 1.0)
+	await view("x_pool_thrown", Vector3(5.6, 0.05, 6.0), -PI * 0.5 - 0.25, -0.42, true, 1.0)
+	var pools := Game.building.get_node_or_null(^"StandingWater")
+	if pools != null and wants("x_pool_ring"):
+		# A foot went in a third of a second ago.
+		pools.set_physics_process(false)
+		for p in pools.pools:
+			if p.name == &"lobby":
+				p.rings[0] = Vector4(3.75, 11.75, 0.34, 1.3)
+				p.rings[1] = Vector4(3.35, 11.05, 0.80, 1.3)
+				p.mat.set_shader_parameter(&"ripples", p.rings)
+		await low_view("x_pool_ring", Vector3(3.9, 0.05, 13.0), 0.10, -0.40)
+		pools.set_physics_process(true)
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
 	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
 
@@ -176,6 +196,16 @@ func _ready() -> void:
 	await view("30_flat_door", Vector3(8.6, Building.UP + 0.05, 6.8), -PI * 0.5, -0.03, true, 1.0)
 	await view("31_flat_hall", Vector3(10.6, Building.UP + 0.05, 7.2), -PI * 0.5 + 0.12, -0.05, false, 1.0)
 	await view("32_flat_living", Vector3(11.5, Building.UP + 0.05, 8.5), PI + 0.35, -0.06, false, 1.0)
+	await view("x_living_wide", Vector3(12.0, Building.UP + 0.05, 8.9), PI - 0.02, -0.12, false, 1.0)
+	await view("x_living_sofa", Vector3(13.0, Building.UP + 0.05, 9.5), 2.21, -0.13, true, 1.0)
+	await view("x_living_table", Vector3(12.55, Building.UP + 0.05, 10.55), PI + 0.95, -0.36, true, 1.0)
+	await view("x_living_corner", Vector3(12.9, Building.UP + 0.05, 9.9), -PI * 0.5 - 0.75, -0.12, true, 1.0)
+	await view("x_living_dresser", Vector3(12.75, Building.UP + 0.05, 10.9), -0.18, -0.10, true, 1.0)
+	await view("x_living_coats", Vector3(11.9, Building.UP + 0.05, 6.35), PI + 0.59, -0.32, true, 1.0)
+	await view("x_living_heap", Vector3(12.35, Building.UP + 0.05, 6.35), -PI * 0.5 - 0.08, -0.18, true, 1.0)
+	await view("x_living_chest", Vector3(11.75, Building.UP + 0.05, 6.35), 0.55, -0.38, true, 1.0)
+	await low_view("x_living_low", Vector3(12.05, Building.UP + 0.05, 9.75), 2.55, -0.30)
+	await low_view("x_living_rabbit", Vector3(11.75, Building.UP + 0.05, 6.75), PI * 0.5 - 0.28, -0.52)
 	await view("33_flat_bed", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.06, false, 1.0)
 	await view("x_bed_owner", Vector3(12.05, Building.UP + 0.05, 4.25), -0.42, -0.24, true, 1.0)
 	await view("x_bed_torch", Vector3(12.0, Building.UP + 0.05, 4.2), -0.2, -0.10, true, 1.0)
@@ -271,8 +301,13 @@ func _ready() -> void:
 	# The foot of the walls, where the dirt and the leaves lie.
 	for corner: Array in [["x_drift_lobby", Vector3(1.9, 0.05, 9.9), 0.785], ["x_drift_corridor", Vector3(4.9, 0.05, 6.1), -0.75], ["x_drift_exam", Vector3(1.7, 0.05, 0.8), 0.785],
 			["x_drift_kitchen", Vector3(10.6, 0.05, 12.3), 2.356], ["x_drift_store", Vector3(14.5, 0.05, 3.1), -2.356], ["x_drift_ward", Vector3(4.4, Building.UP + 0.05, 0.8), -0.785],
+			["x_fallen_side", Vector3(4.7, 0.05, 6.6), 0.9], ["x_fallen_east", Vector3(10.9, 0.05, 6.2), -2.0], ["x_fallen_stairs", Vector3(7.05, 0.05, 5.0), 0.0],
 			["x_drift_upper", Vector3(1.6, Building.UP + 0.05, 6.3), 0.785], ["x_drift_flat", Vector3(14.3, Building.UP + 0.05, 1.0), -0.785]]:
 		await view(corner[0], corner[1], corner[2], -0.5, true, 1.0)
+	# The great pieces of what fell (tools/models/fallen_great.py).
+	for great: Array in [["x_great_heap", Vector3(4.9, 0.05, 6.35), -2.23, -0.34], ["x_great_hang", Vector3(3.0, 0.05, 6.6), -0.95, -0.02], ["x_great_door", Vector3(4.1, 0.05, 11.5), -2.55, -0.36],
+			["x_great_lobby", Vector3(5.5, 0.05, 13.3), -0.72, -0.30], ["x_great_kitchen", Vector3(11.55, 0.05, 10.9), 3.0, -0.30], ["x_great_exam", Vector3(2.5, 0.05, 1.75), 0.75, -0.38]]:
+		await view(great[0], great[1], great[2], great[3], true, 1.0)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
 	kitchen_door.value = -1.72
 	kitchen_door._apply()
@@ -304,6 +339,8 @@ func _ready() -> void:
 	await hands("x_hand_door", 0.0, 0.0, 0.0, true, &"", 0.0)
 	await hands("x_hand_pick", 0.0, 0.0, 0.0, false, &"pick", 0.24)
 	await hands("x_hand_throw", 0.0, 0.0, 0.0, false, &"throw", 0.20)
+	if Extras.on(&"hands"):
+		await (load("res://tests/shots_hands.gd") as GDScript).new().run(self)
 
 	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
 	if wants("x_hud_pressed"):
@@ -482,7 +519,12 @@ func _door_views() -> void:
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
 	await _iron_views()
+	await _pop_views()
 	# The street face: from the gate, and up close.
+	# The letters on the canopy (src/world/canopy_sign.gd): from the path with the torch up, close under them, and the loose one.
+	await view("x_sign_path", Vector3(4.5, 0.05, 18.6), 0.0, 0.50, true, 0.0)
+	await view("x_sign_close", Vector3(4.55, 0.05, 17.35), 0.12, 0.74, true, 0.0)
+	await view("x_sign_loose", Vector3(5.45, 0.05, 17.05), -0.22, 0.72, true, 0.0)
 	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, not Night.is_day(), 0.0)
 	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, not Night.is_day(), 0.0)
 	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, not Night.is_day(), 0.0)
@@ -496,6 +538,18 @@ func _door_views() -> void:
 	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
 	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
 	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
+	# Sky, sun and moon from the yard and through every kind of opening.
+	await view("x_yard_west", Vector3(7.2, 0.05, 18.6), PI * 0.5, 0.06, false, 0.0)
+	await view("x_yard_south", Vector3(4.6, 0.05, 15.6), PI - 0.2, 0.16, false, 0.0)
+	Game.building.entry_door.value = 1.4
+	Game.building.entry_door._apply()
+	await view("x_yard_out", Vector3(4.5, 0.05, 11.9), PI, 0.0, false, 1.0)
+	Game.building.entry_door.force_closed()
+	await view("x_yard_kitchen", Vector3(12.9, 0.05, 10.2), PI - 0.12, -0.05, false, 1.0)
+	await view("x_yard_flat", Vector3(12.8, Building.UP + 0.05, 9.4), PI, -0.08, false, 1.0)
+	await view("x_yard_ward", Vector3(3.0, Building.UP + 0.05, 2.0), PI * 0.5 - 0.1, -0.05, false, 1.0)
+	await view("x_yard_hole", Vector3(9.9, 0.05, 6.3), PI * 0.5, 0.50, false, 1.0)
+	await view("x_yard_lobby", Vector3(4.4, 0.05, 8.8), PI, 0.42, false, 1.0)
 
 
 ## The iron on every door (src/world/iron.gd), from as near as a face gets: [name, eye, what it looks at, door that is opened, how far].
@@ -519,6 +573,18 @@ func _iron_views() -> void:
 		if d != null:
 			d.value = was
 			d._apply()
+
+
+## Walking up to the exam room's cabinet: nothing about it may change on the way, so the triangles must not step.
+func _pop_views() -> void:
+	if not wants("x_exam_pop"):
+		return
+	var near := Game.building.find_children("Exam_cabinet", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mid := near.global_transform * near.mesh.get_aabb().get_center()
+	for off: float in [1.6, 2.6, 2.8, 3.6, 4.6]:
+		var eye := Vector3(mid.x, 1.65, mid.z) + Vector3(sin(-0.12), 0.0, cos(0.12)) * sqrt(off * off - pow(1.65 - mid.y, 2.0))
+		var way := mid - eye
+		await ladder_view("x_exam_pop_%d" % roundi(off * 10.0), eye, atan2(-way.x, -way.z), asin(way.normalized().y))
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).
@@ -845,7 +911,58 @@ func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -
 	player.cam.current = true
 
 
+## With the real sky (`--extras=heavens`), `--hours=15.5,17.2,2` takes the same view at each of these hours; `--torch=off` puts the torch away.
 func snap(shot: String) -> void:
+	if main.real_light != null:
+		var hours := PackedStringArray()
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--hours="):
+				hours = a.trim_prefix("--hours=").split(",")
+			elif a == "--torch=off":
+				player._set_flashlight(false, true)
+			elif a.begins_with("--lapse="):      # from,to,pictures: a whole day in a film, from one spot
+				await _lapse(shot, a.trim_prefix("--lapse=").split_floats(","))
+				return
+		for h in hours:
+			main.real_light.set_hour(h.to_float())
+			await wait(30)
+			main.real_light.settle()
+			await _snap("%s_%05.2f" % [shot, h.to_float()])
+		if not hours.is_empty():
+			return
+		await wait(20)
+		main.real_light.settle()
+		await wait(20)
+	await _snap(shot)
+
+
+func _lapse(shot: String, how: PackedFloat64Array) -> void:
+	var seen := -1.0
+	for i in int(how[2]):
+		var at := lerpf(how[0], how[1], i / (how[2] - 1.0))
+		Heavens.day = int(at / 24.0)
+		main.real_light.set_hour(fposmod(at, 24.0))
+		# The eye follows as it would if the hours really passed so fast, and does not twitch with every cloud.
+		seen = main.real_light.seen if seen < 0.0 else exp(lerpf(log(seen), log(main.real_light.seen), 0.12))
+		Eye.settle(seen)
+		main.real_light._tell()
+		await RenderingServer.frame_post_draw
+		await get_tree().process_frame
+		Eye.settle(seen)
+		main.real_light._tell()
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.resize(1280, 720, Image.INTERPOLATE_BILINEAR)
+		img.save_jpg(OUT + "%s_lapse_%04d.jpg" % [shot, i], 0.92)
+	print("saved ", shot, " as a film of ", int(how[2]), " pictures")
+
+
+func _snap(shot: String) -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--sunray="):
+			for spot in arg.trim_prefix("--sunray=").split(";"):
+				var c := spot.split_floats(",")
+				print("saved from ", spot, ": ", preload("res://tests/sun_ray.gd").ask(main, Vector3(c[0], c[1], c[2]), Heavens.sun_dir))
 	for i in 8:
 		await get_tree().physics_frame      # which rooms are drawn is decided here, not by the picture's own clock
 	await wait(14)     # long enough for the still shadow maps to settle: the counts are steady-state

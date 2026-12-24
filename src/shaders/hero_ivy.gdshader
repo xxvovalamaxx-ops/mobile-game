@@ -153,6 +153,9 @@ void fragment() {
 	vec3 top = max(air_plus, air_minus);
 	float behind = mix(ivy_air_from(-dry, air_plus, air_minus), max(top.x, max(top.y, top.z)), 0.28);
 	EMISSION = air_tone * seen * on * (col * glow * behind + fresnel * shine * shine * (mix(0.6, 0.3, leaf.y) + 1.6 * wet + 3.0 * drop) * (0.2 + 1.1 * through) * bright);
+	if (street * real_sky > 0.5) {
+		LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(beam_dir, 0.0)).xyz * 0.05;      // or no sun would ever shine through a leaf: it lies in its own shadow
+	}
 }
 
 void light() {
@@ -168,6 +171,6 @@ void light() {
 		float d = nh * nh * (a * a - 1.0) + 1.0;
 		float spread = a * a / (PI * d * d);
 		float shape = 0.25 / max(lh * lh * (ROUGHNESS + 0.5), 0.05);
-		SPECULAR_LIGHT += lit * nl * SPECULAR_AMOUNT * min(spread * shape, 30.0) * (0.04 + 0.96 * pow(1.0 - lh, 5.0));
+		SPECULAR_LIGHT += lit * nl * SPECULAR_AMOUNT * min(spread * shape, street * real_sky > 0.5 ? 5.0 : 30.0) * (0.04 + 0.96 * pow(1.0 - lh, 5.0));
 	}
 }

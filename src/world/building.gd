@@ -20,6 +20,7 @@ extends Node3D
 ## declared in this file so the layout changes in one place.
 
 const T := 0.2      # wall thickness
+const BACK := 0.097 # how deep in a sculpted wall its masonry stands: just short of the middle, so both sides have their own
 const H := 3.0      # ground-floor ceiling
 const UP := 3.2     # upper floor level
 const TOP := 6.2    # upper ceiling
@@ -105,6 +106,20 @@ var hero_kinds: Array = []            # [room, &"wall" / &"floor" / &"ceiling"] 
 ## Only the path tracer sees them (tools/bake); the game shows what it worked out.
 var bake_lights: Array[Dictionary] = []
 var window_spots: Array[Dictionary] = []   # what the path tracer needs to know about each window
+## Every hole through which sun, moon and sky reach the rooms, as { center, normal, size }: the windows as they were built, less the one
+## the fallen wing lies behind, the bricks missing from the exam room's wall, and the lower half of the living room's balcony door.
+func sky_holes() -> Array[Dictionary]:
+	var holes: Array[Dictionary] = []
+	for w: Dictionary in window_spots:
+		if (w.center as Vector3).distance_to(Vector3(15.895, 1.7, 6.3)) > 0.05:
+			holes.append({"center": w.center, "normal": w.normal, "size": w.size})
+	for l: Dictionary in bake_lights:
+		if absf((l.facing as Vector3).x) > 0.9:
+			holes.append({"center": Vector3(0.105, l.at.y, l.at.z), "normal": l.facing, "size": l.size})
+	holes.append({"center": Vector3(11.725, UP + 0.3, 13.895), "normal": Vector3.FORWARD, "size": Vector2(0.75, 0.6)})
+	return holes
+
+
 var _open_frames := 90                # draw every room at first, while the reflection captures are taken
 
 
@@ -136,6 +151,9 @@ func assemble() -> void:
 	HeroCeiling.open_far_end(self)
 	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
 	Night.set_sky()
+	for s: Dictionary in shell:
+		if is_instance_valid(s.mesh):
+			(s.mesh as Node).set_meta(&"shell", true)
 	_build_lights()
 	_flush_trims()
 	Greens.dress(self)
@@ -143,6 +161,8 @@ func assemble() -> void:
 	_flush_leaves()
 	if not for_baking:
 		ShadeBody.gather(self)
+		if Extras.on(&"water"):
+			load("res://src/world/standing_water.gd").build(self)
 	_bake_nav()
 
 
@@ -155,7 +175,7 @@ func _physics_process(delta: float) -> void:
 		_door_light.visible = _door_light.light_energy > 0.02
 	# Clouds crossing the sun: every patch of daylight breathes together.
 	var cloud := 0.8 + 0.2 * sin(_clock * 0.13) * sin(_clock * 0.041 + 1.3) + 0.03 * sin(_clock * 0.9)
-	if baked != null:
+	if baked != null and not Heavens.on:
 		if Night.is_day():
 			BakedLight.set_levels(DAY_GAIN * cloud, DOOR_GAIN * ajar, LEAST_LIGHT, true)
 		else:
@@ -329,10 +349,61 @@ func _under_the_flat(f: Dictionary) -> Rect2:
 	return Rect2(lo, hi - lo)
 
 
+## Where on the lightmap a face lies: its first corner and its size.
+static func from_chart(chart: Vector4, texel: float) -> Rect2:
+	return Rect2((Vector2(chart.x, chart.y) + Vector2(0.5, 0.5)) * texel, Vector2(chart.z - 1.0, chart.w - 1.0) * texel)
+
+
+## The masonry inside a sculpted wall. Where a chip goes deeper than the sculptor's last layer there used to be nothing at all,
+## and one looked through two walls at the sky: a white patch in a dark room. This is the wall's own face, set back into it.
+func _back_up(backs: Dictionary, f: Dictionary, zone: StringName, patch: Rect2) -> void:
+	var n: Vector3 = f.normal
+	if absf(n.y) > 0.5:
+		return
+	var parts: Array[Rect2] = [Rect2(0.0, 0.0, 1.0, 1.0)]
+	var u: Vector3 = f.u
+	var v: Vector3 = f.v
+	for h: Dictionary in sky_holes():
+		var d: Vector3 = (h.center as Vector3) - f.corner
+		if absf((h.normal as Vector3).dot(n)) < 0.9 or absf(d.dot(n)) > 0.35:
+			continue
+		var half := Vector2((h.size as Vector2).x * 0.5 / (u.length() if absf(u.y) < 0.01 else v.length()), (h.size as Vector2).y * 0.5 / (v.length() if absf(u.y) < 0.01 else u.length()))
+		if absf(u.y) > 0.01:
+			half = Vector2(half.y, half.x)
+		var mid := Vector2(d.dot(u) / u.length_squared(), d.dot(v) / v.length_squared())
+		var cut := Rect2(mid - half, half * 2.0)
+		var left: Array[Rect2] = []
+		for p in parts:
+			var c := p.intersection(cut)
+			if not c.has_area():
+				left.append(p)
+				continue
+			for r: Rect2 in [Rect2(p.position.x, p.position.y, c.position.x - p.position.x, p.size.y), Rect2(c.end.x, p.position.y, p.end.x - c.end.x, p.size.y),
+					Rect2(c.position.x, p.position.y, c.size.x, c.position.y - p.position.y), Rect2(c.position.x, c.end.y, c.size.x, p.end.y - c.end.y)]:
+				if r.size.x > 0.001 and r.size.y > 0.001:
+					left.append(r)
+		parts = left
+	var key := [zone, f.material]
+	if not backs.has(key):
+		var fresh := SurfaceTool.new()
+		fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		backs[key] = fresh
+	var st: SurfaceTool = backs[key]
+	var flip := u.cross(v).dot(n) > 0.0
+	for p in parts:
+		for corner: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
+				else [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]):
+			var c := p.position + p.size * corner
+			st.set_normal(n)
+			st.set_uv2(patch.position + patch.size * c)
+			st.add_vertex(f.corner + u * c.x + v * c.y - n * BACK)
+
+
 ## Swap the shell's boxes for only the faces somebody can see, joined per room
 ## and material, each knowing its patch of the lightmap.
 func _dress_shell() -> void:
 	var tools: Dictionary = {}
+	var backs: Dictionary = {}
 	var faces := shell_faces()
 	var texel := 1.0 / float(baked.atlas.get_width())
 	for i in faces.size():
@@ -343,8 +414,9 @@ func _dress_shell() -> void:
 		var part := Rect2(0.0, 0.0, 1.0, 1.0)
 		var zone := StringName(baked.zones[i])
 		if hero_covers(zone, f.normal):
+			_back_up(backs, f, zone, from_chart(chart, texel))
 			part = _under_the_flat(f)
-			if not part.has_area():
+			if not part.has_area() or hero_covers(&"flat_hall", f.normal):      # it has boards and a ceiling of its own
 				continue
 			zone = &"flat_hall"
 		var key := [zone, f.material]
@@ -368,6 +440,15 @@ func _dress_shell() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (tools[key] as SurfaceTool).commit()
 		mi.material_override = key[1]
+		mi.set_meta(&"shell", true)
+		_zone = key[0]
+		_put(mi)
+	for key: Array in backs:
+		var mi := MeshInstance3D.new()
+		mi.name = "Masonry_%s" % key[0]
+		mi.mesh = (backs[key] as SurfaceTool).commit()
+		mi.material_override = key[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_zone = key[0]
 		_put(mi)
 	for s: Dictionary in shell:
@@ -712,7 +793,7 @@ func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int,
 
 
 func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door", swing: float = 1.0) -> Draggable:
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Door_" + String(id)
 	d.mode = Draggable.Mode.HINGE
 	d.display_name = "Door"
@@ -764,7 +845,7 @@ func _leaf_mesh(d: Draggable, size: Vector3, mat: StringName) -> void:
 
 ## A drawer tray that pulls out along `base_yaw` (0 = towards +Z).
 func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float, height: float, items: Array) -> Draggable:
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Drawer"
 	d.mode = Draggable.Mode.SLIDE
 	d.display_name = "Drawer"
@@ -949,7 +1030,6 @@ func _build_shell() -> void:
 	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
 	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
-	_frame_x(8.0, 11.0, 12.1, 2.1, UP)
 	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
 	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
 	_zone = &"lobby"
@@ -1073,7 +1153,8 @@ func _build_lobby() -> void:
 	leaf_quad.size = Vector2(0.085, 0.085)
 	# They are only ever seen in the beam, so they carry its light with them.
 	var lit := (Mats.get_mat(&"falling_leaf") as StandardMaterial3D).duplicate() as StandardMaterial3D
-	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if not Heavens.on:      # under the real sky they fall through sun and moon as well, and are as dark as the room without them
+		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lit.albedo_color = Color(0.66, 0.5, 0.25)
 	leaf_quad.material = lit
 	_leaf_fall.mesh = leaf_quad
@@ -1086,12 +1167,13 @@ func _build_lobby() -> void:
 ## the hour it was left in, belong to dress_flat.gd.
 func _build_flat() -> void:
 	_zone = &"flat_living"
-	_window(Vector3(11.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
-	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, true, false)
-	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, true, false)
+	_window(Vector3(11.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, false, false, true)
+	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, false, false, true)
+	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, false, false, true)
 	_zone = &"flat_bed"
 	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false, true)
 	DressFlatBed.dress(self)
+	DressFlatLiving.dress(self)
 
 
 func _build_corridor() -> void:
@@ -1175,7 +1257,7 @@ func _build_kitchen() -> void:
 	var fz0 := 9.2
 	var fz1 := 10.0
 	DressKitchen.fridge(self, Vector3(fx0, 0.0, fz0), Vector3(fx1, 1.8, fz1))
-	var fridge := Draggable.new()
+	var fridge: Draggable = Extras.kind(Draggable).new()
 	fridge.name = "FridgeDoor"
 	fridge.mode = Draggable.Mode.HINGE
 	fridge.display_name = "Fridge"
@@ -1249,16 +1331,10 @@ func _build_upstairs() -> void:
 	_model("trashbag", Vector3(9.5, 0, 1.3), 1.0)
 	_litter(Rect2(8.2, -0.7, 1.7, 5.2), 70, false)
 
-	# Upper hall: rubble where the roof gave in at the east end.
+	# Upper hall: where the roof gave in.
 	_zone = &"upper"
-	_rubble(Vector3(14.7, UP, 6.75), Vector3(2.2, 0.9, 2.1), 0.12)
-	_rubble(Vector3(13.25, UP, 7.15), Vector3(0.9, 0.4, 1.1), -0.3)
-	_rubble(Vector3(13.4, UP, 6.0), Vector3(0.7, 0.3, 0.6), 0.6)
-	for i in 3:
-		var branch := Props.build("dry_branches_medium_01", ["_01_a", "_01_b", "_01_c"][i])
-		_deco(branch, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), Vector3(13.4 + i * 0.5, UP + 0.4 + i * 0.2, 6.4 + i * 0.4)))
-	_scatter("fern_02", FERNS, Rect2(12.6, 5.8, 1.6, 2.0), UP, 3, 0.6, 1.0)
-	_scatter("fern_02", FERNS, Rect2(13.8, 5.9, 1.8, 1.7), UP + 0.9, 3, 0.6, 0.9)
+	HeroLiving.fall(self)       # and the same roof, at the far end of the family's hall
+	_zone = &"upper"
 	DressUpper.dress(self)      # the hall where the roof came down and went on through the floor
 	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
 	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
@@ -1380,6 +1456,11 @@ func _probe(center: Vector3, size: Vector3) -> void:
 
 # ---------------------------------------------------------------- placing things
 
+## True when it has put a small piece of the kitchen's ware there itself. An extra may want each of them as a thing of its own.
+func small_thing(_id: String, _xf: Transform3D, _shadow: bool) -> bool:
+	return false
+
+
 func _put(node: Node) -> void:
 	if not _zones.has(_zone):
 		var holder := Node3D.new()
@@ -1476,13 +1557,6 @@ func _deco(vis: Node3D, xf: Transform3D) -> Node3D:
 	vis.transform = xf
 	_put(vis)
 	return vis
-
-
-## A chunk of fallen concrete, never quite square to anything.
-func _rubble(center: Vector3, size: Vector3, yaw: float) -> void:
-	var body := _box(-size * 0.5, size * 0.5, &"concrete")
-	body.position = center + Vector3(0, size.y * 0.5, 0)
-	body.rotation = Vector3(_rng.randf_range(-0.06, 0.06), yaw, _rng.randf_range(-0.06, 0.06))
 
 
 # ---------------------------------------------------------------- overgrowth

@@ -54,10 +54,10 @@ void fragment() {
 	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * bumped);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.9, mix(0.48, 0.55, step(0.99, sky_left.g)), gloss);
-	SPECULAR = mix(0.4, 0.3, step(0.99, sky_left.g));
+	ROUGHNESS = mix(0.9, mix(0.48, 0.55, as_day), gloss);
+	SPECULAR = mix(0.4, 0.3, as_day);
 	AO = data.r;
-	AO_LIGHT_AFFECT = 0.7;
+	AO_LIGHT_AFFECT = real_sky > 0.5 ? 0.15 : 0.7;      // real shadows shade the real beam
 	IRRADIANCE = vec4(street_light(n, bumped, 1.0), 1.0);
-	EMISSION = street_gleam(look, bumped, 0.28 * gloss, data.r);
+	EMISSION = street_gleam(look, bumped, 0.28 * gloss, data.r) + col * street_bounce(n, data.r);
 }

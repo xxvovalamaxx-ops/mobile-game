@@ -23,6 +23,9 @@ const CUTS := {
 		"base": 0.026, "neck": 0.222, "rows": [0.09, 0.158], "around": 5},
 	&"jar": {"profile": [[0.0, 0.0480], [0.012, 0.05], [0.0985, 0.0496], [0.1105, 0.0460], [0.1165, 0.0430], [0.13, 0.0425]], "base": 0.02, "neck": 0.0, "rows": [0.072], "around": 6},
 	&"vial": {"profile": [[0.0, 0.0212], [0.006, 0.0220], [0.061, 0.0219], [0.0715, 0.0165], [0.0765, 0.0113], [0.088, 0.0108]], "base": 0.014, "neck": 0.0, "rows": [0.044], "around": 4},
+	&"plate": {"profile": [[0.0, 0.072], [0.005, 0.076], [0.014, 0.101], [0.0255, 0.126]], "base": 0.006, "neck": 0.0, "rows": [0.0145], "around": 7},
+	&"cup": {"profile": [[0.0, 0.025], [0.014, 0.034], [0.035, 0.0405], [0.07, 0.0436]], "base": 0.012, "neck": 0.0, "rows": [0.042], "around": 5},
+	&"tumbler": {"profile": [[0.0, 0.0285], [0.03, 0.03], [0.107, 0.0338]], "base": 0.012, "neck": 0.0, "rows": [0.058], "around": 5},
 }
 ## What the glass was holding together: the item's own lid, label and fruit.
 const KEEPS := {
@@ -59,7 +62,7 @@ var _crumb_seed := randi()
 static func burst(id: StringName, from: Transform3D, velocity: Vector3, change: Vector3) -> Shatter:
 	if Game.building == null:
 		return null
-	var s := Shatter.new()
+	var s: Shatter = Extras.kind(Shatter).new()
 	s.name = "Shatter"
 	s.item_id = id
 	s._from = from
@@ -242,6 +245,8 @@ static func _mat(kind: StringName, def: Dictionary) -> Material:
 	var color: Color = def.get("color", Color(0.3, 0.36, 0.32))
 	if kind != &"glass":
 		return Items.material_of("wares")
+	if def.get("shape", &"") == &"plate" or def.get("shape", &"") == &"cup":
+		return Mats.flat(color, 0.3)        # china: you do not see through it
 	var key := color.to_html()
 	if not _mats.has(key):
 		_mats[key] = Mats._shader_mat(preload("res://src/shaders/shard.gdshader"), {"color": color})

@@ -6,6 +6,8 @@ render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, depth_draw_nev
 // ground, UV2.y its own chance.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
+#include "res://src/shaders/open_sky.gdshaderinc"
 uniform vec3 color : source_color = vec3(0.70, 0.76, 0.76);
 uniform float strength = 0.40;
 uniform vec3 box = vec3(13.0, 6.0, 13.0);
@@ -55,4 +57,9 @@ void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	ALBEDO = color;
 	ALPHA = seen * (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
+	if (real_sky > 0.5) {
+		// A drop shows what is behind it, turned over; and it falls only when it rains.
+		ALBEDO = mist_shine(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz) * 1.15;
+		ALPHA *= 1.0 - as_day;
+	}
 }

@@ -5,6 +5,7 @@ render_mode unshaded;
 // geometry behind it. Vertex colour r = how much of the sky the room still gets.
 
 global uniform vec3 sky_left;         // how much of the day is left (src/world/night.gd)
+global uniform float as_day;          // 1 the dull day, 0 the night
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 const vec3 ROOM = vec3(3.0, 3.1, 3.4);
 

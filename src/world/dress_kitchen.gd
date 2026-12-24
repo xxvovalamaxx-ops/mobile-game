@@ -86,6 +86,8 @@ static func _at(x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1
 
 
 static func _ware(b: Building, id: String, xf: Transform3D, shadow: bool = false) -> void:
+	if b.small_thing(id, xf, shadow):
+		return
 	if shadow:
 		b._batch(piece("kitchenware/ware", id), xf, &"kit_ware")
 	else:
@@ -340,7 +342,7 @@ static func _cupboards(b: Building) -> void:
 	for id: String in DOORS:
 		var o: Array = DOORS[id]
 		var side: int = o[5]
-		var d := Draggable.new()
+		var d: Draggable = Extras.kind(Draggable).new()
 		d.name = "Cupboard_" + id
 		d.mode = Draggable.Mode.HINGE
 		d.display_name = "Cupboard"

@@ -28,7 +28,36 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - **Branch `phone-edition`, folder `.claude/worktrees/phone-test`, is the phone copy.** Everything shrunk goes there: smaller textures, packed light and meshes, lower detail. It takes new work from this branch by merging this branch into it, never the other way.
 - Experiments happen in a copy of their own. A build that works is stored as a finished product in `D:\GitHub Projects\AFTERWARD builds\<date> <name>\`, with a note of what it is.
 
-## THE ORDER: the owner's master plan with Gemini (2026-12-23, 18:50) - nothing outside it
+## RESUME HERE (24 December 2026, afternoon)
+- **Newest rule (owner): optimize, never lower quality** (`docs/PIPELINE.md`, "Our standard"). The phone edition breaks it in six places: 720 lines stretched, less MSAA and anisotropy, smaller textures, smaller shadow maps,
+  193 plainer meshes, fewer leaves and plant shadows. It is a measuring tool until those are won back. Research goes into `docs/OPTIMIZE_SPEED.md` and `docs/OPTIMIZE_MEMORY.md`.
+- Working copy: branch `next-version` (folder `.claude/worktrees/torch-light`). Main game: 347150f, uploaded; nothing of `heavens`, `fallen` or the new apartment is in it yet.
+- Joined in the working copy: real sun and moon with the painted sky, yard step 1, fallen plaster round 1, the apartment's hall and living room (LIVING says walls and big furniture are final), hinge and cabinet repairs.
+  Last full runs, before the apartment was joined: 601 checks with extras off, 594 with `--extras=all`, 0 failed.
+- Final light: `scratchpad/final_light.sh` (log beside it) gives the apartment new light in the ordinary day (`tools/bake/patch_day.py`: every other room keeps its light to the bit) and traces everything for sun and moon
+  into `bake_final`. The result `assets/baked/heavens_light.res` (56 MB) is committed once, at the very end.
+- The ordinary day's bake has two old faults (light smeared by shared corners, hidden layers written last). Repairing them changes the day's look: show the owner before and after first.
+- Phone edition 3 is stored and joined into `phone-edition` (5ef5eb4, not uploaded): 16 of 16 emulator starts without a freeze, later starts 14 s, first start 34 to 58 s. Never run on a real phone. It has no real sky yet.
+- Teams at work: SKY aa1e7c10940846c32, YARD a3ae78b1f203e653d, LIVING a2ec7fe589e8263d9 (small things), MATTER a099a26aee5ada2e3 (two extras), WATER a63ca1c305e1c061a, PLASTER a62537e74ab3c558a (round 2), IRON aea2a17d29bf811c4 (sign),
+  PHONE ad1e4e72b177340da (three repairs for the full game, branch `main-repairs`).
+
+## NOW (23 December 2026, midnight) - the owner's last words count most
+**Rule: add, never replace** (`docs/swarm/ADDONS.md`). Every new thing is a line in `Extras.LIST` with a switch on the pause screen (Extras). All off = the game exactly as it was.
+1. **"Make real sun and moon, make real cycle ... I want real life inside the game."** The extra `heavens`; plan, units, names and owners in `docs/swarm/HEAVENS.md`. Branch `next-version`, not in the main game yet.
+   - Running: clock, one lamp for sun or moon with real shadows, the eye (`eye.gd`), the mixer of traced light (`heavens_light.gd` and two compute shaders).
+   - The rooms' light is traced by `bash tools/bake/heavens_all.sh SCENE_DIR 1024` (about 15 min in short jobs), then `python tools/bake/heavens_pack.py SCENE_DIR` and `build_heavens.gd -- --in=SCENE_DIR`.
+     It must be traced again after any wall, window or big piece of furniture moves (LIVING), like the ordinary bake.
+   - Teams: SKY aa1e7c10940846c32 (sky, stars, clouds), YARD a3ae78b1f203e653d (everything outdoors, windows, shafts).
+2. **"Go on full swarm it."** Other extras under way: MATTER a099a26aee5ada2e3 (`hands`: hold, stack, wedge a chair), WATER a63ca1c305e1c061a (`water`: standing water), PLASTER a62537e74ab3c558a (`fallen`),
+   IRON aea2a17d29bf811c4 (`sign`, and two repairs: the hinge's pivot, the exam cabinet that pops).
+3. **From the strict order still open:** PHONE ad1e4e72b177340da (edition 3: 15 starts in a row without a freeze, faster first start), LIVING a2ec7fe589e8263d9 (the apartment's hall and living room, no switch: they were ordered finished).
+   A real phone on the cable is still missing; the emulator says nothing about speed or heat. No code of `docs/PHASE4.md`.
+4. Nobody has reported listening to the sounds yet.
+- Queue: `heavy.sh` has two lanes since 23:50 (graphics; processor only while 9 GB are free), `LEAD=1` goes first.
+- Last state of the main game: 347150f, 563 checks, 0 failed. Stored builds in `D:\GitHub Projects\AFTERWARD builds\`; "full quality 5" (day, night, fallen wing, Extras) is still to be made.
+- Parked: the night nurse (her body: `worktree-agent-a48937e8edb4aeb49`, e085ddb). New owner pictures 16 to 25 in `look_targets/`; 16 to 22 show a **gloved** hand, ours is bare: ask before changing it.
+
+## Before that: the owner's master plan with Gemini (23 December, 18:50)
 One heavy job at a time on the PC. No quests, no scripts, no AI-made models or textures. Strictly:
 1. **Phone:** phone edition 2 runs on Android (Google's emulator, 23 Dec 19:30): 25 of 25 spots, most at the 30 a second limit, about 620 MB of pictures and meshes on a real chip,
    about 300 MB for the game. First start 68 s, later ones 25 to 29 s. All 26 views are now at or under 350,000 triangles and 260 draws in the light edition (8c8fc16).

@@ -1,10 +1,12 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_never, shadows_disabled;
+render_mode cull_disabled, depth_draw_never;
 // Old cobweb (tools/models/bed_webs.py): grey thread and the dust it has caught. It is seen by
-// the light that goes along it, and from a step further off hardly at all.
+// the light that goes along it, and from a step further off hardly at all. It lies in the shadow of what
+// stands before it: a sun behind a wall must not light the corners.
 
 #include "res://src/shaders/baked.gdshaderinc"
 
+uniform float grey = 0.5;             // how light the dust on it is
 uniform sampler2D web_tex : repeat_disable, filter_linear_mipmap_anisotropic;
 
 varying vec3 wpos;
@@ -19,8 +21,8 @@ void vertex() {
 void fragment() {
 	float thread = texture(web_tex, UV).r;
 	float away = -VERTEX.z;
-	ALPHA = clamp(thread * mix(0.95, 0.62, smoothstep(0.6, 3.5, away)), 0.0, 0.85);
-	ALBEDO = vec3(0.235, 0.225, 0.195);
+	ALPHA = clamp(thread * mix(0.60, 0.30, smoothstep(0.6, 3.5, away)), 0.0, 0.55);
+	ALBEDO = vec3(0.235, 0.225, 0.195) * grey;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

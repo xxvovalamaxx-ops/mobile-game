@@ -22,6 +22,8 @@ var save_path := ""
 var _env: Environment
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
+var _lens_material: ShaderMaterial
+var real_light: RealLight        # the extra "heavens"; null without it
 var _room_tone: AudioStreamPlayer
 var _outside_amb: AudioStreamPlayer
 var _inside_mix := 0.0          # 0 on the street, 1 once the building has closed around you
@@ -37,32 +39,41 @@ func _ready() -> void:
 	get_tree().paused = false
 	Game.reset_run()
 	Extras.choose()
+	if Extras.on(&"heavens"):
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--cover="):      # so much cloud and no other, for pictures: 0 clear .. 1 closed
+				Heavens.forced = arg.get_slice("=", 1).to_float()
+		Heavens.begin(_hour())
+	else:
+		Heavens.on = false
 	Night.choose()
 	var skip_intro := OS.get_cmdline_user_args().has("--skip-intro")
 	# Only the game itself keeps runs. Tests and screenshots build this scene
 	# too, inside their own, and must never touch a player's.
 	if save_path == "" and get_tree().current_scene == self and not skip_intro:
 		save_path = SaveGame.PATH
-	saver = SaveGame.new(self, save_path)
+	saver = Extras.kind(SaveGame).new(self, save_path)
 	_build_environment()
 
-	building = Building.new()
+	building = Extras.kind(Building).new()
 	building.name = "Building"
 	building.seeds = saver.seeds(building.seeds)
 	add_child(building)
 	building.assemble()
+	if Extras.on(&"visits"):
+		(load("res://src/visits/visits.gd") as GDScript).call(&"begin", self)
 	add_child(saver)
 	saver.know(building)
 	Game.building = building
 	Game.graph = building.graph
 
-	player = Player.new()
+	player = Extras.kind(Player).new()
 	player.name = "Player"
 	add_child(player)
 	player.place(building.spawn_pos, building.spawn_yaw)
 	Game.player = player
 
-	hunter = Nurse.new() if _monster() == "nurse" else Hunter.new()
+	hunter = Extras.kind(Nurse if _monster() == "nurse" else Hunter).new()
 	hunter.name = "Hunter"
 	add_child(hunter)
 	hunter.global_position = building.nest_pos
@@ -91,12 +102,16 @@ func _ready() -> void:
 		film_mat.set_shader_parameter(&"shadow_tint", Vector3(0.985, 1.0, 1.01))
 		film_mat.set_shader_parameter(&"light_tint", Vector3(1.01, 1.0, 0.985))
 	film.material = film_mat
+	_lens_material = film_mat
+	if Heavens.on:
+		real_light = RealLight.new(self)
+		add_child(real_light)
 	lens.add_child(film)
 
 	var ui := CanvasLayer.new()
 	ui.name = "UI"
 	add_child(ui)
-	hud = Hud.new()
+	hud = Extras.kind(Hud).new()
 	hud.name = "Hud"
 	hud.player = player
 	ui.add_child(hud)
@@ -150,6 +165,14 @@ func _monster() -> String:
 		if arg.begins_with("--monster="):
 			return arg.get_slice("=", 1)
 	return SaveFile.field(saver.kept, "monster", "child")
+
+
+## Where the clock of the real sky starts: `-- --hour=17.2`, the run there is to go back to, two at night with the extra "night", or by itself.
+func _hour() -> float:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hour="):
+			return arg.get_slice("=", 1).to_float()
+	return 2.0 if Extras.on(&"night") else -1.0
 
 
 # ------------------------------------------------------------ look of the world
@@ -227,6 +250,10 @@ func _update_mix(delta: float) -> void:
 	_inside_mix = move_toward(_inside_mix, target, delta * 0.8)
 	var m := smoothstep(0.0, 1.0, _inside_mix)
 	var door := building.entry_door.open_fraction() if building.entry_door != null else 0.0
+	if Heavens.on:      # real_light.gd sets the air and the lamps
+		Sfx.set_outside_mix(m, door)
+		_room_tone.volume_db = lerpf(-60.0, -15.0, m)
+		return
 	var left := Night.sky().y
 	_env.ambient_light_energy = lerpf(OUTSIDE_AMBIENT, INSIDE_AMBIENT, m) * left
 	# At night the damp air shows only in the beam: what lies beyond it is black, not grey.
@@ -388,6 +415,8 @@ func to_save() -> Dictionary:
 	}
 	if _caught_at.is_finite():
 		d["caught_at"] = _caught_at
+	if Heavens.on:
+		d["hour"] = Heavens.hour + 24.0 * Heavens.day
 	return d
 
 
@@ -401,6 +430,10 @@ func from_save(d: Dictionary) -> void:
 	_hint_time = SaveFile.field(d, "hint_time", 0.0)
 	_hint_shown = SaveFile.field(d, "hint_shown", false)
 	_caught_at = SaveFile.field(d, "caught_at", Vector3.INF)
+	if real_light != null and d.has("hour"):
+		var at: float = SaveFile.field(d, "hour", 15.5)
+		Heavens.day = int(at / 24.0)
+		real_light.set_hour(fposmod(at, 24.0))
 	Game.state = Game.State.PLAYING
 	player.input_locked = false
 	if _caught_at.is_finite():

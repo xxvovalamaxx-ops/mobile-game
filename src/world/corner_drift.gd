@@ -40,3 +40,5 @@ static func build(b: Building) -> void:
 		b._zone = room
 		b._put(mi)
 	b._zone = kept
+	if Extras.on(&"fallen"):
+		Fallen.build(b)

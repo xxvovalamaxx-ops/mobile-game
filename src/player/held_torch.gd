@@ -20,7 +20,7 @@ const WARM := Color(1.0, 0.95, 0.85)
 var lit := false:
 	set(on):
 		lit = on
-		lens.emission_enabled = on
+		lens.emission_energy_multiplier = _glow if on else 0.0      # not emission_enabled: that is another shader, built anew at the first click
 		glare.visible = on
 		_fill.visible = on
 		_rim.visible = on and not Night.is_day()
@@ -44,6 +44,7 @@ var _task := &""                # what the free hand is busy with: pick, throw
 var _task_time := 0.0
 var _task_at := Vector3.ZERO
 
+var _glow := 6.0                # how brightly the lens shines while the torch is on
 var _fill := OmniLight3D.new()
 var _rim := OmniLight3D.new()
 
@@ -56,7 +57,7 @@ func build(flare: Mesh) -> void:
 	lens.roughness = 0.2
 	lens.metallic = 0.85
 	lens.emission = WARM
-	lens.emission_energy_multiplier = 6.0
+	lens.emission_enabled = true
 	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# The version with a quarter of the triangles strays by half a millimetre (tools/stray).
@@ -102,6 +103,17 @@ func build(flare: Mesh) -> void:
 	_rim.shadow_enabled = false
 	add_child(_rim)
 	lit = false
+
+
+## How strong the torch looks to the eye just now (RealLight.lamp): by day a lit torch is a dull thing.
+func dim(eye: float) -> void:
+	_glow = 6.0 * clampf(eye, 0.12, 2.0)
+	if lit:
+		lens.emission_energy_multiplier = _glow
+	((glare.material_override) as StandardMaterial3D).albedo_color = Color(0.55, 0.55, 0.55) * clampf(eye, 0.0, 1.6)
+	((glare.get_child(0) as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.055 * eye)
+	_fill.light_energy = 0.030 * eye
+	_rim.light_energy = 0.085 * eye
 
 
 ## Thumb down on the switch.

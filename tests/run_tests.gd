@@ -3,7 +3,9 @@ extends Node
 ##
 ##   godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro
 ##
-## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd.
+## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd,
+## `--only=hands` and `--only=visits` the test of that extra.
+## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd, `--only=living` the apartment's.
 
 var main: Node
 var b: Building
@@ -46,9 +48,11 @@ func _check_held_torch() -> void:
 	check(shadows == 0, "nothing held casts a shadow into the beam", "%d do" % shadows)
 	var was := player.flashlight_on
 	player._set_flashlight(true, true)
-	var lit := player._held.lens.emission_enabled and player._light.visible and player._held.glare.visible
+	var lit := player._held.lens.emission_energy_multiplier > 0.0 and player._light.visible and player._held.glare.visible
 	player._set_flashlight(false, true)
-	check(lit and not player._held.lens.emission_enabled and not player._held.glare.visible, "the lens glows only while the torch is on")
+	if Extras.on(&"heavens"):
+		player._held.dim(1.0)      # the real sky does this in every picture, torch or no torch
+	check(lit and is_zero_approx(player._held.lens.emission_energy_multiplier) and not player._held.glare.visible, "the lens glows only while the torch is on")
 	player._set_flashlight(was, true)
 	_check_hands()
 
@@ -327,8 +331,15 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
+	for only: String in ["save", "hands", "visits"]:
+		if OS.get_cmdline_user_args().has("--only=" + only):
+			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
+			return
 	if OS.get_cmdline_user_args().has("--only=save"):
 		await preload("res://tests/test_save.gd").new().run(self)
+		return
+	if OS.get_cmdline_user_args().has("--only=living"):
+		await preload("res://tests/test_living.gd").new().run(self)
 		return
 
 	print("\n== boot")
@@ -583,7 +594,7 @@ func _run() -> void:
 		hung.free()
 	var kept := {}      # what it looks after stays where it was put until somebody touches it
 	for l: Loose in b.loose:
-		if is_instance_valid(l) and l.display_name in ["Bear", "Family photograph", "Spoon", "Small shoe", "Jar of buttons", "Enamel mug"]:
+		if is_instance_valid(l) and l.global_position.x < 6.0 and l.global_position.z < 4.7 and l.display_name in ["Bear", "Family photograph", "Spoon", "Small shoe", "Jar of buttons", "Enamel mug"]:      # in its nest: the flat has spoons of its own
 			kept[l.display_name] = kept.get(l.display_name, 0) + (1 if l.global_position.y > Building.UP + 0.02 else 0)
 	check(kept == {"Bear": 1, "Family photograph": 1, "Spoon": 4, "Small shoe": 2, "Jar of buttons": 1, "Enamel mug": 2}, "its things are where it left them", str(kept))
 
@@ -609,7 +620,10 @@ func _run() -> void:
 	NoiseBus.emit_noise(hunter.global_position + Vector3(1.2, 0.1, 0.0), 85.0, &"smash", null, false)
 	await frames(2)
 	check(hunter.state == Hunter.State.STUNNED, "glass smashing next to it stuns it", str(hunter.state))
-	await sim(4.3)
+	guard = 0      # looked at as it comes round: what it goes for is a step away, and it may be there within a third of a second
+	while hunter.state == Hunter.State.STUNNED and guard < 60 * 5:
+		await frames(1)
+		guard += 1
 	check(hunter.state == Hunter.State.HUNT and hunter.enraged > 0.0, "then it hunts harder", "%s enraged %.0f" % [hunter.state, hunter.enraged])
 
 	print("\n== caught")
@@ -814,12 +828,13 @@ func _run() -> void:
 	check(absf(kd.value) > let_go + 0.15, "a door let go mid-swing keeps swinging", "%.2f -> %.2f rad" % [let_go, absf(kd.value)])
 	var knocked := 0
 	for i in bottles.size():
-		if bottles[i].hits > 0 or bottles[i].global_position.distance_to(stand[i]) > 0.08:
+		# Glass struck hard enough is gone by now, and that is knocked over too.
+		if not is_instance_valid(bottles[i]) or bottles[i].hits > 0 or bottles[i].global_position.distance_to(stand[i]) > 0.08:
 			knocked += 1
 	check(knocked > 0, "and knocks over what was stood behind it", "%d of %d" % [knocked, bottles.size()])
 	var blamed := false
 	for ev in heard:
-		if ev.source is Loose and ev.by_player:
+		if ev.by_player and (ev.kind == &"smash" or (is_instance_valid(ev.source) and ev.source is Loose)):
 			blamed = true
 	check(blamed, "which counts as the player's noise")
 
@@ -1027,19 +1042,29 @@ func _run() -> void:
 
 	await preload("res://tests/test_feel.gd").new().run(self)
 	preload("res://tests/test_extras.gd").new().run(self)
+	await preload("res://tests/test_standing_water.gd").new().run(self)
+	preload("res://tests/test_real_light.gd").new().run(self)
+	preload("res://tests/test_yard.gd").new().run(self)
+	preload("res://tests/test_heavens.gd").new().run(self)
 	await preload("res://tests/test_nurse.gd").new().run(self)
 	await preload("res://tests/test_sound.gd").new().run(self)
 	preload("res://tests/test_greens.gd").new().run(self)
 	preload("res://tests/test_roots.gd").new().run(self)
 	preload("res://tests/test_iron.gd").new().run(self)
+	preload("res://tests/test_sign.gd").new().run(self)
 	await preload("res://tests/test_phone.gd").new().run(self)
 	await preload("res://tests/test_upper.gd").new().run(self)
+	await preload("res://tests/test_living.gd").new().run(self)
 	await preload("res://tests/test_flat_bed.gd").new().run(self)
 
 	await _hud()
 	await preload("res://tests/test_weight.gd").run(self)
+	await preload("res://tests/test_fallen.gd").new().run(self)
 	# Last: it starts the game over and over, each time in a new building.
 	await preload("res://tests/test_save.gd").new().run(self)
+	# And the extras that bring classes of their own: loaded only here, in games started with their switch on.
+	await (load("res://tests/test_hands.gd") as GDScript).new().run(self)
+	await (load("res://tests/test_visits.gd") as GDScript).new().run(self)
 
 
 ## The body: feet that do not skate, a head that fits under a door, and a

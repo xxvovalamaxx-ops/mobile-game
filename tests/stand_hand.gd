@@ -77,7 +77,7 @@ func _ready() -> void:
 			part.visible = on
 			if part.material_override is ShaderMaterial and String(part.name) in ["Torch", "Hand"]:
 				(part.material_override as ShaderMaterial).set_shader_parameter(&"shade_amount", 1.0 if v[0] == "both" else 0.25)
-		held.lens.emission_enabled = v[5]
+		held.lens.emission_energy_multiplier = 6.0 if v[5] else 0.0
 		held.glare.visible = false
 		cam.fov = v[3]
 		cam.look_at_from_position(v[1], v[2])
