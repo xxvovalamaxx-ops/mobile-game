@@ -121,6 +121,8 @@ static func dress(building: Building) -> void:
 	s._air()
 	s._commit()
 	s._rain()
+	if Extras.on(&"sign"):
+		CanopySign.build(building)
 
 
 ## Materials only the street uses, kept with the game's others.
