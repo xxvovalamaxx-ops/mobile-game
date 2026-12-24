@@ -1,8 +1,13 @@
 name: Test and build Android
 
 on:
+  # A push to these branches is the one run for that commit; its result and APK
+  # also show on the branch's pull request. Notes alone build nothing: the export
+  # leaves out docs/ and *.md, so the APK of the commit before is still the right one.
   push:
     branches: [main, "claude/**"]
+    paths-ignore: ["docs/**", "**.md"]
+  # Only for pull requests the push above does not cover: see `if` below.
   pull_request:
   workflow_dispatch:
 
@@ -18,6 +23,11 @@ env:
 
 jobs:
   build:
+    # A pull request from one of the pushed branches has its run already.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      !(startsWith(github.head_ref, 'claude/') || github.head_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
