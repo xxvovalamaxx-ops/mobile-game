@@ -3,17 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7g5pg85c15yi"
-path.s3tc="res://.godot/imported/ripple.png-51b9b4cfd1a7a2154da84cd0a1adbf14.s3tc.ctex"
-path.etc2="res://.godot/imported/ripple.png-51b9b4cfd1a7a2154da84cd0a1adbf14.etc2.ctex"
+path="res://.godot/imported/ripple.png-51b9b4cfd1a7a2154da84cd0a1adbf14.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/standing_water/ripple.png"
-dest_files=["res://.godot/imported/ripple.png-51b9b4cfd1a7a2154da84cd0a1adbf14.s3tc.ctex", "res://.godot/imported/ripple.png-51b9b4cfd1a7a2154da84cd0a1adbf14.etc2.ctex"]
+dest_files=["res://.godot/imported/ripple.png-51b9b4cfd1a7a2154da84cd0a1adbf14.ctex"]
 
 [params]
 
