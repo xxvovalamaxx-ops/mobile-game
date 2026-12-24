@@ -40,6 +40,8 @@ func _ready() -> void:
 	_grid(b, info)
 	info["windows"] = b.window_spots.map(func(w: Dictionary) -> Dictionary:
 		return {"center": _v(w.center), "normal": _v(w.normal), "size": [w.size.x, w.size.y], "dir": _v(w.dir), "power": w.power, "boards": w.boards, "color": [w.color.r, w.color.g, w.color.b]})
+	info["openings"] = b.sky_holes().map(func(w: Dictionary) -> Dictionary:
+		return {"center": _v(w.center), "normal": _v(w.normal), "size": [w.size.x, w.size.y]})
 	info["lights"] = b.bake_lights.map(func(l: Dictionary) -> Dictionary:
 		return {"at": _v(l.at), "facing": _v(l.facing), "size": [l.size.x, l.size.y], "level": l.level, "color": [l.color.r, l.color.g, l.color.b]})
 	var door := b.entry_door
@@ -243,7 +245,12 @@ func _albedo(mat: Material) -> Color:
 	var sm := mat as ShaderMaterial
 	if sm == null:
 		return Color(0.3, 0.3, 0.3)
-	var tint := (sm.get_shader_parameter(&"tint") as Color) if sm.get_shader_parameter(&"tint") != null else Color(1, 1, 1)
+	var tint := Color(1, 1, 1)
+	if sm.get_shader_parameter(&"tint") is Color:
+		tint = sm.get_shader_parameter(&"tint")
+	elif sm.get_shader_parameter(&"tint") is Vector3:      # already linear
+		var t: Vector3 = sm.get_shader_parameter(&"tint")
+		tint = Color(t.x, t.y, t.z).linear_to_srgb()
 	for map in [&"base_albedo", &"albedo_tex"]:
 		if sm.get_shader_parameter(map) is Texture2D:
 			# Damp, dirt and litter take about a quarter off the clean scan.
