@@ -13,9 +13,11 @@ Writes into SCENE_DIR/heavens/:
 import json
 import os
 import sys
+from multiprocessing import Pool
 
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pack
 import heavens_dirs as hd
 
@@ -45,6 +47,40 @@ def rgbe(c, bits):
     return np.concatenate([q, np.where(q.max(axis=-1) > 0, power + 128, 0)[..., None]], axis=-1).astype(np.uint8)
 
 
+def one_air(what):
+    """The light grid of one layer, ready to write, and its blocks for the eye."""
+    folder, layer, draft = what
+    at = lambda *n: os.path.join(folder, *n)
+    nx, ny, nz = json.load(open(at("scene.json")))["grid"]["cells"]
+    open_air = np.fromfile(at("open.u8"), np.uint8).reshape(nz, ny, nx).astype(bool)
+    count = int(open_air.sum())
+    if draft and not os.path.exists(at(f"h_air_{layer}.npy")):
+        return bytes(6 * nz * ny * nx * 4), bytes(4 * int(np.prod([-(-s // 4) for s in (nz, ny, nx)])))
+    px = np.load(at(f"h_air_{layer}.npy")).reshape(-1, 3)[:count * 6]
+    flat = np.zeros((nz, ny, nx, 18), np.float32)
+    flat[open_air] = np.minimum(px, np.percentile(px, 99.97)).reshape(count, 18)
+    flat = quiet_air(flat, open_air)
+    air = np.stack([pack.fill_walls(flat[..., k * 3:k * 3 + 3], open_air, d) for k, d in enumerate(pack.DIRS)])
+    level = (air.mean(axis=0) @ LUM) * open_air
+    pad = [(0, -s % 4) for s in level.shape]
+    level, there = np.pad(level, pad), np.pad(open_air.astype(float), pad)
+    blocks = [s // 4 for s in level.shape]
+    into = lambda a: a.reshape(blocks[0], 4, blocks[1], 4, blocks[2], 4).sum(axis=(1, 3, 5))
+    return rgbe(air, 6 if layer.startswith("sun") else 8).tobytes(), (into(level) / np.maximum(into(there), 1.0)).astype(np.float32).tobytes()
+
+
+def one_wall(what):
+    """The lightmap of one layer at half size."""
+    folder, layer, charts, known, small_owner, small = what
+    # A face's hidden parts, behind frames and boards, came out black: they take on what lies round them.
+    for i, (x, y, w, h) in enumerate(charts):
+        if w > 0:
+            part = np.s_[y // 2:(y + h + 1) // 2, x // 2:(x + w + 1) // 2]
+            mine = known[part] & (small_owner[part] == i)
+            small[part] = np.where(mine[..., None], quiet(small[part] * mine[..., None], mine), small[part])
+    return rgb9e5(pack.spread(small, known, small_owner, 8)).tobytes()
+
+
 def main():
     folder = sys.argv[1]
     draft = "--draft" in sys.argv       # parts not traced yet are black
@@ -58,27 +94,10 @@ def main():
     count = int(open_air.sum())
 
     # ---- the air
-    with open(at("heavens", "air.bin"), "wb") as f, open(at("heavens", "seen.bin"), "wb") as g:
-        for layer in layers:
-            if draft and not os.path.exists(at(f"h_air_{layer}.npy")):
-                f.write(bytes(6 * nz * ny * nx * 4))
-                g.write(bytes(4 * int(np.prod([-(-s // 4) for s in (nz, ny, nx)]))))
-                continue
-            px = np.load(at(f"h_air_{layer}.npy")).reshape(-1, 3)[:count * 6].reshape(count, 6, 3).astype(np.float64)
-            air = np.zeros((6, nz, ny, nx, 3))
-            flat = np.zeros((nz, ny, nx, 18))
-            flat[open_air] = np.minimum(px, np.percentile(px, 99.97)).reshape(count, 18)
-            flat = quiet_air(flat, open_air)
-            for k, d in enumerate(pack.DIRS):
-                air[k] = pack.fill_walls(flat[..., k * 3:k * 3 + 3], open_air, d)
-            air = np.minimum(air, np.percentile(air[:, open_air], 99.95))
-            f.write(rgbe(air, 6 if layer.startswith("sun") else 8).tobytes())
-            level = (air.mean(axis=0) @ LUM) * open_air
-            pad = [(0, -s % 4) for s in level.shape]
-            level, there = np.pad(level, pad), np.pad(open_air.astype(float), pad)
-            blocks = [s // 4 for s in level.shape]
-            into = lambda a: a.reshape(blocks[0], 4, blocks[1], 4, blocks[2], 4).sum(axis=(1, 3, 5))
-            g.write((into(level) / np.maximum(into(there), 1.0)).astype(np.float32).tobytes())
+    with Pool(8) as many, open(at("heavens", "air.bin"), "wb") as f, open(at("heavens", "seen.bin"), "wb") as g:
+        for air, seen in many.imap(one_air, [(folder, layer, draft) for layer in layers]):
+            f.write(air)
+            g.write(seen)
     # ---- the walls
     faces = np.fromfile(at("shell.f32"), np.float32).reshape(-1, 19).astype(np.float64)
     charts = faces[:, 12:16].astype(int)
@@ -107,19 +126,15 @@ def main():
     where = (sp * same[..., None]).sum(axis=2) / np.maximum(same.sum(axis=2), 1)[..., None]
     where[small_owner < 0] = 0
     where.astype(np.float16).tofile(at("heavens", "spots.bin"))
-    with open(at("heavens", "walls.bin"), "wb") as f:
-        for layer in layers[:6]:
-            img = np.load(at(f"h_shell_{layer}.npy")).astype(np.float64)
-            hit = corner(inner & np.isfinite(img).all(axis=-1)) & same
-            small = (corner(img) * hit[..., None]).sum(axis=2) / np.maximum(hit.sum(axis=2), 1)[..., None]
-            known = hit.any(axis=2)
-            # A face's hidden parts, behind frames and boards, came out black: they take on what lies round them.
-            for i, (x, y, w, h) in enumerate(charts):
-                if w > 0:
-                    part = np.s_[y // 2:(y + h + 1) // 2, x // 2:(x + w + 1) // 2]
-                    mine = known[part] & (small_owner[part] == i)
-                    small[part] = np.where(mine[..., None], quiet(small[part] * mine[..., None], mine), small[part])
-            f.write(rgb9e5(pack.spread(small, known, small_owner, 8)).tobytes())
+    jobs = []
+    for layer in layers[:6]:
+        img = np.load(at(f"h_shell_{layer}.npy")).astype(np.float64)
+        hit = corner(inner & np.isfinite(img).all(axis=-1)) & same
+        small = (corner(img) * hit[..., None]).sum(axis=2) / np.maximum(hit.sum(axis=2), 1)[..., None]
+        jobs.append((folder, layer, charts, hit.any(axis=2), small_owner, small))
+    with Pool(6) as many, open(at("heavens", "walls.bin"), "wb") as f:
+        for got in many.imap(one_wall, jobs):
+            f.write(got)
     json.dump({"layout": info["layout"], "size": half, "cells": [nx, ny, nz], "cell": grid["cell"], "origin": grid["origin"], "layers": layers,
                "directions": [list(d) for d in hd.directions()]}, open(at("heavens", "heavens.json"), "w"))
     for n in ("air.bin", "seen.bin", "walls.bin", "spots.bin"):
@@ -192,4 +207,5 @@ def quiet_air(a, known):
     return out
 
 
-main()
+if __name__ == "__main__":
+    main()

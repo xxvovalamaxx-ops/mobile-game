@@ -6,7 +6,7 @@ vb.tsv: star, magnitude, band (Q4892529 = V, Q6746395 = B), right ascension, dec
 the query stands in tools/sky/README.md. Catalogue values: nothing here is invented, except the two outright errors left out below.
 The Milky Way is not a photograph: it is a small model galaxy (disc, bulge, dust) looked at from the sun's place in it.
 
-stars.bin: 256 x 256 cells of an octahedron laid flat, one star a cell (the brightest): place in the cell, brightness, colour.
+stars.bin: 256 x 256 cells of an octahedron laid flat, one star a cell: place in the cell (-0.3 to 1.3 cells), brightness, colour.
 milky.bin: 128 x 128 of the same octahedron, 255 = 2e-7 of the game's unit.
 """
 import sys, struct
@@ -72,12 +72,18 @@ def main():
     v, P = precess(v, 126.76)
     pole = np.argmin(np.where(mag < 2.5, np.arccos(np.clip(v[:, 2], -1, 1)), 9)); print("nearest bright star to the pole: %.2f degrees" % np.degrees(np.arccos(v[pole, 2])))
     uv = flat(v)*N; c = np.minimum(uv.astype(int), N - 1); f = uv - c
-    img = np.zeros((N, N, 4), np.uint8); lost = 0
+    img = np.zeros((N, N, 4), np.uint8); lost = []
     for i in range(len(v)):                                       # brightest first
-        x, y = c[i]
-        if img[y, x, 2]: lost += 1; continue
-        img[y, x] = (round(f[i, 0]*255), round(f[i, 1]*255), int(np.clip((8 - mag[i])/9.5*255, 1, 255)), int(np.clip((bv[i] + 0.3)/2.2*255, 0, 255)))
-    print("hidden beside a brighter one:", lost)
+        # The shader looks into the four cells round a point, so a star near the edge of a taken cell may live in the next one.
+        ways = [[0] + ([-1] if f[i, k] < 0.3 else []) + ([1] if f[i, k] > 0.7 else []) for k in (0, 1)]
+        for dx, dy in sorted(((a, b) for a in ways[0] for b in ways[1]), key=lambda w: abs(w[0]) + abs(w[1])):
+            x, y = c[i, 0] + dx, c[i, 1] + dy
+            if 0 <= x < N and 0 <= y < N and not img[y, x, 2]:
+                img[y, x] = (round((f[i, 0] - dx + 0.3)/1.6*255), round((f[i, 1] - dy + 0.3)/1.6*255), int(np.clip((8 - mag[i])/9.5*255, 1, 255)), int(np.clip((bv[i] + 0.3)/2.2*255, 0, 255)))
+                break
+        else:
+            lost.append(round(float(mag[i]), 1))
+    print("hidden beside a brighter one:", len(lost), "the brightest of them", lost[:12])
     open(sys.argv[2] + "/stars.bin", "wb").write(struct.pack("<II", N, N) + img.tobytes())
 
     # --- the Milky Way

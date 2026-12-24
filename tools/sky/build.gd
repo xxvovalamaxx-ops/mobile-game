@@ -1,6 +1,6 @@
 extends SceneTree
 ## Packs what tools/sky/*.py worked out into the one file the game loads.
-##   godot --headless --path . -s res://tools/sky/build.gd -- DIR      (DIR holds air.bin, and later stars.bin, moon.bin, clouds.bin)
+##   godot --headless --path . -s res://tools/sky/build.gd -- DIR      (DIR holds air.bin, stars.bin, milky.bin, moon.bin, clouds.bin)
 
 
 func _init() -> void:
@@ -20,7 +20,7 @@ func _init() -> void:
 	out.set_meta(&"round", round)
 	out.set_meta(&"high", high)
 	out.set_meta(&"sky", f.get_buffer(suns * 2 * round * high * 4))
-	for name: String in ["stars", "moon", "clouds"]:
+	for name: String in ["stars", "milky", "moon", "clouds"]:
 		if FileAccess.file_exists(dir + "/" + name + ".bin"):
 			var g := FileAccess.open(dir + "/" + name + ".bin", FileAccess.READ)
 			out.set_meta(StringName(name + "_size"), Vector2i(g.get_32(), g.get_32()))

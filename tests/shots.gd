@@ -503,6 +503,7 @@ func _door_views() -> void:
 	await view("x_doors_lobby", Vector3(2.2, 0.05, 6.2), -PI * 0.5 - 0.7, -0.05, true, 1.0)
 	await view("x_doors_exam_side", Vector3(3.0, 0.05, 2.4), PI + 0.4, 0.0, true, 1.0)
 	await _iron_views()
+	await _pop_views()
 	# The street face: from the gate, and up close.
 	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, not Night.is_day(), 0.0)
 	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, not Night.is_day(), 0.0)
@@ -517,6 +518,18 @@ func _door_views() -> void:
 	await view("x_front_carport", Vector3(8.2, 0.05, 19.8), -0.85, 0.0, false, 0.0)
 	await view("x_front_torch", Vector3(6.9, 0.05, 14.95), 0.42, 0.10, true, 0.0)
 	await view("x_front_birch", Vector3(3.3, 0.05, 18.2), 0.75, 0.02, false, 0.0)
+	# Sky, sun and moon from the yard and through every kind of opening.
+	await view("x_yard_west", Vector3(7.2, 0.05, 18.6), PI * 0.5, 0.06, false, 0.0)
+	await view("x_yard_south", Vector3(4.6, 0.05, 15.6), PI - 0.2, 0.16, false, 0.0)
+	Game.building.entry_door.value = 1.4
+	Game.building.entry_door._apply()
+	await view("x_yard_out", Vector3(4.5, 0.05, 11.9), PI, 0.0, false, 1.0)
+	Game.building.entry_door.force_closed()
+	await view("x_yard_kitchen", Vector3(12.9, 0.05, 10.2), PI - 0.12, -0.05, false, 1.0)
+	await view("x_yard_flat", Vector3(12.8, Building.UP + 0.05, 9.4), PI, -0.08, false, 1.0)
+	await view("x_yard_ward", Vector3(3.0, Building.UP + 0.05, 2.0), PI * 0.5 - 0.1, -0.05, false, 1.0)
+	await view("x_yard_hole", Vector3(9.9, 0.05, 6.3), PI * 0.5, 0.50, false, 1.0)
+	await view("x_yard_lobby", Vector3(4.4, 0.05, 8.8), PI, 0.42, false, 1.0)
 
 
 ## The iron on every door (src/world/iron.gd), from as near as a face gets: [name, eye, what it looks at, door that is opened, how far].
@@ -540,6 +553,18 @@ func _iron_views() -> void:
 		if d != null:
 			d.value = was
 			d._apply()
+
+
+## Walking up to the exam room's cabinet: nothing about it may change on the way, so the triangles must not step.
+func _pop_views() -> void:
+	if not wants("x_exam_pop"):
+		return
+	var near := Game.building.find_children("Exam_cabinet", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mid := near.global_transform * near.mesh.get_aabb().get_center()
+	for off: float in [1.6, 2.6, 2.8, 3.6, 4.6]:
+		var eye := Vector3(mid.x, 1.65, mid.z) + Vector3(sin(-0.12), 0.0, cos(0.12)) * sqrt(off * off - pow(1.65 - mid.y, 2.0))
+		var way := mid - eye
+		await ladder_view("x_exam_pop_%d" % roundi(off * 10.0), eye, atan2(-way.x, -way.z), asin(way.normalized().y))
 
 
 ## Things you can pick up, where they lie, held out in front, and in the air (src/world/items.gd).

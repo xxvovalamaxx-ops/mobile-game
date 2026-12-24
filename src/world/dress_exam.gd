@@ -26,6 +26,8 @@ const SWITCH := [Vector3(3.24, 1.34, 4.5), PI]
 const BIN := [Vector3(5.62, 0.0, 2.66), -1.9]
 
 const PLAIN := ["couch", "cabinet", "scale", "desk", "sink", "radiator", "coat"]      ## Drawn once: something simpler stands in for their shadow.
+const WHOLE := ["cabinet"]       ## Its rust is painted on its corners, so every simpler mesh has other rust: the same one near and far.
+const WHOLE_BIAS := 4.0          ## Keeps the engine from thinning it out anywhere in the room.
 
 static var _mats: Dictionary = {}
 static var _scenes: Dictionary = {}
@@ -98,17 +100,18 @@ static func at(spot: Array) -> Transform3D:
 static func _stand(b: Building, file: String, spot: Array, id: String = "") -> MeshInstance3D:
 	var mi := piece(file, id)
 	mi.transform = at(spot)
-	mi.lod_bias = 0.7
+	mi.lod_bias = WHOLE_BIAS if file in WHOLE else 0.7
 	b._put(mi)
 	if file in PLAIN:       # a plain body throws its shadow, and a plainer copy will do from across the room
-		var far := piece(file + "_far", id)
-		far.transform = mi.transform
-		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		far.custom_aabb = mi.mesh.get_aabb()      # the same box for both, so one goes exactly where the other comes
-		far.visibility_range_begin = FAR
-		mi.custom_aabb = far.custom_aabb
-		mi.visibility_range_end = FAR
-		b._put(far)
+		if not file in WHOLE:
+			var far := piece(file + "_far", id)
+			far.transform = mi.transform
+			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			far.custom_aabb = mi.mesh.get_aabb()      # the same box for both, so one goes exactly where the other comes
+			far.visibility_range_begin = FAR
+			mi.custom_aabb = far.custom_aabb
+			mi.visibility_range_end = FAR
+			b._put(far)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var shade := piece("shades", file)
 		shade.transform = mi.transform
@@ -334,5 +337,6 @@ static func drawer(d: Draggable) -> void:
 			c.queue_free()
 	var mi := piece("cabinet", "drawer")
 	mi.layers = Building.MOVING_LAYER
+	mi.lod_bias = WHOLE_BIAS
 	d.add_child(mi)
 	d.material = &"metal"

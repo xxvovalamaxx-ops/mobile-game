@@ -39,6 +39,7 @@ uniform vec2 drift_1;
 uniform vec2 drift_2;
 uniform vec2 drift_3;
 uniform vec2 drift_4;
+uniform vec2 drift_5;
 
 const float ROUND = 24.0;
 const float HIGH = 48.0;
@@ -55,13 +56,16 @@ vec3 air_light(vec3 d, float high, vec3 body, vec3 at) {
 	return (textureLod(air, p, 0.0).rgb + textureLod(air, p + vec3(0.0, 0.0, 0.5), 0.0).rgb * dust(dot(d, body))) * at.y;
 }
 
-// Too bright for the screen: it whitens slowly, as on film, but never changes its colour into another one.
+// Too bright for the screen: each colour fills up by itself, slowly, as on film. A red sun turns to gold and then to white.
 vec3 hold(vec3 c) {
 	float m = max(max(c.r, c.g), c.b);
 	if (m <= 1.5) {
 		return c;
 	}
-	vec3 hue = mix(c / m, vec3(1.0), 1.0 - exp(-0.11 * log2(m / 1.5)));
+	float over = m / 1.5;
+	float full = 1.1 * (pow(over, 0.35) - 1.0) + 0.01;
+	vec3 hue = (1.0 - exp(-c / m * full)) / (1.0 - exp(-full));
+	hue = mix(hue, vec3(1.0), 1.0 - exp(-0.045 * log2(over)));
 	return hue * (2.0 - 0.5 * exp(-(m - 1.5) * 2.0));
 }
 
@@ -96,7 +100,7 @@ vec3 star_light(vec3 e, float px, float thick) {
 		}
 		vec4 s = texelFetch(stars, ivec2(c), 0);
 		if (s.b > 0.0) {
-			vec3 away = round_up((c + s.rg) / CELLS) - e;
+			vec3 away = round_up((c + s.rg * 1.6 - 0.3) / CELLS) - e;
 			float r2 = dot(away, away) / s2;
 			if (r2 < 18.0) {
 				float light = exp2(-1.3287712 * (8.0 - s.b * 9.5)) * 8.5e-10 / (TAU * s2);
@@ -126,15 +130,18 @@ float heap_at(vec2 p) {
 }
 
 // Light that leaves a cloud towards us: white water, lit from there, `tau` thick here and `before` thick on the lit side.
-vec3 cloud_light(vec3 beam, float nu, float sun_up, float look_up, float tau, float before, float peak, float relief) {
+vec3 cloud_light(vec3 beam, float nu, float sun_up, float look_up, float tau, float before, float peak, float relief, float head) {
 	float thin = exp(-0.30 * tau);
-	float through = 1.0 / (1.0 + 0.11 * tau);
+	float through = 1.0 / (1.0 + 0.14 * tau);
 	float rim = PI * peak * exp(-0.45 * before) * thin;
-	float side = 0.62 * max(0.5 - 0.5 * nu, 0.0) * exp(-0.09 * before) * (1.0 - 0.75 * look_up);
-	float under = 0.20 * (1.0 - smoothstep(0.02, 0.20, sun_up)) * exp(-0.03 * before);
+	float body = 1.0 - 0.65 * thin;                // a thin veil throws little back to the side
+	float side = 0.50 * body * max(0.5 - 0.5 * nu, 0.0) * exp(-0.09 * before) * (1.0 - 0.75 * look_up);
+	float under = 0.20 * body * (1.0 - smoothstep(0.02, 0.20, sun_up)) * exp(-0.03 * before);
 	float level = mix(1.0, 0.43 + 0.86 * look_up, 1.0 - through);
 	float base = max(sun_up, 0.0) * through * (1.0 - thin) * level;
-	return beam * (rim + (side + under) * (1.0 + 0.85 * relief) + base * (1.0 + 0.45 * relief)) + cloud_sky * (0.85 * through * level) + ground * (0.55 * (1.0 - thin));
+	// A closed grey sky looks neutral, not yellow like the sunlight above it. This one factor is set by eye, not worked out.
+	vec3 blue = mix(vec3(0.94, 1.0, 1.08), vec3(1.0), through);
+	return blue * (beam * (rim + (side * (1.0 + 0.75 * head) + under) * (1.0 + 0.85 * relief) + base * (1.0 + 0.45 * relief) * (1.0 + 0.55 * head)) + cloud_sky * (0.85 * through * level)) + ground * (0.55 * (1.0 - thin));
 }
 
 void sky() {
@@ -212,11 +219,12 @@ void sky() {
 		if (cut.w > 0.001 && up > 0.004) {
 			float t = 102000.0 / (6371.0 * up + sqrt(6371.0 * 6371.0 * up * up + 102000.0));
 			vec2 p = d.xz * t;
-			float n = texture(heaps, p / 46.0 + drift_3).b * 0.68 + texture(heaps, vec2(p.y, p.x) / 17.0 + drift_4).b * 0.32;
-			float tau = max(n - cut.y, 0.0) * 2.2;
+			float n = texture(heaps, p / 58.0 + drift_3).b * 0.60 + texture(heaps, vec2(p.x * 0.94 + p.y * 0.342, p.y * 0.94 - p.x * 0.342) / 21.0 + drift_4).b * 0.27 + texture(heaps, p / 6.1 + drift_5).b * 0.13;
+			float x = max(n - cut.y, 0.0);
+			float tau = 2.6 * x * x / (x + 0.16);
 			float a = 1.0 - exp(-tau * (0.6 + 0.4 / (up + 0.15)));
 			float halo = exp(-pow((nu - 0.9235) / 0.0055, 2.0)) * 0.30 + smoothstep(0.932, 0.915, nu) * smoothstep(0.80, 0.92, nu) * 0.05;
-			vec3 s = cloud_light(light_high, nu, light_dir.y + 0.05, up, tau, tau, ring(nu, 0.80) * 0.75 + 0.02 + halo, 0.0);
+			vec3 s = cloud_light(light_high, nu, light_dir.y + 0.05, up, tau, tau, ring(nu, 0.80) * 0.75 + 0.02 + halo, 0.0, 0.0);
 			s = mix(bare, s, exp(-t / 160.0));
 			c = mix(c, s, a) + far * (exp(-tau * 1.1) - 1.0 + a);
 		}
@@ -229,10 +237,13 @@ void sky() {
 			if (tau > 0.0) {
 				vec2 to = light_dir.xz / max(light_dir.y, 0.22) * 0.22;
 				float next = heap_at(p + to);
-				float before = 0.4 * tau + 0.6 * next + 0.4 * heap_at(p + to * 2.6);
+				float before = 0.4 * tau + 0.9 * next;
 				float relief = clamp((tau - next) / (tau + next + 1.5), -1.0, 1.0);        // this lump leans towards the light, or away
+				// far off one sees them from the side: the near edge is the dark foot, the far edge the bright head
+				float hither = heap_at(p - d.xz / max(length(d.xz), 1e-5) * min(0.16 + 0.02 * t, 0.6));
+				float head = clamp((hither - tau) / (hither + tau + 2.0), -1.0, 1.0) * (1.0 - up);
 				float a = 1.0 - exp(-tau * (0.7 + 0.3 / (up + 0.12)));
-				vec3 s = cloud_light(light_low, nu, light_dir.y, up, tau, before, ring(nu, 0.84) * 0.8 + 0.02, relief);
+				vec3 s = cloud_light(light_low, nu, light_dir.y, up, tau, before, ring(nu, 0.84) * 0.68 + 0.02, relief, head);
 				c = mix(c, mix(bare, s, exp(-t / 70.0)), a);
 			}
 		}

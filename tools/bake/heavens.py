@@ -70,7 +70,7 @@ def main():
             openings.append({"center": [0.105, hole["at"][1], hole["at"][2]], "normal": hole["facing"], "size": hole["size"]})
     shell_img, air_img = bake.image("shell", info["atlas"], info["atlas"]), bake.image("air", bake.AIR_W, bake.AIR_H)
     shell = bake.build_shell(args.scene, openings, shell_img, set(info.get("hero", [])))
-    hero = bake.build_hero(args.scene, shell_img)
+    hero = sculpted(args.scene, shell_img)
     bake.build_solids(args.scene, True)
     bake.build_door(args.scene, info["door"], 0.0)
     air = bake.build_air(args.scene, info["grid"], air_img)
@@ -103,6 +103,38 @@ def main():
         os.replace(at(f"h_{kind}_{layer}.tmp.npy"), at(f"h_{kind}_{layer}.npy"))
         print(f"{kind} {layer}: {time.time() - t:.0f} s, mean {px.mean():.5f}, max {px.max():.2f}", flush=True)
     print("ALL DONE" if not args.only else "MORE TO DO")
+
+
+def sculpted(folder, img):
+    """The sculpted walls. A corner that two walls share knows only one of the two patches: such a triangle reaches across the whole
+    picture and would write its light over other rooms. It still stands in the light's way, but is not written."""
+    t = np.fromfile(os.path.join(folder, "hero.f32"), np.float32).reshape(-1, 18)
+    if len(t) == 0:
+        return None
+    size = img.size[0]
+    faces = np.fromfile(os.path.join(folder, "shell.f32"), np.float32).reshape(-1, 19)
+    owner = np.full((size, size), -1)
+    for i, (x, y, w, h) in enumerate(faces[:, 12:16].astype(int)):
+        if w > 0:
+            owner[max(y - 2, 0):y + h + 2, max(x - 2, 0):x + w + 2] = i
+    at = np.clip((t[:, 9:15].reshape(-1, 3, 2) * size).astype(int), 0, size - 1)
+    of = owner[at[..., 1], at[..., 0]]
+    whole = (of[:, 0] == of[:, 1]) & (of[:, 1] == of[:, 2]) & (of[:, 0] >= 0)
+    print(f"sculpted: {len(t)} triangles, {int((~whole).sum())} lie between two patches", flush=True)
+    t = t[:, [0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 13, 14, 11, 12, 15, 16, 17]]      # Godot winds the other way round
+    rest = t[~whole]
+    if len(rest):
+        bake.mesh_object("between", rest[:, :9].reshape(-1, 3), 3, rest[:, 15:18], mat=bake.surface("between"))
+    t, of = t[whole], of[whole][:, 0]
+    # Plaster over laths, tiles over a bed of mortar: where several lie over one spot of the picture the last one written stays, so
+    # the one that is seen comes last. What looks away from the room comes first of all.
+    p = t[:, :9].reshape(-1, 3, 3).astype(np.float64)
+    n = faces[of][:, 9:12]
+    high = ((p.mean(axis=1) - faces[of][:, 0:3]) * n).sum(axis=1)
+    towards = (np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]) * n).sum(axis=1) > 0.0
+    print(f"          {100 * towards.mean():.0f}% of them look into the room", flush=True)
+    t = t[np.lexsort((high, towards))]
+    return bake.mesh_object("hero", t[:, :9].reshape(-1, 3), 3, t[:, 15:18], t[:, 9:15].reshape(-1, 2), bake.surface("hero", img))
 
 
 def setup(samples):
