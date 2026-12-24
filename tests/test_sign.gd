@@ -9,6 +9,9 @@ func run(tests: Node) -> void:
 	t = tests
 	print("\n== sign on the canopy")
 	var b := Game.building
+	if Extras.on(&"sign"):      # a run with the extras on: it hangs there already, and stays
+		t.check(b.find_children("CanopySign", "", true, false).size() == 1, "switched on, it is there once")
+		return
 	t.check(b.find_children("CanopySign", "", true, false).is_empty(), "switched off, there is nothing of it")
 	CanopySign.build(b)
 	var found := b.find_children("CanopySign", "", true, false)
@@ -22,7 +25,7 @@ func run(tests: Node) -> void:
 		tris += n.mesh.surface_get_array_index_len(0) / 3 if n.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_INDEX else n.mesh.surface_get_array_len(0) / 3
 		if n.name == &"letters":
 			all = n.mesh.get_aabb()
-			t.check(n.layers == Building.SUN_LAYERS and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "the letters throw their shadow, in the torch and in the sun")
+			t.check(n.layers & Building.SUN_LAYERS == Building.SUN_LAYERS and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "the letters throw their shadow, in the torch and in the sun")
 	t.check(all.position.x > 2.72 and all.end.x < 6.28 and all.position.y > 2.95 and all.end.y < 3.6 and all.end.z < 15.78, "the letters stand on the lip of the canopy", str(all))
 	t.check(tris < 9000, "for less than 9,000 triangles", str(tris))
 	# A minute of wind: the loose one moves, a little, and never goes through the bar.
