@@ -515,6 +515,10 @@ func _door_views() -> void:
 	await _iron_views()
 	await _pop_views()
 	# The street face: from the gate, and up close.
+	# The letters on the canopy (src/world/canopy_sign.gd): from the path with the torch up, close under them, and the loose one.
+	await view("x_sign_path", Vector3(4.5, 0.05, 18.6), 0.0, 0.50, true, 0.0)
+	await view("x_sign_close", Vector3(4.55, 0.05, 17.35), 0.12, 0.74, true, 0.0)
+	await view("x_sign_loose", Vector3(5.45, 0.05, 17.05), -0.22, 0.72, true, 0.0)
 	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, not Night.is_day(), 0.0)
 	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, not Night.is_day(), 0.0)
 	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, not Night.is_day(), 0.0)

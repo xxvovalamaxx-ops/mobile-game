@@ -289,7 +289,7 @@ def rust(c, cover, seed, scale=1.0, blisters=8, fresh=1.0, primer=PRIMER, runs=N
     return c
 
 
-def painted(c, where, seed):
+def painted(c, where, seed, paint=PAINT, gloss=0.55, thick=0.30):
     """The door's paint over iron that was never taken off to paint it: thick in the corners, chipped where it was used."""
     x, y = c.x, c.y
     wx = x + 0.8 * noise(x, y, 4.0, seed + 1)
@@ -298,12 +298,13 @@ def painted(c, where, seed):
     lip = step(0.40, 0.49, hold) * (1 - on)
     crack = step(0.035, 0.010, np.abs(noise(wx, y, 6.5, seed + 4))) * step(-0.1, 0.4, noise(x, y, 9.0, seed + 5))
     brush = noise(x * 1.8, y * 0.10, 1.2, seed + 6)
-    c.H[:] = mix(c.H, 0.45 * c.H + 0.30 + 0.05 * step(0.62, 0.50, hold) + 0.012 * brush - 0.16 * crack, on)
-    old = PAINT * (0.80 + 0.16 * fbm(x, y, 7.0, seed + 7, 4) + 0.06 * brush)[..., None]
+    c.H[:] = mix(c.H, 0.45 * c.H + thick + 0.05 * step(0.62, 0.50, hold) + 0.012 * brush - 0.16 * crack, on)
+    old = paint * (0.80 + 0.16 * fbm(x, y, 7.0, seed + 7, 4) + 0.06 * brush)[..., None]
     old = mix(old, old * np.array([0.62, 0.50, 0.36]), step(0.10, 0.75, fbm(x, y * 0.3, 6.0, seed + 8, 4) + 0.5 * step(0.62, 0.50, hold)) * 0.75)       # rust weeping through
     c.col[:] = mix(c.col, mix(old, BLACKIRON * 1.6, crack * 0.8), on)
     c.col[:] = mix(c.col, BLACKIRON * 1.3, lip * 0.5)
-    c.rough[:] = mix(c.rough, 0.55, on)
+    c.rough[:] = mix(c.rough, gloss, on)
+    c.on = on
     c.order[:] = np.where(on > 0.5, np.clip((hold - 0.5) / 0.5, 0.05, 1.0), c.order)
     return c
 
