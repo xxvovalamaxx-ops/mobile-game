@@ -105,6 +105,20 @@ var hero_kinds: Array = []            # [room, &"wall" / &"floor" / &"ceiling"] 
 ## Only the path tracer sees them (tools/bake); the game shows what it worked out.
 var bake_lights: Array[Dictionary] = []
 var window_spots: Array[Dictionary] = []   # what the path tracer needs to know about each window
+## Every hole through which sun, moon and sky reach the rooms, as { center, normal, size }: the windows as they were built, less the one
+## the fallen wing lies behind, the bricks missing from the exam room's wall, and the lower half of the living room's balcony door.
+func sky_holes() -> Array[Dictionary]:
+	var holes: Array[Dictionary] = []
+	for w: Dictionary in window_spots:
+		if (w.center as Vector3).distance_to(Vector3(15.895, 1.7, 6.3)) > 0.05:
+			holes.append({"center": w.center, "normal": w.normal, "size": w.size})
+	for l: Dictionary in bake_lights:
+		if absf((l.facing as Vector3).x) > 0.9:
+			holes.append({"center": Vector3(0.105, l.at.y, l.at.z), "normal": l.facing, "size": l.size})
+	holes.append({"center": Vector3(11.725, UP + 0.3, 13.895), "normal": Vector3.FORWARD, "size": Vector2(0.75, 0.6)})
+	return holes
+
+
 var _open_frames := 90                # draw every room at first, while the reflection captures are taken
 
 
