@@ -149,6 +149,26 @@ func _ready() -> void:
 					Game.building.water._splash_age[i] = held[0]
 		await low_view("x_water_splash", Vector3(6.2, 0.05, 6.3), -PI * 0.5, -0.75)
 		Game.building.set_physics_process(true)
+	# The extra "water": from where the owner's pictures stand, and the torch turned down into it.
+	await view("x_pool_path", Vector3(4.45, 0.05, 21.4), 0.02, -0.16, not Night.is_day(), 0.0)
+	await view("x_pool_steps", Vector3(3.6, 0.05, 18.3), -0.22, -0.30, not Night.is_day(), 0.0)
+	await view("x_pool_corridor", Vector3(1.6, 0.05, 6.3), -PI * 0.5 - 0.10, -0.20, true, 1.0)
+	await view("x_pool_lobby", Vector3(4.05, 0.05, 13.75), -0.22, -0.20, true, 1.0)
+	await view("x_pool_lobby_off", Vector3(4.05, 0.05, 13.75), -0.22, -0.20, false, 1.0)
+	await view("x_pool_kitchen", Vector3(10.1, 0.05, 8.75), -2.35, -0.36, true, 1.0)
+	await view("x_pool_store", Vector3(13.2, 0.05, 4.1), 0.0, -0.30, true, 1.0)
+	await view("x_pool_thrown", Vector3(5.6, 0.05, 6.0), -PI * 0.5 - 0.25, -0.42, true, 1.0)
+	var pools := Game.building.get_node_or_null(^"StandingWater")
+	if pools != null and wants("x_pool_ring"):
+		# A foot went in a third of a second ago.
+		pools.set_physics_process(false)
+		for p in pools.pools:
+			if p.name == &"lobby":
+				p.rings[0] = Vector4(3.75, 11.75, 0.34, 1.3)
+				p.rings[1] = Vector4(3.35, 11.05, 0.80, 1.3)
+				p.mat.set_shader_parameter(&"ripples", p.rings)
+		await low_view("x_pool_ring", Vector3(3.9, 0.05, 13.0), 0.10, -0.40)
+		pools.set_physics_process(true)
 	place_hunter(Vector3(9.3, 0.02, 6.75), PI * 0.5, Hunter.State.LISTEN)
 	await low_view("x_water_it_mirrored", Vector3(5.55, 0.05, 6.3), -PI * 0.5, -0.08)
 
@@ -499,6 +519,10 @@ func _door_views() -> void:
 	await _iron_views()
 	await _pop_views()
 	# The street face: from the gate, and up close.
+	# The letters on the canopy (src/world/canopy_sign.gd): from the path with the torch up, close under them, and the loose one.
+	await view("x_sign_path", Vector3(4.5, 0.05, 18.6), 0.0, 0.50, true, 0.0)
+	await view("x_sign_close", Vector3(4.55, 0.05, 17.35), 0.12, 0.74, true, 0.0)
+	await view("x_sign_loose", Vector3(5.45, 0.05, 17.05), -0.22, 0.72, true, 0.0)
 	await view("x_front_gate", Vector3(4.3, 0.05, 22.0), 0.0, 0.05, not Night.is_day(), 0.0)
 	await view("x_front_wet", Vector3(3.2, 0.05, 18.4), -0.35, -0.30, not Night.is_day(), 0.0)
 	await view("x_front_left", Vector3(2.9, 0.05, 17.2), 0.42, 0.05, not Night.is_day(), 0.0)

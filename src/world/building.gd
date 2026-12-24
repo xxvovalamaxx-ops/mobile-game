@@ -160,6 +160,8 @@ func assemble() -> void:
 	_flush_leaves()
 	if not for_baking:
 		ShadeBody.gather(self)
+		if Extras.on(&"water"):
+			load("res://src/world/standing_water.gd").build(self)
 	_bake_nav()
 
 

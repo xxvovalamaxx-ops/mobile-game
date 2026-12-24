@@ -221,7 +221,8 @@ func fall_from(top: Vector3, room: StringName) -> void:
 	quad.size = Vector2(1.0, 1.0)
 	# The shader stretches it; tell the engine where it really is.
 	quad.custom_aabb = AABB(Vector3(-0.05, -top.y, -0.05), Vector3(0.1, top.y, 0.1))
-	_strip(quad, FALL, {"span": Vector2(0.12, top.y)}, Transform3D(Basis.IDENTITY, top))
+	var drops: Shader = load("res://src/shaders/water_fall_lit.gdshader") if Extras.on(&"heavens") else FALL
+	_strip(quad, drops, {"span": Vector2(0.12, top.y)}, Transform3D(Basis.IDENTITY, top))
 	(b.floors[room] as ShaderMaterial).set_shader_parameter("spring", Vector4(top.x, top.z, 0.55, 0.0))
 	_falls.append({"at": Vector3(top.x, 0.004, top.z), "wait": 0.5})
 

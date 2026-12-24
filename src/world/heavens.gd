@@ -448,7 +448,7 @@ static func _passes(d: Vector3) -> float:
 		var p := Vector2(d.x, d.z) * t
 		var x := maxf(_pattern(p / 58.0 + drifts[3], 2) * 0.60 + _pattern(Vector2(p.x * 0.94 + p.y * 0.342, p.y * 0.94 - p.x * 0.342) / 21.0 + drifts[4], 2) * 0.27
 				+ _pattern(p / 6.1 + drifts[5], 2) * 0.13 - cut.y, 0.0)
-		left *= exp(-2.6 * x * x / (x + 0.16) * 1.1)
+		left *= exp(-3.9 * x * x / (x + 0.40) * 1.1)
 	return left
 
 
@@ -484,7 +484,7 @@ static var _lit := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO,
 static func _cloud_sides() -> void:
 	# measured on the pattern: this much water gives the light of all its lumps together, to about a fifth
 	var tau := 0.7 * ((1.0 - cut.x) * 28.0 if cut.x > 0.0 else 28.0 - cut.x * 62.0)
-	var veil := 0.75 * pow(ice, 3.2)
+	var veil := 0.80 * pow(ice, 3.3)
 	for i in 5:
 		var up := _TOWARDS[i].y
 		var nu := _TOWARDS[i].dot(light_dir)
