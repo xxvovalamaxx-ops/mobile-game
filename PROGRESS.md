@@ -28,6 +28,23 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - **Branch `phone-edition`, folder `.claude/worktrees/phone-test`, is the phone copy.** Everything shrunk goes there: smaller textures, packed light and meshes, lower detail. It takes new work from this branch by merging this branch into it, never the other way.
 - Experiments happen in a copy of their own. A build that works is stored as a finished product in `D:\GitHub Projects\AFTERWARD builds\<date> <name>\`, with a note of what it is.
 
+## RESUME HERE (24 December 2026, 01:15: the usage limit stopped everything)
+- Working copy: branch `next-version` (folder `.claude/worktrees/torch-light`), b747eb7 or later. Main game: 347150f, uploaded, untouched since. Nothing of `heavens` or `fallen` is in the main game yet.
+- `heavens` works: true sun and moon, traced room light, eye, yard, beams. The last full runs: 594 checks, 0 failed with all extras off (before b747eb7); 579, 0 failed with `heavens` on (before the yard was joined). **Run both again first.**
+- The light file `assets/baked/heavens_light.res` (56 MB) is NOT committed on purpose; it lies in that folder. It was built from the third, clean trace at 01:08; its pictures were not looked at yet:
+  `shots.sh OUT 07_,13_,14_,19_,31_,32_,08_,10_ 4 "--extras=heavens --hours=10 --torch=off --cover=0"` (look for black exam floor, coloured stripes at door frames: both should be gone).
+- Next: look, join SKY's sky on the screen, YARD's rest, LIVING; then `export_scene.tscn`, `heavens_all.sh DIR 4096`, `heavens_pack.py`, `build_heavens.gd` once more for the final walls; then join into the main game.
+- The ordinary day's bake has the same two old faults (light smeared by shared corners, hidden layers written last). Repairing it changes the day's look, so show the owner before and after.
+- Teams are paused, not finished. Wake each with SendMessage; their last commit and how many files lie uncommitted in their folder:
+  - a2ec7fe589e8263d9 8957087 The apartment: whole curtains, no sky in the wall, softer relief, furniture off th | loose 0
+  - a099a26aee5ada2e3 a4f5293 Free hands and later visits, each an extra with a switch that is off at first; mer | loose 0
+  - a63ca1c305e1c061a 27df655 Merge branch 'next-version' into worktree-agent-a63ca1c305e1c061a | loose 3
+  - a62537e74ab3c558a 7cca8ab Join the extra fallen: plaster, laths, glass and papers on the floors | loose 13
+  - aea2a17d29bf811c4 9c7e2a6 The exam room's cabinet no longer jumps as you walk up to it | loose 17
+  - aa1e7c10940846c32 7126ed4 Merge branch 'next-version' into worktree-agent-aa1e7c10940846c32 | loose 0
+  - a3ae78b1f203e653d 8d38b93 Merge branch 'next-version' into worktree-agent-a3ae78b1f203e653d | loose 2
+  - ad1e4e72b177340da c780c11 The first start is told by the shaders, and the tour shuts the doors it opened; 56 | loose 8
+
 ## NOW (23 December 2026, midnight) - the owner's last words count most
 **Rule: add, never replace** (`docs/swarm/ADDONS.md`). Every new thing is a line in `Extras.LIST` with a switch on the pause screen (Extras). All off = the game exactly as it was.
 1. **"Make real sun and moon, make real cycle ... I want real life inside the game."** The extra `heavens`; plan, units, names and owners in `docs/swarm/HEAVENS.md`. Branch `next-version`, not in the main game yet.
