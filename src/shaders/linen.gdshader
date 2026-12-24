@@ -37,7 +37,7 @@ void fragment() {
 	vec3 col = tint * (0.62 + 0.35 * n.r + 0.18 * (fine - 0.5)) * (1.0 + weave.b * 0.9);
 	col *= mix(vec3(1.0), vec3(0.74, 0.62, 0.46), smoothstep(0.46, 0.66, streak) * 0.75);
 	float tide = smoothstep(0.47, 0.50, n.r) * smoothstep(0.55, 0.515, n.r);
-	col *= mix(vec3(1.0), vec3(0.60, 0.46, 0.31), tide * 0.7);
+	col *= mix(vec3(1.0), vec3(0.66, 0.54, 0.40), tide * 0.35);
 	float mould = smoothstep(0.62, 0.72, fine * 0.55 + texture(noise_tex, UV * 23.0).r * 0.45 + 0.20 * smoothstep(0.7, 0.0, UV2.y));
 	col = mix(col, vec3(0.040, 0.041, 0.032), mould * 0.7);
 	col *= 1.0 - 0.45 * smoothstep(0.35, 0.0, UV2.y);

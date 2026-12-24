@@ -5,7 +5,7 @@
 uniform sampler2D field_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D edge_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 tint : source_color = vec3(0.47, 0.435, 0.37);
+uniform vec3 tint : source_color = vec3(0.445, 0.425, 0.385);
 uniform float rot = 0.45;          // how much has fallen out of it
 uniform float dust = 0.6;
 uniform float through = 0.9;       // daylight showing through the threads

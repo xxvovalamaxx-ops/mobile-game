@@ -5,6 +5,7 @@ extends Node
 ##
 ## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd,
 ## `--only=hands` and `--only=visits` the test of that extra.
+## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd, `--only=living` the apartment's.
 
 var main: Node
 var b: Building
@@ -332,6 +333,12 @@ func _run() -> void:
 		if OS.get_cmdline_user_args().has("--only=" + only):
 			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
 			return
+	if OS.get_cmdline_user_args().has("--only=save"):
+		await preload("res://tests/test_save.gd").new().run(self)
+		return
+	if OS.get_cmdline_user_args().has("--only=living"):
+		await preload("res://tests/test_living.gd").new().run(self)
+		return
 
 	print("\n== boot")
 	check(Game.state == Game.State.PLAYING, "run starts after the intro")

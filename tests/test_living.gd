@@ -31,7 +31,7 @@ func _told() -> void:
 	for l in _here():
 		got[l.label()] = int(got.get(l.label(), 0)) + 1
 	t.check(got.get("Chair", 0) == 4 and got.get("Fork", 0) == 4 and got.get("Knife", 0) == 4, "the table is laid for four", "%s chairs, %s forks" % [got.get("Chair", 0), got.get("Fork", 0)])
-	t.check(got.get("Spoon", 0) == 1, "and three spoons are gone", "%s spoons" % got.get("Spoon", 0))
+	t.check(got.get("Spoon", 0) == 0, "and there is not one spoon", "%s spoons" % got.get("Spoon", 0))
 	t.check(got.get("Shoe", 0) == 8 and got.get("Bowl of keys", 0) == 1 and got.get("Sunglasses", 0) == 1, "four pairs of shoes on the mat, the keys in their bowl", str(got.get("Shoe", 0)))
 	t.check(got.get("Slipper", 0) == 2 and got.get("Book, left open", 0) == 1 and got.get("Stuffed rabbit", 0) == 1, "slippers, an open book, a rabbit by the door")
 	var packed := got.keys().filter(func(id: String) -> bool: return id.contains("Box") or id.contains("Suitcase"))
@@ -61,7 +61,8 @@ func _opens() -> void:
 	t.check(empty.is_empty(), "and there is something in each", str(empty.size()))
 
 
-## Wake everything. What was put down sensibly stays where it was put.
+## Wake everything and give it four seconds. What was put down sensibly lies where it was put, to the
+## width of a pencil line: a run that is saved and opened again must find it there.
 func _at_rest() -> void:
 	var all := _here()
 	var was := {}
@@ -69,20 +70,20 @@ func _at_rest() -> void:
 		if not l.freeze:
 			was[l] = l.global_position
 			l.wake()
-	await t.sim(2.5)
+	await t.sim(4.0)
 	var moved := []
 	var fell := []
 	for l: Loose in was:
 		if not is_instance_valid(l):
 			fell.append("something broke")
 			continue
-		var gap := (l.global_position - (was[l] as Vector3)).length()
-		if gap > 0.12:
-			moved.append("%s %.2f" % [l.label(), gap])
+		var gone := l.global_position - (was[l] as Vector3)
+		if gone.length() > 0.003:
+			moved.append("%s at %.2f %.2f %.2f by %.0f %.0f %.0f mm" % [l.label(), was[l].x, was[l].y - Building.UP, was[l].z, gone.x * 1000.0, gone.y * 1000.0, gone.z * 1000.0])
 		if l.global_position.y < Building.UP - 0.02:
 			fell.append(l.label())
 	t.check(fell.is_empty(), "nothing falls through the floor or breaks when it is all let go", str(fell))
-	t.check(moved.is_empty(), "and nothing was put down where it could not stay", str(moved))
+	t.check(moved.is_empty(), "and after four seconds everything lies where it was put", "%d of %d: %s" % [moved.size(), was.size(), "; ".join(moved)])
 	var hung := all.filter(func(l: Loose) -> bool: return is_instance_valid(l) and l.freeze)
 	t.check(hung.size() == 4, "coats stay on their hooks", str(hung.size()))
 

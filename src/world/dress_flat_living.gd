@@ -90,13 +90,14 @@ static func _materials() -> void:
 static func _stand(b: Building, vis: Node3D, size: Vector3, pos: Vector3, yaw: float, mat: StringName, mass: float, small: bool, called: String, round: bool = false, tilt: Basis = Basis.IDENTITY) -> Loose:
 	var l := b._add_loose(vis, size, pos, yaw, mat, mass, small, round)
 	l.basis = Basis(Vector3.UP, yaw) * tilt
+	l.position.y -= 0.0035       # it stands, it does not hover: opened again tomorrow it has not moved
 	l.display_name = called
 	return l
 
 
 static func _thing(b: Building, id: StringName, pos: Vector3, yaw: float = 0.0, tilt: Basis = Basis.IDENTITY) -> Loose:
 	var l := Loose.from_item(id)
-	l.transform = Transform3D(Basis(Vector3.UP, yaw) * tilt, pos + Vector3(0.0, l.size.y * 0.5 + 0.002, 0.0))
+	l.transform = Transform3D(Basis(Vector3.UP, yaw) * tilt, pos + Vector3(0.0, l.size.y * 0.5 + 0.0005, 0.0))
 	l.sleeping = true
 	if l.size.y < 0.012:         # paper and cutlery: too thin for the torch to notice
 		for g in l.find_children("*", "GeometryInstance3D", true, false):
@@ -241,9 +242,7 @@ static func _supper(b: Building, marks: Home.Marks) -> void:
 		at.y = TABLE_TOP
 		var who: StringName = seat[2]
 		_thing(b, &"plate", at + face * Vector3(0.0, 0.0, 0.165), b._rng.randf() * TAU)
-		for tool: Array in [["fork", 0.165, 0.10], ["knife", -0.155, -0.06], ["spoon", -0.192, 0.05]]:
-			if tool[0] == "spoon" and who != &"mother":
-				continue           # three of them are laid in a row, one floor up and forty steps from here
+		for tool: Array in [["fork", 0.165, 0.10], ["knife", -0.155, -0.06]]:           # no spoons: the four of them hang in a row, forty steps from here
 			var lie: Vector3 = at + face * Vector3(tool[1], 0.0, 0.16)
 			var turn: float = seat[1] + PI + float(tool[2]) * b._rng.randf_range(0.4, 1.6)
 			var piece := _stand(b, Home.build("living/things", [tool[0]]), Vector3(0.024, 0.012, 0.21), lie, turn, &"metal", 0.05, true, (tool[0] as String).capitalize())
@@ -323,10 +322,10 @@ static func _shelves(b: Building, marks: Home.Marks) -> void:
 			books.loud_scale = 0.8
 		for f: Array in ([["photo_big", &"family", Vector2(0.15, 0.1125), 0.20, high, 0.12], ["photo_small", &"wedding", Vector2(0.080, 0.096), 0.36, high, -0.2], ["photo_mid", &"children", Vector2(0.105, 0.105), -0.26, mid, 0.18]] if k == 0
 				else [["photo_mid", &"wedding", Vector2(0.105, 0.105), -0.30, mid, 0.1], ["photo_big", &"children", Vector2(0.15, 0.1125), -0.02, mid, -0.12], ["photo_small", &"house", Vector2(0.080, 0.096), -0.32, high, 0.25]]):
-			_photo(b, f[0], f[1], f[2], at * Vector3(f[3], f[4], 0.055), PI * 0.5 + float(f[5]), 0.20)
+			_photo(b, f[0], f[1], f[2], at * Vector3(f[3], f[4], 0.055), PI * 0.5 + float(f[5]), 0.12)       # further back and the big ones go over
 		_thing(b, &"family_photo" if k == 0 else &"letters", at * Vector3(-0.02, low, 0.05) if k == 0 else at * Vector3(0.28, mid, 0.03), PI * 0.5 + 0.3)
 		if k == 1:
-			_thing(b, &"cup", at * Vector3(0.05, high, 0.03), 1.0)
+			_thing(b, &"cup", at * Vector3(0.13, high, 0.03), 1.0)
 			_thing(b, &"tumbler", at * Vector3(0.06, low, 0.06))
 
 
@@ -372,18 +371,11 @@ static func _cobwebs(b: Building) -> void:
 	const S := SOUTH - 0.022
 	const N := NORTH + 0.014
 	_webs(b, [
-		# the ceiling's corners
-		[1, Vector3(W, T, S), Vector3(W, T, 12.95), Vector3(9.95, T, S), 0.12], [0, Vector3(W, T, S), Vector3(W, 5.35, S), Vector3(9.85, T, S), 0.03], [1, Vector3(W, T, N), Vector3(9.85, T, N), Vector3(W, T, 8.95), 0.11], [0, Vector3(W, T, N), Vector3(W, 5.30, N), Vector3(W, T, 8.85), 0.03],
-		[1, Vector3(15.87, T, N), Vector3(15.05, T, N), Vector3(15.87, T, 8.85), 0.10],
-		# the bookcases: from top to wall, across the empty ends of the shelves
-		[1, Vector3(W, F + 2.0, 9.70), Vector3(W, F + 2.55, 9.55), Vector3(9.40, F + 2.0, 9.72), 0.05], [0, Vector3(9.405, F + 1.58, 10.66), Vector3(9.405, F + 1.58, 10.36), Vector3(9.40, F + 1.25, 10.665), 0.02], [1, Vector3(9.405, F + 1.21, 11.655), Vector3(9.40, F + 0.90, 11.66), Vector3(9.32, F + 1.21, 11.30), 0.04],
-		[0, Vector3(9.405, F + 1.97, 10.715), Vector3(9.405, F + 1.97, 11.10), Vector3(9.395, F + 1.63, 10.72), 0.02], [1, Vector3(W, F + 1.98, 11.68), Vector3(9.40, F + 1.96, 11.68), Vector3(W, F + 1.30, 12.10), 0.07],
-		# the sofa's arm to the floor and to the plant's table, the plant to the wall
-		[1, Vector3(10.33, F + 0.30, 11.79), Vector3(10.33, F + 0.03, 11.80), Vector3(9.90, F + 0.24, 11.79), 0.03], [0, Vector3(9.66, F + 0.42, 12.24), Vector3(9.66, F + 0.04, 12.22), Vector3(9.60, F + 0.50, 11.80), 0.06], [1, Vector3(W, F + 1.35, 12.48), Vector3(9.40, F + 1.28, 12.46), Vector3(W, F + 0.80, 12.85), 0.05],
-		# the low table's legs, the television, the drapes
-		[0, Vector3(11.34, F + 0.13, 11.24), Vector3(11.34, F + 0.40, 11.26), Vector3(11.36, F + 0.13, 10.95), 0.02], [1, Vector3(13.45, F + 1.05, 13.72), Vector3(13.52, F + 0.50, 13.80), Vector3(13.42, F + 1.45, S), 0.05], [0, Vector3(12.18, F + 2.36, 13.80), Vector3(12.18, F + 1.95, 13.80), Vector3(11.80, F + 2.36, 13.82), 0.03],
-		# the lamp's chain, the washing, under the dresser's cornice
-		[0, Vector3(14.48, T - 0.10, 11.62), Vector3(14.10, T, 11.35), Vector3(14.48, T - 0.42, 11.62), 0.05], [1, Vector3(14.02, F + 0.92, 8.55), Vector3(13.70, F + 1.10, N), Vector3(14.02, F + 0.50, 8.44), 0.06], [0, Vector3(13.72, F + 1.94, 8.42), Vector3(13.72, F + 1.60, 8.40), Vector3(13.98, F + 2.02, N), 0.04]])
+		# the ceiling's corners, except the one the rain washes
+		[1, Vector3(W, T, S), Vector3(W, T, 13.05), Vector3(9.85, T, S), 0.09], [0, Vector3(W, T, N), Vector3(9.80, T, N), Vector3(W, T, 8.85), 0.10], [0, Vector3(15.87, T, N), Vector3(15.20, T, N), Vector3(15.87, T, 8.75), 0.08],
+		# an empty shelf, the plant's table to the wall, the lamp's chain, under the dresser's cornice
+		[0, Vector3(9.405, F + 1.58, 10.66), Vector3(9.405, F + 1.58, 10.36), Vector3(9.40, F + 1.30, 10.665), 0.02], [0, Vector3(9.66, F + 0.42, 12.24), Vector3(9.66, F + 0.06, 12.22), Vector3(W, F + 0.50, 12.30), 0.04],
+		[0, Vector3(14.48, T - 0.10, 11.62), Vector3(14.16, T, 11.40), Vector3(14.48, T - 0.38, 11.62), 0.05]])
 
 
 # ---------------------------------------------------------------- the dresser
@@ -423,14 +415,14 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 	# The china for good days.
 	var at := func(x: float, y: float, z: float) -> Vector3: return DRESSER * Vector3(x, y, z)
 	_thing(b, &"plate_stack", at.call(-0.38, 1.13, -0.08))
-	for c: Array in [[-0.135, 1.13, -0.06, 0.3], [-0.02, 1.13, -0.13, 2.0], [0.44, 1.13, -0.10, 4.0], [0.20, 1.403, -0.10, 1.0]]:
+	for c: Array in [[-0.17, 1.13, -0.05, 0.3], [-0.01, 1.13, -0.12, 2.0], [0.44, 1.13, -0.10, 4.0], [0.20, 1.403, -0.10, 1.0]]:
 		_thing(b, &"cup", at.call(c[0], c[1], c[2]), c[3])
 	for c: Array in [[0.32, 1.403, -0.12], [0.40, 1.403, -0.06], [0.47, 1.403, -0.13]]:
 		_thing(b, &"tumbler", at.call(c[0], c[1], c[2]))
 	var books := _stand(b, Home.build("living/things", ["books"]), Vector3(0.24, 0.20, 0.13), at.call(-0.38, 1.403, -0.11), 0.0, &"wood", 3.4, true, "Books")
 	books.loud_scale = 0.8
 	_thing(b, &"radio", at.call(-0.26, 0.910, 0.02), 0.10)
-	_photo(b, "photo_big", &"family", Vector2(0.15, 0.1125), at.call(0.22, 0.910, -0.06), -0.25, 0.18)
+	_photo(b, "photo_big", &"family", Vector2(0.15, 0.1125), at.call(0.22, 0.910, -0.06), -0.25, 0.12)
 	_thing(b, &"tumbler", at.call(0.44, 0.910, 0.04))
 
 
@@ -668,15 +660,10 @@ static func _hall(b: Building, marks: Home.Marks) -> void:
 	const N := 4.716
 	const T := Building.TOP - 0.03
 	_webs(b, [
-		# where walls meet the ceiling, and across the doors nobody has opened
-		[1, Vector3(10.32, T, S), Vector3(10.32, T, 7.0), Vector3(11.05, T, S), 0.10], [0, Vector3(10.32, T, S), Vector3(10.32, 5.45, S), Vector3(10.95, T, S), 0.03], [1, Vector3(10.32, T, N), Vector3(10.95, T, N), Vector3(10.32, T, 5.45), 0.12],
-		[0, Vector3(10.32, T, N), Vector3(10.32, 5.35, N), Vector3(10.33, T, 5.40), 0.03], [0, Vector3(12.10, 5.24, S), Vector3(12.10, 4.72, S - 0.02), Vector3(11.55, 5.26, S), 0.02], [1, Vector3(13.35, T, S), Vector3(12.62, T, S), Vector3(13.35, T, 7.20), 0.10],
-		# from the hooks to the wall, from the coats to each other
-		[0, Vector3(12.54, F + 1.72, 7.87), Vector3(12.54, F + 2.12, S), Vector3(12.22, F + 1.70, S), 0.02], [1, Vector3(13.07, F + 1.74, 7.82), Vector3(13.40, F + 1.96, S), Vector3(13.09, F + 1.40, 7.80), 0.05],
-		# the chest: to the wall, under its top, round the bowl
-		[1, Vector3(11.14, F + 0.80, 4.74), Vector3(11.14, F + 0.80, 5.06), Vector3(11.17, F + 1.34, N), 0.06], [0, Vector3(11.145, F + 0.02, 4.74), Vector3(11.145, F + 0.62, 4.76), Vector3(11.44, F + 0.02, N), 0.04], [0, Vector3(10.70, F + 0.885, 4.80), Vector3(10.60, F + 1.28, N), Vector3(10.90, F + 0.82, 4.74), 0.02],
-		# the lamp
-		[1, Vector3(11.90, T - 0.02, 6.30), Vector3(12.09, T - 0.05, 6.30), Vector3(12.55, T + 0.01, 6.85), 0.10], [0, Vector3(11.74, T - 0.05, 6.22), Vector3(11.30, T + 0.01, 5.95), Vector3(11.78, T - 0.09, 6.42), 0.05]])
+		# where walls meet the ceiling, from the last hook to the wall, behind the chest, the lamp
+		[1, Vector3(10.32, T, S), Vector3(10.32, T, 7.15), Vector3(10.95, T, S), 0.09], [0, Vector3(10.32, T, N), Vector3(10.90, T, N), Vector3(10.32, T, 5.35), 0.10], [0, Vector3(13.35, T, S), Vector3(12.70, T, S), Vector3(13.35, T, 7.30), 0.08],
+		[0, Vector3(13.07, F + 1.74, 7.82), Vector3(13.36, F + 1.92, S), Vector3(13.09, F + 1.46, 7.80), 0.04], [0, Vector3(11.145, F + 0.70, 4.74), Vector3(11.145, F + 0.30, 4.74), Vector3(11.42, F + 0.74, N), 0.03],
+		[0, Vector3(11.90, T - 0.02, 6.30), Vector3(12.09, T - 0.05, 6.30), Vector3(12.50, T + 0.01, 6.80), 0.08]])
 
 
 ## Beside the door, with what people empty out of their pockets.

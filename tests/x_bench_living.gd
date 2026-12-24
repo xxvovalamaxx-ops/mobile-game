@@ -42,6 +42,14 @@ func _ready() -> void:
 	for n in b.find_children("*", "MultiMeshInstance3D", true, false):
 		if (n as MultiMeshInstance3D).multimesh == null or (n as MultiMeshInstance3D).multimesh.mesh == null:
 			print("flat_ NULL MESH ", n.get_path())
+	if OS.get_cmdline_user_args().has("--void"):       # only what this room itself puts up; everything open is pink
+		for s: Dictionary in b.shell:
+			(s.mesh as Node3D).visible = false
+		main._env.background_mode = Environment.BG_COLOR
+		main._env.background_color = Color(1.0, 0.0, 1.0)
+		main._env.background_energy_multiplier = 6.0
+		main._env.fog_enabled = false
+		main._env.glow_enabled = false
 	if OS.get_cmdline_user_args().has("--bare"):       # as after a bake: no stand-in lamps, so the counts mean something
 		for lamp: Array in b._day_lights:
 			(lamp[0] as Light3D).visible = false
@@ -101,3 +109,8 @@ func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -
 	lamp.queue_free()
 	cam.queue_free()
 	player.cam.current = true
+
+
+## The bench has no portal cull; the plain table is all it needs.
+func _who() -> void:
+	print(Weigh.table(Weigh.view(get_tree(), get_viewport().get_camera_3d(), player._light)))

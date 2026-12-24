@@ -74,6 +74,7 @@ static func build(b: Building) -> void:
 			mi.lod_bias = 8.0 if set_name == "shell_parquet" else 4.0 if set_name == "shell_floor" else 0.35      # boards that melt together lose their grain
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b._put(mi)
+	_slab(b)
 	b._zone = &"flat_living"
 	var sash := parts("window")
 	for w: Array in WINDOWS:
@@ -113,6 +114,38 @@ static func heap_at(x: float, z: float) -> float:
 	var v := clampf((z - 4.8) / 0.2, 0.0, 14.999)
 	var i := int(u) * 16 + int(v)
 	return lerpf(lerpf(HEAP[i], HEAP[i + 1], v - int(v)), lerpf(HEAP[i + 16], HEAP[i + 17], v - int(v)), u - int(u)) * 0.01
+
+
+## What the laths were nailed under, and what the hall's boards lie over: the slab, black with soot and
+## damp, and its sides between ceiling and roof. Without them the sky stands in every hole of the ceiling,
+## the sun comes through the roof, and light shows between the boards.
+static func _slab(b: Building) -> void:
+	for r: Array in [[&"flat_living", Rect2(8.98, 7.98, 7.04, 6.04), false], [&"flat_hall", Rect2(10.18, 4.48, 5.84, 3.62), true]]:
+		var room: Rect2 = r[1]
+		var lo := Vector3(room.position.x, Building.TOP - 0.02, room.position.y)
+		var hi := Vector3(room.end.x, Building.TOP + 0.165, room.end.y)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# [corner, along, up or across, which way it looks]
+		var sides: Array = [[Vector3(lo.x, hi.y, lo.z), Vector3(room.size.x, 0, 0), Vector3(0, 0, room.size.y), Vector3.DOWN],
+			[lo, Vector3(room.size.x, 0, 0), Vector3(0, hi.y - lo.y, 0), Vector3.BACK], [Vector3(lo.x, lo.y, hi.z), Vector3(room.size.x, 0, 0), Vector3(0, hi.y - lo.y, 0), Vector3.FORWARD],
+			[lo, Vector3(0, 0, room.size.y), Vector3(0, hi.y - lo.y, 0), Vector3.RIGHT], [Vector3(hi.x, lo.y, lo.z), Vector3(0, 0, room.size.y), Vector3(0, hi.y - lo.y, 0), Vector3.LEFT]]
+		if r[2]:
+			sides.append([Vector3(lo.x, Building.UP - 0.075, lo.z), Vector3(room.size.x, 0, 0), Vector3(0, 0, room.size.y), Vector3.UP])
+		for f: Array in sides:
+			for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var at: Vector3 = f[0] + f[1] * c.x + f[2] * c.y
+				st.set_color(Color(0.5, 0.0, 0.5, 0.0))         # living_shell.gdshader: the dark behind
+				st.set_normal(f[3])
+				st.set_uv(Vector2(at.x, at.z + at.y))
+				st.add_vertex(at)
+		var mi := MeshInstance3D.new()
+		mi.name = "Slab"
+		mi.mesh = st.commit()
+		mi.material_override = material()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		b._zone = r[0]
+		b._put(mi)
 
 
 ## The far end of the hall, under the hole: plaster on its laths, the ash that lay between the

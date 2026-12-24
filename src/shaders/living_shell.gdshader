@@ -101,7 +101,7 @@ void fragment() {
 		vec3 scan = pattern(texture(paint_albedo, p / 2.1).rgb, PAINT_MEAN, 0.06);
 		m = normal_from_rg(texture(paint_normal, p / 2.1).rg, 1.1);
 		float tone = smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5);
-		col = mix(vec3(0.245, 0.228, 0.186), vec3(0.395, 0.375, 0.315), tone) * mix(vec3(1.0), scan * scan, 0.7) * (0.88 + 0.24 * own);
+		col = mix(vec3(0.225, 0.208, 0.168), vec3(0.335, 0.316, 0.262), tone) * mix(vec3(1.0), scan * scan, 0.7) * (0.88 + 0.24 * own);
 		float chip = smoothstep(-0.03, 0.03, 0.03 + 0.42 * edge * (0.45 + noise.y) + 0.45 * smoothstep(0.56, 0.74, noise.y * 0.7 + noise.z * 0.3) - cz.g);
 		col = mix(col, vec3(0.30, 0.272, 0.21) * (0.7 + 0.5 * noise.z), chip * 0.8);
 		col *= 1.0 - 0.55 * cz.r * close * (1.0 - chip);
@@ -125,7 +125,7 @@ void fragment() {
 		} else {
 			bool news = own > 0.5;
 			vec2 cell = news ? vec2(at.x / 0.30, at.y / 0.60) : vec2(at.x / 0.26, at.y / 0.52);
-			vec2 half_ = vec2(clamp(fract(cell.x), 0.004, 0.996) * 0.5 + (news ? 0.5 : 0.0), cell.y);
+			vec2 half_ = vec2(clamp(fract(cell.x), 0.004, 0.996) * 0.5 + (news ? 0.5 : 0.0), cell.y + (news ? floor(cell.x) * 0.37 : 0.0));      // no sheet hangs level with the next
 			ink = textureGrad(paper_old, half_, dFdx(cell) * vec2(0.5, 1.0), dFdy(cell) * vec2(0.5, 1.0)).rgb;
 			// Fifty years behind the other paper took the green out of it; newsprint went grey.
 			float lum = dot(ink, vec3(0.3, 0.59, 0.11));
@@ -134,16 +134,21 @@ void fragment() {
 			ink = mix(ink, vec3(0.30, 0.268, 0.205), smoothstep(0.50, 0.62, noise.y * 0.6 + noise.z * 0.4) * 0.65);
 		}
 		float fibre = texture(noise_tex, at * vec2(38.0, 9.0)).r;
-		col = ink * (0.60 + 0.42 * noise.y) * (0.93 + 0.14 * own) * (0.90 + 0.20 * fibre);
-		m = vec3(0.0, 0.0, 1.0);
+		// Real walls are not cloudy: what fifty years did to them has edges. The scan of an old painted wall brings
+		// its scuffs, runs and pits; noise only shifts the whole a little.
+		vec3 scuffs = clamp(pattern(texture(paint_albedo, p / 1.55 + 0.37).rgb, PAINT_MEAN, 0.0), 0.35, 1.7);
+		vec3 pits = clamp(pattern(texture(paint_albedo, p.yx / 0.43).rgb, PAINT_MEAN, 0.0), 0.5, 1.5);
+		col = ink * (0.76 + 0.16 * noise.y) * (0.93 + 0.14 * own) * (0.90 + 0.20 * fibre) * mix(vec3(1.0), scuffs, 0.55) * mix(vec3(1.0), pits, 0.30 * close);
+		m = normal_from_rg(texture(paint_normal, p / 1.55 + 0.37).rg, 0.55);
 		// The plaster's unevenness and the paste's blisters come through it.
 		m.xy += (texture(stone_normal, p / 0.8).rg * 2.0 - 1.0) * 0.30;
 		float hill = texture(noise_tex, p * 1.9).r;
 		m.xy += vec2(texture(noise_tex, p * 1.9 + vec2(0.006, 0.0)).r - hill, texture(noise_tex, p * 1.9 + vec2(0.0, 0.006)).r - hill) * 1.1;
 		// Browned at every edge, foxed, greasy where hands and heads were.
 		col *= mix(vec3(1.0), vec3(0.62, 0.50, 0.34), smoothstep(0.05, 0.75, edge + (noise.z - 0.5) * 0.35) * 0.75);
-		float fox = smoothstep(0.66, 0.74, texture(noise_tex, p * 4.7).r * 0.7 + grit * 0.3);
-		col = mix(col, col * vec3(0.60, 0.42, 0.25), fox * 0.7);
+		// Foxing comes in swarms, most of it no bigger than a match head.
+		float fox = smoothstep(0.60, 0.70, texture(noise_tex, p * 19.0).r * 0.55 + texture(noise_tex, p * 7.3).r * 0.25 + grit * 0.20) * smoothstep(0.50, 0.68, noise.x * 0.7 + noise.y * 0.3);
+		col = mix(col, col * vec3(0.66, 0.50, 0.33), fox * 0.7);
 		if (!hall && kind == 1) {
 			// What fifty suppers did to the wall by the stove.
 			float grease = (1.0 - smoothstep(0.3, 1.5, length(vec2(wpos.z - 9.5, wpos.y - room_floor - 1.35)))) * smoothstep(14.9, 15.6, wpos.x);
@@ -173,6 +178,7 @@ void fragment() {
 		m.xy += (texture(stone_normal, p.yx / 0.37).gr * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.55;
 		m.xy += (texture(noise_tex, p * 13.0).r - texture(noise_tex, p * 13.0 + vec2(0.012, 0.0)).r) * vec2(5.0, 4.0) * close;
 		col = mix(vec3(0.15, 0.132, 0.104), vec3(0.232, 0.208, 0.166), noise.y) * mix(vec3(1.0), scan, 0.75);
+		col *= over && kind == 2 ? 1.35 : 1.0;           // a ceiling keeps a skin of lime where the distemper went
 		col *= mix(1.0, 0.45 + smoothstep(0.3, 0.7, grit), torn);
 		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * torn;
 		col *= kind == 4 ? 0.14 : 1.0;
@@ -223,11 +229,17 @@ void fragment() {
 		float g2 = texture(noise_tex, vec2(UV.x * 90.0, UV.y * 2.1) + own * 5.0).r;
 		col = mix(vec3(0.060, 0.046, 0.034), vec3(0.195, 0.160, 0.122), smoothstep(0.3, 0.7, g1 * 0.6 + g2 * 0.4)) * (0.65 + 0.6 * own);
 		if (kind == 5) {
-			// Skirting: cream once, flaked to the wood along its grain.
-			float flake = texture(noise_tex, vec2(UV.x * 24.0, UV.y * 4.1) + own * 3.0).r * 0.52 + texture(noise_tex, vec2(UV.x * 70.0, UV.y * 15.0)).r * 0.20 + noise.y * 0.28;
-			float paint = smoothstep(0.425, 0.455, flake + 0.05 * own - 0.10 * rain);
-			col = mix(col * 1.15, vec3(0.300, 0.283, 0.228) * (0.62 + 0.30 * noise.y + 0.25 * g2), paint);
-			col *= 1.0 - 0.45 * smoothstep(0.03, 0.0, abs(flake + 0.05 * own - 0.10 * rain - 0.425)) * close;      // the lifted rim of each flake
+			// Skirting and frames: cream once. The paint cracked along the grain and across it, and came off scale by scale.
+			vec2 fq = vec2(UV.x * 1.9, UV.y * 0.85) + own * 3.0;
+			vec3 fz = texture(craze_tex, fq).rgb;
+			float bare = texture(noise_tex, vec2(UV.x * 2.6, UV.y * 0.9) + own * 5.0).r * 0.62 + noise.y * 0.22 + g1 * 0.16;
+			float gone = smoothstep(0.44, 0.66, bare - 0.05 * own + 0.12 * rain) * 1.15 - fz.g;
+			float soft = max(fwidth(gone), 0.03);
+			float paint = 1.0 - smoothstep(-soft, soft, gone);
+			vec3 coat = vec3(0.300, 0.283, 0.228) * (0.62 + 0.30 * noise.y + 0.10 * g2);
+			coat *= 1.0 - 0.45 * fz.r * clamp(1.4 - (length(dFdx(UV)) + length(dFdy(UV))) / 0.003, 0.0, 1.0);
+			col = mix(col * 1.15, coat, paint);
+			col *= 1.0 - 0.30 * paint * (1.0 - smoothstep(0.0, 0.10 + soft, -gone)) * close;      // the lifted rim of each scale
 		}
 		col *= kind == 7 ? mix(0.55, 0.3, rain) : 1.0;
 		m = vec3((g2 - 0.5) * 0.9, 0.0, 1.0);
@@ -246,7 +258,7 @@ void fragment() {
 	float colony = smoothstep(0.30, 1.10, wet * 0.85 + rain * 0.45 + (noise.x - 0.5) * 0.55) * float(kind < 3 || kind == 8);
 	float speck = texture(noise_tex, p * 5.3 + 0.4).r * 0.22 + texture(noise_tex, p * 24.0).r * 0.46 + texture(noise_tex, p * 57.0).r * 0.32;
 	float mould = smoothstep(0.64 - 0.13 * colony, 0.72 - 0.12 * colony, speck) * smoothstep(0.0, 0.25, colony);
-	col *= mix(vec3(1.0), vec3(0.27, 0.275, 0.245), mould * 0.80) * (1.0 - 0.30 * colony);
+	col *= mix(vec3(1.0), vec3(0.27, 0.275, 0.245), mould * 0.80) * (1.0 - 0.10 * colony);
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
 	float bed = (wet * 0.5 + rain * 0.16 + smoothstep(0.3, 0.7, edge) * 0.10 * rain) * float((!over && (kind < 3 || kind == 8)) || kind == 6);
 	bool underfoot = kind == 6 || (kind == 4 && wpos.y < room_floor);

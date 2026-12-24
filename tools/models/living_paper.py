@@ -5,7 +5,8 @@ is in src/shaders/living_shell.gdshader.
 
 Writes assets/models/own/living/paper_top.jpg (one repeat, 0.53 m square: posies in
 a half drop) and paper_old.jpg (left half: the striped paper of the people before
-them; right half: the newspaper both were hung on). All drawn here with numpy.
+them; right half: the newspaper both were hung on). Drawn here with numpy; the type is
+Inter (SIL OFL), which ships with Blender. The words are our own.
 """
 import os
 
@@ -106,6 +107,107 @@ def top():
     return a * (1 - fleck[..., None] * 0.35)
 
 
+HEADS = ("WATER TO BE CUT ON THURSDAYS", "TRAM 4 STOPS SHORT", "SCHOOL ROOF MENDED", "APPLES LATE THIS YEAR", "BRIDGE OPEN AGAIN", "COAL FROM MONDAY", "NEW BATHS FOR THE MILL",
+         "LIBRARY SHUTS AT SIX", "FROST ON THE ALLOTMENTS", "TWO CUPS FOR THE ROWERS", "BAKERS ASK FOR FLOUR", "LOST DOG COMES HOME", "MARKET MOVES INDOORS", "CHOIR WANTS TENORS")
+WORDS = ("the of a to in and is was for on by with that it at from as be were are will not this have had which an or its their more one two been than after before "
+         "council street water tram bridge market school winter evening repairs platform bakery district committee morning engineer roof children coal ticket hall river clinic "
+         "announced opened delivered closed mended promised expected waiting between households tenants doctors workers because without yesterday Thursday Monday").split()
+
+
+def news(h, w):
+    """One page of the local paper, set in type: 30 cm by 60, five columns. Coverage 0..1.
+    What tells newsprint from a yard away is the grey of the setting, the ragged ends and heads of unlike size."""
+    import blf
+    import imbuf
+    import textwrap
+    z = 2                                                   # set twice as large, so that its grey is a true average
+    face = blf.load(os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles", "fonts", "Inter.woff2"))
+    sheet = imbuf.new((w * z, h * z))
+    pick = lambda a: a[int(R.integers(len(a)))]
+    boxes = []
+
+    def say(x, y, size, text):
+        blf.size(face, size * z)
+        blf.position(face, x * z, (h - y) * z, 0)
+        blf.draw_buffer(face, text)
+
+    def head(x, y, wide, size, text):
+        blf.size(face, size * z)
+        lines, line = [], ""
+        for word in text.split():
+            if line and blf.dimensions(face, line + " " + word)[0] > wide * z:
+                lines.append(line)
+                line = word
+            else:
+                line = (line + " " + word).strip()
+        for ln in lines + [line]:
+            y += size * 1.06
+            for off in (0.0, 0.035, 0.07):                  # cut bold
+                say(x + off * size, y, size, ln)
+        return y + size * 0.45
+
+    with blf.bind_imbuf(face, sheet):
+        blf.color(face, 1, 1, 1, 1)
+        cols, gut, side = 5, 7, 12
+        cw = (w - 2 * side - gut * (cols - 1)) / cols
+        blf.size(face, 5.2 * z)
+        y0 = head(side, 6, w - 2 * side, 31, "WATER TO BE CUT ON THURSDAYS") + 4
+        boxes.append((side, y0, w - side, y0 + 1.2, 0.8))
+        photo = (side + 2 * (cw + gut), y0 + 8, side + 4 * (cw + gut) - gut, y0 + 118)
+        for c in range(cols):
+            x = side + c * (cw + gut)
+            y = y0 + 8
+            if photo[0] - 1 <= x < photo[2]:
+                y = photo[3] + 8
+            while y < h - 14:
+                if h - y > 60 and R.random() < 0.75:
+                    y = head(x, y, cw, float(pick((9, 11, 11, 14, 17))), pick(HEADS))
+                for _ in range(int(R.integers(1, 4))):
+                    words = " ".join(pick(WORDS) for _ in range(int(R.integers(25, 60)))).capitalize() + "."
+                    for k, ln in enumerate(textwrap.wrap(words, 30)):
+                        y += 6.2
+                        if y > h - 12:
+                            break
+                        blf.size(face, 5.2 * z)
+                        # Set to the full measure: every line but the last is spread to fill it.
+                        gap = cw * z - blf.dimensions(face, ln)[0]
+                        parts = ln.split()
+                        px = x + (3 if k == 0 else 0)
+                        for part in parts:
+                            say(px, y, 5.2, part)
+                            px += (blf.dimensions(face, part + " ")[0] + blf.dimensions(face, " ")[0] * 0.5 + max(min(gap, 26), 0) / max(len(parts), 1)) / z
+                    if y > h - 12:
+                        break
+                y += 5
+                boxes.append((x + cw * 0.3, y, x + cw * 0.7, y + 0.8, 0.6))
+                y += 4
+    out = os.path.join(bpy.app.tempdir, "news.png")
+    imbuf.write(sheet, filepath=out)
+    im = bpy.data.images.load(out)
+    px = np.empty(w * z * h * z * 4, np.float32)
+    im.pixels.foreach_get(px)
+    px = px.reshape(h * z, w * z, 4)[::-1]
+    a = px[..., :3].max(-1) * px[..., 3]
+    a = a.reshape(h, z, w, z).mean((1, 3))
+    for x0, y0, x1, y1, k in boxes:
+        a[int(y0):max(int(y1), int(y0) + 1), int(x0):int(x1)] = k
+    for c in range(1, cols):
+        x = int(side + c * (cw + gut) - gut / 2)
+        top_ = int(photo[3] + 6) if c == 3 else int(boxes[0][1] + 8)
+        a[top_:h - 12, x] = np.maximum(a[top_:h - 12, x], 0.35)
+    # The picture: hills, a mill and its chimney, printed too dark.
+    x0, y0, x1, y1 = (int(v) for v in photo)
+    X, Y = np.meshgrid(np.linspace(0, 1, x1 - x0), np.linspace(0, 1, y1 - y0))
+    g = 0.22 + 0.12 * Y
+    g = np.where(Y > 0.52 + 0.07 * np.sin(X * 5 + 1) + 0.03 * np.sin(X * 13), 0.52, g)
+    g = np.where((np.abs(X - 0.62) < 0.17) & (Y > 0.44), 0.74, g)
+    g = np.where((np.abs(X - 0.74) < 0.018) & (Y > 0.14), 0.80, g)
+    g = np.where(Y > 0.76 + 0.02 * np.sin(X * 9), 0.62 + 0.2 * (Y - 0.76), g)
+    a[y0:y1, x0:x1] = g + ring_noise(y1 - y0, 10, 60, x1 - x0) * 0.05
+    # Damp ink: starved here, filled in there.
+    return np.clip(a * (0.80 + 0.13 * ring_noise(h, 6, 60, w)), 0, 0.95)
+
+
 def old():
     h, w = N, N // 2
     s = Roll(h, w, (0.545, 0.56, 0.47))
@@ -123,29 +225,9 @@ def old():
                 s.petal(cx + np.cos(t) * 13, cy + np.sin(t) * 17, 9, 3.6, t, (0.43, 0.42, 0.31) if q % 2 else (0.66, 0.60, 0.42))
             s.petal(cx, cy, 5, 5, 0, (0.44, 0.31, 0.24))
     left = s.a * (1 + (ring_noise(h, 60, 300, w) * 0.03 + ring_noise(h, 2, 8, w) * 0.03)[..., None])
-    # Newspaper, on its side, as it came to hand.
-    n = Roll(h, w, (0.64, 0.585, 0.45))
-    col = 0
-    while col < h:
-        deep = 118
-        r = 0
-        while r < w - 6:
-            if R.random() < 0.05 and r < w - 60:            # a headline
-                q = col + 6
-                while q < col + deep - 14:
-                    ln = R.uniform(8, 20)
-                    n.stem([(r + 14, q), (r + 14, min(q + ln, col + deep - 12))], 11, (0.16, 0.145, 0.125), 0.8)
-                    q += ln + 13
-                r += 34
-                continue
-            q = col + 6
-            while q < col + deep - 10:
-                ln = R.uniform(3, 13)
-                n.stem([(r + 3, q), (r + 3, min(q + ln, col + deep - 8))], 2.4, (0.27, 0.25, 0.215), R.uniform(0.5, 0.85))
-                q += ln + 4.5
-            r += 7
-        n.stem([(0, col + deep + 1), (w / 2, col + deep + 1), (w - 1, col + deep + 1)], 1.2, (0.35, 0.32, 0.27), 0.7)
-        col += 128
+    n = Roll(h, w, (0.60, 0.555, 0.44))
+    ink = news(h, w)[..., None]
+    n.a = n.a * (1 - ink) + np.asarray((0.215, 0.20, 0.175), np.float32) * ink
     right = n.a * (1 + (ring_noise(h, 80, 300, w) * 0.03 + ring_noise(h, 2, 8, w) * 0.05)[..., None])
     return np.concatenate([left, right], 1)
 
