@@ -101,3 +101,8 @@ func closeup(shot: String, at: Vector3, from: Vector3, far: float, up := 0.55) -
 	lamp.queue_free()
 	cam.queue_free()
 	player.cam.current = true
+
+
+## The bench has no portal cull; the plain table is all it needs.
+func _who() -> void:
+	print(Weigh.table(Weigh.view(get_tree(), get_viewport().get_camera_3d(), player._light)))

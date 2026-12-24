@@ -589,6 +589,24 @@ def ship(name, bodies, angle=35, keep=1.0):
             bpy.context.view_layer.objects.active = ob
             with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
                 bpy.ops.object.modifier_apply(modifier=m.name)
+    for ob in obs:
+        # The brown of a torn edge is a finger wide. Where the cuts are far apart it would run a metre into the
+        # paper as a pointed dark triangle, so the bigger a triangle, the less of it it is given.
+        me = ob.data
+        co = np.zeros(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get("co", co)
+        tri = np.zeros(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", tri)
+        if me.color_attributes[0].domain != 'CORNER' or len(tri) != len(me.polygons) * 3:
+            continue
+        w = co.reshape(-1, 3)[tri].reshape(-1, 3, 3)
+        far = np.linalg.norm(w - np.roll(w, 1, 1), axis=2).max(1)
+        c = np.zeros(len(tri) * 4, np.float32)
+        me.color_attributes[0].data.foreach_get("color", c)
+        c = c.reshape(-1, 3, 4)
+        paper = (np.abs(c[:, :, 0] * 8 - 1) < 0.3).all(1) | (np.abs(c[:, :, 0] * 8 - 8) < 0.3).all(1)
+        c[:, :, 1] *= np.where(paper, np.clip(1.35 - far / 0.11, 0.0, 1.0), 1.0)[:, None]
+        me.color_attributes[0].data.foreach_set("color", c.ravel())
     kit.pick(obs)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_yup=True, export_apply=True)
     for o in obs:
