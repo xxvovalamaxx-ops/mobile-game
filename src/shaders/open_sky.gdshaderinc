@@ -34,15 +34,26 @@ vec3 sky_disc(vec3 d) {
 	return min(beam_light * 46000.0, vec3(14.0)) * smoothstep(DISC + wide, DISC - wide, off);
 }
 
+// Too bright for the screen: each colour fills up by itself, as on film and as in heavens_sky, so that a low sun in the
+// mist is gold before it is white.
+vec3 film_holds(vec3 c) {
+	float m = max(max(c.r, c.g), c.b);
+	if (m <= 1.0) {
+		return c;
+	}
+	float full = 1.1 * (pow(m, 0.35) - 1.0) + 0.01;
+	return (1.0 - exp(-c / m * full)) / (1.0 - exp(-full)) * (2.0 - exp(1.0 - m));
+}
+
 // What a deep bank of mist shines with when you look towards `d`: the sky from every side at once, and the beam,
 // which goes on mostly the way it came. Low sun has a long way through the mist, and reaches it weakened.
 vec3 mist_shine(vec3 d) {
 	vec3 all = max(vec3(sky_red.w, sky_green.w, sky_blue.w), vec3(0.0));      // the mean of all directions
 	float high = max(beam_dir.y, 0.0);
-	float left = exp(-0.24 * yard_air.x / (high + 0.045));
+	float left = exp(-0.32 * yard_air.x / (high + 0.045));
 	float q = 1.49 - 1.4 * dot(d, beam_dir);
-	float phase = 0.45 + 0.55 * 0.51 / (q * sqrt(q));
-	return all * 0.92 + beam_light * (left * phase * 0.25 + 0.5 * high * (1.0 - left));
+	float phase = 0.55 + 0.45 * 0.51 / (q * sqrt(q));
+	return film_holds(all * 0.92 + beam_light * (left * phase * 0.25 + 0.5 * high * (1.0 - left)));
 }
 
 // What stands that way for somebody in the yard: the real sky, under it the trees, dark, with the mist between them.

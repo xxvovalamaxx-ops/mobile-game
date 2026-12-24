@@ -71,8 +71,13 @@ func _tell() -> void:
 func _put_out() -> void:
 	for n in b.find_children("*", "MeshInstance3D", true, false):
 		var m := (n as MeshInstance3D).material_override as ShaderMaterial
-		if m != null and m.shader != null and m.shader.resource_path.get_file() in ["shaft.gdshader", "skyshaft.gdshader"]:
-			(n as MeshInstance3D).visible = false
+		if m == null or m.shader == null:
+			continue
+		match m.shader.resource_path.get_file():
+			"shaft.gdshader", "skyshaft.gdshader":
+				(n as MeshInstance3D).visible = false
+			"daylight.gdshader", "skyhole.gdshader":
+				m.set_shader_parameter(&"trees", load(FRONT + "forest.png"))      # what stands before the windows
 
 
 static func mist(hour: float) -> Vector2:
@@ -144,6 +149,7 @@ func _haze() -> void:
 			st.add_vertex(v)
 	var mi := MeshInstance3D.new()
 	mi.name = "Haze"
+	mi.add_to_group(&"yard_haze")
 	mi.mesh = st.commit()
 	mi.position = Vector3(MIDDLE.x, 0.0, MIDDLE.y)
 	mi.material_override = Mats._shader_mat(load("res://src/shaders/yard_haze.gdshader"), {})
@@ -349,5 +355,6 @@ func _beams() -> void:
 		mi.custom_aabb = AABB(lo, hi - lo)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
+		mi.add_to_group(&"yard_beams")
 		add_child(mi)
 		beams.append(mi)
