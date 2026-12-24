@@ -171,6 +171,6 @@ void light() {
 		float d = nh * nh * (a * a - 1.0) + 1.0;
 		float spread = a * a / (PI * d * d);
 		float shape = 0.25 / max(lh * lh * (ROUGHNESS + 0.5), 0.05);
-		SPECULAR_LIGHT += lit * nl * SPECULAR_AMOUNT * min(spread * shape, 30.0) * (0.04 + 0.96 * pow(1.0 - lh, 5.0));
+		SPECULAR_LIGHT += lit * nl * SPECULAR_AMOUNT * min(spread * shape, street * real_sky > 0.5 ? 5.0 : 30.0) * (0.04 + 0.96 * pow(1.0 - lh, 5.0));
 	}
 }

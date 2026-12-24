@@ -53,5 +53,8 @@ func run(t: Node) -> void:
 	t.check(got[12.0][front] > 0.5 and got[12.0][back] == 0.0, "at noon the sun comes in at the front and not at the back", "%.2f, %.2f" % [got[12.0][front], got[12.0][back]])
 	t.check(got[16.5][left] > 0.7 and got[16.5][right] == 0.0 and got[8.0][right] > 0.5 and got[8.0][left] == 0.0, "in the evening from the left, in the morning from the right",
 			"%.2f %.2f, %.2f %.2f" % [got[16.5][left], got[16.5][right], got[8.0][right], got[8.0][left]])
+	var west := Vector3(-0.99, 0.14, 0.0).normalized()
+	t.check(it.falls_in(AABB(Vector3(-6, 0, 0.5), Vector3(2, 9, 2)), west, holes) and not it.falls_in(AABB(Vector3(9, 0, 17), Vector3(4, 3, 3)), west, holes)
+			and it.falls_in(AABB(Vector3(9, 0, 17), Vector3(4, 6, 3)), Vector3(0.0, 0.5, 0.87).normalized(), holes), "a tree before the window shades the room, the car behind the corner does not")
 	var gaps := load(it.GAPS) as Texture2D
 	t.check(gaps != null and gaps.get_width() == 64 * it.GAP_CELLS.x and holes.size() <= it.GAP_CELLS.x * it.GAP_CELLS.y + 1, "the picture of the boards has a place for every opening", "%d openings" % holes.size())

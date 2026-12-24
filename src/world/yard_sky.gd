@@ -24,6 +24,8 @@ const DIMMEST := 0.004         ## A beam weaker than this on a white card is not
 var b: Building
 var beams: Array[MeshInstance3D] = []
 var _openings: Array[Dictionary] = []
+var _shades: Array[GeometryInstance3D] = []        # everything here that throws a shadow,
+var _boxes: Array[AABB] = []                       # and the room it takes
 var _since := 0.0
 var _hour := -1.0
 
@@ -42,6 +44,11 @@ func begin() -> void:
 	_leaves()
 	_shadows()
 	_beams()
+	for n in get_children():
+		var g := n as GeometryInstance3D
+		if g != null and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			_shades.append(g)
+			_boxes.append(g.global_transform * (g.custom_aabb if g.custom_aabb.has_volume() else g.get_aabb()))
 	_tell()
 
 
@@ -59,6 +66,10 @@ func _tell() -> void:
 	var by_sun := Heavens.sun_beam.length() * 0.2 > Heavens.moon_beam.length()      # as RealLight chooses
 	var way := Heavens.sun_dir if by_sun else Heavens.moon_dir
 	var power := (Heavens.sun_beam if by_sun else Heavens.moon_beam).length() * Eye.open
+	# With the yard out of sight behind a shut door only that counts whose shadow falls into a window or a hole.
+	var seen := (b._zones[&"outside"] as Node3D).visible
+	for i in _shades.size():
+		_shades[i].visible = seen or falls_in(_boxes[i], way, _openings)
 	for i in beams.size():
 		var o := _openings[i]
 		var ajar := b.entry_door.open_fraction() if o.get("door", false) else 1.0
@@ -311,6 +322,19 @@ static func gets_in(o: Dictionary, way: Vector3) -> float:
 		var lit := minf(wide * 0.5, beyond * 0.5 - slide) - maxf(-wide * 0.5, -beyond * 0.5 - slide)
 		share *= clampf(lit / wide, 0.0, 1.0)
 	return share * minf(side * 4.0, 1.0)
+
+
+## Does the shadow of something in this box touch any of the openings, with the light from `way`?
+static func falls_in(box: AABB, way: Vector3, holes: Array[Dictionary]) -> bool:
+	for o in holes:
+		if way.dot(o.outward) <= 0.0 or o.get("door", false):
+			continue
+		var wide: Vector2 = (o.size as Vector2).max(o.outer)
+		var half: Vector3 = (o.across as Vector3).abs() * wide.x * 0.5 + (o.upward as Vector3).abs() * wide.y * 0.5 + Vector3.ONE * (0.15 + float(o.deep))
+		var wider := AABB(box.position - half, box.size + half * 2.0)
+		if wider.has_point(o.middle) or wider.intersects_ray(o.middle, way) != null:
+			return true
+	return false
 
 
 func _beams() -> void:
