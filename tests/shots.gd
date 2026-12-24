@@ -284,6 +284,10 @@ func _ready() -> void:
 			["x_fallen_side", Vector3(4.7, 0.05, 6.6), 0.9], ["x_fallen_east", Vector3(10.9, 0.05, 6.2), -2.0], ["x_fallen_stairs", Vector3(7.05, 0.05, 5.0), 0.0],
 			["x_drift_upper", Vector3(1.6, Building.UP + 0.05, 6.3), 0.785], ["x_drift_flat", Vector3(14.3, Building.UP + 0.05, 1.0), -0.785]]:
 		await view(corner[0], corner[1], corner[2], -0.5, true, 1.0)
+	# The great pieces of what fell (tools/models/fallen_great.py).
+	for great: Array in [["x_great_heap", Vector3(4.9, 0.05, 6.35), -2.23, -0.34], ["x_great_hang", Vector3(3.0, 0.05, 6.6), -0.95, -0.02], ["x_great_door", Vector3(4.1, 0.05, 11.5), -2.55, -0.36],
+			["x_great_lobby", Vector3(5.5, 0.05, 13.3), -0.72, -0.30], ["x_great_kitchen", Vector3(11.55, 0.05, 10.9), 3.0, -0.30], ["x_great_exam", Vector3(2.5, 0.05, 1.75), 0.75, -0.38]]:
+		await view(great[0], great[1], great[2], great[3], true, 1.0)
 	var kitchen_door: Draggable = Game.building.doors[&"kitchen"]
 	kitchen_door.value = -1.72
 	kitchen_door._apply()

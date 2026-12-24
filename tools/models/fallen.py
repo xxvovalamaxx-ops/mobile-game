@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from drifts import OWN, basis, triangles        # noqa: E402
 
 OUT = os.path.join(OWN, "fallen")
-PAINT, CHALK, COAT, WOOD, GLASS, PAPER, DUST, GRIME, RIM, BRICK = range(10)
+PAINT, CHALK, COAT, WOOD, GLASS, PAPER, DUST, GRIME, RIM, BRICK, BOARD, CASING, RUST, LINING = range(14)
 CELL = 0.02
 # Where src/world/fallen.gd (LOOSE) puts the pieces that can be kicked: nothing but crumbs may lie there.
 KEEP = ((5.50, 5.42, 0.23), (2.75, 5.45, 0.12), (3.05, 7.05, 0.16), (2.35, 7.25, 0.12), (9.75, 5.45, 0.21), (9.45, 7.02, 0.2), (12.45, 6.98, 0.12), (8.95, 7.30, 0.12), (14.75, 5.65, 0.16), (12.05, 5.45, 0.19),
@@ -224,7 +224,7 @@ def plate(pile, rng, land, x, z, size, thick, paint, wet, up=True, fine=2, corne
     if up and size > 0.085:         # where the paint has chipped off its edge the plaster shows white
         A, _ = lay(top, thick, x, z, a, b, y)
         B, _ = lay(pts, thick - np.clip(chip * 0.45, 0.0005, thick * 0.4)[:, None] * 1.0 if False else thick - 0.0018, x, z, a, b, y)
-        pile.add(np.concatenate([A, B]), np.concatenate([nrm + 0.3 * np.stack([out[:, 0], 0 * out[:, 0], out[:, 1]], 1)] * 2), np.concatenate([top, pts]) + off, CHALK, wet, (0.30, 0.283, 0.236), 1.0,
+        pile.add(np.concatenate([A, B]), np.concatenate([nrm + 0.3 * np.stack([out[:, 0], 0 * out[:, 0], out[:, 1]], 1)] * 2), np.concatenate([top, pts]) + off, CHALK, wet, (0.235, 0.218, 0.177), 1.0,
                  np.concatenate([np.stack([ring, turn, turn + n], 1), np.stack([ring, turn + n, ring + n], 1)]))
     # The sides: the white finishing coat, and under it the sand and lime.
     face = np.stack([out[:, 0], 0.15 + 0 * out[:, 0], out[:, 1]], 1)
@@ -235,7 +235,7 @@ def plate(pile, rng, land, x, z, size, thick, paint, wet, up=True, fine=2, corne
         wob = 1 + (rng.normal(0, 0.03, n)[:, None] if h1 > 0 else 0)
         A, _ = lay(pts * g0, h0, x, z, a, b, y)
         B, _ = lay(pts * g1 * wob, h1, x, z, a, b, y)
-        pile.add(np.concatenate([A, B]), np.concatenate([face, face]), np.concatenate([np.stack([around, np.full(n, h0)], 1), np.stack([around, np.full(n, h1)], 1)]) + off, CHALK if k == 0 and up else COAT, wet, (0.30, 0.283, 0.236) if k == 0 and up else (0.2, 0.177, 0.142),
+        pile.add(np.concatenate([A, B]), np.concatenate([face, face]), np.concatenate([np.stack([around, np.full(n, h0)], 1), np.stack([around, np.full(n, h1)], 1)]) + off, CHALK if k == 0 and up else COAT, wet, (0.235, 0.218, 0.177) if k == 0 and up else (0.2, 0.177, 0.142),
                  np.repeat([s0, s1], n), np.concatenate([np.stack([ring, turn, turn + n], 1), np.stack([ring, turn + n, ring + n], 1)]))
     if skirt is not None and size > 0.1:        # dirt washed up against it, and no light under its edge
         wide = 0.022 + 0.03 * rng.random() + 0.5 * thick
@@ -445,11 +445,13 @@ def dust(pile, rng, land, x, z, rx, rz, yaw, col, wet):
 # ---------------------------------------------------------------- a room
 
 def build(name):
+    import fallen_great
     room = ROOMS[name]
     rng = np.random.default_rng(room["seed"] * 101)
     land = Land(room)
     x0, z0, x1, z1, _ = room["floor"]
-    big, small, film, shade = Pile(), Pile(), Pile(), Pile()
+    big, small, film, shade, glass = Pile(), Pile(), Pile(), Pile(), Pile()
+    solid, busy = [], []
     only_small = room.get("small", False)          # on stairs nothing bigger stays lying
     if only_small:
         big = small
@@ -487,10 +489,12 @@ def build(name):
                 continue
             if any(math.hypot(x - kx, z - kz) < kr + size * 0.45 for kx, kz, kr in KEEP):
                 continue
+            if size > 0.05 and any(math.hypot(x - kx, z - kz) < kr for kx, kz, kr in busy):
+                continue
             return x, z
         return None
 
-    causes, total = room["causes"], sum(c[2] for c in room["causes"])
+    causes = list(room["causes"])
     # The powder first, and in the way of feet it has been drawn out along the way.
     for c in causes:
         x, z = c[0], c[1]
@@ -503,6 +507,9 @@ def build(name):
                 px, pz = ax + t * (bx - ax), az + t * (bz - az)
                 if not in_water(px, pz):
                     dust(film, rng, land, px, pz, 0.55 + 0.3 * c[2], 0.34, math.atan2(bz - az, bx - ax), (0.165, 0.152, 0.122), wet_at(px, pz))
+    # The great pieces, each by hand; they bring small stuff of their own.
+    fallen_great.place(dict(name=name, room=room, rng=rng, land=land, big=big, film=film, shade=shade, glass=glass, solid=solid, busy=busy, causes=causes, wet=wet_at))
+    total = sum(c[2] for c in causes)
     # Then what broke: by its number of pieces mostly crumbs, by its weight mostly plates.
     jobs = []
     for c in causes:
@@ -557,7 +564,7 @@ def build(name):
                     break
     # And over and between everything the crumbs, thinner the further from any hole.
     area = (x1 - x0) * (z1 - z0)
-    for i in range(int(area * 17) + int(48 * total)):
+    for i in range(int(area * 9) + int(26 * total)):
         if i % 3:
             c = causes[rng.choice(len(causes), p=[q[2] / total for q in causes])]
             x, z = c[0] + rng.normal(0, c[3] * 1.5), c[1] + rng.normal(0, c[3] * 1.5)
@@ -571,12 +578,15 @@ def build(name):
         crumb(small, rng, np.array((x, float(land.at(x, z)), z)), size, kind, wet_at(x, z), np.array(col) * rng.uniform(0.6, 1.1))
     axis, cuts = room["cuts"]
     parts = []
-    for called, pile in (("big", None if only_small else big), ("small", small), ("film", film), ("shade", shade)):
+    for called, pile in (("big", None if only_small else big), ("small", small), ("film", film), ("shade", shade), ("glass", glass)):
         groups = {}
         for part in pile.parts if pile else ():
-            groups.setdefault(0 if called == "shade" else int(np.searchsorted(cuts, part[0][:, 0 if axis == 0 else 2].mean())), []).append(part)
+            groups.setdefault(0 if called in ("shade", "glass") else int(np.searchsorted(cuts, part[0][:, 0 if axis == 0 else 2].mean())), []).append(part)
         for k in sorted(groups):
             parts.append(("%s_%d" % (called, k), join(groups[k])))
+    for i, (kind, P) in enumerate(solid):
+        n = len(P)
+        parts.append(("solid_%s_%d" % (kind, i), [P, np.tile((0.0, 1.0, 0.0), (n, 1)), np.zeros((n, 2)), np.zeros((n, 2)), np.zeros((n, 4)), np.array([(0, k, k + 1) for k in range(1, n - 1)])]))
     write(name, parts)
 
 
@@ -659,5 +669,6 @@ def write(name, parts):
 
 
 if __name__ == "__main__":
+    import fallen                 # as the module that fallen_great.py builds with
     for each in sys.argv[1:] or list(ROOMS) + ["loose"]:
-        loose() if each == "loose" else build(each)
+        fallen.loose() if each == "loose" else fallen.build(each)

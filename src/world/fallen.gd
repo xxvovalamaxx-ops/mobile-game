@@ -5,7 +5,8 @@ extends RefCounted
 ## trodden to powder there (tools/models/fallen.py, fallen_papers.py; the shader is fallen.gdshader).
 ##
 ## The heaps are plain meshes in their rooms, a few metres to a piece: PortalCull hides them with the room
-## and ShadeBody joins the shadows of the bigger ones to the rest of the still things. The best pieces are
+## and ShadeBody joins the shadows of the bigger ones to the rest of the still things. The high ones (fallen_great.py)
+## are low hills to climb over, away from every way through; what stands taller than that is walked round. The best pieces are
 ## loose: a foot sends them off, three kinds can be picked up and thrown. It all crunches underfoot, and
 ## the creature hears that; under its own feet you hear it too.
 ##
@@ -40,7 +41,9 @@ const GLASSY := [[3.1, 13.2, 5.95, 13.9]]
 
 static var _mat: ShaderMaterial
 static var _dust: ShaderMaterial
+static var _glass: ShaderMaterial
 static var _pieces: Dictionary = {}       # name -> Mesh
+static var crunched := 0                  # steps of the creature that were heard so
 
 
 static func material() -> ShaderMaterial:
@@ -50,6 +53,10 @@ static func material() -> ShaderMaterial:
 		_mat.set_shader_parameter(&"noise_tex", Mats.noise())
 		_mat.set_shader_parameter(&"craze_tex", load(HeroWalls.DIR + "walls_craze.png"))
 		_mat.set_shader_parameter(&"paper_tex", load("res://assets/models/own/fallen/papers.jpg"))
+		_mat.set_shader_parameter(&"skin_tex", load("res://assets/textures/cracked_concrete_wall/cracked_concrete_wall_diff.jpg"))
+		_mat.set_shader_parameter(&"skin_normal", load("res://assets/textures/cracked_concrete_wall/cracked_concrete_wall_nor_gl.jpg"))
+		_mat.set_shader_parameter(&"coat_tex", load("res://assets/textures/grey_plaster_02/grey_plaster_02_diff.jpg"))
+		_mat.set_shader_parameter(&"plank_tex", load("res://assets/models/own/corridor/wood_albedo.png"))
 	return _mat
 
 
@@ -61,6 +68,16 @@ static func dust() -> ShaderMaterial:
 	return _dust
 
 
+## Long pieces of window glass: the shards' own shader, a little greener for being thick.
+static func glass() -> ShaderMaterial:
+	if _glass == null:
+		_glass = ShaderMaterial.new()
+		_glass.shader = load("res://src/shaders/shard.gdshader")
+		_glass.set_shader_parameter(&"noise_tex", Mats.noise())
+		_glass.set_shader_parameter(&"color", Color(0.40, 0.50, 0.45))
+	return _glass
+
+
 static func build(b: Building) -> void:
 	if b.for_baking:
 		return
@@ -69,6 +86,9 @@ static func build(b: Building) -> void:
 		b._zone = room
 		var meshes := _open(String(room))
 		for called: String in meshes:
+			if called.begins_with("solid"):
+				_solid(b, meshes[called], called)
+				continue
 			var mi := _shown(meshes[called])
 			mi.name = "Fallen_" + called
 			var half := mi.mesh.get_aabb().get_longest_axis_size() * 0.5
@@ -80,6 +100,8 @@ static func build(b: Building) -> void:
 			elif called.begins_with("film"):
 				mi.material_override = dust()
 				mi.visibility_range_end = FILM_TO + half
+			elif called.begins_with("glass"):
+				mi.material_override = glass()
 			b._put(mi)
 	for entry: Array in LOOSE:
 		b._zone = entry[0]
@@ -102,6 +124,30 @@ static func _open(file: String) -> Dictionary:
 		out[String(n.name)] = (n as MeshInstance3D).mesh
 	root.free()
 	return out
+
+
+## A heap is a hill of its own height: feet go up it, a lump that is thrown on it stays there. What stands
+## taller is an obstacle like a shelf, and the creature's map knows about it.
+static func _solid(b: Building, mesh: Mesh, called: String) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Fallen_" + called
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	if called.begins_with("solid_stop"):
+		var room := mesh.get_aabb()
+		var box := BoxShape3D.new()
+		box.size = room.size
+		cs.shape = box
+		cs.position = room.get_center()
+		body.collision_layer = 1 << 6
+		body.add_to_group(&"nav")
+	else:
+		var hill := ConvexPolygonShape3D.new()
+		hill.points = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		cs.shape = hill
+	body.add_child(cs)
+	b.add_child(body)
 
 
 static func _shown(mesh: Mesh) -> MeshInstance3D:
@@ -136,4 +182,5 @@ static func _lay(b: Building, called: String, at: Vector2, yaw: float) -> void:
 static func under_its_feet(b: Building, at: Vector3, haste: float) -> void:
 	var on := b.surface_at(at)
 	if on == &"plaster" or on == &"glass":
+		crunched += 1
 		Sfx.play_at(&"step_glass", at + Vector3.UP * 0.1, lerpf(-19.0, -8.0, haste), Sfx.rpitch(GRIT * 0.9 if on == &"plaster" else 0.9, 0.1), 3.0)
