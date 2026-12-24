@@ -13,11 +13,6 @@ render_mode blend_premul_alpha, depth_draw_never;
 #include "res://src/shaders/rain.gdshaderinc"
 #include "res://src/shaders/water.gdshaderinc"
 
-global uniform float real_sky;
-global uniform sampler2D sky_look : filter_linear, repeat_disable;
-global uniform float sky_look_power;
-global uniform vec3 beam_dir;
-global uniform vec3 beam_light;
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D hollow_tex : repeat_disable, filter_linear_mipmap;      // depth, damp, silt
@@ -44,6 +39,7 @@ uniform vec4 glow_at = vec4(0.0);        // the lamp that stands for what lit wa
 uniform vec3 glow_tone = vec3(0.97, 0.98, 0.9);
 uniform vec4 walker = vec4(0.0);         // x, z, height of the one who stayed, 1 = in this room
 uniform float draught = 0.0;
+uniform vec4 haze = vec4(0.0);           // the room's fog: colour, thickness. The engine would lay it over dry floor too, for it asks nobody how much of this sheet is there
 
 varying vec3 wpos;
 varying float open_water;         // told to light() by fragment(): how much of this spot is bare water
@@ -91,8 +87,7 @@ vec3 torch_on(vec3 p, vec3 facing) {
 
 vec3 open_sky(vec3 dir) {
 	if (real_sky > 0.5) {
-		vec2 at = vec2(atan(dir.x, dir.z) / TAU + 0.5, sqrt(acos(clamp(dir.y, 0.0, 1.0)) / (PI * 0.5)));
-		return textureLod(sky_look, at, 0.0).rgb * sky_look_power;
+		return sky_seen(dir);
 	}
 	return vec3(0.62, 0.67, 0.66) * mix(0.25, 1.0, as_day) * sky_left;
 }
@@ -156,11 +151,11 @@ vec3 room_seen(vec3 from, vec3 dir, float rough) {
 	return seen;
 }
 
-vec3 yard_seen(vec3 from, vec3 dir, float rough) {
+vec3 yard_mirror(vec3 from, vec3 dir, float rough) {
 	// Wood all round: dark near the ground, the sky above it, with bare twigs between.
 	float twigs = textureLod(noise_tex, vec2(atan(dir.x, dir.z) * 1.9, dir.y * 1.1), 0.0).r;
 	float high = smoothstep(0.10, 0.62, dir.y + (twigs - 0.5) * 0.55);
-	vec3 seen = mix(real_sky > 0.5 ? open_sky(dir) * 0.10 : vec3(0.05, 0.055, 0.042) * sky_left, open_sky(dir), high);
+	vec3 seen = real_sky > 0.5 ? yard_seen(dir, (twigs - 0.5) * 0.4) : mix(vec3(0.05, 0.055, 0.042) * sky_left, open_sky(dir), high);
 	float first = 60.0;
 	if (dir.z < -1e-3) {
 		float far = (plane - from.z) / dir.z;
@@ -252,7 +247,7 @@ void fragment() {
 	r = normalize(vec3(r.x, max(r.y, 0.012), r.z));
 	vec3 seen = vec3(0.0);
 	if (cover > 0.01) {
-		seen = yard ? yard_seen(wpos, r, rough) : room_seen(wpos, r, rough);
+		seen = yard ? yard_mirror(wpos, r, rough) : room_seen(wpos, r, rough);
 	}
 
 	// Through it: brown as tea, the floor soaked dark below. Round it: stone that has drawn it up, and silt it left.
@@ -277,6 +272,7 @@ void fragment() {
 	ROUGHNESS = mix(0.42, rough + 0.03, cover);
 	SPECULAR = 0.0;                                   // light() does it: the captures know nothing of the torch, and are left out
 	IRRADIANCE = air_light_at(wpos, vec3(0.0, 1.0, 0.0));
+	FOG = vec4(haze.rgb * veil, 1.0 - exp(-length(VERTEX) * haze.a));
 }
 
 void light() {

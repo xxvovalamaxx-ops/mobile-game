@@ -12,6 +12,7 @@ const WATER := preload("res://src/shaders/standing_water.gdshader")
 const RINGS := 6
 const SPLASH_FROM := 2.5          # millimetres: less is a wet sole
 const REACH := 7.0                # metres the thrown-back light carries
+## ripple.png stays uncompressed: a compressed picture in front of a lamp lets nothing through on the Mobile renderer.
 
 ## What stands near each place and what it is open to. [foot x, z, thick, birch?, x and z at 3 m, thick there, height]
 const STEMS := {
@@ -310,9 +311,15 @@ func _process(delta: float) -> void:
 		to = Vector4(dir.x, dir.y, dir.z, cos(deg_to_rad(torch.spot_angle)))
 	var it := Game.hunter
 	var its_room := b.graph.room_at(it.global_position + Vector3.UP * 0.5) if it != null and is_instance_valid(it) else &""
+	var air := who.get_world_3d().environment
+	var haze := Vector4.ZERO
+	if air != null and air.fog_enabled:
+		var c := _tone(air.fog_light_color) * air.fog_light_energy
+		haze = Vector4(c.x, c.y, c.z, air.fog_density)
 	for p in pools:
 		if not p.sheet.is_visible_in_tree():
 			continue
+		p.mat.set_shader_parameter(&"haze", haze)
 		p.mat.set_shader_parameter(&"torch_at", at)
 		p.mat.set_shader_parameter(&"torch_to", to)
 		p.mat.set_shader_parameter(&"draught", b.gust)
@@ -396,4 +403,5 @@ func _find_water(torch: SpotLight3D) -> void:
 		widest = maxf(widest, (h - from).normalized().angle_to(far))
 	_wide = clampf(rad_to_deg(widest) * 1.15, 5.0, 38.0)
 	var covered := (1.0 - cos(deg_to_rad(_wide))) / (1.0 - edge)
-	_strength = torch.light_energy * minf(got / all / maxf(covered, 0.02), 0.35)
+	# Two and a half times what the sum says: beside the lamp's own spill the true amount is there, but nobody would see it.
+	_strength = torch.light_energy * minf(2.5 * got / all / maxf(covered, 0.02), 0.35)
