@@ -53,10 +53,92 @@ const DB := {
 		"name": "First aid tin", "material": &"metal", "tags": [&"medical", &"container"],
 		"shape": &"tin", "color": Color(0.45, 0.14, 0.12), "value": 9,
 	},
+	# From the apartment. `weight` is in kilograms; `model` names the piece in Home.item.
+	&"suitcase": {
+		"name": "Suitcase", "material": &"wood", "tags": [&"container", &"heavy"],
+		"shape": &"model", "model": "suitcase", "color": Color(0.24, 0.15, 0.1), "value": 3, "weight": 6.5,
+	},
+	&"radio": {
+		"name": "Valve radio", "material": &"wood", "tags": [&"heavy", &"conductive"],
+		"shape": &"model", "model": "radio", "color": Color(0.22, 0.14, 0.09), "value": 7, "weight": 5.8,
+	},
+	&"family_photo": {
+		"name": "Photograph of a family", "material": &"paper", "tags": [&"flammable", &"rare"],
+		"shape": &"model", "model": "family_photo", "color": Color(0.62, 0.55, 0.42), "value": 6, "weight": 0.01,
+	},
+	&"road_map": {
+		"name": "Map with one road drawn over in red", "material": &"paper", "tags": [&"flammable", &"rare"],
+		"shape": &"model", "model": "road_map", "color": Color(0.7, 0.66, 0.5), "value": 9, "weight": 0.07,
+	},
+	&"coffee": {
+		"name": "Tin of coffee, never opened", "material": &"metal", "tags": [&"food", &"sealed", &"rare", &"throwable"],
+		"shape": &"model", "model": "coffee", "color": Color(0.36, 0.1, 0.07), "value": 10, "weight": 0.62,
+	},
+	&"good_knife": {
+		"name": "Good kitchen knife", "material": &"metal", "tags": [&"tool", &"sharp"],
+		"shape": &"model", "model": "good_knife", "color": Color(0.5, 0.49, 0.46), "value": 8, "weight": 0.24,
+	},
+	&"candles": {
+		"name": "Bundle of candles", "material": &"cloth", "tags": [&"flammable", &"light"],
+		"shape": &"model", "model": "candles", "color": Color(0.66, 0.6, 0.44), "value": 5, "weight": 0.3,
+	},
+	&"child_scarf": {
+		"name": "Small knitted scarf", "material": &"cloth", "tags": [&"flammable"],
+		"shape": &"model", "model": "child_scarf", "color": Color(0.4, 0.2, 0.15), "value": 2, "weight": 0.12,
+	},
+	&"rabbit": {
+		"name": "Stuffed rabbit", "material": &"cloth", "tags": [&"flammable"],
+		"shape": &"model", "model": "rabbit", "color": Color(0.6, 0.55, 0.45), "value": 1, "weight": 0.18,
+	},
+	&"letters": {
+		"name": "Letters tied with a ribbon", "material": &"paper", "tags": [&"flammable"],
+		"shape": &"model", "model": "letters", "color": Color(0.66, 0.6, 0.48), "value": 2, "weight": 0.11,
+	},
+	&"plate": {
+		"name": "Plate", "material": &"glass", "tags": [&"throwable", &"fragile"],
+		"shape": &"plate", "model": "plate", "color": Color(0.76, 0.73, 0.66), "value": 0, "weight": 0.48,
+	},
+	&"supper_plate": {
+		"name": "Plate, supper still on it", "material": &"glass", "tags": [&"throwable", &"fragile"],
+		"shape": &"plate", "model": "supper", "color": Color(0.76, 0.73, 0.66), "value": 0, "weight": 0.5,
+	},
+	&"plate_stack": {
+		"name": "Stack of plates", "material": &"glass", "tags": [&"throwable", &"fragile", &"heavy"],
+		"shape": &"plate", "model": "plate_stack", "color": Color(0.76, 0.73, 0.66), "value": 1, "weight": 1.9,
+	},
+	&"coat_man": {
+		"name": "Man's overcoat", "material": &"cloth", "tags": [&"warm", &"flammable"],
+		"shape": &"model", "model": "coat_man", "color": Color(0.2, 0.19, 0.17), "value": 5, "weight": 2.6,
+	},
+	&"coat_woman": {
+		"name": "Woman's red coat", "material": &"cloth", "tags": [&"warm", &"flammable"],
+		"shape": &"model", "model": "coat_woman", "color": Color(0.3, 0.15, 0.14), "value": 5, "weight": 2.1,
+	},
+	&"coat_small": {
+		"name": "Child's checked coat", "material": &"cloth", "tags": [&"warm", &"flammable"],
+		"shape": &"model", "model": "coat_boy", "color": Color(0.18, 0.21, 0.25), "value": 3, "weight": 1.0,
+	},
+	&"scarf": {
+		"name": "Red scarf", "material": &"cloth", "tags": [&"warm", &"flammable"],
+		"shape": &"model", "model": "scarf", "color": Color(0.35, 0.14, 0.11), "value": 2, "weight": 0.25,
+	},
+	&"cup": {
+		"name": "Cup", "material": &"glass", "tags": [&"throwable", &"fragile"],
+		"shape": &"cup", "model": "cup", "color": Color(0.76, 0.73, 0.66), "value": 0, "weight": 0.21,
+	},
+	&"tumbler": {
+		"name": "Glass", "material": &"glass", "tags": [&"throwable", &"fragile"],
+		"shape": &"tumbler", "model": "tumbler", "color": Color(0.5, 0.56, 0.5), "value": 0, "weight": 0.19,
+	},
 	&"note_reception": {
 		"name": "Note taped to the desk", "material": &"paper", "tags": [&"readable", &"flammable"],
 		"shape": &"paper", "color": Color(0.66, 0.62, 0.5), "value": 0,
 		"text": "WARD 2 IS STAYING.\n\nDo not send the buses back for us. We have the lamps and we have each other.\n\n- M.",
+	},
+	&"note_list": {
+		"name": "Shopping list", "material": &"paper", "tags": [&"readable", &"flammable"],
+		"shape": &"paper", "color": Color(0.64, 0.6, 0.48), "value": 0, "like": &"note_reception",
+		"text": "milk\nbread\nmatches\n2 onions, if there are any\n\nsomething sweet (for waiting so nicely)",
 	},
 	&"note_kitchen": {
 		"name": "Card pinned by the door", "material": &"paper", "tags": [&"readable", &"flammable"],
@@ -135,6 +217,8 @@ static var _mats: Dictionary = {}
 ## The item as a real object standing on its own base, at true size: the same
 ## one on a shelf, in the hand and in the air (tools/models/items.py).
 static func build_visual(id: StringName) -> Node3D:
+	if def(id).has("model"):       # the household set: tools/models/living_*.py
+		return Home.item(def(id).model)
 	if id == &"can_beans":
 		return _tin()
 	if def(id).has("piece"):
@@ -152,7 +236,7 @@ static func build_visual(id: StringName) -> Node3D:
 	root.name = String(id)
 	if _pieces.is_empty():
 		_load_pieces()
-	var of: Dictionary = _pieces.get(id, {})
+	var of: Dictionary = _pieces.get(def(id).get("like", id), {})       # a second sheet of the same pad
 	if of.has(&"solid"):
 		_part(root, "Solid", of[&"solid"][0], material_of(of[&"solid"][1]))
 	if of.has(&"glass"):

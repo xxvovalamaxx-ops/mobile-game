@@ -1043,6 +1043,7 @@ func _run() -> void:
 	preload("res://tests/test_iron.gd").new().run(self)
 	await preload("res://tests/test_phone.gd").new().run(self)
 	await preload("res://tests/test_upper.gd").new().run(self)
+	await preload("res://tests/test_living.gd").new().run(self)
 	await preload("res://tests/test_flat_bed.gd").new().run(self)
 
 	await _hud()

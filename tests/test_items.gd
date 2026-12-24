@@ -8,7 +8,8 @@ extends RefCounted
 const TRUE_SIZE := {
 	&"keys": [0.06, 0.12], &"bottle": [0.288, 0.292], &"jar_peaches": [0.14, 0.16], &"can_beans": [0.08, 0.14], &"tin_antibiotics": [0.12, 0.17],
 	&"water_bottle": [0.27, 0.30], &"bandage": [0.06, 0.12], &"antiseptic": [0.09, 0.12], &"battery": [0.058, 0.07], &"lamp_oil": [0.18, 0.25],
-	&"rope": [0.2, 0.34], &"first_aid": [0.18, 0.23], &"note_reception": [0.14, 0.2], &"note_kitchen": [0.13, 0.18], &"polaroid": [0.1, 0.12],
+	&"suitcase": [0.6, 0.7], &"radio": [0.36, 0.56], &"road_map": [0.4, 0.44], &"coat_man": [1.0, 1.2], &"coat_woman": [0.95, 1.1], &"coat_small": [0.6, 0.72], &"scarf": [0.7, 0.9],
+	&"rope": [0.2, 0.34], &"first_aid": [0.18, 0.23], &"note_reception": [0.14, 0.2], &"note_list": [0.14, 0.2], &"note_kitchen": [0.13, 0.18], &"polaroid": [0.1, 0.12],
 }
 
 

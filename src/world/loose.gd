@@ -25,7 +25,7 @@ const MATTER := {
 }
 const ITEM_MASS := {&"bottle": 0.45, &"jar": 0.8, &"can": 0.42, &"vial": 0.12, &"tin": 0.35, &"canister": 1.6, &"battery": 0.14,
 	&"roll": 0.08, &"coil": 0.7, &"keys": 0.1, &"paper": 0.02}
-const ROUND: Array[StringName] = [&"bottle", &"jar", &"can", &"vial", &"battery", &"roll"]
+const ROUND: Array[StringName] = [&"bottle", &"jar", &"can", &"vial", &"battery", &"roll", &"cup", &"tumbler", &"plate"]
 const SMASH_JOLT := 3.8       # m/s knocked out of glass at once: about a drop from a counter
 const ROLL_FROM := 0.14       # m/s at the rim: slower than this a tin makes no sound
 const ROLL_DAMP := 0.55       # what slows a rolling thing while it still has way on
@@ -102,7 +102,8 @@ static func from_item(id: StringName) -> Loose:
 
 
 static func item_mass(id: StringName) -> float:
-	return Items.def(id).get("mass", ITEM_MASS.get(Items.def(id).get("shape", &""), 0.3))
+	var def := Items.def(id)
+	return def.get("mass", def.get("weight", ITEM_MASS.get(def.get("shape", &""), 0.3)))
 
 
 static func is_round(id: StringName) -> bool:

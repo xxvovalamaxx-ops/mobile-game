@@ -93,6 +93,10 @@ func set_hour(hour: float) -> void:
 	Heavens.hour = hour
 	Heavens.work_out()
 	_sum()
+	# The small picture of the sky comes a few rows at a time: after a jump, all of it at once, or wet things mirror the hour before.
+	_row = 0
+	for i in 8:
+		_paint_look()
 	settle()
 
 
@@ -180,8 +184,8 @@ func _tell() -> void:
 	var m := smoothstep(14.4, 13.3, p.z) if p.x > 0.0 and p.x < 16.0 else 0.0
 	var far := (Heavens.look(Vector3(0.0, 0.08, 1.0).normalized()) + Heavens.look(Vector3(1.0, 0.08, 0.0).normalized()) + Heavens.look(Vector3(-1.0, 0.08, 0.0).normalized())) / 3.0
 	var fog := (far * eye).lerp(Vector3.ONE * here * eye * 0.12, m)
-	# Clear air, as it is: in a real room nobody sees any between himself and the wall. The yard's mist is yard_sky.gd's.
-	_env.fog_density = lerpf(0.0035, 0.007, m)
+	# Clear air, as it is: in a real room nobody sees any between himself and the wall. Outdoors yard_sky.gd has the mist.
+	_env.fog_density = lerpf(0.0, 0.007, m)
 	_env.fog_light_color = Color(minf(fog.x, 2.0), minf(fog.y, 2.0), minf(fog.z, 2.0)).linear_to_srgb()
 	_env.ambient_light_color = Color(card.x, card.y, card.z).linear_to_srgb()
 	_env.ambient_light_energy = lerpf(0.55, 0.0, m)
@@ -266,13 +270,7 @@ func _let_it_shade(n: Node) -> void:
 func _walls_that_shade() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var holes: Array[Dictionary] = []
-	for w: Dictionary in _building.window_spots:
-		if (w.center as Vector3).distance_to(Vector3(15.895, 1.7, 6.3)) > 0.05:      # behind that one lies the fallen wing
-			holes.append(w)
-	for l: Dictionary in _building.bake_lights:
-		if absf((l.facing as Vector3).x) > 0.9:      # the bricks missing from the exam room's wall
-			holes.append({"center": Vector3(0.105, l.at.y, l.at.z), "normal": l.facing, "size": l.size})
+	var holes := _building.sky_holes()
 	for s: Dictionary in _building.shell:
 		var lo: Vector3 = s.a
 		var size: Vector3 = s.b - s.a
