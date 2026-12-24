@@ -23,7 +23,17 @@ static func add(b: FreeBuilding, mesh: Mesh, mat: Material, xf: Transform3D, mat
 		s.collision_mask = 0
 		b.stills[b._zone] = s
 		b._put(s)
-	s._waiting.append([[mesh, mat, shadow], {"mesh": mesh, "mat": mat, "xf": xf, "matter": matter, "mass": mass, "label": label, "round": round}])
+	s._waiting.append([[mesh, mat, shadow, _air(xf.origin)], {"mesh": mesh, "mat": mat, "xf": xf, "matter": matter, "mass": mass, "label": label, "round": round}])
+
+
+## Whose air it stands in. PortalCull draws a swarm with one room: the cups of the kitchen and those of
+## the pantry behind its wall have to be two, or those on one side are gone when you look at them.
+static func _air(at: Vector3) -> StringName:
+	for room: StringName in PortalCull.CELLS:
+		for air: AABB in PortalCull.CELLS[room]:
+			if air.has_point(at):
+				return room
+	return &""
 
 
 ## Called once every room has been filled.

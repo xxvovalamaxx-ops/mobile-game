@@ -380,6 +380,19 @@ func _piles() -> void:
 func _small_things() -> void:
 	print("\n== hands: the small things")
 	var s: Still = b.stills.get(&"kitchen")
+	# Each swarm is drawn with one room: it has to lie in that one's air.
+	var cull := PortalCull.new(b)
+	var astray: Array[String] = []
+	for m: MultiMeshInstance3D in s.find_children("*", "MultiMeshInstance3D", true, false):
+		var drawn := {}
+		for cell in cull._cells_of(PortalCull._box(m), PackedInt32Array(), true):
+			drawn[cull._names[cell]] = true
+		for i in m.multimesh.instance_count:
+			var air := Still._air(m.multimesh.get_instance_transform(i).origin)
+			if air != &"" and not drawn.has(air):
+				astray.append("%s %.1v" % [air, m.multimesh.get_instance_transform(i).origin])
+	cull.free()
+	t.check(astray.is_empty(), "and all of it is drawn with the room it stands in", str(astray))
 	t.check(s != null and s.count() > 35, "the kitchen's crockery is there", "%d things" % (s.count() if s != null else 0))
 	var bodies := b.find_children("*", "RigidBody3D", true, false).size()
 	var table := Vector3(9.98, 0.76, 11.05)
