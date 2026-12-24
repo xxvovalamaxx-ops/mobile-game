@@ -111,7 +111,7 @@ static func _opens(b: Building) -> void:
 
 ## A wardrobe door. `side` 1: runs west from its hinge when shut, -1: east.
 static func _swing(b: Building, id: String, hinge: Vector3, side: int, furthest: float, now: float) -> void:
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Wardrobe_" + id
 	d.mode = Draggable.Mode.HINGE
 	d.display_name = "Wardrobe door"
@@ -140,7 +140,7 @@ static func _swing(b: Building, id: String, hinge: Vector3, side: int, furthest:
 
 static func _pull(b: Building, id: String, front: Vector3, yaw: float, depth: float, now: float, inside: Array) -> Draggable:
 	var size := BedKit.mesh(id).get_aabb().size if BedKit.mesh(id) != null else Vector3(0.3, 0.15, 0.4)
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Bed_%s_%d" % [id, b.draggables.size()]      # there are four small ones
 	d.mode = Draggable.Mode.SLIDE
 	d.display_name = "Drawer"

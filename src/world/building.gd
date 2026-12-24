@@ -793,7 +793,7 @@ func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int,
 
 
 func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door", swing: float = 1.0) -> Draggable:
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Door_" + String(id)
 	d.mode = Draggable.Mode.HINGE
 	d.display_name = "Door"
@@ -845,7 +845,7 @@ func _leaf_mesh(d: Draggable, size: Vector3, mat: StringName) -> void:
 
 ## A drawer tray that pulls out along `base_yaw` (0 = towards +Z).
 func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float, height: float, items: Array) -> Draggable:
-	var d := Draggable.new()
+	var d: Draggable = Extras.kind(Draggable).new()
 	d.name = "Drawer"
 	d.mode = Draggable.Mode.SLIDE
 	d.display_name = "Drawer"
@@ -1257,7 +1257,7 @@ func _build_kitchen() -> void:
 	var fz0 := 9.2
 	var fz1 := 10.0
 	DressKitchen.fridge(self, Vector3(fx0, 0.0, fz0), Vector3(fx1, 1.8, fz1))
-	var fridge := Draggable.new()
+	var fridge: Draggable = Extras.kind(Draggable).new()
 	fridge.name = "FridgeDoor"
 	fridge.mode = Draggable.Mode.HINGE
 	fridge.display_name = "Fridge"
@@ -1455,6 +1455,11 @@ func _probe(center: Vector3, size: Vector3) -> void:
 
 
 # ---------------------------------------------------------------- placing things
+
+## True when it has put a small piece of the kitchen's ware there itself. An extra may want each of them as a thing of its own.
+func small_thing(_id: String, _xf: Transform3D, _shadow: bool) -> bool:
+	return false
+
 
 func _put(node: Node) -> void:
 	if not _zones.has(_zone):

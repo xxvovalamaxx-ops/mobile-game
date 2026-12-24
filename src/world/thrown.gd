@@ -13,7 +13,7 @@ var _done := false
 
 
 static func create(id: StringName) -> Thrown:
-	var t := Thrown.new()
+	var t: Thrown = Extras.kind(Thrown).new()
 	t.item_id = id
 	t.collision_layer = LAYER
 	t.collision_mask = 1 | Loose.BIG | Loose.SMALL

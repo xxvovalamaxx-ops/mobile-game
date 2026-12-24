@@ -7,20 +7,38 @@ class_name Extras
 ##
 ## The choice is taken once per start (`choose`), so a run never changes under the player's hands.
 ## `-- --extras=night,other` (or `all`, or `none`) chooses from the command line, for pictures and tests.
+##
+## An extra that changes how the game's own things behave brings classes that extend them, and `stand_in` puts them in
+## their place for this start (`brings` is the script that does it; it is not even loaded while the switch is off).
+## The class it extends stays word for word as it was. Two extras that extend the same class: the second extends the first's.
 
 const LIST: Array[Dictionary] = [
 	{"id": &"night", "name": "Night", "tells": "Two in the morning, rain, and only your torch", "at_first": false},
+	{"id": &"hands", "name": "Free hands", "tells": "Lift, stack and wedge things: a chair under a handle keeps a door shut", "at_first": false,
+		"brings": "res://src/free_hands/free_hands.gd"},
+	{"id": &"visits", "name": "Later visits", "tells": "After your first time inside, the keys and some things are not where they were", "at_first": false},
 	{"id": &"heavens", "name": "Real sun and moon", "tells": "The day goes by: evening, dark, moonlight, morning", "at_first": false},
 	{"id": &"water", "name": "Standing water", "tells": "Deep puddles that mirror the house and the torch, and give your steps away", "at_first": false},
 	{"id": &"fallen", "name": "Fallen plaster", "tells": "What fifty years dropped on the floors, and it crunches", "at_first": false},
 	{"id": &"sign", "name": "Sign on the canopy", "tells": "The clinic's name in iron letters over the door, one of them loose", "at_first": false},
 ]
 
+static var forced := ""                 # tests: as if this had been asked for with --extras=
 static var _on: Dictionary = {}         # what this start was begun with
+static var _instead: Dictionary = {}    # one of the game's classes -> the one that stands in for it
 
 
 static func on(id: StringName) -> bool:
 	return _on.get(id, false)
+
+
+## The class to make a `plain` of: itself, unless an extra that is on brought one of its own.
+static func kind(plain: GDScript) -> GDScript:
+	return _instead.get(plain, plain)
+
+
+static func stand_in(plain: GDScript, own: GDScript) -> void:
+	_instead[plain] = own
 
 
 ## What the player has set for the next start.
@@ -39,12 +57,15 @@ static func want(id: StringName, yes: bool) -> void:
 ## Once per start, before anything is built.
 static func choose() -> void:
 	_on.clear()
-	var asked := ""
+	_instead.clear()
+	var asked := forced
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--extras="):
+		if forced == "" and arg.begins_with("--extras="):
 			asked = arg.trim_prefix("--extras=")
 	for extra in LIST:
 		var yes := wanted(extra.id)
 		if asked != "":
 			yes = asked == "all" or (asked != "none" and asked.split(",").has(String(extra.id)))
 		_on[extra.id] = yes
+		if yes and extra.has("brings"):
+			(load(extra.brings) as GDScript).call(&"plug_in")

@@ -62,7 +62,7 @@ var _crumb_seed := randi()
 static func burst(id: StringName, from: Transform3D, velocity: Vector3, change: Vector3) -> Shatter:
 	if Game.building == null:
 		return null
-	var s := Shatter.new()
+	var s: Shatter = Extras.kind(Shatter).new()
 	s.name = "Shatter"
 	s.item_id = id
 	s._from = from

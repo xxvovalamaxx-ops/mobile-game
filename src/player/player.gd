@@ -108,7 +108,7 @@ func _ready() -> void:
 	_rig = Node3D.new()
 	_rig.position = HAND_REST
 	cam.add_child(_rig)
-	_held = HeldTorch.new()
+	_held = Extras.kind(HeldTorch).new()
 	_held.build(_beam_mesh(0.023, 0.15, 0.62))
 	_rig.add_child(_held)
 	cam.add_child(_held.left)

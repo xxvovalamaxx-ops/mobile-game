@@ -348,7 +348,7 @@ func _make(kind: String, d: Dictionary) -> void:
 			_building.add_child(t)
 			t.from_save(d)
 		"glass":
-			var s := Shatter.new()
+			var s: Shatter = Extras.kind(Shatter).new()
 			s.from_save(d)
 			_building.add_child(s, true)
 

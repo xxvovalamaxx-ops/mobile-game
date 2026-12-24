@@ -168,6 +168,41 @@ A run ends when you walk away carrying something worth having.
   which says what to do when it is missing. Raise `SaveFile.VERSION` only when an old field changes its meaning.
 - Not kept, because it is over in seconds: water rings and footprints, dust, sounds, a door in your hand.
 
+## Extras that bring rules of their own
+Off unless the player turns them on (pause screen, Extras). With the switch off none of this is loaded.
+
+### Free hands (`src/free_hands`, extra `hands`)
+No rule knows the name of a thing. Each reads what it is made of, what it weighs, how big it is and how it lies.
+Whoever pushes, pushes with newtons; whatever stands in the way holds newtons. The same for you, for it, for a spring.
+What you take, carry or throw is seen in the free hand, and leaves from it. There is no new button.
+
+| With a thumb | What happens |
+|---|---|
+| Tap a thing | It goes in the pack. What does not go in a pack comes into the hands |
+| Rest a finger on anything loose | It comes into the hands, whatever it is. Over 1.6 kg or 36 cm it takes both arms: slower, no running, the torch out to the side |
+| Then tap | It is put down there, upright and silent: on the floor, a table, a shelf, another box |
+| Then tap a door | It is set against that door: tilted under the handle if it is tall enough, pushed in under the leaf if it is flat enough |
+| Throw button | It is thrown. All throws have the same work in them, so a tin flies and a chair does not |
+| Rest on the throw button | The next thing from the pack comes into the hand, to be stood somewhere |
+| Rest a finger on what is over 12 kg (with what is piled on it), and walk | It is dragged for as long as the finger stays |
+
+- **Doors.** Weight behind a door slows whoever pushes it, more the further it is from the hinge. Wood wedges well, plastic and
+  cloth less, metal slips, glass breaks. A door that shuts by itself stays open if something stands in it. Holding the handle holds the door.
+- **It pushes too:** 160 N wandering, 260 N looking, 460 N hunting, a third more in each heave. A plastic chair under the
+  handle (450 N) keeps a wandering or a curious one out; hunting, it breaks in, heave after heave. After 2.6 / 4.6 / 8 seconds with
+  nothing to show for it, it gives up and leaves that way alone for 55 s, unless it hears you clearly. A pile in an open doorway works the same way.
+- **Loads fall** when what holds them up goes, loot included, and it is your noise if you did it.
+- **Soft things swallow noise.** Cloth 85 %, dead leaves half, shallow water a third. Glass survives landing on a coat.
+- **Glass breaks** whatever it was made into, stays on the floor it broke on, and crunches under its feet as well as yours.
+- **Nothing passes through it.** Hit it with something and it knows where that came from; enough weight costs it its balance.
+- Its arms do not reach through a wall or a shut door.
+- For anyone placing things: `_loose(...)` with an honest material and weight is all it takes. Fixed but soft: `Matter.pad(body, 0.7)`.
+- Each class in the folder extends one of the game's own and stands in for it (`Extras.stand_in`).
+
+### Later visits (`src/visits`, extra `visits`)
+The first time inside is always the same. Every later run has its own seed (`building.seeds.visit`), apart from the decoration's: the
+keys lie in one of three places, four in ten things have changed places, and one inner door has rusted into its frame. Walls never move.
+
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt
   and rig. So do the player's hand and the items you pick up.

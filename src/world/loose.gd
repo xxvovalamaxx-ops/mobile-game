@@ -57,7 +57,7 @@ var _smashed := false
 ## `visual` has its origin at the middle of its base; `round` gives it a
 ## cylinder to roll on instead of a box.
 static func create(visual: Node3D, body_size: Vector3, mat: StringName, body_mass: float, is_small: bool, round: bool = false) -> Loose:
-	var l := Loose.new()
+	var l: Loose = Extras.kind(Loose).new()
 	l.material = mat
 	l.small = is_small
 	l.rolls = round and is_small

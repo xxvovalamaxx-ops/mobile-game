@@ -339,6 +339,8 @@ func _ready() -> void:
 	await hands("x_hand_door", 0.0, 0.0, 0.0, true, &"", 0.0)
 	await hands("x_hand_pick", 0.0, 0.0, 0.0, false, &"pick", 0.24)
 	await hands("x_hand_throw", 0.0, 0.0, 0.0, false, &"throw", 0.20)
+	if Extras.on(&"hands"):
+		await (load("res://tests/shots_hands.gd") as GDScript).new().run(self)
 
 	# The rest of the interface (only with --touch): buttons down, cues, and left alone.
 	if wants("x_hud_pressed"):

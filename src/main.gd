@@ -52,26 +52,28 @@ func _ready() -> void:
 	# too, inside their own, and must never touch a player's.
 	if save_path == "" and get_tree().current_scene == self and not skip_intro:
 		save_path = SaveGame.PATH
-	saver = SaveGame.new(self, save_path)
+	saver = Extras.kind(SaveGame).new(self, save_path)
 	_build_environment()
 
-	building = Building.new()
+	building = Extras.kind(Building).new()
 	building.name = "Building"
 	building.seeds = saver.seeds(building.seeds)
 	add_child(building)
 	building.assemble()
+	if Extras.on(&"visits"):
+		(load("res://src/visits/visits.gd") as GDScript).call(&"begin", self)
 	add_child(saver)
 	saver.know(building)
 	Game.building = building
 	Game.graph = building.graph
 
-	player = Player.new()
+	player = Extras.kind(Player).new()
 	player.name = "Player"
 	add_child(player)
 	player.place(building.spawn_pos, building.spawn_yaw)
 	Game.player = player
 
-	hunter = Nurse.new() if _monster() == "nurse" else Hunter.new()
+	hunter = Extras.kind(Nurse if _monster() == "nurse" else Hunter).new()
 	hunter.name = "Hunter"
 	add_child(hunter)
 	hunter.global_position = building.nest_pos
@@ -109,7 +111,7 @@ func _ready() -> void:
 	var ui := CanvasLayer.new()
 	ui.name = "UI"
 	add_child(ui)
-	hud = Hud.new()
+	hud = Extras.kind(Hud).new()
 	hud.name = "Hud"
 	hud.player = player
 	ui.add_child(hud)
