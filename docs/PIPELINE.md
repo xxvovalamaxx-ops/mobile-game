@@ -7,6 +7,10 @@
 - Too slow means: search widely (papers, engine sources, the chip makers' guides, newer engine versions, our own changes to the engine), measure, build, prove.
 - What has not been measured on a real phone is said to be not measured.
 
+**The friend test.** "If I would send it to my friend, he would mistake it genuinely for a real screenshot until I tell him it's a game." Every screenshot, not the best angle. It is tested blind: pictures of the game
+from random spots and hours, mixed with real photographs of abandoned places under neutral names, before a fresh judge who does not know which is which. We keep the score (how many of ours are taken for photographs) and fix
+what gave the others away, worst first. The cause gets fixed, not covered with a filter. The photographs are for looking only; nothing of them goes into the game.
+
 The bar: it should feel as if somebody lifted a real building out of the ground, people's lives and fifty
 years of weather included, and set it down in the game. Not a set that was decorated to look abandoned.
 

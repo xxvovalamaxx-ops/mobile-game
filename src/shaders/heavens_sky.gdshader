@@ -59,14 +59,13 @@ vec3 air_light(vec3 d, float high, vec3 body, vec3 at) {
 // Too bright for the screen: each colour fills up by itself, slowly, as on film. A red sun turns to gold and then to white.
 vec3 hold(vec3 c) {
 	float m = max(max(c.r, c.g), c.b);
-	if (m <= 1.5) {
+	if (m <= 1.0) {
 		return c;
 	}
-	float over = m / 1.5;
-	float full = 1.1 * (pow(over, 0.35) - 1.0) + 0.01;
+	float full = 1.1 * (pow(m, 0.35) - 1.0) + 0.01;
 	vec3 hue = (1.0 - exp(-c / m * full)) / (1.0 - exp(-full));
-	hue = mix(hue, vec3(1.0), 1.0 - exp(-0.045 * log2(over)));
-	return hue * (2.0 - 0.5 * exp(-(m - 1.5) * 2.0));
+	hue = mix(hue, vec3(1.0), 1.0 - exp(-0.045 * log2(m)));
+	return hue * (2.0 - 1.0 / m);            // 1 stays 1, ten becomes 1.9: the glare keeps its shape
 }
 
 vec2 flat_out(vec3 e) {
@@ -221,7 +220,7 @@ void sky() {
 			vec2 p = d.xz * t;
 			float n = texture(heaps, p / 58.0 + drift_3).b * 0.60 + texture(heaps, vec2(p.x * 0.94 + p.y * 0.342, p.y * 0.94 - p.x * 0.342) / 21.0 + drift_4).b * 0.27 + texture(heaps, p / 6.1 + drift_5).b * 0.13;
 			float x = max(n - cut.y, 0.0);
-			float tau = 2.6 * x * x / (x + 0.16);
+			float tau = 3.9 * x * x / (x + 0.40);
 			float a = 1.0 - exp(-tau * (0.6 + 0.4 / (up + 0.15)));
 			float halo = exp(-pow((nu - 0.9235) / 0.0055, 2.0)) * 0.30 + smoothstep(0.932, 0.915, nu) * smoothstep(0.80, 0.92, nu) * 0.05;
 			vec3 s = cloud_light(light_high, nu, light_dir.y + 0.05, up, tau, tau, ring(nu, 0.80) * 0.75 + 0.02 + halo, 0.0, 0.0);
