@@ -159,7 +159,8 @@ func _take(v: Array, out: String) -> void:
 			sum += minf(Heavens.look((_cam.basis * Vector3(tan(deg_to_rad(_cam.fov * 0.5)) * 1.7778 * (i - 6) / 6.0, h, -1.0)).normalized()).dot(Heavens.LUM), 30.0) / 91.0
 	var open: float = v[6] if v[6] > 0.0 else minf(Eye.open, 0.40 / maxf(sum, 1e-9))
 	Heavens.show(_mat, open)
-	_lens.set_shader_parameter(&"rods", 0.0 if v[6] > 0.0 else Eye.rods)
+	# A camera sees colour in the dark, the player's eye does not: `--rods` shows it as the game does.
+	_lens.set_shader_parameter(&"rods", Eye.rods if OS.get_cmdline_user_args().has("--rods") else 0.0)
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
