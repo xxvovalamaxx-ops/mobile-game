@@ -101,7 +101,7 @@ void fragment() {
 		vec3 scan = pattern(texture(paint_albedo, p / 2.1).rgb, PAINT_MEAN, 0.06);
 		m = normal_from_rg(texture(paint_normal, p / 2.1).rg, 1.1);
 		float tone = smoothstep(0.36, 0.66, noise.x * 0.5 + noise.y * 0.5);
-		col = mix(vec3(0.245, 0.228, 0.186), vec3(0.395, 0.375, 0.315), tone) * mix(vec3(1.0), scan * scan, 0.7) * (0.88 + 0.24 * own);
+		col = mix(vec3(0.225, 0.208, 0.168), vec3(0.335, 0.316, 0.262), tone) * mix(vec3(1.0), scan * scan, 0.7) * (0.88 + 0.24 * own);
 		float chip = smoothstep(-0.03, 0.03, 0.03 + 0.42 * edge * (0.45 + noise.y) + 0.45 * smoothstep(0.56, 0.74, noise.y * 0.7 + noise.z * 0.3) - cz.g);
 		col = mix(col, vec3(0.30, 0.272, 0.21) * (0.7 + 0.5 * noise.z), chip * 0.8);
 		col *= 1.0 - 0.55 * cz.r * close * (1.0 - chip);
@@ -134,8 +134,12 @@ void fragment() {
 			ink = mix(ink, vec3(0.30, 0.268, 0.205), smoothstep(0.50, 0.62, noise.y * 0.6 + noise.z * 0.4) * 0.65);
 		}
 		float fibre = texture(noise_tex, at * vec2(38.0, 9.0)).r;
-		col = ink * (0.60 + 0.42 * noise.y) * (0.93 + 0.14 * own) * (0.90 + 0.20 * fibre);
-		m = vec3(0.0, 0.0, 1.0);
+		// Real walls are not cloudy: what fifty years did to them has edges. The scan of an old painted wall brings
+		// its scuffs, runs and pits; noise only shifts the whole a little.
+		vec3 scuffs = clamp(pattern(texture(paint_albedo, p / 1.55 + 0.37).rgb, PAINT_MEAN, 0.0), 0.35, 1.7);
+		vec3 pits = clamp(pattern(texture(paint_albedo, p.yx / 0.43).rgb, PAINT_MEAN, 0.0), 0.5, 1.5);
+		col = ink * (0.76 + 0.16 * noise.y) * (0.93 + 0.14 * own) * (0.90 + 0.20 * fibre) * mix(vec3(1.0), scuffs, 0.55) * mix(vec3(1.0), pits, 0.30 * close);
+		m = normal_from_rg(texture(paint_normal, p / 1.55 + 0.37).rg, 0.55);
 		// The plaster's unevenness and the paste's blisters come through it.
 		m.xy += (texture(stone_normal, p / 0.8).rg * 2.0 - 1.0) * 0.30;
 		float hill = texture(noise_tex, p * 1.9).r;
@@ -173,6 +177,7 @@ void fragment() {
 		m.xy += (texture(stone_normal, p.yx / 0.37).gr * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.55;
 		m.xy += (texture(noise_tex, p * 13.0).r - texture(noise_tex, p * 13.0 + vec2(0.012, 0.0)).r) * vec2(5.0, 4.0) * close;
 		col = mix(vec3(0.15, 0.132, 0.104), vec3(0.232, 0.208, 0.166), noise.y) * mix(vec3(1.0), scan, 0.75);
+		col *= over && kind == 2 ? 1.35 : 1.0;           // a ceiling keeps a skin of lime where the distemper went
 		col *= mix(1.0, 0.45 + smoothstep(0.3, 0.7, grit), torn);
 		m.xy += (vec2(grit, noise.z) - 0.5) * 3.0 * torn;
 		col *= kind == 4 ? 0.14 : 1.0;
@@ -246,7 +251,7 @@ void fragment() {
 	float colony = smoothstep(0.30, 1.10, wet * 0.85 + rain * 0.45 + (noise.x - 0.5) * 0.55) * float(kind < 3 || kind == 8);
 	float speck = texture(noise_tex, p * 5.3 + 0.4).r * 0.22 + texture(noise_tex, p * 24.0).r * 0.46 + texture(noise_tex, p * 57.0).r * 0.32;
 	float mould = smoothstep(0.64 - 0.13 * colony, 0.72 - 0.12 * colony, speck) * smoothstep(0.0, 0.25, colony);
-	col *= mix(vec3(1.0), vec3(0.27, 0.275, 0.245), mould * 0.80) * (1.0 - 0.30 * colony);
+	col *= mix(vec3(1.0), vec3(0.27, 0.275, 0.245), mould * 0.80) * (1.0 - 0.10 * colony);
 	float tuft = dot(texture(moss_albedo, p / 0.31).rgb, vec3(0.33));
 	float bed = (wet * 0.5 + rain * 0.16 + smoothstep(0.3, 0.7, edge) * 0.10 * rain) * float((!over && (kind < 3 || kind == 8)) || kind == 6);
 	bool underfoot = kind == 6 || (kind == 4 && wpos.y < room_floor);

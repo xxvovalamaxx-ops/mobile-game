@@ -90,13 +90,14 @@ static func _materials() -> void:
 static func _stand(b: Building, vis: Node3D, size: Vector3, pos: Vector3, yaw: float, mat: StringName, mass: float, small: bool, called: String, round: bool = false, tilt: Basis = Basis.IDENTITY) -> Loose:
 	var l := b._add_loose(vis, size, pos, yaw, mat, mass, small, round)
 	l.basis = Basis(Vector3.UP, yaw) * tilt
+	l.position.y -= 0.0035       # it stands, it does not hover: opened again tomorrow it has not moved
 	l.display_name = called
 	return l
 
 
 static func _thing(b: Building, id: StringName, pos: Vector3, yaw: float = 0.0, tilt: Basis = Basis.IDENTITY) -> Loose:
 	var l := Loose.from_item(id)
-	l.transform = Transform3D(Basis(Vector3.UP, yaw) * tilt, pos + Vector3(0.0, l.size.y * 0.5 + 0.002, 0.0))
+	l.transform = Transform3D(Basis(Vector3.UP, yaw) * tilt, pos + Vector3(0.0, l.size.y * 0.5 + 0.0005, 0.0))
 	l.sleeping = true
 	if l.size.y < 0.012:         # paper and cutlery: too thin for the torch to notice
 		for g in l.find_children("*", "GeometryInstance3D", true, false):
@@ -241,9 +242,7 @@ static func _supper(b: Building, marks: Home.Marks) -> void:
 		at.y = TABLE_TOP
 		var who: StringName = seat[2]
 		_thing(b, &"plate", at + face * Vector3(0.0, 0.0, 0.165), b._rng.randf() * TAU)
-		for tool: Array in [["fork", 0.165, 0.10], ["knife", -0.155, -0.06], ["spoon", -0.192, 0.05]]:
-			if tool[0] == "spoon" and who != &"mother":
-				continue           # three of them are laid in a row, one floor up and forty steps from here
+		for tool: Array in [["fork", 0.165, 0.10], ["knife", -0.155, -0.06]]:           # no spoons: the four of them hang in a row, forty steps from here
 			var lie: Vector3 = at + face * Vector3(tool[1], 0.0, 0.16)
 			var turn: float = seat[1] + PI + float(tool[2]) * b._rng.randf_range(0.4, 1.6)
 			var piece := _stand(b, Home.build("living/things", [tool[0]]), Vector3(0.024, 0.012, 0.21), lie, turn, &"metal", 0.05, true, (tool[0] as String).capitalize())
@@ -323,10 +322,10 @@ static func _shelves(b: Building, marks: Home.Marks) -> void:
 			books.loud_scale = 0.8
 		for f: Array in ([["photo_big", &"family", Vector2(0.15, 0.1125), 0.20, high, 0.12], ["photo_small", &"wedding", Vector2(0.080, 0.096), 0.36, high, -0.2], ["photo_mid", &"children", Vector2(0.105, 0.105), -0.26, mid, 0.18]] if k == 0
 				else [["photo_mid", &"wedding", Vector2(0.105, 0.105), -0.30, mid, 0.1], ["photo_big", &"children", Vector2(0.15, 0.1125), -0.02, mid, -0.12], ["photo_small", &"house", Vector2(0.080, 0.096), -0.32, high, 0.25]]):
-			_photo(b, f[0], f[1], f[2], at * Vector3(f[3], f[4], 0.055), PI * 0.5 + float(f[5]), 0.20)
+			_photo(b, f[0], f[1], f[2], at * Vector3(f[3], f[4], 0.055), PI * 0.5 + float(f[5]), 0.12)       # further back and the big ones go over
 		_thing(b, &"family_photo" if k == 0 else &"letters", at * Vector3(-0.02, low, 0.05) if k == 0 else at * Vector3(0.28, mid, 0.03), PI * 0.5 + 0.3)
 		if k == 1:
-			_thing(b, &"cup", at * Vector3(0.05, high, 0.03), 1.0)
+			_thing(b, &"cup", at * Vector3(0.13, high, 0.03), 1.0)
 			_thing(b, &"tumbler", at * Vector3(0.06, low, 0.06))
 
 
@@ -423,14 +422,14 @@ static func _dresser(b: Building, marks: Home.Marks) -> void:
 	# The china for good days.
 	var at := func(x: float, y: float, z: float) -> Vector3: return DRESSER * Vector3(x, y, z)
 	_thing(b, &"plate_stack", at.call(-0.38, 1.13, -0.08))
-	for c: Array in [[-0.16, 1.13, -0.06, 0.3], [-0.07, 1.13, -0.13, 2.0], [0.44, 1.13, -0.10, 4.0], [0.20, 1.403, -0.10, 1.0]]:
+	for c: Array in [[-0.17, 1.13, -0.05, 0.3], [-0.01, 1.13, -0.12, 2.0], [0.44, 1.13, -0.10, 4.0], [0.20, 1.403, -0.10, 1.0]]:
 		_thing(b, &"cup", at.call(c[0], c[1], c[2]), c[3])
 	for c: Array in [[0.32, 1.403, -0.12], [0.40, 1.403, -0.06], [0.47, 1.403, -0.13]]:
 		_thing(b, &"tumbler", at.call(c[0], c[1], c[2]))
 	var books := _stand(b, Home.build("living/things", ["books"]), Vector3(0.24, 0.20, 0.13), at.call(-0.38, 1.403, -0.11), 0.0, &"wood", 3.4, true, "Books")
 	books.loud_scale = 0.8
 	_thing(b, &"radio", at.call(-0.26, 0.910, 0.02), 0.10)
-	_photo(b, "photo_big", &"family", Vector2(0.15, 0.1125), at.call(0.22, 0.910, -0.06), -0.25, 0.18)
+	_photo(b, "photo_big", &"family", Vector2(0.15, 0.1125), at.call(0.22, 0.910, -0.06), -0.25, 0.12)
 	_thing(b, &"tumbler", at.call(0.44, 0.910, 0.04))
 
 

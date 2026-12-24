@@ -1,7 +1,8 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_never, shadows_disabled;
+render_mode cull_disabled, depth_draw_never;
 // Old cobweb (tools/models/bed_webs.py): grey thread and the dust it has caught. It is seen by
-// the light that goes along it, and from a step further off hardly at all.
+// the light that goes along it, and from a step further off hardly at all. It lies in the shadow of what
+// stands before it: a sun behind a wall must not light the corners.
 
 #include "res://src/shaders/baked.gdshaderinc"
 
