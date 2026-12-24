@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The house that waited</title>
+<meta name="claude:search" content="A playable game design page for a horror survival game. A cutaway apartment house at night, drawn as a doll's house, where you search flats, work out who is asleep inside from the things they left, and stay up when it rains. Below it: the story, the monsters, the loop, what was measured, and the build order. Like a pitch document you can play.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a1419;--panel:#261d23;--line:#4b3d45;--ink:#f0e7d8;--soft:#c3b5a8;--growth:#f0773a;--water:#9fd0d4;--wall:#2f242a;--head:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--head);font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}
+section>h2{font-size:clamp(30px,3.6vw,42px);margin-bottom:.5em}
+h3{font-size:23px}
+p{margin:0 0 .8em;max-width:66ch}
+b{font-weight:600}
+button{font:500 16px/1.25 Barlow,system-ui,sans-serif;color:var(--ink);background:#3a2d35;border:1px solid #6a5862;border-radius:4px;min-height:44px;padding:9px 14px;cursor:pointer;text-align:left}
+button:hover{background:#49394300;background:#493943}
+button.main{background:var(--growth);border-color:var(--growth);color:#201109;font-weight:600}
+button.main:hover{background:#ff8c50}
+button.no{opacity:.45;text-decoration:line-through}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.band>*{max-width:1180px;margin-inline:auto}
+.alt{background:var(--wall)}
+header{padding:22px max(5vw,16px) 14px}
+header>*{max-width:1180px;margin-inline:auto}
+header p{color:var(--soft);margin:.4em auto 0;max-width:1180px}
+header p span{display:block;max-width:74ch}
+/* the house */
+#game{padding:0 max(5vw,16px) 40px}
+.stage{max-width:1180px;margin-inline:auto;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);background:var(--panel);border:1px solid var(--line)}
+.scene{position:relative;background:#4b3a4a;align-self:start}
+#house{display:block;width:100%;height:auto;touch-action:manipulation}
+#panel{padding:18px 20px 20px;max-height:min(860px,96vh);overflow-y:auto;overscroll-behavior:auto}
+.tools{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.tools button{background:#1a1419d9;font-size:15px;padding:6px 12px}
+.plate{font:600 17px var(--head)}
+.hit{fill:transparent;cursor:pointer;outline-offset:-4px}.hit:hover{fill:#fff;fill-opacity:.07}.hit.at{stroke:var(--growth);stroke-width:4}
+.hit:focus{outline:none}.hit:focus-visible{stroke:var(--water);stroke-width:4}
+.night .hit{pointer-events:none}
+.mark{cursor:pointer}.mark circle{fill:#f0e7d8;stroke:#1a1419;stroke-width:2}.mark text{font:600 17px var(--head);fill:#1a1419}.mark.on circle{fill:var(--growth)}
+.trace{fill:none;stroke:var(--growth);stroke-width:3.5;stroke-dasharray:3 7;stroke-linecap:round;pointer-events:none}.dot{fill:var(--growth);pointer-events:none}
+.who{transition:transform .8s linear}
+.ring{fill:none;stroke:#f0e7d8;stroke-width:3;pointer-events:none;animation:ring 1s ease-out forwards}
+@keyframes ring{from{transform:scale(.2);opacity:.9}to{transform:scale(1.5);opacity:0}}
+.rain{position:absolute;inset:-40% 0 0;pointer-events:none;opacity:0;background:repeating-linear-gradient(101deg,transparent 0 17px,#c9dce61f 17px 18.5px,transparent 18.5px 31px);transition:opacity .6s}
+.scene:has(.raining) .rain{opacity:1;animation:fall .5s linear infinite}
+@keyframes fall{to{transform:translate(-14px,72px)}}
+.scene{overflow:hidden}
+@media(prefers-reduced-motion:reduce){.who{transition:none}.ring,.rain{animation:none!important}}
+#panel h2{font-size:29px;margin:.1em 0 .35em}#panel h3{margin:.7em 0 .2em;font-size:21px}
+#panel p{margin-bottom:.6em}
+.count{color:var(--soft);font-size:15.5px}.count b{color:var(--ink)}
+.small,.things i{color:var(--soft);font-size:15px}
+.opts{display:grid;gap:7px;margin-block:8px}
+.marks{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.marks button{width:100%;display:grid;grid-template-columns:26px 1fr;gap:8px}.marks button b{font:600 20px/1.1 var(--head);color:var(--growth)}.marks .on{border-color:var(--growth)}
+.why{list-style:none;margin:8px 0 10px 13px;padding:0 0 0 16px;border-left:3px dotted var(--growth)}
+.why li{padding:4px 0;position:relative;display:grid;grid-template-columns:74px 1fr}.why li::before{content:"";position:absolute;left:-24px;top:12px;width:11px;height:11px;border-radius:50%;background:var(--growth)}
+.why i{font-style:normal;color:var(--water);font-size:15px;padding-top:2px}.why .you{font-weight:600}
+.things{list-style:none;margin:10px 0;padding:0;border-top:1px solid var(--line)}.things li{padding:7px 0;border-bottom:1px solid var(--line)}.things i{font-style:normal;display:inline-block;margin-left:4px}.things em{display:block;font-style:normal;color:var(--water)}
+.who{list-style:none}.life{color:var(--water)}
+.cap{min-height:4.6em;font-size:19px}.big{width:100%;min-height:96px;font:600 27px var(--head);text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}.big.on{background:var(--growth);color:#201109}
+.foot{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px}.foot p{flex:1 1 100%;margin:0}
+/* below */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px)}
+.rule{font:600 clamp(25px,3vw,36px)/1.12 var(--head);margin:0 0 .5em;max-width:none}.rule span{color:var(--growth)}.rule u{text-decoration:none;color:var(--water)}
+.bodies{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;margin-top:28px;align-items:end}
+.bodies svg{width:100%;max-width:150px;height:auto;display:block}.bodies h3{margin:.3em 0 .15em}.bodies p{font-size:15.5px;color:var(--soft);margin:0}
+.bodies div{align-self:start}
+.loop{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;counter-reset:n}
+.loop li{background:#3a2d35;padding:16px 16px 18px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%);padding-inline:28px 22px}
+.loop p{margin:.3em 0 0;font-size:16px;color:var(--soft)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}th{font-weight:600;color:var(--soft);font-size:15.5px}
+.y{color:var(--water);font-weight:600;white-space:nowrap}.p{white-space:nowrap}.n{color:var(--growth);font-weight:600;white-space:nowrap}
+.bars{display:grid;gap:14px;margin:0 0 1.4em}.bars>div{display:grid;gap:4px}.bar{display:flex;height:26px;background:#1a1419;overflow:hidden;gap:0}.bar i{display:block;height:100%}.lit{background:#ffc27a}.dry{background:#8d8274}.lost{background:var(--growth)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15.5px;color:var(--soft)}.key i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px}
+.quote{font-size:19px;border:0;margin:0;padding:18px 20px;background:var(--bg)}.quote p{margin:0}
+ul.plain{margin:0;padding-left:1.1em}ul.plain li{margin-bottom:.5em}
+a{color:var(--water)}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}#panel{max-height:none;overflow:visible}.two{grid-template-columns:minmax(0,1fr)}.bodies{grid-template-columns:repeat(3,minmax(0,1fr))}.loop{grid-template-columns:minmax(0,1fr)}.loop li{clip-path:none;padding-inline:16px}#game{padding-inline:0}.stage{border-inline:0}}
+@media(max-width:600px){table{font-size:16px}.stack thead{display:none}.stack tr{display:block;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}.stack td:first-child{font-weight:600}}
+</style>
+</head>
+<body>
+<header>
+<h1>Somebody is asleep behind every door</h1>
+<p><span>Rain wakes them wrong. Find out who they were, and wake them first. This is a paper version you can play: tap a flat, use your three visits, then face the night. In the morning, tap a mark to see what caused it. Nobody wrote those chains. In the real game you never see the house cut open, only the traces.</span></p>
+</header>
+<div id="game"><div class="stage">
+<div class="scene"><svg id="house" viewBox="-10 -36 580 736" role="group" aria-label="The house, cut open: five floors, two flats on each, one stair"></svg><div class="rain"></div><div class="tools"><button type="button" id="sound" aria-pressed="false">Sound on</button><button type="button" id="again">New house</button></div></div>
+<div id="panel"></div>
+</div></div>
+
+<section class="band alt"><h2>What happened</h2>
+<div class="two"><div>
+<p>The water ended. People knew one thing we do not: a body dried slowly, in salt and shade, does not die. It waits.</p>
+<p>Nobody could carry water for two. So one hot evening the strong walked off to fetch it. The old, the small and the sick stayed home, dried, with an empty glass by the bed, upside down, for whoever came back.</p>
+<p>The rain came first. It came through roofs.</p>
+<p>That was fifty years ago. You and your friend are put in, and that is it. The game never explains any of this. Every line of it can be worked out from things: rings in a bath, a scale by a small bed, salt in a sheet.</p>
+<h3>The boy in your clinic</h3><p style="margin-top:.4em">He was the last one awake. He locked his little sister in the storeroom, in the linen box, and hung up the key. Then the rain got to him. He has searched for her every night since, in every room but that one. You will choose the storeroom to sleep in, because he never goes there. Your bed is on the box.</p>
+</div><div>
+<p class="rule"><span>Water on the skin wakes the body.</span><br><u>Water in the mouth wakes the person.</u></p>
+<p>One rule, and a player can test it with one drop. On a finger: the hand grips and the eyes stay shut. On the lips: the eyes open.</p>
+<p>So every monster is somebody the rain reached first. It is not a virus and nobody is a villain. They come to the door because somebody is finally home. You are the wrong somebody.</p>
+<p>You cannot kill them. You can block, shove, trap and outsmart them, and the sign a family used stops the one it belonged to.</p>
+<h3>What “simulation” means here</h3><p style="margin-top:.4em">A world that runs itself on real rules: wind, water, them and you. Nobody in the story is inside a computer. You settled that on 24 December.</p>
+</div></div>
+<div class="bodies">
+<div><svg viewBox="0 -8 80 104" data-body="dry"></svg><h3>Dry</h3><p>Asleep. Can still be saved.</p></div>
+<div><svg viewBox="0 -8 80 104" data-body="drifter"></svg><h3>Drifter</h3><p>Rain got in. Repeats one habit from its life.</p></div>
+<div><svg viewBox="0 -8 80 104" data-body="thin"></svg><h3>Thin</h3><p>Called out by noise too often. All ears. Hunts.</p></div>
+<div><svg viewBox="0 -8 80 104" data-body="heavy"></svg><h3>Heavy</h3><p>Found food, perhaps yours. Breaks doors, hears badly.</p></div>
+<div><svg viewBox="0 -8 80 104" data-body="knot"></svg><h3>Knot</h3><p>Three slept in one wet room.</p></div>
+<div><svg viewBox="0 -8 80 104" data-body="flower"></svg><h3>Flower</h3><p>Starved in the wet. Only the growth is left.</p></div>
+</div>
+<p class="small" style="margin-top:20px">Rough shapes for this page only. The orange growth is from your own pictures: here it shows how long the rain has had somebody. The nurse is not one of these. She keeps her own house later.</p>
+</section>
+
+<section class="band"><h2>Why somebody plays another evening</h2>
+<ol class="loop">
+<li><h3>Search a home</h3><p>Everything in it belonged to somebody. Take what closes a hole: oilcloth, a wardrobe door, wax, tin.</p></li>
+<li><h3>Know them</h3><p>Two objects and a neighbour give you the sign this family used. It stops that one creature, and it opens a sleeper’s mouth.</p></li>
+<li><h3>Wake them</h3><p>One clean glass a day. They stay. You never see the face, only a lit window and a plate at your door.</p></li>
+<li><h3>Rain</h3><p>Our horde night, about one in three. You are awake for it: pots, wedges, your thumb on the door. They feel warmth, so every window you lit brings more of them.</p></li>
+<li><h3>Next house</h3><p>Some of them come from across the road. You do not know their sign. Their homes do.</p></li>
+</ol>
+<div style="margin-top:32px"><table class="stack"><thead><tr><th>Hour</th><th>What you want</th><th>What you tell a friend</th></tr></thead><tbody>
+<tr><td>1</td><td>One room that shuts</td><td>“Wet footprints came to my door and turned round.”</td></tr>
+<tr><td>5</td><td>That armchair, before the rain</td><td>“I left it on the stairs. In the morning somebody was sitting in it.”</td></tr>
+<tr><td>20</td><td>Who was she?</td><td>“She was on top of me. I rattled a tin lid and she stopped.”</td></tr>
+<tr><td>100</td><td>A street with its lights on</td><td>“Seven windows. I lost one last night.”</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="band alt"><h2>What I tested, and what nobody has</h2>
+<div class="two"><div>
+<h3 style="margin-bottom:.6em">Of six people you could save, after twenty nights</h3>
+<div class="bars">
+<div><span>You read the homes and wake people</span><div class="bar"><i class="lit" style="width:45%"></i></div></div>
+<div><span>You do nothing at all</span><div class="bar"><i class="dry" style="width:37%"></i><i class="lost" style="width:63%"></i></div></div>
+<div><span>You only loot, with ordinary care</span><div class="bar"><i class="dry" style="width:16%"></i><i class="lost" style="width:84%"></i></div></div>
+<div><span>You only loot, carelessly</span><div class="bar"><i class="dry" style="width:11%"></i><i class="lost" style="width:89%"></i></div></div>
+</div>
+<p class="key"><span><i class="lit"></i>window still lit</span><span><i class="dry"></i>still asleep, still dry</span><span><i class="lost"></i>rain got there first</span></p>
+<p class="small">300 houses for each, played by simple programs, not people. The first row peaks at four or five windows on night six, then loses some to the siege. Whoever loses their window gets away alive.</p>
+</div><div>
+<h3 style="margin-bottom:.6em">What it taught me</h3>
+<ul class="plain">
+<li><b>Lives first, then things, works.</b> Four AI readers told real homes from shuffled ones 40 times in 48, and in the clean round they knew all 8 real ones, usually with the job, the love and the secret. A smaller AI failed. No person has tried.</li>
+<li><b>Noise and fire matter more than doors.</b> Same house, same luck, one act changed, from night six: a dropped jar changes the rest of the house 46 times in 100, a lit stove 83, an open door 32. On the first evening, only 5 to 28.</li>
+<li><b>Three versions of these rules failed</b> before this one. First rain woke everybody whatever you did. Then winning made every morning empty.</li>
+</ul>
+<div class="quote"><p>You dropped a jar outside 5A. Bohdan came out to look and left his door open. The water in his flat ran down into 4B. It reached Ernst, and the body got up without him.</p></div>
+<p class="small" style="margin-top:.6em">One of about a thousand different chains the rules made by themselves.</p>
+</div></div>
+</section>
+
+<section class="band"><h2>Your words, checked</h2>
+<table class="stack"><thead><tr><th>You said</th><th>What the player gets</th><th></th></tr></thead><tbody>
+<tr><td>Play it for hours</td><td>People to save, a home that leaks, rain</td><td class="p">the aim, unproven</td></tr>
+<tr><td>A lot of loot, a lot of places</td><td>Four homes, then ten, then forty, with a shop and a school among them. No bare drawer</td><td class="p">partly</td></tr>
+<tr><td>An infinite amount of loot</td><td>No. Endless loot is what makes looting dull. Everything is finite, and everything is good for something</td><td class="n">no</td></tr>
+<tr><td>Every asset individual</td><td>Its own owner, place, wear and reason. Shapes repeat</td><td class="p">partly</td></tr>
+<tr><td>Better graphics than 7 Days</td><td>Night, one torch, real decay. So far 0 of 12 pictures passed for photographs</td><td class="p">not yet</td></tr>
+<tr><td>Rules to everything, nothing scripted</td><td>About ten rules. Written by hand: the truth, the sentences, some scenes</td><td class="y">mostly</td></tr>
+<tr><td>A living game, full by itself</td><td>The house lives while you sleep. The rest of the street only sends its people when it rains</td><td class="p">partly</td></tr>
+<tr><td>A door different every time</td><td>Rust, damp, wind, your own thumb</td><td class="y">yes</td></tr>
+<tr><td>Zombies living and mutating</td><td>Somebody in most flats, and the street when it rains. Water, noise and food change them. One hunts at a time</td><td class="y">mostly</td></tr>
+<tr><td>Every apartment its own life</td><td>Job, love, secret, neighbour, last hour. No repeats in a house</td><td class="y">yes</td></tr>
+<tr><td>Break anything, take anything, the grass</td><td>Anything you can hold, doors, glass, rotten wall. Not every wall. Grass hushes a floor</td><td class="p">partly</td></tr>
+<tr><td>Infinite animations</td><td>Bodies posed live on real objects. About eight habits, ten manners</td><td class="p">partly</td></tr>
+<tr><td>You and your friend</td><td>First hand over the phone, then send your house by link, then two at once</td><td class="p">in steps</td></tr>
+<tr><td>What happened, who are they</td><td>Above. Fixed, never random, never told</td><td class="y">yes</td></tr>
+</tbody></table>
+</section>
+
+<section class="band alt"><h2>The order, with a way to fail each step</h2>
+<table class="stack"><thead><tr><th>Step</th><th>What</th><th>Go on only if</th></tr></thead><tbody>
+<tr><td>This week</td><td>Build nothing. Five strangers, headphones, today’s build. One real phone.</td><td>Three want another go unasked</td></tr>
+<tr><td>One Night, about 7 days</td><td>The clinic’s storeroom is yours: door, lock and key already work. Sleep, a night, three marks, no end screen.</td><td>Three of five sleep a second night, and three can explain a mark</td></tr>
+<tr><td>One stair, 6 to 14 weeks</td><td>Four homes, water, mending, signs, one rainy night awake, your house sent by link.</td><td>People match lives to homes. Many come back next day</td></tr>
+<tr><td>One house, 3 to 7 months more</td><td>Ten homes, more bodies, the boy’s ending.</td><td>Six of ten homes remembered next day</td></tr>
+<tr><td>The street, a year or more</td><td>Forty homes, winter, two players at once.</td><td>Friends already swap houses</td></tr>
+</tbody></table>
+<p class="small" style="margin-top:18px">Weeks are guesses, for one person with AI agents. The page above has no walls to build, no light and no sound design. That is where the time goes.</p>
+</section>
+<script src="lives.js"></script><script src="street.js"></script><script src="house.js"></script>
+<script>window.START={seed:170,acts:[['go','4A'],['leave'],['go','4B'],['shut'],['home','bar'],['night',[]],['home','bar'],['night',[]]]};</script>
+<script src="play.js"></script>
+</body>
+</html>
