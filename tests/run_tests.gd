@@ -1031,6 +1031,7 @@ func _run() -> void:
 
 	await preload("res://tests/test_feel.gd").new().run(self)
 	preload("res://tests/test_extras.gd").new().run(self)
+	await preload("res://tests/test_standing_water.gd").new().run(self)
 	preload("res://tests/test_real_light.gd").new().run(self)
 	preload("res://tests/test_yard.gd").new().run(self)
 	preload("res://tests/test_heavens.gd").new().run(self)
@@ -1039,6 +1040,7 @@ func _run() -> void:
 	preload("res://tests/test_greens.gd").new().run(self)
 	preload("res://tests/test_roots.gd").new().run(self)
 	preload("res://tests/test_iron.gd").new().run(self)
+	preload("res://tests/test_sign.gd").new().run(self)
 	await preload("res://tests/test_phone.gd").new().run(self)
 	await preload("res://tests/test_upper.gd").new().run(self)
 	await preload("res://tests/test_living.gd").new().run(self)
