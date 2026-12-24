@@ -20,6 +20,7 @@ extends Node3D
 ## declared in this file so the layout changes in one place.
 
 const T := 0.2      # wall thickness
+const BACK := 0.097 # how deep in a sculpted wall its masonry stands: just short of the middle, so both sides have their own
 const H := 3.0      # ground-floor ceiling
 const UP := 3.2     # upper floor level
 const TOP := 6.2    # upper ceiling
@@ -348,10 +349,61 @@ func _under_the_flat(f: Dictionary) -> Rect2:
 	return Rect2(lo, hi - lo)
 
 
+## Where on the lightmap a face lies: its first corner and its size.
+static func from_chart(chart: Vector4, texel: float) -> Rect2:
+	return Rect2((Vector2(chart.x, chart.y) + Vector2(0.5, 0.5)) * texel, Vector2(chart.z - 1.0, chart.w - 1.0) * texel)
+
+
+## The masonry inside a sculpted wall. Where a chip goes deeper than the sculptor's last layer there used to be nothing at all,
+## and one looked through two walls at the sky: a white patch in a dark room. This is the wall's own face, set back into it.
+func _back_up(backs: Dictionary, f: Dictionary, zone: StringName, patch: Rect2) -> void:
+	var n: Vector3 = f.normal
+	if absf(n.y) > 0.5:
+		return
+	var parts: Array[Rect2] = [Rect2(0.0, 0.0, 1.0, 1.0)]
+	var u: Vector3 = f.u
+	var v: Vector3 = f.v
+	for h: Dictionary in sky_holes():
+		var d: Vector3 = (h.center as Vector3) - f.corner
+		if absf((h.normal as Vector3).dot(n)) < 0.9 or absf(d.dot(n)) > 0.35:
+			continue
+		var half := Vector2((h.size as Vector2).x * 0.5 / (u.length() if absf(u.y) < 0.01 else v.length()), (h.size as Vector2).y * 0.5 / (v.length() if absf(u.y) < 0.01 else u.length()))
+		if absf(u.y) > 0.01:
+			half = Vector2(half.y, half.x)
+		var mid := Vector2(d.dot(u) / u.length_squared(), d.dot(v) / v.length_squared())
+		var cut := Rect2(mid - half, half * 2.0)
+		var left: Array[Rect2] = []
+		for p in parts:
+			var c := p.intersection(cut)
+			if not c.has_area():
+				left.append(p)
+				continue
+			for r: Rect2 in [Rect2(p.position.x, p.position.y, c.position.x - p.position.x, p.size.y), Rect2(c.end.x, p.position.y, p.end.x - c.end.x, p.size.y),
+					Rect2(c.position.x, p.position.y, c.size.x, c.position.y - p.position.y), Rect2(c.position.x, c.end.y, c.size.x, p.end.y - c.end.y)]:
+				if r.size.x > 0.001 and r.size.y > 0.001:
+					left.append(r)
+		parts = left
+	var key := [zone, f.material]
+	if not backs.has(key):
+		var fresh := SurfaceTool.new()
+		fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		backs[key] = fresh
+	var st: SurfaceTool = backs[key]
+	var flip := u.cross(v).dot(n) > 0.0
+	for p in parts:
+		for corner: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
+				else [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]):
+			var c := p.position + p.size * corner
+			st.set_normal(n)
+			st.set_uv2(patch.position + patch.size * c)
+			st.add_vertex(f.corner + u * c.x + v * c.y - n * BACK)
+
+
 ## Swap the shell's boxes for only the faces somebody can see, joined per room
 ## and material, each knowing its patch of the lightmap.
 func _dress_shell() -> void:
 	var tools: Dictionary = {}
+	var backs: Dictionary = {}
 	var faces := shell_faces()
 	var texel := 1.0 / float(baked.atlas.get_width())
 	for i in faces.size():
@@ -362,6 +414,7 @@ func _dress_shell() -> void:
 		var part := Rect2(0.0, 0.0, 1.0, 1.0)
 		var zone := StringName(baked.zones[i])
 		if hero_covers(zone, f.normal):
+			_back_up(backs, f, zone, from_chart(chart, texel))
 			part = _under_the_flat(f)
 			if not part.has_area() or hero_covers(&"flat_hall", f.normal):      # it has boards and a ceiling of its own
 				continue
@@ -388,6 +441,14 @@ func _dress_shell() -> void:
 		mi.mesh = (tools[key] as SurfaceTool).commit()
 		mi.material_override = key[1]
 		mi.set_meta(&"shell", true)
+		_zone = key[0]
+		_put(mi)
+	for key: Array in backs:
+		var mi := MeshInstance3D.new()
+		mi.name = "Masonry_%s" % key[0]
+		mi.mesh = (backs[key] as SurfaceTool).commit()
+		mi.material_override = key[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_zone = key[0]
 		_put(mi)
 	for s: Dictionary in shell:
