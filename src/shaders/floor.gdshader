@@ -188,5 +188,5 @@ void fragment() {
 		vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		EMISSION = mirror(wpos, reflect(-eye, bumped)) * pool_mirror(dot(eye, bumped)) * pool * (1.0 - ROUGHNESS);
 	}
-	IRRADIANCE = indoors ? (by_air ? air_light_at(wpos, n) : shell_light_at(UV2, n, bumped)) : vec4(0.0);
+	IRRADIANCE = indoors ? (by_air ? air_light_at(wpos, n) : shell_light_at(UV2, n, bumped) + vec4(torch_light_at(wpos, bumped), 0.0)) : vec4(0.0);
 }

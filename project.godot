@@ -102,6 +102,14 @@ shell_lean={
 "type": "sampler2D",
 "value": ""
 }
+torch_air={
+"type": "sampler3D",
+"value": ""
+}
+torch_air_on={
+"type": "float",
+"value": 0.0
+}
 light_levels={
 "type": "vec4",
 "value": Vector4(1, 0, 0, 0)

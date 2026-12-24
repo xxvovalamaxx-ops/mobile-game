@@ -72,6 +72,8 @@ func _ready() -> void:
 	add_child(player)
 	player.place(building.spawn_pos, building.spawn_yaw)
 	Game.player = player
+	if Extras.on(&"travels") and TorchAir.start(self, player, building) != null:
+		player._bounce.visible = false
 
 	hunter = Extras.kind(Nurse if _monster() == "nurse" else Hunter).new()
 	hunter.name = "Hunter"
