@@ -1,224 +1,61 @@
 name: Test and build Android
-
-# One run per commit. The branches others start from build on push, which also fills
-# the caches (Godot, the APK's signing key) that pull requests into them can read.
-# Every other branch builds as its pull request, merged with the branch it goes into.
+# Scratch: assets changed in five ways, imported once with the cache and once from nothing.
 on:
   push:
     branches: [ci-win/lab]
-
 permissions:
   contents: read
-  actions: read    # the APK's job asks how the checks went
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
-  GODOT_VERSION: "4.6.3"
-
+  GODOT_VERSION: 4.6.3
 jobs:
-  build:
-    # This branch's own pull request: the push has built the same commit already.
-    if: github.head_ref != 'claude/laughing-heisenberg-b460i4'
+  proof:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    # The checks in four parts and the APK, each on a machine of its own, all at once.
-    # tests/run_tests.gd works out what belongs to a part, so no check can be left out here.
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4, apk]
-        rep: ${{ fromJSON(contains(github.event.head_commit.message, '[x3]') && '[1,2,3]' || '[1,2]') }}
+    timeout-minutes: 15
     steps:
-      # The files here are 800 MB, and fetching them takes half a minute. With a copy from
-      # earlier this week git fetches only what is new. Git checks everything by its hash, so
-      # an old copy can make a build slower but never wrong.
-      - name: This week
-        id: week
-        run: echo "key=git-v1-$(date +%G-%V)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore this week's copy of the repository
-        id: git-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: .git
-          key: ${{ steps.week.outputs.key }}
-
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false    # no token in .git, which is saved below
-
-      # The tag keeps this commit for the next fetch to start from.
-      - name: Mark the commit to start from
-        if: steps.git-cache.outputs.cache-hit != 'true'
-        run: git tag -f ci-base
-
-      - name: Save this week's copy of the repository
-        if: >-
-          steps.git-cache.outputs.cache-hit != 'true' &&
-          contains(fromJSON('["ci-win/lab"]'), github.ref_name)
-        uses: actions/cache/save@v4
-        with:
-          path: .git
-          key: ${{ steps.week.outputs.key }}
-
-      - name: Cache Godot and Android export templates
-        id: godot-cache
-        uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/godot
           key: godot-${{ env.GODOT_VERSION }}-android-v2
-
-      - name: Download Godot and Android export templates
-        if: steps.godot-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p ~/godot && cd ~/godot
-          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
-          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -q godot.zip
-          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
-          rm godot.zip
-          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          # The debug APK needs one of the templates; the others are two thirds of the download.
-          unzip -q templates.tpz templates/android_debug.apk templates/version.txt
-          rm templates.tpz
-          ls -la templates
-
-      - name: Install Godot
-        run: |
-          set -euo pipefail
-          sudo ln -sf ~/godot/godot /usr/local/bin/godot
-          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
-          mkdir -p "$dest"
-          cp ~/godot/templates/* "$dest/"
-          godot --version
-
-      # The imported assets of an earlier build. Whatever has changed since is imported again,
-      # so the result is the same as importing everything (see the script).
+      - run: |
+          sudo ln -s ~/godot/godot /usr/local/bin/godot
+          git show HEAD --stat | cat
       - name: Name this commit's imported assets
         id: imports
         run: python3 .github/scripts/import_cache.py key >> "$GITHUB_OUTPUT"
-
-      # "Run workflow" on the Actions page skips this, for a build from nothing.
       - name: Restore imported assets
-        id: imports-cache
-        if: github.event_name != 'workflow_dispatch'
         uses: actions/cache/restore@v4
         with:
           path: .godot/imported
           key: ${{ steps.imports.outputs.key }}
           restore-keys: ${{ steps.imports.outputs.prefix }}
-
-      - name: Import project
-        timeout-minutes: 11
+      - name: Import with the cache
         run: |
+          (cd .godot/imported; md5sum * | sort -k2 > ~/cached)
           python3 .github/scripts/import_cache.py prune
-          # Now and then the import stops and never goes on; importing everything takes 2.5 minutes.
-          # A second try goes on from there.
-          code=0; timeout 300 godot --headless --import || code=$?
-          if [ $code -eq 124 ]; then
-            echo "::warning::The import hung; trying once more"
-            code=0; timeout 300 godot --headless --import || code=$?
-          fi
-          exit $code
 
-      # Only the branches that others start from save. A pull request can read theirs, and 1 GB
-      # from each of them would push the APK's signing key out of the 10 GB that GitHub keeps.
-      - name: Save imported assets
-        if: >-
-          steps.imports-cache.outputs.cache-hit != 'true' &&
-          contains(fromJSON('["ci-win/lab"]'), github.ref_name)
-        uses: actions/cache/save@v4
-        with:
-          path: .godot/imported
-          key: ${{ steps.imports.outputs.key }}
-
-      - name: Play the build (automated checks)
-        if: matrix.part != 'apk'
-        timeout-minutes: 5
-        run: godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro --part=${{ matrix.part }}/4
-
-      - name: Break one check on purpose
-        if: matrix.rep == 2 && matrix.part == 3 && !contains(github.event.head_commit.message, '[x3]')
-        run: exit 1
-
-      # Kept in the Actions cache so every build is signed with the same debug
-      # key and a new APK installs over the old one. It is a throwaway debug
-      # key, never used for store releases.
-      - name: Cache debug signing key
-        if: matrix.part == 'apk'
-        id: keystore-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/keys
-          key: android-debug-keystore-v1
-
-      - name: Create debug signing key
-        if: matrix.part == 'apk' && steps.keystore-cache.outputs.cache-hit != 'true'
+          time godot --headless --import | grep reimport | grep -oE '[A-Za-z0-9_]+\.[a-z0-9]+' | sort -u | tr '\n' ' '
+          (cd .godot/imported; md5sum * | sort -k2 > ~/warm; stat -c '%n %s' *.scn | sort > ~/warm_scn)
+      - name: Import from nothing
         run: |
-          mkdir -p ~/keys
-          keytool -genkeypair -keystore ~/keys/debug.keystore -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-
-      - name: Point Godot at the Android SDK
-        if: matrix.part == 'apk'
+          rm -rf .godot
+          time godot --headless --import > ~/cold.log
+          (cd .godot/imported; md5sum * | sort -k2 > ~/cold; stat -c '%n %s' *.scn | sort > ~/cold_scn)
+      - name: Compare
         run: |
-          set -euo pipefail
-          mkdir -p ~/.config/godot
-          cat > ~/.config/godot/editor_settings-4.6.tres <<SETTINGS
-          [gd_resource type="EditorSettings" format=3]
-
-          [resource]
-          export/android/android_sdk_path = "${ANDROID_HOME}"
-          export/android/java_sdk_path = "${JAVA_HOME_17_X64}"
-          export/android/debug_keystore = "${HOME}/keys/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          SETTINGS
-          sed -i 's/^          //' ~/.config/godot/editor_settings-4.6.tres
-          cat ~/.config/godot/editor_settings-4.6.tres
-          ls "${ANDROID_HOME}/build-tools" "${ANDROID_HOME}/platform-tools" | head -30
-
-      - name: Export debug APK
-        if: matrix.part == 'apk'
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/keys/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
-        run: |
-          set -euo pipefail
-          mkdir -p build
-          godot --headless --export-debug "Android" build/afterward-debug.apk
-          ls -la build
-          test -s build/afterward-debug.apk
-
-      # No APK comes out of a run with a failed check.
-      - name: Wait for the checks
-        if: matrix.part == 'apk'
-        timeout-minutes: 20
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          while true; do
-            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
-              --jq '.jobs[] | select((.name | test("apk") | not) and (.name | test(", ${{ matrix.rep }}[)]"))) | "\(.name): \(.conclusion // "running")"') || jobs="running"
-            if ! grep -q 'running$' <<< "$jobs"; then break; fi
-            sleep 2
-          done
-          echo "$jobs"
-          [ "$(grep -c ': success$' <<< "$jobs")" = 4 ]
-
-      - name: Upload APK
-        if: matrix.part == 'apk'
-        uses: actions/upload-artifact@v4
-        with:
-          name: afterward-android-debug-lab${{ matrix.rep }}
-          path: build/afterward-debug.apk
-          if-no-files-found: error
-          # An APK is a zip file already: squeezing it again takes longer than sending it.
-          compression-level: 0
-          retention-days: 1
+          python3 - <<'P'
+          import os
+          r=lambda n:{l.split()[1]:l.split()[0] for l in open(os.path.expanduser('~/'+n))}
+          ca,w,c=r('cached'),r('warm'),r('cold'); w.pop('inputs.txt',None)
+          print('files in the cache',len(ca),'| after the import with the cache',len(w),'| after the import from nothing',len(c))
+          print('only with the cache:',sorted(set(w)-set(c))); print('only from nothing:',sorted(set(c)-set(w)))
+          both=set(w)&set(c); data=[f for f in both if not f.endswith(('.scn','.md5'))]; bad=[f for f in data if w[f]!=c[f]]
+          print('pictures, sounds and shaders:',len(data),'the same in both:',len(data)-len(bad),'different:',bad)
+          z=lambda n:{l.split()[0]:int(l.split()[1]) for l in open(os.path.expanduser('~/'+n))}
+          ws,cs=z('warm_scn'),z('cold_scn'); d=[abs(ws[f]-cs[f]) for f in ws if f in cs]
+          print('scenes:',len(d),'largest difference in size:',max(d),'bytes')
+          for k in ('bark_brown_02_diff.jpg','SchoolChair_01_1k.gltf','Television_01_1k.gltf','caught.wav','clink_new.wav'):
+              for f in sorted(x for x in set(ca)|set(w)|set(c) if x.startswith(k) and not x.endswith('.md5')):
+                  print(f"{f[:60]:60} cache {ca.get(f,'-')[:8]:8} | with cache {w.get(f,'-')[:8]:8} | from nothing {c.get(f,'-')[:8]:8}", ws.get(f,''),cs.get(f,''))
+          assert set(w)==set(c) and not bad
+          P
