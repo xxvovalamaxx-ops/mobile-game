@@ -13,8 +13,8 @@ Read in your worktree: `PROGRESS.md`, `docs/DESIGN.md`, `README.md`. Then only t
 ## Tools (from the root of your worktree)
 - Render: `bash $Q/shots.sh $Q/out/<you>_1.jpg 05_,07_` then Read the jpg. View names are in `tests/shots.gd`; add views of your
   own there if you need other angles (append them near the end, prefix `x_<you>_`).
-- Tests: `bash $Q/tests.sh` (all checks must stay at 0 failed: 246 on 22 December; add checks in `tests/run_tests.gd` for new behaviour).
-- After adding files: `bash $Q/heavy.sh 200 "$LOCALAPPDATA/Programs/Godot/4.6.3/Godot_v4.6.3-stable_win64_console.exe" --path . --headless --import`
+- Tests: `bash $Q/tests.sh` (all checks must stay at 0 failed: 246 on 22 December; add checks in `tests/run_tests.gd` for new behaviour). While you work, run only what you changed: `bash $Q/tests.sh --only=save`; the full run once, before you finish.
+- After adding or changing files: nothing. `tests.sh` and `shots.sh` import by themselves when something changed that needs it. For any other scene put `bash $Q/fresh.sh SECONDS` in front of Godot: `bash $Q/heavy.sh 350 bash $Q/fresh.sh 100 "$LOCALAPPDATA/Programs/Godot/4.6.3/Godot_v4.6.3-stable_win64_console.exe" --path . ...`
 - Blender 5.1 (always headless): `bash $Q/heavy.sh 300 "/c/Program Files/Blender Foundation/Blender 5.1/blender.exe" -b --factory-startup -P script.py -- args`
 - EVERY Godot or Blender run goes through `heavy.sh`: ten of you share one PC with 5 GB of RAM and 3 GB of GPU memory free.
   Only one graphics job and one headless job run at once, and only when memory is free; long waits are normal, so do your thinking and scripting meanwhile. Never start a Godot window or a server, never leave anything running.
