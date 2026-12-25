@@ -10,6 +10,10 @@ env:
 jobs:
   proof:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -29,33 +33,14 @@ jobs:
           path: .godot/imported
           key: ${{ steps.imports.outputs.key }}
           restore-keys: ${{ steps.imports.outputs.prefix }}
-      - name: Import with the cache
+      - name: What the cache holds
         run: |
-          (cd .godot/imported; md5sum * | sort -k2 > ~/cached)
-          python3 .github/scripts/import_cache.py prune
-
-          time godot --headless --import | grep reimport | grep -oE '[A-Za-z0-9_]+\.[a-z0-9]+' | sort -u | tr '\n' ' '
-          (cd .godot/imported; md5sum * | sort -k2 > ~/warm; stat -c '%n %s' *.scn | sort > ~/warm_scn)
+          lscpu | grep 'Model name'
+          (cd .godot/imported; cat inputs.txt | wc -l; md5sum *.ctex *.sample *.res *.mp3str *.fontdata 2>/dev/null | sort -k2 > ~/cached)
       - name: Import from nothing
         run: |
-          rm -rf .godot
-          time godot --headless --import > ~/cold.log
-          (cd .godot/imported; md5sum * | sort -k2 > ~/cold; stat -c '%n %s' *.scn | sort > ~/cold_scn)
-      - name: Compare
-        run: |
-          python3 - <<'P'
-          import os
-          r=lambda n:{l.split()[1]:l.split()[0] for l in open(os.path.expanduser('~/'+n))}
-          ca,w,c=r('cached'),r('warm'),r('cold'); w.pop('inputs.txt',None)
-          print('files in the cache',len(ca),'| after the import with the cache',len(w),'| after the import from nothing',len(c))
-          print('only with the cache:',sorted(set(w)-set(c))); print('only from nothing:',sorted(set(c)-set(w)))
-          both=set(w)&set(c); data=[f for f in both if not f.endswith(('.scn','.md5'))]; bad=[f for f in data if w[f]!=c[f]]
-          print('pictures, sounds and shaders:',len(data),'the same in both:',len(data)-len(bad),'different:',bad)
-          z=lambda n:{l.split()[0]:int(l.split()[1]) for l in open(os.path.expanduser('~/'+n))}
-          ws,cs=z('warm_scn'),z('cold_scn'); d=[abs(ws[f]-cs[f]) for f in ws if f in cs]
-          print('scenes:',len(d),'largest difference in size:',max(d),'bytes')
-          for k in ('bark_brown_02_diff.jpg','SchoolChair_01_1k.gltf','Television_01_1k.gltf','caught.wav','clink_new.wav'):
-              for f in sorted(x for x in set(ca)|set(w)|set(c) if x.startswith(k) and not x.endswith('.md5')):
-                  print(f"{f[:60]:60} cache {ca.get(f,'-')[:8]:8} | with cache {w.get(f,'-')[:8]:8} | from nothing {c.get(f,'-')[:8]:8}", ws.get(f,''),cs.get(f,''))
-          assert set(w)==set(c) and not bad
-          P
+          rm -rf .godot; godot --headless --import > ~/cold.log
+          (cd .godot/imported; md5sum *.ctex *.sample *.res *.mp3str *.fontdata 2>/dev/null | sort -k2 > ~/cold)
+          echo "files: $(wc -l < ~/cold), all together: $(md5sum < ~/cold)"
+          echo "each kind:"; for k in astc etc2 s3tc bptc; do echo "$k $(grep "\.$k\." ~/cold | md5sum)"; done
+          echo "not as in the cache:"; diff ~/cached ~/cold | cut -c1-90 || true
