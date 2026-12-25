@@ -10,11 +10,13 @@ var t: Node
 func run(tests: Node) -> void:
 	t = tests
 	print("\n== the family's living room")
+	t.deafen(true)      # a plate is dropped here, and the one in the ward is still asleep
 	_told()
 	_opens()
 	await _at_rest()
 	await _breaks()
 	_taken()
+	t.deafen(false)
 
 
 func _here() -> Array[Loose]:
@@ -102,11 +104,11 @@ func _taken() -> void:
 	for l in _here():
 		if l.item_id == &"radio":
 			set_ = l
-	t.check(set_ != null, "the wireless stands on the dresser")
 	if set_ == null:
+		t.check(false, "the wireless can be carried off", "there is none")
 		return
 	var before: Array[StringName] = t.player.inventory.duplicate()
 	t.player.inventory.clear()
 	t.player._collect_loose(set_)
-	t.check(t.player.has_item(&"radio") and set_.is_queued_for_deletion(), "and can be carried off")
+	t.check(t.player.has_item(&"radio") and set_.is_queued_for_deletion(), "the wireless can be carried off")
 	t.player.inventory = before
