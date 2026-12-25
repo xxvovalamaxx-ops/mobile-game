@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/godot
-          key: godot-${{ env.GODOT_VERSION }}-android-v1
+          key: godot-${{ env.GODOT_VERSION }}-android-v2
 
       - name: Download Godot and Android export templates
         if: steps.godot-cache.outputs.cache-hit != 'true'
@@ -46,7 +46,8 @@ jobs:
           mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
           rm godot.zip
           curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          unzip -q templates.tpz 'templates/android_*' 'templates/version.txt'
+          # The debug APK needs one of the templates; the others are two thirds of the download.
+          unzip -q templates.tpz templates/android_debug.apk templates/version.txt
           rm templates.tpz
           ls -la templates
 
