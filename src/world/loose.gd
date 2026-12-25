@@ -283,7 +283,7 @@ func _update_roll(delta: float, touching: bool) -> void:
 			_roll = Sfx.make_loop(self, &"roll_loop", 2.6)
 		if _roll.stream != null and Game.now() >= _quiet_until:
 			if not _roll.playing:
-				_roll.play(randf() * 1.5)
+				_roll.play(Sfx.rng.randf() * 1.5)
 			var level := lerpf(-24.0, -4.0, sqrt(k)) - (0.0 if material == &"metal" else 7.0)
 			_roll.volume_db = lerpf(maxf(_roll.volume_db, -40.0), level, 0.3)
 			_roll.pitch_scale = lerpf(0.55, 1.5, k) * (1.0 if material == &"metal" else 1.35)

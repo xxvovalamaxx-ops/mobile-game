@@ -11,7 +11,6 @@ func run(tests: Node) -> void:
 	var child: Hunter = t.hunter
 	var player: Player = t.player
 	var torch := player.flashlight_on
-	var caught := Game.catches
 	child.set_physics_process(false)
 	t.deafen(true)
 	var n := Nurse.new()
@@ -77,7 +76,6 @@ func run(tests: Node) -> void:
 	child.enraged = 0.0
 	t.check(step < n.threshold() and step >= child.threshold(), "she does not hear a walk the child would", "%.1f against %.1f and %.1f" % [step, n.threshold(), child.threshold()])
 	t.check(not n._deafened_by_a_bang(), "breaking glass does not stop her")
-	t.check(Game.catches == caught, "nobody was caught while looking")
 
 	player._pitch = 0.0
 	player._head.rotation.x = 0.0

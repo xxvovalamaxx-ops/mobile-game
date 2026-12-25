@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read    # the APK's job asks how the checks went
 
 concurrency:
   group: build-${{ github.ref }}
@@ -25,6 +26,12 @@ jobs:
     if: github.head_ref != 'claude/laughing-heisenberg-b460i4'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # The checks in four parts and the APK, each on a machine of its own, all at once.
+    # tests/run_tests.gd works out what belongs to a part, so no check can be left out here.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, apk]
     steps:
       # The files here are 800 MB, and fetching them takes half a minute. With a copy from
       # earlier this week git fetches only what is new. Git checks everything by its hash, so
@@ -131,12 +138,15 @@ jobs:
           key: ${{ steps.imports.outputs.key }}
 
       - name: Play the build (automated checks)
-        run: godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro
+        if: matrix.part != 'apk'
+        timeout-minutes: 5
+        run: godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro --part=${{ matrix.part }}/4
 
       # Kept in the Actions cache so every build is signed with the same debug
       # key and a new APK installs over the old one. It is a throwaway debug
       # key, never used for store releases.
       - name: Cache debug signing key
+        if: matrix.part == 'apk'
         id: keystore-cache
         uses: actions/cache@v4
         with:
@@ -144,7 +154,7 @@ jobs:
           key: android-debug-keystore-v1
 
       - name: Create debug signing key
-        if: steps.keystore-cache.outputs.cache-hit != 'true'
+        if: matrix.part == 'apk' && steps.keystore-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/keys
           keytool -genkeypair -keystore ~/keys/debug.keystore -storepass android -keypass android \
@@ -152,6 +162,7 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Point Godot at the Android SDK
+        if: matrix.part == 'apk'
         run: |
           set -euo pipefail
           mkdir -p ~/.config/godot
@@ -170,6 +181,7 @@ jobs:
           ls "${ANDROID_HOME}/build-tools" "${ANDROID_HOME}/platform-tools" | head -30
 
       - name: Export debug APK
+        if: matrix.part == 'apk'
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/keys/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
@@ -181,7 +193,24 @@ jobs:
           ls -la build
           test -s build/afterward-debug.apk
 
+      # No APK comes out of a run with a failed check.
+      - name: Wait for the checks
+        if: matrix.part == 'apk'
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while true; do
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+              --jq '.jobs[] | select(.name | test("apk") | not) | "\(.name): \(.conclusion // "running")"') || jobs="running"
+            if ! grep -q 'running$' <<< "$jobs"; then break; fi
+            sleep 2
+          done
+          echo "$jobs"
+          [ "$(grep -c ': success$' <<< "$jobs")" = 4 ]
+
       - name: Upload APK
+        if: matrix.part == 'apk'
         uses: actions/upload-artifact@v4
         with:
           name: afterward-android-debug
