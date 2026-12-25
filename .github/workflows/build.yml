@@ -26,7 +26,37 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # The files here are 800 MB, and fetching them takes half a minute. With a copy from
+      # earlier this week git fetches only what is new. Git checks everything by its hash, so
+      # an old copy can make a build slower but never wrong.
+      - name: This week
+        id: week
+        run: echo "key=git-v1-$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore this week's copy of the repository
+        id: git-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .git
+          key: ${{ steps.week.outputs.key }}
+
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false    # no token in .git, which is saved below
+
+      # The tag keeps this commit for the next fetch to start from.
+      - name: Mark the commit to start from
+        if: steps.git-cache.outputs.cache-hit != 'true'
+        run: git tag -f ci-base
+
+      - name: Save this week's copy of the repository
+        if: >-
+          steps.git-cache.outputs.cache-hit != 'true' &&
+          contains(fromJSON('["main", "claude/laughing-heisenberg-b460i4"]'), github.ref_name)
+        uses: actions/cache/save@v4
+        with:
+          path: .git
+          key: ${{ steps.week.outputs.key }}
 
       - name: Cache Godot and Android export templates
         id: godot-cache
