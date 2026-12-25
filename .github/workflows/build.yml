@@ -54,8 +54,45 @@ jobs:
           cp ~/godot/templates/* "$dest/"
           godot --version
 
+      # The imported assets of an earlier build. Whatever has changed since is imported again,
+      # so the result is the same as importing everything (see the script).
+      - name: Name this commit's imported assets
+        id: imports
+        run: python3 .github/scripts/import_cache.py key >> "$GITHUB_OUTPUT"
+
+      # "Run workflow" on the Actions page skips this, for a build from nothing.
+      - name: Restore imported assets
+        id: imports-cache
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot/imported
+          key: ${{ steps.imports.outputs.key }}
+          restore-keys: ${{ steps.imports.outputs.prefix }}
+
       - name: Import project
-        run: godot --headless --import
+        timeout-minutes: 11
+        run: |
+          python3 .github/scripts/import_cache.py prune
+          # Now and then the import stops and never goes on; importing everything takes 2.5 minutes.
+          # A second try goes on from there.
+          code=0; timeout 300 godot --headless --import || code=$?
+          if [ $code -eq 124 ]; then
+            echo "::warning::The import hung; trying once more"
+            code=0; timeout 300 godot --headless --import || code=$?
+          fi
+          exit $code
+
+      # Only the branches that others start from save. A pull request can read theirs, and 1 GB
+      # from each of them would push the APK's signing key out of the 10 GB that GitHub keeps.
+      - name: Save imported assets
+        if: >-
+          steps.imports-cache.outputs.cache-hit != 'true' &&
+          contains(fromJSON('["main", "claude/laughing-heisenberg-b460i4"]'), github.ref_name)
+        uses: actions/cache/save@v4
+        with:
+          path: .godot/imported
+          key: ${{ steps.imports.outputs.key }}
 
       - name: Play the build (automated checks)
         run: godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro
