@@ -408,14 +408,15 @@ func _shed_dust(t: float) -> void:
 
 
 func _update_sound(delta: float) -> void:
-	var t := clampf(inverse_lerp(quiet_speed * 0.35, loud_speed, _speed), 0.0, 1.0)
+	# (A part with a quiet speed above its loud one, the music box's key, has no sound of its own at all.)
+	var t := clampf(inverse_lerp(quiet_speed * 0.35, loud_speed, _speed), 0.0, 1.0) if _speed > quiet_speed * 0.35 else 0.0
 	# Every hinge has its bad places, and they are always in the same part of
 	# the swing. Slowly, only those speak; fast, it is one long complaint.
 	var rough := 0.5 + 0.5 * sin(value * 21.0 + base_pos.x) * sin(value * 8.3 + base_pos.z)
 	if _loop != null and _loop.stream != null:
 		if t > 0.001:
 			if not _loop.playing:
-				_loop.play(randf() * 0.5)
+				_loop.play(Sfx.rng.randf() * 0.5)
 			_loop.volume_db = lerpf(-34.0, 4.0, pow(t, 0.6)) + lerpf(-9.0 * (1.0 - t), 1.5, rough)
 			_loop.pitch_scale = pitch * lerpf(0.7, 1.35, t) * lerpf(0.93, 1.09, rough)
 		elif _loop.playing:

@@ -44,6 +44,7 @@ godot --headless --import
 ```bash
 godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro
 ```
+`--list` names its sections; add `--only=save,hands` for some of them, or `--part=1/3` for a third of the whole.
 Reference screenshots of every room, with triangle and draw-call counts (add `--count` for a
 breakdown), land in `tests/shots/`:
 ```bash
