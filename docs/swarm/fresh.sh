@@ -1,0 +1,21 @@
+#!/bin/bash
+# fresh.sh SECONDS GODOT args...   Runs Godot under that time limit, and imports first if that is needed: one turn in the queue instead of two, and none for an import that would do nothing.
+# Needed means: a file came or went, the content of something Godot imports changed, or a script's class_name or extends line did.
+# It compares contents, not dates, so it can also judge a .godot folder that setup.sh copied from another place. FORCE=1 imports anyway.
+no=(':!docs' ':!*.md' ':!*.py' ':!*.sh' ':!*.yml' ':!tests/shots')
+key(){
+  { git ls-files -c -o --exclude-standard -- . "${no[@]}" | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done
+    { git ls-files -s -- . "${no[@]}" ':!*.gd' ':!*.gdshader' ':!*.gdshaderinc' ':!*.tscn' ':!*.tres' | sed -E 's/^[0-9]+ ([0-9a-f]+) [0-9]\t/\1 /'
+      git ls-files -m -o --exclude-standard -- . "${no[@]}" ':!*.gd' ':!*.gdshader' ':!*.gdshaderinc' ':!*.tscn' ':!*.tres' | sort -u |
+        while read -r f; do [ -f "$f" ] && echo "$f"; done | tee "$tmp" | git hash-object --stdin-paths | paste -d' ' - "$tmp"
+    } | awk '{ h = $1; sub(/^[^ ]+ /, ""); k[$0] = h } END { for (f in k) print k[f], f }' | sort
+    git grep --untracked -hE '^(class_name|extends|@tool)' -- '*.gd' | sort
+  } | sha1sum; }
+T=$1; shift; tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+if [ "${FORCE:-0}" = 1 ] || [ "$(key)" != "$(cat .godot/import_key 2>/dev/null)" ]; then
+  rm -f .godot/import_key; s=$(date +%s); log=$(timeout 240 "$1" --path . --headless --import 2>&1 </dev/null); r=$?
+  bad=$(grep -cE "SCRIPT ERROR|Parse Error|^ERROR" <<< "$log"); echo "fresh.sh: imported in $(( $(date +%s) - s )) s, exit $r, $bad errors"
+  # Only a clean import is remembered: after errors the next run imports again, as it always did.
+  if [ $r = 0 ] && [ "$bad" = 0 ]; then key > .godot/import_key; else grep -E "SCRIPT ERROR|Parse Error|^ERROR" <<< "$log" | head -12; fi
+fi
+timeout "$T" "$@" </dev/null; r=$?; [ $r = 124 ] && echo "fresh.sh: timed out after $T s"; exit $r
