@@ -1,0 +1,1998 @@
+class_name Building
+extends Node3D
+## Building #1: an overgrown district clinic, assembled from parts at load.
+##
+## Plan (north is -Z, the entrance faces south):
+##
+##        +---------+----------+----------+   z = -0.9
+##        |  EXAM   |  STAIRS  |  STORE   |
+##        +----  ---+-  ---  --+---D------+   z = 4.6
+##        |            CORRIDOR   (3.2 m) |
+##        +----  -----------+----D--------+   z = 8
+##        |  LOBBY (atrium) |   KITCHEN   |
+##        +------D----------+-------------+   z = 14
+##               entrance
+##
+## Upstairs: a hall over the corridor (open to the lobby as a balcony) and the
+## WARD over the exam room, where the hunter nests.
+## The shell is boxes with scanned materials; furniture and plants are real
+## models (assets/CREDITS.md). Rooms, portals, surface zones and props are all
+## declared in this file so the layout changes in one place.
+
+const T := 0.2      # wall thickness
+const BACK := 0.097 # how deep in a sculpted wall its masonry stands: just short of the middle, so both sides have their own
+const H := 3.0      # ground-floor ceiling
+const UP := 3.2     # upper floor level
+const TOP := 6.2    # upper ceiling
+const COLLAPSE := Rect2(7.2, 5.8, 1.3, 1.0)        # (x, z) the hole through the upper hall into the corridor
+const COLLAPSE_ROOF := Rect2(6.9, 5.3, 2.0, 2.0)   # and the larger one in the roof above it
+const SUN_LAYERS := 3   # render layers 1+2: lit by the sun as well
+const SKY_ENERGY := 5.5
+const MOVING_LAYER := 4 # render layer for whatever can be pushed around
+const PLANT_LAYER := 8  # indoor plants: they sway, so only the torch may shadow them
+const LEAST_LIGHT := 0.045  # what the eye still makes out where no daylight reaches
+const DAY_GAIN := 6.0       # how bright the baked daylight is shown
+const DOOR_GAIN := 3.5      # and what comes in through the front door
+
+## Which rooms each zone's contents can be seen from. Anything else is not
+## drawn: a mesh only takes eight spotlights, so the building is drawn (and lit)
+## a room at a time.
+const SEEN_FROM := {
+	&"lobby": [&"lobby", &"corridor", &"exam", &"stairs", &"upper_hall", &"ward"],
+	&"corridor": [&"corridor", &"lobby", &"exam", &"stairs", &"kitchen", &"store", &"upper_hall"],
+	&"exam": [&"exam", &"corridor", &"lobby", &"stairs"],
+	&"stairs": [&"stairs", &"corridor", &"lobby", &"exam", &"upper_hall", &"kitchen", &"store"],
+	&"upper": [&"upper_hall", &"ward", &"lobby", &"stairs", &"flat_hall", &"corridor"],
+	&"ward": [&"ward", &"upper_hall", &"lobby"],
+	&"entry": [&"lobby", &"corridor", &"upper_hall"],
+}
+## What shows through the front door from the yard. The door's own frame
+## (zone "entry") shows even when it is shut.
+const SEEN_FROM_YARD: Array[StringName] = [&"lobby", &"corridor"]
+
+const LIVE_CELLS := [0, 1, 2, 3, 6, 7]
+const IVY_CELLS := [2, 3, 6, 2, 3, 6, 2, 5]
+const DEAD_CELLS := [4, 5, 4, 0, 2, 7]
+const FERNS := ["fern_02_a", "fern_02_b", "fern_02_c", "fern_02_d"]
+const WEEDS := ["weed_plant_02_a", "weed_plant_02_b", "weed_plant_02_c", "weed_plant_02_d", "weed_plant_02_e"]
+const SHRUBS := ["shrub_03_a", "shrub_03_b", "shrub_03_c", "shrub_03_d"]
+const NETTLES := ["nettle_plant_tall_a", "nettle_plant_tall_b", "nettle_plant_medium_a", "nettle_plant_medium_b", "nettle_plant_small_a"]
+const SORRELS := ["shrub_sorrel_01_b", "shrub_sorrel_01_d", "shrub_sorrel_01_e", "shrub_sorrel_01_a"]
+
+var graph := RoomGraph.new()
+var doors: Dictionary = {}            # id -> Draggable (hinged doors on portals)
+var draggables: Array[Draggable] = []
+var entry_door: Draggable
+var ground_box: Node3D                # the yard's collider; hero_front.gd draws what is seen of it
+var surfaces: Array[Dictionary] = []  # { rect: Rect2 (x, z), type }
+var floors: Dictionary = {}           # room id -> ShaderMaterial of that room's floor
+var loose: Array[Loose] = []          # everything that can be knocked about
+var spawn_pos := Vector3(4.3, 0.05, 22.0)      # just inside the gate, the whole front in view
+var spawn_yaw := 0.0
+var nest_pos := Vector3(1.5, UP + 0.05, 0.7)
+var exit_line_z := 17.4
+var nav_map: RID
+var gust := 0.0                       # 0..1, a draught moving through right now: it moves things, and it covers sound
+var _gust_due := 0.0
+var water: Water                      # puddles, drips, wet footprints
+
+var _nav_region: NavigationRegion3D
+var _zone: StringName = &"lobby"      # which draw zone the builders are filling
+var _zones: Dictionary = {}           # zone -> Node3D holding what is only drawn when it can be seen
+var _leaves: Dictionary = {}          # zone -> Array of [Transform3D, Color tint, Color custom]
+var _plants: Dictionary = {}          # zone -> { plot -> { kind -> Array of Transform3D } }, kept by greens.gd
+var _trims: Dictionary = {}           # [zone, material, layers] -> Array of [Transform3D, size]
+var _batches: Dictionary = {}         # [zone, material, layers] -> SurfaceTool
+var _lumps: Array[ArrayMesh] = []
+var _door_light: SpotLight3D
+var _day_lights: Array = []           # [Light3D, base energy]
+var _leaf_fall: CPUParticles3D
+var _dust_cooldown := 0.0
+var _ambient_cd := 14.0
+var _clock := 0.0
+var _rng := RandomNumberGenerator.new()
+## Everything the building is made from. They are kept with a run, and set again
+## before `assemble` when it is taken up later.
+var seeds := {"decoration": 20261221}
+
+# Baked daylight (src/world/baked_light.gd). Every box of the shell is noted as
+# it is built, so its faces can be matched to their patch of the lightmap.
+var for_baking := false               # the exporter wants the bare building, no light at all
+var baked: BakedLight                 # null: no bake for this layout, live lamps instead
+var shell: Array[Dictionary] = []     # { mesh: MeshInstance3D, a: Vector3, b: Vector3, room_mat: bool }
+var hero_meshes: Array[MeshInstance3D] = []   # sculpted stand-ins for flat faces (hero.gd)
+var hero_kinds: Array = []            # [room, &"wall" / &"floor" / &"ceiling"] they stand in for
+## Skylight through holes that are not windows: { at, facing, size: Vector2, level, color }.
+## Only the path tracer sees them (tools/bake); the game shows what it worked out.
+var bake_lights: Array[Dictionary] = []
+var window_spots: Array[Dictionary] = []   # what the path tracer needs to know about each window
+## Every hole through which sun, moon and sky reach the rooms, as { center, normal, size }: the windows as they were built, less the one
+## the fallen wing lies behind, the bricks missing from the exam room's wall, and the lower half of the living room's balcony door.
+func sky_holes() -> Array[Dictionary]:
+	var holes: Array[Dictionary] = []
+	for w: Dictionary in window_spots:
+		if (w.center as Vector3).distance_to(Vector3(15.895, 1.7, 6.3)) > 0.05:
+			holes.append({"center": w.center, "normal": w.normal, "size": w.size})
+	for l: Dictionary in bake_lights:
+		if absf((l.facing as Vector3).x) > 0.9:
+			holes.append({"center": Vector3(0.105, l.at.y, l.at.z), "normal": l.facing, "size": l.size})
+	holes.append({"center": Vector3(11.725, UP + 0.3, 13.895), "normal": Vector3.FORWARD, "size": Vector2(0.75, 0.6)})
+	return holes
+
+
+var _open_frames := 90                # draw every room at first, while the reflection captures are taken
+
+
+func assemble() -> void:
+	_rng.seed = seeds.decoration
+	_build_graph()
+	_build_shell()
+	_build_stairs()
+	_build_doors()
+	_build_lobby()
+	_build_corridor()
+	_build_exam()
+	_build_kitchen()
+	_build_store()
+	_build_upstairs()
+	_build_flat()
+	_build_outside()
+	CornerDrift.build(self)
+	if not for_baking:
+		baked = BakedLight.load_for(shell_layout())
+	if baked != null:
+		# The windows were built before anyone knew there was a bake: their stand-in lamps go.
+		for entry: Array in _day_lights:
+			(entry[0] as Light3D).free()
+		_day_lights.clear()
+		baked.publish()
+		_dress_shell()
+		Hero.light(self)
+	HeroCeiling.open_far_end(self)
+	BakedLight.set_levels(1.0, 0.0, LEAST_LIGHT, baked != null)
+	Night.set_sky()
+	for s: Dictionary in shell:
+		if is_instance_valid(s.mesh):
+			(s.mesh as Node).set_meta(&"shell", true)
+	_build_lights()
+	_flush_trims()
+	Greens.dress(self)
+	Greens.flush(self)
+	_flush_leaves()
+	if not for_baking:
+		ShadeBody.gather(self)
+		if Extras.on(&"water"):
+			load("res://src/world/standing_water.gd").build(self)
+	_bake_nav()
+
+
+func _physics_process(delta: float) -> void:
+	_dust_cooldown -= delta
+	_clock += delta
+	var ajar := entry_door.open_fraction() if entry_door != null else 0.0
+	if _door_light != null:
+		_door_light.light_energy = 2.6 * ajar * Night.sky().y
+		_door_light.visible = _door_light.light_energy > 0.02
+	# Clouds crossing the sun: every patch of daylight breathes together.
+	var cloud := 0.8 + 0.2 * sin(_clock * 0.13) * sin(_clock * 0.041 + 1.3) + 0.03 * sin(_clock * 0.9)
+	if baked != null and not Heavens.on:
+		if Night.is_day():
+			BakedLight.set_levels(DAY_GAIN * cloud, DOOR_GAIN * ajar, LEAST_LIGHT, true)
+		else:
+			BakedLight.set_levels(DAY_GAIN * Night.INDOORS * cloud, DOOR_GAIN * Night.INDOORS * ajar, Night.LEAST, true)
+	for entry: Array in _day_lights:
+		(entry[0] as Light3D).light_energy = float(entry[1]) * cloud * Night.sky().y
+	_update_drips(delta)
+	_update_ambience(delta)
+	_update_zones()
+
+
+# ---------------------------------------------------------------- graph
+
+func _build_graph() -> void:
+	var g := graph
+	g.add_room(&"outside", [AABB(Vector3(-40, -2, 14.1), Vector3(100, 30, 60))])
+	_room(&"lobby", [_aabb(0, -0.5, 8, 9, TOP, 14)], [Vector3(4.5, 0, 12.3), Vector3(2.2, 0, 9.4), Vector3(7.4, 0, 11.9), Vector3(4.6, 0, 8.9)])
+	_room(&"corridor", [_aabb(0, -0.5, 4.6, 16, 3.1, 8)], [Vector3(3, 0, 6.3), Vector3(8, 0, 6.5), Vector3(12.6, 0, 5.6), Vector3(14.6, 0, 7.2)])
+	_room(&"exam", [_aabb(0, -0.5, -0.9, 6, 3.1, 4.6)], [Vector3(3.1, 0, 2.7), Vector3(4.6, 0, 1.1), Vector3(2.0, 0, 3.8)])
+	_room(&"kitchen", [_aabb(9, -0.5, 8, 16, 3.1, 14)], [Vector3(11.5, 0, 9.2), Vector3(14.0, 0, 11.9), Vector3(10.4, 0, 12.4)])
+	_room(&"store", [_aabb(10, -0.5, -0.9, 16, 3.1, 4.6)], [Vector3(13.4, 0, 2.5), Vector3(13.4, 0, 0.7)])
+	_room(&"stairs", [_aabb(6, -0.5, -0.9, 10, 3.1, 4.6), _aabb(6, 3.1, 0.25, 8, TOP, 4.6)], [Vector3(9.0, 0, 2.3), Vector3(8.8, 0, 0.8)])
+	_room(&"upper_hall", [_aabb(0, 3.1, 4.6, 10.2, TOP, 8), _aabb(6, 3.1, -0.9, 10, TOP, 0.25), _aabb(8, 3.1, 0.25, 10, TOP, 4.6)],
+		[Vector3(3.0, UP, 6.3), Vector3(6.4, UP, 6.4), Vector3(9.4, UP, 6.4), Vector3(9.0, UP, 2.3), Vector3(8.6, UP, -0.3)], true)
+	_room(&"ward", [_aabb(0, 3.1, -0.9, 6, TOP, 4.6)], [Vector3(1.8, UP, 1.0), Vector3(3.2, UP, 2.1), Vector3(3.0, UP, 3.6)], true)
+	# The apartment at the end of the upper hall: a family's home, left in an hour.
+	_room(&"flat_hall", [_aabb(10.2, 3.1, 4.6, 16, TOP, 8)], [Vector3(11.4, UP, 6.6), Vector3(12.8, UP, 6.8)], true)
+	_room(&"flat_living", [_aabb(9, 3.1, 8, 16, TOP, 14)], [Vector3(11.5, UP, 9.6), Vector3(13.4, UP, 11.0)], true)
+	_room(&"flat_bed", [_aabb(10, 3.1, -0.9, 16, TOP, 4.6)], [Vector3(12.1, UP, 3.5), Vector3(13.0, UP, 2.1)], true)
+	(g.rooms[&"store"] as RoomGraph.Room).wanderable = false
+
+	g.add_portal(&"entry", &"outside", &"lobby", Vector3(4.5, 1.0, 14.0), 22.0)
+	g.add_portal(&"lobby_corridor", &"lobby", &"corridor", Vector3(4.05, 1.0, 8.0))
+	g.add_portal(&"corridor_exam", &"corridor", &"exam", Vector3(4.05, 1.0, 4.6))
+	g.add_portal(&"corridor_kitchen", &"corridor", &"kitchen", Vector3(11.55, 1.0, 8.0), 24.0)
+	g.add_portal(&"corridor_store", &"corridor", &"store", Vector3(13.05, 1.0, 4.6), 24.0)
+	g.add_portal(&"corridor_stairs", &"corridor", &"stairs", Vector3(7.15, 1.0, 4.6))
+	g.add_portal(&"corridor_nook", &"corridor", &"stairs", Vector3(9.05, 1.0, 4.6))
+	# Where the roof and the floor under it fell through.
+	g.add_portal(&"collapse", &"corridor", &"upper_hall", Vector3(7.85, 3.1, 6.3), 0.0, false)
+	g.add_portal(&"stairs_upper", &"stairs", &"upper_hall", Vector3(7.0, UP + 1.0, 0.0), 0.0, true, 2.0)
+	g.add_portal(&"upper_ward", &"upper_hall", &"ward", Vector3(3.0, UP + 1.0, 4.6))
+	g.add_portal(&"flat_front", &"upper_hall", &"flat_hall", Vector3(10.2, UP + 1.0, 6.75), 22.0)
+	g.add_portal(&"flat_living", &"flat_hall", &"flat_living", Vector3(11.55, UP + 1.0, 8.0), 20.0)
+	g.add_portal(&"flat_bed", &"flat_hall", &"flat_bed", Vector3(12.05, UP + 1.0, 4.6), 20.0)
+	# The balcony: sound passes freely between the upper hall and the lobby.
+	g.add_portal(&"atrium", &"upper_hall", &"lobby", Vector3(4.5, UP + 1.0, 8.0), 0.0, false)
+
+
+func _room(id: StringName, boxes: Array, wander: Array, upper: bool = false) -> void:
+	var room := graph.add_room(id, boxes, upper)
+	for p: Vector3 in wander:
+		room.wander_points.append(p)
+
+
+func _aabb(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> AABB:
+	return AABB(Vector3(x0, y0, z0), Vector3(x1 - x0, y1 - y0, z1 - z0))
+
+
+# ---------------------------------------------------------------- helpers
+
+## A wall or roof box, cut where rooms meet. Each piece belongs to one room, so
+## it is drawn whenever that room is, and never hides with the room next door.
+func _shell_box(a: Vector3, b: Vector3, mat: StringName, solid: bool = true, layers: int = 1) -> void:
+	var mid := (a + b) * 0.5
+	for cut: Vector2 in [Vector2(2, 4.6), Vector2(2, 8.0), Vector2(1, 3.1), Vector2(0, 6.0 if mid.z < 4.7 else 9.0), Vector2(0, 10.0 if mid.z < 4.7 else 9.0)]:
+		var axis := int(cut.x)
+		if cut.y > a[axis] + 0.15 and cut.y < b[axis] - 0.15:
+			var near := b
+			var far := a
+			near[axis] = cut.y
+			far[axis] = cut.y
+			_shell_box(a, near, mat, solid, layers)
+			_shell_box(far, b, mat, solid, layers)
+			return
+	_box(a, b, mat, solid, layers)
+
+
+## A box between two corners. Solid boxes get a collider and carve the navmesh.
+func _box(a: Vector3, b: Vector3, mat: StringName, solid: bool = true, layers: int = 1, nav: bool = true) -> Node3D:
+	var size := (b - a).abs()
+	var center := (a + b) * 0.5
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mi.mesh = mesh
+	mi.material_override = Mats.get_mat(mat)
+	mi.layers = layers
+	_seed(mi)
+	var sm := mi.material_override as ShaderMaterial
+	if solid and (sm.shader == Mats.WALL or sm.shader == Mats.FLOOR) and mat != &"ground":
+		shell.append({"mesh": mi, "a": a.min(b), "b": a.max(b), "facade": layers != 1})
+	if not solid:
+		mi.position = center
+		add_child(mi)
+		return mi
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = center
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
+	body.add_child(mi)
+	if nav:
+		body.add_to_group(&"nav")
+	add_child(body)
+	return body
+
+
+# ---------------------------------------------------------------- baked light
+
+const SIDES := [[Vector3.RIGHT, Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.BACK, Vector3.UP], [Vector3.UP, Vector3.RIGHT, Vector3.BACK],
+	[Vector3.DOWN, Vector3.RIGHT, Vector3.BACK], [Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP]]
+
+
+## A number that changes whenever a wall, floor or window moves.
+func shell_layout() -> int:
+	var h := 17
+	for s: Dictionary in shell:
+		h = hash([h, ((s.a as Vector3) * 1000.0).round(), ((s.b as Vector3) * 1000.0).round(), s.facade])
+	for w: Dictionary in window_spots:
+		h = hash([h, ((w.center as Vector3) * 1000.0).round(), ((w.size as Vector2) * 1000.0).round(), w.power])
+	return h
+
+
+## The six faces of every shell box, always in the same order.
+func shell_faces() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s: Dictionary in shell:
+		var lo: Vector3 = s.a
+		var size: Vector3 = s.b - s.a
+		for side: Array in SIDES:
+			var n: Vector3 = side[0]
+			var corner := lo + size * n.max(Vector3.ZERO)
+			out.append({"corner": corner, "u": size * (side[1] as Vector3), "v": size * (side[2] as Vector3), "normal": n,
+				"material": (s.mesh as MeshInstance3D).material_override, "facade": s.facade})
+	return out
+
+
+## True if sculpted geometry stands in for the flat faces of this kind in this zone.
+func hero_covers(zone: String, normal: Vector3) -> bool:
+	for entry: Array in hero_kinds:
+		if String(zone_of(entry[0])) == zone and entry[1] == Hero.kind_of(normal):
+			return true
+	return false
+
+
+## The draw zone that owns what can be seen of a room.
+func zone_of(room: StringName) -> StringName:
+	return &"upper" if room == &"upper_hall" else room
+
+
+## The clinic's upper hall and the apartment's hall lie on one slab and under one roof. Sculpted boards and plaster cover the
+## clinic's end; this is the share of such a face, in its own u and v, that belongs to the apartment.
+func _under_the_flat(f: Dictionary) -> Rect2:
+	var hall := Rect2(10.2, 4.4, 5.8, 3.7)      # to under the doors on both sides
+	var at: Vector3 = f.corner
+	if absf((f.normal as Vector3).y) < 0.5 or at.y < UP - 0.01:
+		return Rect2()
+	var along: Vector3 = f.u
+	var over: Vector3 = f.v
+	if absf(along.x) < 0.01 or absf(over.z) < 0.01:
+		return Rect2()
+	var u := Vector2((hall.position.x - at.x) / along.x, (hall.end.x - at.x) / along.x)
+	var v := Vector2((hall.position.y - at.z) / over.z, (hall.end.y - at.z) / over.z)
+	var lo := Vector2(clampf(minf(u.x, u.y), 0.0, 1.0), clampf(minf(v.x, v.y), 0.0, 1.0))
+	var hi := Vector2(clampf(maxf(u.x, u.y), 0.0, 1.0), clampf(maxf(v.x, v.y), 0.0, 1.0))
+	return Rect2(lo, hi - lo)
+
+
+## Where on the lightmap a face lies: its first corner and its size.
+static func from_chart(chart: Vector4, texel: float) -> Rect2:
+	return Rect2((Vector2(chart.x, chart.y) + Vector2(0.5, 0.5)) * texel, Vector2(chart.z - 1.0, chart.w - 1.0) * texel)
+
+
+## The masonry inside a sculpted wall. Where a chip goes deeper than the sculptor's last layer there used to be nothing at all,
+## and one looked through two walls at the sky: a white patch in a dark room. This is the wall's own face, set back into it.
+func _back_up(backs: Dictionary, f: Dictionary, zone: StringName, patch: Rect2) -> void:
+	var n: Vector3 = f.normal
+	if absf(n.y) > 0.5:
+		return
+	var parts: Array[Rect2] = [Rect2(0.0, 0.0, 1.0, 1.0)]
+	var u: Vector3 = f.u
+	var v: Vector3 = f.v
+	for h: Dictionary in sky_holes():
+		var d: Vector3 = (h.center as Vector3) - f.corner
+		if absf((h.normal as Vector3).dot(n)) < 0.9 or absf(d.dot(n)) > 0.35:
+			continue
+		var half := Vector2((h.size as Vector2).x * 0.5 / (u.length() if absf(u.y) < 0.01 else v.length()), (h.size as Vector2).y * 0.5 / (v.length() if absf(u.y) < 0.01 else u.length()))
+		if absf(u.y) > 0.01:
+			half = Vector2(half.y, half.x)
+		var mid := Vector2(d.dot(u) / u.length_squared(), d.dot(v) / v.length_squared())
+		var cut := Rect2(mid - half, half * 2.0)
+		var left: Array[Rect2] = []
+		for p in parts:
+			var c := p.intersection(cut)
+			if not c.has_area():
+				left.append(p)
+				continue
+			for r: Rect2 in [Rect2(p.position.x, p.position.y, c.position.x - p.position.x, p.size.y), Rect2(c.end.x, p.position.y, p.end.x - c.end.x, p.size.y),
+					Rect2(c.position.x, p.position.y, c.size.x, c.position.y - p.position.y), Rect2(c.position.x, c.end.y, c.size.x, p.end.y - c.end.y)]:
+				if r.size.x > 0.001 and r.size.y > 0.001:
+					left.append(r)
+		parts = left
+	var key := [zone, f.material]
+	if not backs.has(key):
+		var fresh := SurfaceTool.new()
+		fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		backs[key] = fresh
+	var st: SurfaceTool = backs[key]
+	var flip := u.cross(v).dot(n) > 0.0
+	for p in parts:
+		for corner: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
+				else [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]):
+			var c := p.position + p.size * corner
+			st.set_normal(n)
+			st.set_uv2(patch.position + patch.size * c)
+			st.add_vertex(f.corner + u * c.x + v * c.y - n * BACK)
+
+
+## Swap the shell's boxes for only the faces somebody can see, joined per room
+## and material, each knowing its patch of the lightmap.
+func _dress_shell() -> void:
+	var tools: Dictionary = {}
+	var backs: Dictionary = {}
+	var faces := shell_faces()
+	var texel := 1.0 / float(baked.atlas.get_width())
+	for i in faces.size():
+		var f: Dictionary = faces[i]
+		var chart := baked.charts[i]
+		if f.facade or chart.z <= 0.0:
+			continue
+		var part := Rect2(0.0, 0.0, 1.0, 1.0)
+		var zone := StringName(baked.zones[i])
+		if hero_covers(zone, f.normal):
+			_back_up(backs, f, zone, from_chart(chart, texel))
+			part = _under_the_flat(f)
+			if not part.has_area() or hero_covers(&"flat_hall", f.normal):      # it has boards and a ceiling of its own
+				continue
+			zone = &"flat_hall"
+		var key := [zone, f.material]
+		if not tools.has(key):
+			var fresh := SurfaceTool.new()
+			fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tools[key] = fresh
+		var st: SurfaceTool = tools[key]
+		var n: Vector3 = f.normal
+		# Corners sit on texel centres, so neighbouring faces agree at the seam.
+		var from := (Vector2(chart.x, chart.y) + Vector2(0.5, 0.5)) * texel
+		var span := Vector2(chart.z - 1.0, chart.w - 1.0) * texel
+		var flip := (f.u as Vector3).cross(f.v).dot(n) > 0.0
+		for corner: Vector2 in ([Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)] if flip
+				else [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]):
+			var c := part.position + part.size * corner
+			st.set_normal(n)
+			st.set_uv2(from + span * c)
+			st.add_vertex(f.corner + f.u * c.x + f.v * c.y)
+	for key: Array in tools:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.material_override = key[1]
+		mi.set_meta(&"shell", true)
+		_zone = key[0]
+		_put(mi)
+	for key: Array in backs:
+		var mi := MeshInstance3D.new()
+		mi.name = "Masonry_%s" % key[0]
+		mi.mesh = (backs[key] as SurfaceTool).commit()
+		mi.material_override = key[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_zone = key[0]
+		_put(mi)
+	for s: Dictionary in shell:
+		if not s.facade:
+			(s.mesh as MeshInstance3D).queue_free()
+	# The building's bulk, for the shadow it throws on the yard.
+	var bulk := MeshInstance3D.new()
+	var block := BoxMesh.new()
+	block.size = Vector3(16.0, 6.4, 13.9)
+	bulk.mesh = block
+	bulk.position = Vector3(8.0, 3.2, 7.0)
+	bulk.layers = 2
+	bulk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_zone = &"outside"
+	_put(bulk)
+
+
+## A box that is only ever looked at: a board, a bar, a batten. All the trim
+## of one material in one room is drawn as a single mesh.
+func _trim(a: Vector3, b: Vector3, mat: StringName, layers: int = 1) -> void:
+	_trim_at(Transform3D(Basis.IDENTITY, (a + b) * 0.5), (b - a).abs(), mat, layers)
+
+
+func _trim_at(xf: Transform3D, size: Vector3, mat: StringName, layers: int = 1) -> void:
+	var key := [_zone, mat, layers]
+	if not _trims.has(key):
+		_trims[key] = []
+	(_trims[key] as Array).append([xf, size])
+
+
+## Any other mesh that never moves: joined to everything else of its material
+## in the same room.
+func _batch(mesh: Mesh, xf: Transform3D, mat: StringName, layers: int = 1) -> void:
+	var key := [_zone, mat, layers]
+	if not _batches.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_batches[key] = st
+	(_batches[key] as SurfaceTool).append_from(mesh, 0, xf)
+
+
+## A mass of leaves seen from far enough off that it is one shape: a ball
+## pushed and pulled until it has no outline you could draw with a compass.
+func _lump() -> ArrayMesh:
+	if _lumps.is_empty():
+		var fnl := FastNoiseLite.new()
+		fnl.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		fnl.frequency = 1.3
+		fnl.fractal_octaves = 3
+		for k in 4:
+			fnl.seed = 31 + k
+			var sm := SphereMesh.new()
+			sm.radius = 1.0
+			sm.height = 2.0
+			sm.radial_segments = 10
+			sm.rings = 6
+			var arrays := sm.get_mesh_arrays()
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for i in index:
+				var n := verts[i].normalized()
+				st.add_vertex(n * (1.0 + fnl.get_noise_3dv(n) * 0.6))
+			st.generate_normals()
+			_lumps.append(st.commit())
+	return _lumps[_rng.randi() % _lumps.size()]
+
+
+func _flush_trims() -> void:
+	for key: Array in _batches:
+		_zone = key[0]
+		var merged := MeshInstance3D.new()
+		merged.mesh = (_batches[key] as SurfaceTool).commit()
+		merged.material_override = Mats.get_mat(key[1])
+		merged.layers = key[2]
+		_put(merged)
+	_batches.clear()
+	const FACES := [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.UP, Vector3.FORWARD], [Vector3.UP, Vector3.BACK, Vector3.RIGHT],
+		[Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT], [Vector3.BACK, Vector3.UP, Vector3.LEFT], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT]]
+	for key: Array in _trims:
+		_zone = key[0]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for entry: Array in _trims[key]:
+			var xf: Transform3D = entry[0]
+			var half: Vector3 = (entry[1] as Vector3) * 0.5
+			for face: Array in FACES:
+				var n: Vector3 = face[0]
+				var u: Vector3 = face[1]
+				var v: Vector3 = face[2]
+				var c := n * half.abs().dot(n.abs())
+				var du := u * half.abs().dot(u.abs())
+				var dv := v * half.abs().dot(v.abs())
+				var quad := [c - du - dv, c + du - dv, c + du + dv, c - du + dv]
+				var wn := (xf.basis * n).normalized()
+				for i in [0, 2, 1, 0, 3, 2]:     # clockwise from outside: the side that is drawn
+					st.set_normal(wn)
+					st.add_vertex(xf * (quad[i] as Vector3))
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = Mats.get_mat(key[1])
+		mi.layers = key[2]
+		_put(mi)
+	_trims.clear()
+
+
+## Scanned prop surfaces are offset per object so two boxes never match.
+func _seed(mi: GeometryInstance3D) -> void:
+	var m := mi.material_override as ShaderMaterial
+	if m != null and (m.shader == Mats.PROP or m.shader == Mats.ORGANIC):
+		mi.set_instance_shader_parameter(&"seed", _rng.randf() * 50.0)
+
+
+func _mesh_of(node: Node) -> MeshInstance3D:
+	if node is MeshInstance3D:
+		return node
+	for c in node.get_children():
+		if c is MeshInstance3D:
+			return c
+	return null
+
+
+## Invisible obstacle for bodies only: it stops the player and the hunter and
+## carves the navmesh, but interaction rays pass through it (shelves, tables).
+func _blocker(a: Vector3, b: Vector3, nav: bool = true) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1 << 6
+	body.collision_mask = 0
+	body.position = (a + b) * 0.5
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = (b - a).abs()
+	cs.shape = shape
+	body.add_child(cs)
+	if nav:
+		body.add_to_group(&"nav")
+	add_child(body)
+
+
+## Wall running along X at depth z. Openings are Vector3(start_x, end_x, height).
+## `thick` and `shift` let an outer wall be two skins: facade outside, plaster in.
+func _wall_x(z: float, x0: float, x1: float, y0: float, y1: float, mat: StringName, openings: Array = [], layers: int = 1, thick: float = T, shift: float = 0.0) -> void:
+	var za := z + shift - thick * 0.5
+	var zb := z + shift + thick * 0.5
+	var cursor := x0
+	for o: Vector3 in openings:
+		if o.x > cursor:
+			_shell_box(Vector3(cursor, y0, za), Vector3(o.x, y1, zb), mat, true, layers)
+		if y0 + o.z < y1:
+			_shell_box(Vector3(o.x, y0 + o.z, za), Vector3(o.y, y1, zb), mat, true, layers)
+		cursor = o.y
+	if cursor < x1:
+		_shell_box(Vector3(cursor, y0, za), Vector3(x1, y1, zb), mat, true, layers)
+
+
+## Wall running along Z at position x. Openings are Vector3(start_z, end_z, height).
+func _wall_z(x: float, z0: float, z1: float, y0: float, y1: float, mat: StringName, openings: Array = [], layers: int = 1, thick: float = T, shift: float = 0.0) -> void:
+	var xa := x + shift - thick * 0.5
+	var xb := x + shift + thick * 0.5
+	var cursor := z0
+	for o: Vector3 in openings:
+		if o.x > cursor:
+			_shell_box(Vector3(xa, y0, cursor), Vector3(xb, y1, o.x), mat, true, layers)
+		if y0 + o.z < y1:
+			_shell_box(Vector3(xa, y0 + o.z, o.x), Vector3(xb, y1, o.y), mat, true, layers)
+		cursor = o.y
+	if cursor < z1:
+		_shell_box(Vector3(xa, y0, cursor), Vector3(xb, y1, z1), mat, true, layers)
+
+
+## One room's floor, with its own material so it can hold its own puddles,
+## drips and drifts of leaves.
+func _floor_piece(room: StringName, x0: float, z0: float, x1: float, z1: float, kind: StringName, top: float = 0.0, thick: float = 0.25, whole: Rect2 = Rect2()) -> ShaderMaterial:
+	var body := _box(Vector3(x0, top - thick, z0), Vector3(x1, top, z1), kind)
+	var inset := (whole if whole.has_area() else Rect2(x0, z0, x1 - x0, z1 - z0)).grow(-0.1)
+	var mat := Mats.room_floor(kind, inset)
+	_mesh_of(body).material_override = mat
+	if not floors.has(room):
+		floors[room] = mat
+	return mat
+
+
+## Floor slab between storeys: ceiling face below, floor face above.
+func _slab(room: StringName, x0: float, z0: float, x1: float, z1: float, hole: Rect2 = Rect2()) -> void:
+	var whole := Rect2(x0, z0, x1 - x0, z1 - z0)
+	for p: Rect2 in _around(whole, hole):
+		_box(Vector3(p.position.x, H, p.position.y), Vector3(p.end.x, H + 0.08, p.end.y), &"ceiling")
+		_floor_piece(room, p.position.x, p.position.y, p.end.x, p.end.y, &"floor_upper", UP, UP - H - 0.08, whole)
+
+
+## What is left of a rectangle (x, z) once a hole has been knocked in it.
+func _around(whole: Rect2, hole: Rect2) -> Array[Rect2]:
+	if not hole.has_area():
+		return [whole]
+	return [Rect2(whole.position, Vector2(hole.position.x - whole.position.x, whole.size.y)),
+		Rect2(hole.end.x, whole.position.y, whole.end.x - hole.end.x, whole.size.y),
+		Rect2(hole.position.x, whole.position.y, hole.size.x, hole.position.y - whole.position.y),
+		Rect2(hole.position.x, hole.end.y, hole.size.x, whole.end.y - hole.end.y)]
+
+
+## Moulded casing around a doorway in a wall that runs along X: flat boards with
+## a bead inside and out, a capped head, and blocks for the trolleys to hit.
+func _frame_x(z: float, x0: float, x1: float, height: float, y0: float = 0.0, mat: StringName = &"casing", layers: int = 1, turned: bool = false, outer: bool = true) -> void:
+	var half := T * 0.5
+	var top := y0 + height
+	# The lining of the opening itself.
+	var front := half + 0.004 if outer else -0.03      # the street side has joinery of its own (hero_front.gd)
+	_casing_bit(turned, Vector3(x0 - 0.01, y0, z - half - 0.004), Vector3(x0 + 0.014, top, z + front), mat, layers)
+	_casing_bit(turned, Vector3(x1 - 0.014, y0, z - half - 0.004), Vector3(x1 + 0.01, top, z + front), mat, layers)
+	_casing_bit(turned, Vector3(x0, top - 0.014, z - half - 0.004), Vector3(x1, top + 0.01, z + front), mat, layers)
+	for s: float in ([-1.0, 1.0] if outer else [-1.0]):
+		var face := z + s * half
+		# [inner edge, outer edge, how far it stands proud], measured from the opening.
+		for part: Array in [[-0.008, 0.125, 0.026], [-0.012, 0.02, 0.038], [0.1, 0.132, 0.044]]:
+			var out := face + s * float(part[2])
+			_casing_bit(turned, Vector3(x0 - part[1], y0, face), Vector3(x0 - part[0], top + part[1], out), mat, layers)
+			_casing_bit(turned, Vector3(x1 + part[0], y0, face), Vector3(x1 + part[1], top + part[1], out), mat, layers)
+			_casing_bit(turned, Vector3(x0 - part[0], top + part[0], face), Vector3(x1 + part[0], top + part[1], out), mat, layers)
+		_casing_bit(turned, Vector3(x0 - 0.17, top + 0.132, face), Vector3(x1 + 0.17, top + 0.158, face + s * 0.062), mat, layers)
+		_casing_bit(turned, Vector3(x0 - 0.14, y0, face), Vector3(x0 + 0.004, y0 + 0.17, face + s * 0.05), mat, layers)
+		_casing_bit(turned, Vector3(x1 - 0.004, y0, face), Vector3(x1 + 0.14, y0 + 0.17, face + s * 0.05), mat, layers)
+	_casing_bit(turned, Vector3(x0, y0 - 0.01, z - half - 0.01), Vector3(x1, y0 + 0.012, z + half + 0.01), &"wood", layers)      # the sill, trodden bare
+
+
+## `turned` swaps x and z, so one set of casings serves walls that run either way.
+func _casing_bit(turned: bool, a: Vector3, b: Vector3, mat: StringName, layers: int) -> void:
+	if turned:
+		a = Vector3(a.z, a.y, a.x)
+		b = Vector3(b.z, b.y, b.x)
+	_trim(a.min(b), a.max(b), mat, layers)
+
+
+## Skirting board along a wall, from `a` to `b` at floor level; `out` faces the room.
+func _skirting(a: Vector3, b: Vector3, out: Vector3) -> void:
+	_trim(a, b + out * 0.022 + Vector3.UP * 0.13, &"casing")
+	_trim(a + Vector3.UP * 0.13, b + out * 0.014 + Vector3.UP * 0.155, &"casing")
+
+
+func _surface(x0: float, z0: float, x1: float, z1: float, type: StringName) -> void:
+	surfaces.append({"rect": Rect2(x0, z0, x1 - x0, z1 - z0), "type": type})
+
+
+## Everything wet is kept by src/world/water.gd. Made the first time a room asks.
+func _wet() -> Water:
+	if water == null:
+		water = Water.new()
+		water.setup(self)
+		add_child(water)
+	return water
+
+
+## Standing water on a room's floor (up to six per room).
+func _puddle(room: StringName, center: Vector2, radius: Vector2) -> void:
+	_wet().puddle(room, center, radius)
+
+
+func _item(id: StringName, pos: Vector3, yaw: float = 0.0, parent: Node3D = null) -> Pickup:
+	var p := Pickup.create(id)
+	p.position = pos
+	p.rotation.y = yaw
+	(parent if parent != null else self).add_child(p)
+	return p
+
+
+func _prop(d: Draggable, material: StringName, tags: Array[StringName], state: StringName) -> void:
+	d.material = material
+	d.tags = tags
+	d.state = state
+
+
+## A real model standing in the world. `solid` gives it a box to walk into.
+func _model(model: String, pos: Vector3, yaw: float = 0.0, solid: bool = true, only: String = "", height: float = 0.0, nav: bool = true, layers: int = 1) -> Node3D:
+	var vis := Props.build(model, only, height, true, layers)
+	var size := Props.size_of(vis)
+	if not solid:
+		vis.position = pos
+		vis.rotation.y = yaw
+		_put(vis)
+		return vis
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = pos
+	body.rotation.y = yaw
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	cs.position.y = size.y * 0.5
+	body.add_child(cs)
+	body.add_child(vis)
+	if nav:
+		body.add_to_group(&"nav")
+	_put(body)
+	return body
+
+
+## Something that is not fixed down. `lying` tips it on its side.
+func _loose(model: String, pos: Vector3, yaw: float, mat: StringName, mass: float, small: bool, round: bool = false, only: String = "", height: float = 0.0, lying: bool = false) -> Loose:
+	var vis := Props.build(model, only, height)
+	return _add_loose(vis, Props.size_of(vis), pos, yaw, mat, mass, small, round, lying)
+
+
+func _add_loose(vis: Node3D, size: Vector3, pos: Vector3, yaw: float, mat: StringName, mass: float, small: bool, round: bool, lying: bool = false) -> Loose:
+	var l := Loose.create(vis, size, mat, mass, small, round)
+	if lying:
+		l.rotation = Vector3(0.0, yaw, PI * 0.5)
+		l.position = pos + Vector3(0, size.x * 0.5 + 0.004, 0)
+	else:
+		l.rotation.y = yaw
+		l.position = pos + Vector3(0, size.y * 0.5 + 0.004, 0)
+	l.sleeping = true
+	# Things that move are kept out of the rooms' reflection captures and out
+	# of the still shadows of the window light.
+	for g in l.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).layers = MOVING_LAYER
+	_put(l)
+	loose.append(l)
+	return l
+
+
+## A glass bottle stood where someone has to step: the cheapest alarm there is.
+func _alarm_bottle(pos: Vector3) -> Loose:
+	var l := _add_loose(Items.build_visual(&"bottle"), Vector3(0.072, 0.29, 0.072), pos, _rng.randf() * TAU, &"glass", 0.45, true, true)
+	l.display_name = "Bottle"
+	l.loud_scale = 1.15
+	return l.as_item(&"bottle")
+
+
+## One plant, by the name of the scan it used to be (src/world/greens.gd has what
+## stands there now). They are drawn in beds; this only notes where it is.
+func _plant(model: String, _only: String, pos: Vector3, scale: float, _outside: bool = false, yaw: float = -1.0) -> void:
+	Greens.stand(self, model, pos, scale, yaw if yaw >= 0.0 else _rng.randf() * TAU)
+
+
+## Scatter plants of one species over a rectangle of floor.
+func _scatter(model: String, variants: Array, rect: Rect2, y: float, count: int, scale_min: float, scale_max: float, outside: bool = false) -> void:
+	for i in count:
+		var p := Vector3(rect.position.x + _rng.randf() * rect.size.x, y, rect.position.y + _rng.randf() * rect.size.y)
+		_plant(model, variants[_rng.randi() % variants.size()], p if outside or model == "fern_02" else Greens.settle(self, p), _rng.randf_range(scale_min, scale_max), outside)
+
+
+func _door(id: StringName, hinge: Vector3, base_yaw: float, width: float, portal_id: StringName, mat: StringName = &"door", swing: float = 1.0) -> Draggable:
+	var d: Draggable = Extras.kind(Draggable).new()
+	d.name = "Door_" + String(id)
+	d.mode = Draggable.Mode.HINGE
+	d.display_name = "Door"
+	d.position = hinge
+	d.base_yaw = base_yaw
+	d.leaf_size = Vector3(width, 2.08, 0.05)
+	d.min_value = minf(1.75 * swing, 0.0)
+	d.max_value = maxf(1.75 * swing, 0.0)
+	d.sheds_dust = true
+	_prop(d, &"wood", [&"heavy"], &"intact")
+	# How this one has aged: where its paint let go, how each board took the
+	# damp, how far it has dropped on its hinges.
+	var wear: Array[float] = []
+	for i in 5:
+		wear.append(_rng.randf())
+	d.sag = lerpf(0.0025, 0.0062, wear[1])
+	DoorLeaf.dress(d, d.leaf_size, mat, wear[0] * 50.0, wear, swing)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = d.leaf_size
+	cs.shape = shape
+	cs.position = Vector3(width * 0.5, d.leaf_size.y * 0.5, 0.0)
+	d.add_child(cs)
+	if graph.portals.has(portal_id):
+		d.portal = graph.portals[portal_id]
+	add_child(d)
+	add_child(Iron.on_frame(d, wear, swing))
+	doors[id] = d
+	draggables.append(d)
+	return d
+
+
+func _leaf_mesh(d: Draggable, size: Vector3, mat: StringName) -> void:
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mi.mesh = mesh
+	mi.material_override = Mats.get_mat(mat)
+	mi.set_instance_shader_parameter(&"seed", _rng.randf() * 50.0)
+	mi.position = Vector3(size.x * 0.5, size.y * 0.5, 0.0)
+	d.add_child(mi)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	cs.position = mi.position
+	d.add_child(cs)
+
+
+## A drawer tray that pulls out along `base_yaw` (0 = towards +Z).
+func _drawer(front_center: Vector3, base_yaw: float, width: float, depth: float, height: float, items: Array) -> Draggable:
+	var d: Draggable = Extras.kind(Draggable).new()
+	d.name = "Drawer"
+	d.mode = Draggable.Mode.SLIDE
+	d.display_name = "Drawer"
+	d.position = front_center
+	d.base_yaw = base_yaw
+	d.slide_axis = Basis(Vector3.UP, base_yaw) * Vector3.BACK
+	d.leaf_size = Vector3(width, height, 0.03)
+	d.min_value = 0.0
+	d.max_value = depth * 0.82
+	d.quiet_speed = 0.32
+	d.loud_speed = 1.5
+	d.min_loudness = 6.0
+	d.max_loudness = 52.0       # yanked, with what is in it, it is heard down the whole corridor
+	d.friction = 7.0
+	d.loop_clip = &"slide_loop"
+	_prop(d, &"wood", [&"container"], &"intact")
+	var parts := [
+		[Vector3(width + 0.03, height, 0.03), Vector3(0, height * 0.5, 0.0)],      # front
+		[Vector3(width, 0.02, depth), Vector3(0, 0.01, -depth * 0.5)],             # bottom
+	]
+	for part: Array in parts:
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = part[0]
+		cs.shape = shape
+		cs.position = part[1]
+		d.add_child(cs)
+	var tray := MeshInstance3D.new()
+	tray.mesh = DoorLeaf.drawer_box(width, depth, height)
+	tray.material_override = Mats.get_mat(&"wood_pale")
+	d.add_child(tray)
+	var pull := MeshInstance3D.new()
+	pull.mesh = DoorLeaf.drawer_pull(height)
+	pull.material_override = DoorLeaf.metal()
+	d.add_child(pull)
+	var n := items.size()
+	for i in n:
+		var x := (float(i) - float(n - 1) * 0.5) * (width / float(maxi(n, 1))) * 0.8
+		_item(items[i], Vector3(x, 0.025, -depth * 0.45), _rng.randf() * TAU, d)
+	d.solid = false   # drawers never block movement
+	add_child(d)
+	draggables.append(d)
+	return d
+
+
+## A window boarded up from the inside: daylight in the gaps, blades of it
+## hanging in the dust. `normal` points into the room.
+func _window(center: Vector3, normal: Vector3, width: float, height: float, light_energy: float = 0.0, beams: bool = true, boards: bool = true, own_frame: bool = false) -> void:
+	var plain := not own_frame or for_baking      # a sculpted frame and boards stand in for these
+	var frame := Basis.looking_at(-normal, Vector3.UP)     # local +Z = into the room
+	var right := frame.x
+	var root := Node3D.new()
+	root.transform = Transform3D(frame, center)
+	_put(root)
+	var glow := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(width, height)
+	glow.mesh = quad
+	glow.material_override = Mats.get_mat(&"daylight")
+	glow.set_instance_shader_parameter(&"seed", _rng.randf() * 20.0)
+	glow.position.z = 0.004
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(glow)
+	# Boards: uneven, never quite level, with gaps between them.
+	var place := Transform3D(frame, center)
+	var y := -height * 0.5
+	while boards and y < height * 0.5 - 0.05:
+		var bh := _rng.randf_range(0.17, 0.26)
+		var local := Transform3D(Basis(Vector3.BACK, _rng.randf_range(-0.035, 0.035)), Vector3(_rng.randf_range(-0.05, 0.05), y + bh * 0.5, 0.03))
+		var wide := width + _rng.randf_range(0.1, 0.3)
+		if plain:
+			_trim_at(place * local, Vector3(wide, bh, 0.024), &"wood")
+		y += bh + _rng.randf_range(0.035, 0.08)
+	for edge in [[Vector3(0, height * 0.5 + 0.04, 0.02), Vector3(width + 0.16, 0.08, 0.04)], [Vector3(0, -height * 0.5 - 0.04, 0.03), Vector3(width + 0.22, 0.08, 0.07)],
+			[Vector3(-width * 0.5 - 0.04, 0, 0.02), Vector3(0.08, height, 0.04)], [Vector3(width * 0.5 + 0.04, 0, 0.02), Vector3(0.08, height, 0.04)]]:
+		if plain:
+			_trim_at(place * Transform3D(Basis.IDENTITY, edge[0]), edge[1], &"door")
+	if not boards and plain:
+		# A plain casement: two leaves of three panes each.
+		for x: float in [-width * 0.25, 0.0, width * 0.25]:
+			_trim_at(place * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0.022)), Vector3(0.07 if x == 0.0 else 0.028, height, 0.036), &"casing")
+		for k in 3:
+			_trim_at(place * Transform3D(Basis.IDENTITY, Vector3(0, -height * 0.5 + height * (k + 0.6) / 3.2, 0.022)), Vector3(width, 0.028, 0.03), &"casing")
+	# The beam: where it lands, and the dust it lights on the way.
+	var dir := (normal + Vector3.DOWN * 0.62 + right * _rng.randf_range(-0.12, 0.12)).normalized()
+	var length := clampf(fposmod(center.y, UP) / maxf(-dir.y, 0.1), 1.5, 4.0)
+	for roll in ([0.0, 0.9] if beams else []):
+		var shaft := MeshInstance3D.new()
+		var sq := QuadMesh.new()
+		sq.size = Vector2(height * 0.8, length)
+		shaft.mesh = sq
+		shaft.material_override = Mats.get_mat(&"blades")
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Quad +Y runs back up the beam; its width is the window's height.
+		var up := -dir
+		var side := right.cross(up).normalized().rotated(up, roll)
+		var face := side.cross(up).normalized()
+		shaft.transform = Transform3D(Basis(side, up, face), center + normal * 0.06 + dir * length * 0.5)
+		_put(shaft)
+	window_spots.append({"center": center, "normal": normal, "size": Vector2(width, height), "dir": dir, "power": light_energy, "color": Color(0.86, 0.94, 0.86), "boards": boards})
+	if light_energy > 0.0 and not for_baking:      # a stand-in, thrown out again if there is a bake
+		var lamp := SpotLight3D.new()
+		lamp.position = center + normal * 0.1
+		lamp.basis = Basis.looking_at(dir, Vector3.UP)
+		lamp.spot_range = 5.0
+		lamp.spot_angle = 30.0
+		lamp.spot_angle_attenuation = 0.7
+		lamp.spot_attenuation = 0.8
+		lamp.light_color = Color(0.86, 0.94, 0.86)
+		lamp.light_energy = light_energy
+		lamp.light_specular = 0.6
+		# A projector only works on a light that casts shadows; these are still,
+		# so their shadow maps are only redrawn when something moves through.
+		lamp.shadow_enabled = true
+		lamp.shadow_bias = 0.08
+		lamp.shadow_blur = 1.5
+		lamp.light_projector = load("res://assets/textures/cookie/slats.png")
+		_put(lamp)
+		_day_lights.append([lamp, light_energy])
+
+
+# ---------------------------------------------------------------- shell
+
+func _build_shell() -> void:
+	# Ground floor, one piece per room.
+	_floor_piece(&"lobby", -0.1, 8.0, 9.0, 14.1, &"floor")
+	_floor_piece(&"corridor", -0.1, 4.6, 16.1, 8.0, &"floor")
+	_floor_piece(&"exam", -0.1, -1.0, 6.0, 4.6, &"floor")
+	_floor_piece(&"stairs", 6.0, -1.0, 10.0, 4.6, &"floor")
+	_floor_piece(&"store", 10.0, -1.0, 16.1, 4.6, &"floor")
+	_floor_piece(&"kitchen", 9.0, 8.0, 16.1, 14.1, &"floor")
+
+	# Outer walls: facade outside, plaster inside.
+	var entry := [Vector3(3.95, 5.05, 2.1)]
+	_wall_x(14.0, -0.1, 16.1, 0.0, 6.4, &"facade", entry, SUN_LAYERS, 0.1, 0.05)
+	_wall_x(14.0, 0.0, 9.0, 0.0, 6.4, &"wall", entry, 1, 0.1, -0.05)
+	_wall_x(14.0, 9.0, 16.0, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, -0.05)
+	_wall_x(14.0, 9.0, 16.0, 3.1, 6.4, &"wall_living", [], 1, 0.1, -0.05)
+	_wall_x(-0.9, -0.1, 10.0, 0.0, 6.4, &"wall")
+	_wall_x(-0.9, 10.0, 16.1, 0.0, 3.1, &"wall")
+	_wall_x(-0.9, 10.0, 16.1, 3.1, 6.4, &"wall_bedroom")
+	_wall_z(0.0, -0.9, 14.0, 0.0, 6.4, &"facade", [], SUN_LAYERS, 0.1, -0.05)
+	_wall_z(0.0, -0.9, 4.6, 0.0, UP, &"wall", [], 1, 0.1, 0.05)
+	_wall_z(0.0, -0.9, 4.6, UP, 6.4, &"wall_ward", [], 1, 0.1, 0.05)
+	_wall_z(0.0, 4.6, 14.0, 0.0, 6.4, &"wall", [], 1, 0.1, 0.05)
+	_wall_z(16.0, -0.9, 14.0, 0.0, 6.4, &"facade", [], SUN_LAYERS, 0.1, 0.05)
+	_wall_z(16.0, -0.9, 8.0, 0.0, 3.1, &"wall", [], 1, 0.1, -0.05)
+	_wall_z(16.0, -0.9, 4.6, 3.1, 6.4, &"wall_bedroom", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 4.6, 8.0, 3.1, 6.4, &"wall_flat", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 8.0, 14.0, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, -0.05)
+	_wall_z(16.0, 8.0, 14.0, 3.1, 6.4, &"wall_living", [], 1, 0.1, -0.05)
+
+	# Corridor walls (ground).
+	_wall_x(8.0, 0.1, 9.0, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1)])
+	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, -0.05)
+	_wall_x(8.0, 9.0, 15.9, 0.0, H, &"wall_kitchen", [Vector3(11.0, 12.1, 2.1)], 1, 0.1, 0.05)
+	_wall_x(4.6, 0.1, 15.9, 0.0, H, &"wall", [Vector3(3.5, 4.6, 2.1), Vector3(6.6, 7.7, 2.1), Vector3(8.5, 9.6, 2.1), Vector3(12.5, 13.6, 2.1)])
+	_zone = &"entry"
+	_frame_x(14.0, 3.95, 5.05, 2.1, 0.0, &"casing", SUN_LAYERS, false, false)
+	# Room dividers.
+	_wall_z(9.0, 8.1, 13.9, 0.0, 6.4, &"wall", [], 1, 0.1, -0.05)
+	_wall_z(9.0, 8.1, 13.9, 0.0, 3.1, &"wall_kitchen", [], 1, 0.1, 0.05)
+	_wall_z(9.0, 8.1, 13.9, 3.1, 6.4, &"wall_living", [], 1, 0.1, 0.05)
+	_wall_z(13.4, 8.1, 13.9, 0.0, H, &"wall_kitchen", [Vector3(12.3, 13.4, 2.1)], 1, 0.1)      # kitchen | pantry
+	_wall_z(6.0, -0.8, 4.5, 0.0, UP, &"wall")
+	_wall_z(6.0, -0.8, 4.5, UP, TOP, &"wall_ward", [], 1, 0.1, -0.05)
+	_wall_z(6.0, -0.8, 4.5, UP, TOP, &"wall", [], 1, 0.1, 0.05)
+	_wall_z(10.0, -0.8, 4.5, 0.0, 3.1, &"wall")
+	_wall_z(10.0, -0.8, 4.5, 3.1, TOP, &"wall", [], 1, 0.1, -0.05)
+	_wall_z(10.0, -0.8, 4.5, 3.1, TOP, &"wall_bedroom", [], 1, 0.1, 0.05)
+	_wall_z(8.0, 0.25, 4.5, 0.0, UP + 1.0, &"wall")
+
+	# Upper storey walls.
+	_wall_x(4.6, 0.1, 6.0, UP, TOP, &"wall_ward", [Vector3(2.4, 3.6, 2.1)])
+	_zone = &"upper"
+	_mesh_of(_box(Vector3(6.0, UP, 4.55), Vector3(8.0, UP + 1.0, 4.65), &"wood")).free()      # guard over the stair hole: its looks are in upper/stairs.glb
+	# The apartment: papered walls inside, clinic plaster on the hall side.
+	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_flat", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, 0.05)
+	_wall_x(4.6, 10.0, 15.9, UP, TOP, &"wall_bedroom", [Vector3(11.5, 12.6, 2.1)], 1, 0.1, -0.05)
+	_wall_x(8.0, 9.0, 10.2, H, 6.4, &"wall", [], 1, 0.1, -0.05)
+	_wall_x(8.0, 10.2, 15.9, H, 6.4, &"wall_flat", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, -0.05)
+	_wall_x(8.0, 9.0, 15.9, H, 6.4, &"wall_living", [Vector3(11.0, 12.1, 2.3)], 1, 0.1, 0.05)
+	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, -0.05)
+	_wall_z(10.2, 4.7, 7.9, UP, TOP, &"wall_flat", [Vector3(6.2, 7.3, 2.1)], 1, 0.1, 0.05)
+	# Balcony rail over the lobby: see-through, so whatever walks up there shows. Its looks are in upper/balcony.glb.
+	_blocker(Vector3(0.1, UP, 7.95), Vector3(9.0, UP + 1.05, 8.05))
+	_zone = &"lobby"
+	# Floor slabs between storeys.
+	_slab(&"upper_hall", 0.0, 4.5, 16.0, 8.1, COLLAPSE)     # corridor ceiling / upper hall floor
+	_slab(&"ward", 0.0, -0.9, 6.0, 4.5)            # exam ceiling / ward floor
+	_slab(&"store_roof", 10.0, -0.9, 16.0, 4.5)    # store ceiling
+	_slab(&"kitchen_roof", 9.0, 8.1, 16.0, 14.0)  # kitchen ceiling
+	_slab(&"landing", 6.0, -0.9, 10.0, 0.25)       # stair landing
+	_slab(&"walkway", 8.0, 0.25, 10.0, 4.5)       # walkway beside the stair hole
+
+	# Roof with the shattered skylight over the lobby.
+	for piece: Rect2 in _around(Rect2(-0.1, -1.0, 16.2, 11.0), COLLAPSE_ROOF):
+		_shell_box(Vector3(piece.position.x, TOP, piece.position.y), Vector3(piece.end.x, TOP + 0.2, piece.end.y), &"ceiling", true, 1)
+	_shell_box(Vector3(-0.1, TOP, 12.5), Vector3(16.1, TOP + 0.2, 14.1), &"ceiling", true, 1)
+	_shell_box(Vector3(-0.1, TOP, 10.0), Vector3(3.0, TOP + 0.2, 12.5), &"ceiling", true, 1)
+	_shell_box(Vector3(6.0, TOP, 10.0), Vector3(16.1, TOP + 0.2, 12.5), &"ceiling", true, 1)
+	for i in 3:
+		_trim(Vector3(3.0 + (i + 1) * 0.75, TOP + 0.05, 10.0), Vector3(3.06 + (i + 1) * 0.75, TOP + 0.12, 12.5), &"metal")
+	_trim(Vector3(3.0, TOP + 0.05, 11.2), Vector3(6.0, TOP + 0.12, 11.26), &"metal")
+
+
+func _build_stairs() -> void:
+	_zone = &"stairs"
+	# One smooth ramp to walk on; the steps you see are only a picture of it.
+	var rise := UP
+	var z_bottom := 4.5
+	var z_top := 0.25
+	var run := z_bottom - z_top
+	var length := sqrt(run * run + rise * rise)
+	var angle := atan2(rise, run)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.8, 0.2, length)
+	cs.shape = shape
+	body.add_child(cs)
+	body.rotation.x = angle
+	var normal := Vector3(0, cos(angle), sin(angle))
+	body.position = Vector3(7.0, rise * 0.5, (z_bottom + z_top) * 0.5) - normal * 0.1
+	body.add_to_group(&"nav")
+	add_child(body)
+	DressUpper.stairs(self)     # the worn flight, its rail, the walls it climbs between
+	_scatter("weed_plant_02", WEEDS, Rect2(8.2, 0.9, 1.6, 3.4), 0.0, 5, 0.9, 1.5)
+
+
+func _build_doors() -> void:
+	entry_door = _door(&"entry", Vector3(3.95, 0.0, 14.0), 0.0, 1.1, &"entry")
+	entry_door.auto_close = 1.15
+	entry_door.resistance = 1.25
+	entry_door.display_name = "Front door"
+	entry_door.pitch = 0.85
+	# Swollen and hanging on its sill: an ordinary push already scrapes, and only patience is silent.
+	entry_door.quiet_speed = 0.42
+	entry_door.loud_speed = 2.0
+	entry_door.min_loudness = 16.0
+	entry_door.max_loudness = 60.0
+	# Nobody stopped to shut the apartment's front door.
+	var flat := _door(&"flat_front", Vector3(10.2, UP, 7.3), PI * 0.5, 1.1, &"flat_front", &"door_pale")
+	flat.display_name = "Apartment door"
+	flat.value = 0.3
+	flat._apply()
+	_door(&"flat_living", Vector3(12.1, UP, 8.0), PI, 1.1, &"flat_living", &"door_pale").display_name = "Living room door"
+	_door(&"flat_bed", Vector3(11.5, UP, 4.6), 0.0, 1.1, &"flat_bed", &"door_pale").display_name = "Bedroom door"
+	# Hung on its west jamb: open, it stands clear of the units (owner picture 3).
+	var kitchen := _door(&"kitchen", Vector3(11.0, 0.0, 8.0), 0.0, 1.1, &"corridor_kitchen", &"door_pale", -1.0)
+	kitchen.display_name = "Kitchen door"
+	var store := _door(&"store", Vector3(12.5, 0.0, 4.6), 0.0, 1.1, &"corridor_store")
+	store.display_name = "Storeroom door"
+	store.locked = true
+	store.key_item = &"keys"
+	store.unlocked.connect(func() -> void: (graph.rooms[&"store"] as RoomGraph.Room).wanderable = true)
+
+
+# ---------------------------------------------------------------- rooms
+
+func _build_lobby() -> void:
+	_zone = &"lobby"
+	_drawer(Vector3(6.55, 0.63, 9.42), PI, 0.8, 0.55, 0.3, [&"battery", &"bandage"])
+	_item(&"keys", Vector3(6.35, 1.04, 9.78), 0.6)
+	_item(&"note_reception", Vector3(7.55, 1.04, 9.8), 0.2)
+	DressLobby._materials()
+	DressLobby._seat(self, Vector3(7.45, 0, 8.85), 0.3, 1)
+	# Everything else in the room: the birch, the ivy, the desk, who waited here.
+	DressLobby.dress(self)
+	_model("trashbag", Vector3(8.45, 0, 13.4), 0.7)
+
+	_surface(2.6, 11.9, 6.4, 13.9, &"leaves")
+	_surface(3.6, 10.1, 5.5, 11.7, &"glass")
+	_puddle(&"lobby", DressLobby.POOL, Vector2(0.85, 0.7))
+	_puddle(&"lobby", Vector2(4.35, 12.2), Vector2(0.75, 0.4))
+
+	# The lobby's own windows.
+	_window(Vector3(1.95, 1.65, 13.895), Vector3.FORWARD, 1.5, 1.3, 2.2)
+	_window(Vector3(7.75, 1.65, 13.895), Vector3.FORWARD, 1.5, 1.3)
+	for wx in [1.95, 4.75, 7.75]:
+		_window(Vector3(wx, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.3, 0.0, false)
+
+	# What drifts down through the skylight.
+	_leaf_fall = CPUParticles3D.new()
+	_leaf_fall.amount = 5
+	_leaf_fall.lifetime = 7.6
+	_leaf_fall.preprocess = 5.0
+	_leaf_fall.randomness = 1.0
+	_leaf_fall.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_leaf_fall.emission_box_extents = Vector3(1.2, 0.05, 1.0)
+	_leaf_fall.direction = Vector3.DOWN
+	_leaf_fall.spread = 14.0
+	_leaf_fall.initial_velocity_min = 0.5
+	_leaf_fall.initial_velocity_max = 0.8
+	_leaf_fall.gravity = Vector3(0.05, -0.06, 0.02)
+	_leaf_fall.angle_min = 0.0
+	_leaf_fall.angle_max = 360.0
+	_leaf_fall.angular_velocity_min = -90.0
+	_leaf_fall.angular_velocity_max = 90.0
+	_leaf_fall.anim_offset_min = 0.0
+	_leaf_fall.anim_offset_max = 1.0
+	var leaf_quad := QuadMesh.new()
+	leaf_quad.size = Vector2(0.085, 0.085)
+	# They are only ever seen in the beam, so they carry its light with them.
+	var lit := (Mats.get_mat(&"falling_leaf") as StandardMaterial3D).duplicate() as StandardMaterial3D
+	if not Heavens.on:      # under the real sky they fall through sun and moon as well, and are as dark as the room without them
+		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lit.albedo_color = Color(0.66, 0.5, 0.25)
+	leaf_quad.material = lit
+	_leaf_fall.mesh = leaf_quad
+	_leaf_fall.position = Vector3(4.5, TOP + 0.1, 11.25)
+	_leaf_fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_put(_leaf_fall)
+
+
+## The apartment upstairs. Its walls are in _build_shell; the life in it, and
+## the hour it was left in, belong to dress_flat.gd.
+func _build_flat() -> void:
+	_zone = &"flat_living"
+	_window(Vector3(11.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, false, false, true)
+	_window(Vector3(14.35, UP + 1.45, 13.895), Vector3.FORWARD, 1.5, 1.7, 3.0, false, false, true)
+	_window(Vector3(15.895, UP + 1.45, 10.9), Vector3.LEFT, 1.5, 1.7, 2.4, false, false, true)
+	_zone = &"flat_bed"
+	_window(Vector3(13.0, UP + 1.45, -0.795), Vector3.BACK, 1.4, 1.7, 2.6, true, false, true)
+	DressFlatBed.dress(self)
+	DressFlatLiving.dress(self)
+
+
+func _build_corridor() -> void:
+	_zone = &"corridor"
+	HeroFloor.build(self)
+	HeroRoots.build(self)       # out of the cracks at the pillars' feet, over the tiles
+	HeroDoors.build(self)     # casings, frames and the doors nobody shuts any more
+	# A wheelchair left at the dead end, against the light.
+	var chair := _loose("wheelchair_01", Vector3(14.5, 0, 6.6), -PI * 0.5 + 0.35, &"metal", 14.0, false)
+	chair.display_name = "Wheelchair"
+	_model("wooden_crate_01", Vector3(0.72, 0, 7.5), 0.1)
+	_model("wooden_crate_01", Vector3(0.6, 0.35, 7.52), -0.25, true, "", 0.0, false)
+	_item(&"bottle", Vector3(0.7, 0.7, 7.5), 0.4)
+	_model("utility_box_01", Vector3(14.75, 0.85, 4.915), 0.0)
+	_deco(Props.build("fire_alarm"), Transform3D(Basis.IDENTITY, Vector3(15.4, 1.45, 4.706)))
+	var ext := _loose("korean_fire_extinguisher_01", Vector3(9.72, 0, 3.9), 0.2, &"metal", 5.0, true)
+	ext.display_name = "Extinguisher"
+	ext.loud_scale = 1.3
+	_deco(Props.build("vintage_crutches_01"), Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -0.12), Vector3(14.6, 0, 4.88)))
+	_model("trashbag", Vector3(9.35, 0, 7.6), 2.0)
+	_loose("can_rusted", Vector3(5.1, 0, 7.05), 0.0, &"metal", 0.15, true, true)
+	_loose("can_rusted", Vector3(12.0, 0, 5.1), 0.0, &"metal", 0.15, true, true, "", 0.0, true)
+	# The bones of the building: pillars against the walls carrying beams.
+	for x: float in [1.6, 6.0, 10.0, 14.15]:
+		_box(Vector3(x - 0.16, 0.0, 4.7), Vector3(x + 0.16, H, 4.86), &"wall")
+		_box(Vector3(x - 0.16, 0.0, 7.74), Vector3(x + 0.16, H, 7.9), &"wall")
+		_box(Vector3(x - 0.16, 2.7, 4.86), Vector3(x + 0.16, H, 7.74), &"ceiling", true, 1, false)
+	HeroWalls.build(self)       # sculpted walls and their skirting, in place of the flat faces
+	HeroCeiling.build(self)     # the ceiling, the beams, both torn slabs, pipes, fittings, the doorway at the far end
+	HeroIvy.build(self)         # up the pillars, over the beams, down through the hole
+
+	# Broken glass in front of the kitchen door; a quiet lane runs along the far wall.
+	_surface(10.2, 5.95, 12.9, 7.9, &"glass")
+	_shards(Rect2(10.2, 5.95, 2.7, 1.95), 210)
+	_surface(6.85, 5.5, 8.85, 7.1, &"water")
+	_puddle(&"corridor", Vector2(7.85, 6.3), Vector2(1.05, 0.8))
+	_surface(13.0, 6.5, 14.5, 7.4, &"water")
+	_puddle(&"corridor", Vector2(13.75, 6.95), Vector2(0.8, 0.5))
+	_surface(0.2, 4.8, 2.4, 6.0, &"leaves")
+	_drip(Vector3(7.9, H - 0.02, 6.82), &"corridor")
+	# Two floors of the building have fallen in here: open sky, and what comes in with it.
+	var middle := COLLAPSE_ROOF.get_center()
+	bake_lights.append({"at": Vector3(middle.x, TOP + 0.22, middle.y), "facing": Vector3.DOWN, "size": Vector2(2.8, 2.4), "level": 6.5, "color": Color(0.86, 0.94, 1.0)})
+	# The daylight hangs in the wet air under it: a few thin sheets, wider towards the floor.
+	for k in 3:
+		var shaft := MeshInstance3D.new()
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2(1.25 + 0.3 * k, UP + 0.6)
+		shaft.mesh = sheet
+		shaft.material_override = Mats.get_mat(&"hole_shaft")
+		shaft.position = Vector3(COLLAPSE.position.x + 0.2 + 0.45 * k, sheet.size.y * 0.5, COLLAPSE.get_center().y)
+		shaft.rotation = Vector3(0.0, PI * 0.5, 0.0)
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_put(shaft)
+	_item(&"note_kitchen", Vector3(10.75, 1.45, 7.885), 0.0).rotation = Vector3(PI * 0.5, PI, 0.06)     # pinned right way up, not quite straight
+
+
+func _build_exam() -> void:
+	_zone = &"exam"
+	DressExam.dress(self)
+	DressExam.drawer(_drawer(Vector3(4.0, 0.6, -0.2), 0.0, 1.0, 0.5, 0.3, [&"bandage", &"antiseptic"]))
+	_item(&"bottle", Vector3(3.88, 0.97, -0.31), 2.0)
+	_deco(Props.build("medical_tape"), Transform3D(Basis.IDENTITY, Vector3(3.62, 0.97, -0.29)))
+	_item(&"bottle", Vector3(0.33, 0.784, 2.63), 1.0)
+	DressKitchen.chair(self, Vector3(1.30, 0, 3.06), -PI * 0.5 + 0.75)
+	DressKitchen.grime(_loose("metal_stool_02", Vector3(3.05, 0, 1.75), 0.4, &"metal", 3.0, false, true), Color(0.42, 0.38, 0.33))
+	# A bucket somebody put under the drip. It filled a long time ago.
+	var bucket := _loose("wooden_bucket_01", Vector3(4.9, 0, 3.0), 0.6, &"wood", 2.5, false, true)
+	bucket.display_name = "Bucket"
+	_drip(Vector3(4.9, H - 0.05, 3.0), &"exam", 0.5)
+	_puddle(&"exam", Vector2(4.85, 3.05), Vector2(0.75, 0.6))
+	DressKitchen.grime(_loose("cleaner_tin_01", Vector3(2.6, 0, 2.3), 0.0, &"metal", 0.12, true, true), Color(0.4, 0.33, 0.27))
+	_surface(0.3, -0.6, 2.2, 0.4, &"leaves")
+
+
+func _build_kitchen() -> void:
+	_zone = &"kitchen"
+	# The fridge: rusted shut, best loot in the building.
+	var fx0 := 15.1
+	var fx1 := 15.85
+	var fz0 := 9.2
+	var fz1 := 10.0
+	DressKitchen.fridge(self, Vector3(fx0, 0.0, fz0), Vector3(fx1, 1.8, fz1))
+	var fridge: Draggable = Extras.kind(Draggable).new()
+	fridge.name = "FridgeDoor"
+	fridge.mode = Draggable.Mode.HINGE
+	fridge.display_name = "Fridge"
+	fridge.position = Vector3(fx0 - 0.03, 0.03, fz0)
+	fridge.base_yaw = -PI * 0.5
+	fridge.leaf_size = Vector3(fz1 - fz0, 1.74, 0.06)
+	fridge.min_value = -1.9
+	fridge.max_value = 0.0
+	fridge.resistance = 1.5
+	fridge.stiction = 0.3
+	fridge.pop_loudness = 72.0
+	fridge.quiet_speed = 0.4
+	fridge.loud_speed = 2.2
+	fridge.min_loudness = 14.0
+	fridge.max_loudness = 70.0
+	fridge.loop_clip = &"screech_loop"
+	fridge.coast = 0.0          # rust holds it wherever it is left
+	_prop(fridge, &"metal", [&"container", &"sealed", &"heavy", &"loud"], &"rusted")
+	DressKitchen.fridge_door(fridge)
+	add_child(fridge)
+	draggables.append(fridge)
+	_item(&"tin_antibiotics", Vector3(15.45, 0.92, 9.6), 0.3)
+	_item(&"water_bottle", Vector3(15.5, 0.92, 9.85), 0.0)
+	_item(&"jar_peaches", Vector3(15.4, 0.532, 9.5), 0.0)
+	_item(&"jar_peaches", Vector3(15.5, 0.532, 9.75), 1.0)
+
+	# Units, sink, tiles, cooker, plaster; the table and the pantry's dresser.
+	DressKitchen.dress(self)
+	DressKitchen.drawer_front(_drawer(Vector3(12.79, 0.703, 8.43), -PI * 0.5, 0.41, 0.46, 0.14, [&"can_beans"]), "drawer_1")
+	DressKitchen.drawer_front(_drawer(Vector3(12.79, 0.703, 8.942), -PI * 0.5, 0.51, 0.46, 0.14, []), "drawer_2")
+	_item(&"bottle", Vector3(13.06, 0.925, 8.42), 0.0)
+	_item(&"bottle", Vector3(14.55, 0.905, 8.4), 0.8)
+	_item(&"can_beans", Vector3(13.12, 0.925, 10.86), 0.0)
+	_item(&"can_beans", Vector3(10.05, 0.76, 11.0), 0.0)
+	_deco(Props.build("russian_food_cans_01"), Transform3D(Basis(Vector3.UP, 0.3), Vector3(13.8, 1.225, 8.3)))
+	DressKitchen.coarse(DressKitchen.grime(_deco(Props.build("pot_enamel_01"), Transform3D(Basis(Vector3.UP, 2.3), Vector3(12.93, 0.9, 11.44))), Color(0.3, 0.27, 0.24)))
+	# What nobody carried away.
+	DressKitchen.coarse(_loose("can_rusted", Vector3(10.2, 0, 10.6), 0.0, &"metal", 0.15, true, true))
+	DressKitchen.coarse(_loose("can_rusted", Vector3(14.3, 0, 12.4), 0.0, &"metal", 0.15, true, true, "", 0.0, true))
+	DressKitchen.coarse(_loose("can_rusted", Vector3(10.9, 0, 12.7), 0.0, &"metal", 0.15, true, true))
+	DressKitchen.coarse(_loose("bleach_bottle", Vector3(9.5, 0, 12.6), 0.5, &"plastic", 0.2, true))
+	DressKitchen.coarse(_loose("multi_cleaner_bottle", Vector3(9.75, 0, 12.25), 1.5, &"plastic", 0.2, true, true))
+	DressKitchen.coarse(_loose("plastic_bottle_gallon", Vector3(15.5, 0, 11.4), 0.2, &"plastic", 0.35, true))
+	_model("trashbag", Vector3(15.4, 0, 13.35), 0.0)
+	_model("trashbag", Vector3(14.75, 0, 13.5), 1.9)
+	# Two bottles stood behind the door: open it wide and they go over.
+	_alarm_bottle(Vector3(11.2, 0, 8.56))
+	_alarm_bottle(Vector3(11.32, 0, 8.9))
+	_window(Vector3(14.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1, 2.0)
+	_window(Vector3(11.35, 1.8, 13.895), Vector3.FORWARD, 1.5, 1.1)
+	DressKitchen.strip_frames(self)
+	_rng.state = 3132300584279179150      # the rooms after this one keep the luck they had before it was rebuilt
+
+
+func _build_store() -> void:
+	_zone = &"store"
+	# Shelving, desk, fallen ceiling (src/world/dress_store.gd). Locked: the keys are on the reception desk.
+	DressStore.dress(self)
+	# Whoever locked this room wanted to hear anyone who came in after.
+	for x: float in [12.55, 13.1, 13.66]:
+		DressStore.dim(_alarm_bottle(Vector3(x, 0, 3.3 + (x - 12.55) * 0.09)))
+
+
+func _build_upstairs() -> void:
+	_zone = &"stairs"
+	# The nook under the walkway.
+	_model("worn_metal_rack", Vector3(9.58, 0, 0.05), -PI * 0.5, false)
+	_blocker(Vector3(9.28, 0.0, -0.41), Vector3(9.88, 1.9, 0.51))
+	_item(&"bottle", Vector3(9.6, 0.925, -0.1), 0.0)
+	_deco(Props.build("oil_tin"), Transform3D(Basis(Vector3.UP, 0.4), Vector3(9.6, 0.445, 0.25)))
+	_model("trashbag", Vector3(9.5, 0, 1.3), 1.0)
+	_litter(Rect2(8.2, -0.7, 1.7, 5.2), 70, false)
+
+	# Upper hall: where the roof gave in.
+	_zone = &"upper"
+	HeroLiving.fall(self)       # and the same roof, at the far end of the family's hall
+	_zone = &"upper"
+	DressUpper.dress(self)      # the hall where the roof came down and went on through the floor
+	_loose("metal_stool_02", Vector3(10.9, UP, 7.4), 1.0, &"metal", 3.0, false, true, "", 0.0, true)
+	_loose("can_rusted", Vector3(5.6, UP, 5.6), 0.0, &"metal", 0.15, true, true)
+
+	# The ward: bed frames, and the nest in the far corner.
+	_zone = &"ward"
+	for i in 3:
+		var at: Vector3 = DressWard.BEDS[i][0]
+		var frame := _model("old_bed_frame", at, -PI * 0.5 + float(DressWard.BEDS[i][1]), false)
+		var scan := _mesh_of(frame)
+		scan.lod_bias = 0.13      # most of the scan is wire springs, and there is a mattress on them
+		scan.visibility_range_end = DressWard.SIGHT
+		_blocker(at + Vector3(-1.0, 0.0, -0.46), at + Vector3(1.0, 0.5, 0.46))
+	DressWard.dress(self)
+	# The hoard: things it carried up here and never touched again.
+	for crate: Vector3 in [Vector3(0.12, UP, 2.52), Vector3(0.12, UP, 3.38)]:      # two on their sides, one on the other (DressWard._hoard)
+		DressWard.solid(self, crate + Vector3(0.0, 0.0, -0.29), crate + Vector3(0.37, 0.703, 0.29))
+	_item(&"polaroid", Vector3(0.36, UP + 0.707, 2.4), 0.4)
+	_item(&"jar_peaches", Vector3(0.34, UP + 0.704, 2.72), 0.0)
+	_item(&"bottle", Vector3(0.33, UP + 0.704, 3.3), 0.0)
+	_loose("SchoolChair_01", Vector3(2.3, UP, 3.7), 2.6, &"plastic", 4.0, false, false, "", 0.0, true)
+	_zone = &"upper"
+	_litter(Rect2(0.2, 4.7, 6.8, 3.2), 80, false, UP)
+	_litter(Rect2(8.7, 4.7, 4.5, 3.2), 55, false, UP)
+	_zone = &"ward"
+	_window(Vector3(0.105, UP + 1.5, 1.3), Vector3.RIGHT, 1.3, 1.2, 1.4, true, true, true)
+
+
+func _build_outside() -> void:
+	_zone = &"outside"
+	ground_box = _box(Vector3(-30, -0.5, 14.1), Vector3(46, HeroFront.YARD, 46), &"ground", true, SUN_LAYERS, false)
+	floors[&"outside"] = _mesh_of(ground_box).material_override
+	# The yard is fenced in by undergrowth; invisible walls keep the player near.
+	for wall in [[Vector3(-6.5, 0, 14), Vector3(-6, 4, 27)], [Vector3(22, 0, 14), Vector3(22.5, 4, 27)], [Vector3(-6.5, 0, 26.5), Vector3(22.5, 4, 27)],
+			[Vector3(-6.5, 0, 14.0), Vector3(-0.1, 4, 14.1)], [Vector3(16.1, 0, 14.0), Vector3(22.5, 4, 14.1)]]:
+		_blocker(wall[0], wall[1], false)
+	# The front door stands in the street's light as well as the lobby's.
+	for g in entry_door.find_children("*", "GeometryInstance3D", true, false) + get_node(^"Frame_Door_entry").get_children():
+		(g as GeometryInstance3D).layers = SUN_LAYERS
+	DressStreet.dress(self)
+	# A car that never left, under what is left of its cover.
+	_model("covered_car", Vector3(12.1, HeroFront.YARD, 16.9), PI * 0.5 + 0.06, true, "", 0.0, false, SUN_LAYERS)
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(9.25, HeroFront.YARD, 17.3)))
+	_deco(Props.build("old_tyre", "", 0.0, true, SUN_LAYERS), Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, PI * 0.5 - 0.15), Vector3(9.32, HeroFront.YARD + 0.16, 17.38)))
+	_surface(-6.0, 14.1, 22.0, 27.0, &"leaves")
+
+
+func _build_lights() -> void:
+	if for_baking:
+		return
+	if baked == null:
+		_build_lamps()
+	# One reflection capture per room, so wet floors mirror their own windows.
+	_probe(Vector3(4.5, 3.1, 11.0), Vector3(9.0, 6.4, 6.0))       # lobby
+	_probe(Vector3(8.0, 1.5, 6.3), Vector3(16.0, 3.1, 3.5))      # corridor
+	_probe(Vector3(3.0, 1.5, 1.85), Vector3(6.0, 3.1, 5.5))       # exam
+	_probe(Vector3(12.5, 1.5, 11.0), Vector3(7.0, 3.1, 6.0))      # kitchen
+	_probe(Vector3(13.0, 1.5, 1.85), Vector3(6.0, 3.1, 5.5))      # store
+	_probe(Vector3(8.0, 3.1, 1.85), Vector3(4.0, 6.3, 5.5))       # stairs
+	_probe(Vector3(5.1, 4.7, 6.3), Vector3(10.2, 3.0, 3.5))      # upper hall
+	_probe(Vector3(13.1, 4.7, 6.3), Vector3(5.8, 3.0, 3.5))      # apartment: hall
+	_probe(Vector3(12.5, 4.7, 11.0), Vector3(7.0, 3.0, 6.0))      # living room
+	_probe(Vector3(13.0, 4.7, 1.85), Vector3(6.0, 3.0, 5.5))      # bedroom
+	_probe(Vector3(3.0, 4.7, 1.85), Vector3(6.0, 3.0, 5.5))       # ward
+
+
+## Live stand-ins for daylight, for a layout that has not been baked yet.
+func _build_lamps() -> void:
+	# Daylight falling through the skylight.
+	var sky := SpotLight3D.new()
+	sky.position = Vector3(4.5, TOP + 0.6, 11.25)
+	sky.rotation.x = -PI * 0.5
+	sky.spot_range = 9.5
+	sky.spot_angle = 24.0
+	sky.spot_angle_attenuation = 0.6
+	sky.spot_attenuation = 0.7
+	sky.light_energy = SKY_ENERGY
+	sky.light_color = Color(0.72, 0.86, 0.88)
+	sky.shadow_enabled = false
+	add_child(sky)
+	_day_lights.append([sky, SKY_ENERGY])
+	# Daylight spilling in through the front door, scaled by how far it is open.
+	_door_light = SpotLight3D.new()
+	_door_light.position = Vector3(4.5, 2.2, 14.6)
+	_door_light.rotation = Vector3(-0.5, 0.0, 0.0)
+	_door_light.spot_range = 8.0
+	_door_light.spot_angle = 34.0
+	_door_light.spot_attenuation = 1.2
+	_door_light.light_color = Color(0.85, 0.9, 0.85)
+	_door_light.light_energy = 0.0
+	_door_light.shadow_enabled = false
+	add_child(_door_light)
+	# A crack in the ward roof, and the hole at the end of the upper hall.
+	for hole in [[Vector3(3.4, TOP - 0.3, 2.5), 4.5, 0.4], [Vector3(14.4, TOP - 0.3, 6.8), 4.5, 0.7], [Vector3(7.85, H - 0.2, 6.3), 5.5, 1.1]]:
+		var crack := OmniLight3D.new()
+		crack.position = hole[0]
+		crack.omni_range = hole[1]
+		crack.light_energy = hole[2]
+		crack.light_color = Color(0.6, 0.72, 0.75)
+		crack.shadow_enabled = false
+		add_child(crack)
+		_day_lights.append([crack, crack.light_energy])
+
+
+func _probe(center: Vector3, size: Vector3) -> void:
+	var p := ReflectionProbe.new()
+	p.position = center
+	p.size = size
+	p.box_projection = true
+	p.interior = true
+	p.update_mode = ReflectionProbe.UPDATE_ONCE
+	p.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	p.max_distance = 18.0
+	p.cull_mask = 1               # the building itself, not the things that move in it
+	p.enable_shadows = false
+	p.intensity = 1.0
+	add_child(p)
+
+
+# ---------------------------------------------------------------- placing things
+
+## True when it has put a small piece of the kitchen's ware there itself. An extra may want each of them as a thing of its own.
+func small_thing(_id: String, _xf: Transform3D, _shadow: bool) -> bool:
+	return false
+
+
+func _put(node: Node) -> void:
+	if not _zones.has(_zone):
+		var holder := Node3D.new()
+		holder.name = "Zone_" + String(_zone)
+		add_child(holder)
+		_zones[_zone] = holder
+	(_zones[_zone] as Node3D).add_child(node)
+
+
+## Draw only what could be seen: the yard is hidden behind a shut front door,
+## and the rooms behind shut doors are hidden from the corridor.
+func _update_zones() -> void:
+	if Game.player == null or not is_instance_valid(Game.player):
+		return
+	if _open_frames > 0:
+		_open_frames -= 1
+		return
+	var room := graph.room_at(Game.player.global_position)
+	var inside := room != &"outside"
+	var front_open := entry_door != null and entry_door.open_fraction() > 0.004
+	for zone: StringName in _zones:
+		var on := true
+		if zone == &"outside":
+			on = not inside or front_open
+		elif FLAT.has(zone):
+			on = _flat_seen(zone, room)
+		elif zone == &"kitchen" or zone == &"store":
+			on = room == zone or (inside and _door_open(zone))
+		elif not inside:
+			on = zone == &"entry" or (front_open and SEEN_FROM_YARD.has(zone))
+		elif SEEN_FROM.has(zone) and graph.rooms.has(room):
+			on = (SEEN_FROM[zone] as Array).has(room)
+			if zone == &"corridor":
+				on = on and DressUpper.corridor_from(self, room, Game.player.global_position)
+		_show(zone, on)
+	_shut_the_dark(front_open and not inside)
+
+
+## From the yard only the lobby and the corridor are drawn. What lies beyond them is dark, not sky:
+## two unlit cards, one in the exam room's doorway and one along the balcony.
+var _dark: MeshInstance3D
+
+func _shut_the_dark(on: bool) -> void:
+	if _dark == null:
+		if not on:
+			return
+		var v := PackedVector3Array()
+		for r: Array in [[3.4, 0.0, 4.7, 2.2, 4.62], [0.0, 3.1, 10.2, 6.3, 7.9]]:
+			for c: Vector2 in [Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])]:
+				v.append(Vector3(c.x, c.y, r[4]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = v
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		paint.albedo_color = Color(0.016, 0.018, 0.017)
+		_dark = MeshInstance3D.new()
+		_dark.name = "beyond"
+		_dark.mesh = mesh
+		_dark.material_override = paint
+		_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_dark)
+	_dark.visible = on
+
+
+const FLAT: Array[StringName] = [&"flat_hall", &"flat_living", &"flat_bed"]
+
+
+## The apartment is only drawn through its open doors, one behind the other.
+func _flat_seen(zone: StringName, room: StringName) -> bool:
+	if zone == room:
+		return true
+	if zone == &"flat_hall":
+		return (room == &"upper_hall" and _door_open(&"flat_front")) or (FLAT.has(room) and _door_open(room))
+	return _door_open(zone) and (room == &"flat_hall" or _flat_seen(&"flat_hall", room))
+
+
+func _show(zone: StringName, on: bool) -> void:
+	var holder: Node3D = _zones.get(zone)
+	if holder != null and holder.visible != on:
+		holder.visible = on
+
+
+func _door_open(id: StringName) -> bool:
+	var d: Draggable = doors.get(id)
+	return d != null and d.open_fraction() > 0.004
+
+
+## A visual with no body, placed by a full transform.
+func _deco(vis: Node3D, xf: Transform3D) -> Node3D:
+	vis.transform = xf
+	_put(vis)
+	return vis
+
+
+# ---------------------------------------------------------------- overgrowth
+
+func _leaf_color(dead: bool) -> Color:
+	if dead:
+		var d := _rng.randf_range(0.07, 0.17)
+		return Color(d * _rng.randf_range(1.2, 1.65), d, d * _rng.randf_range(0.35, 0.55))
+	var g := _rng.randf_range(0.075, 0.17)
+	return Color(g * _rng.randf_range(0.5, 0.78), g, g * _rng.randf_range(0.26, 0.46))
+
+
+func _cell(cells: Array) -> float:
+	return float(cells[_rng.randi() % cells.size()])
+
+
+## One leaf card. `cell` picks the leaf from the atlas (negative: a bare stem),
+## `sway` is how far it swings in a draught and `phase` ties a creeper together.
+func _push_leaf(frame: Basis, origin: Vector3, color: Color, cell: float, sway: float = 0.0, phase: float = 0.0, sway_from: float = 0.0) -> void:
+	if not _leaves.has(_zone):
+		_leaves[_zone] = []
+	(_leaves[_zone] as Array).append([Transform3D(frame, origin), color, Color(cell, sway, phase, sway_from)])
+
+
+func _litter(rect: Rect2, count: int, _outside: bool, y: float = 0.0) -> void:
+	for i in count:
+		var p := Vector3(rect.position.x + _rng.randf() * rect.size.x, y + _rng.randf_range(0.006, 0.02), rect.position.y + _rng.randf() * rect.size.y)
+		var s := _rng.randf_range(0.07, 0.15)
+		var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, -PI * 0.5 + _rng.randf_range(-0.25, 0.25))
+		var dead := _rng.randf() < 0.82
+		_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p, _leaf_color(dead), _cell(DEAD_CELLS if dead else LIVE_CELLS))
+
+
+## A creeper hanging from `top`. It wanders on the way down, carries its
+## leaves in pairs, and swings as one thing, most at the tip.
+func _strand(top: Vector3, length: float, _outside: bool) -> void:
+	var phase := _rng.randf() * TAU
+	var drift := Vector3(_rng.randf_range(-0.12, 0.12), 0.0, _rng.randf_range(-0.12, 0.12))
+	var p := top
+	var depth := 0.0
+	var stem_color := Color(0.07, 0.075, 0.04)
+	while depth < length:
+		var seg := minf(_rng.randf_range(0.06, 0.11), length - depth + 0.02)
+		drift = (drift + Vector3(_rng.randf_range(-0.09, 0.09), 0.0, _rng.randf_range(-0.09, 0.09))) * 0.8
+		var next := p + (Vector3.DOWN + drift).normalized() * seg
+		var along := (next - p).normalized()
+		var side := along.cross(Vector3(cos(phase), 0.0, sin(phase))).normalized()
+		var stem := Basis(side * 0.006, along * seg, side.cross(along))
+		_push_leaf(stem, p, stem_color, -1.0, depth + seg, phase, depth)
+		# A pair of leaves at the joint, smaller towards the tip.
+		var taper := 1.0 - 0.45 * depth / length
+		for k in 3:
+			if _rng.randf() < 0.15:
+				continue
+			var s := _rng.randf_range(0.036, 0.068) * taper
+			var b := Basis(Vector3.UP, phase + k * TAU / 3.0 + _rng.randf_range(-0.7, 0.7)) * Basis(Vector3.RIGHT, deg_to_rad(_rng.randf_range(128.0, 172.0)))
+			_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p.lerp(next, _rng.randf()), _leaf_color(_rng.randf() < 0.07), _cell(IVY_CELLS), depth + seg, phase)
+		p = next
+		depth += seg
+
+
+## Ivy across a wall rectangle: origin + u/v edge vectors, `normal` faces the room.
+## It grows in patches fed by stems that climb from the bottom edge.
+func _ivy(origin: Vector3, u: Vector3, v: Vector3, normal: Vector3, count: int, _outside: bool) -> void:
+	var base := Basis.looking_at(-normal, Vector3.UP)
+	var un := u.normalized()
+	var vn := v.normalized()
+	var ul := u.length()
+	var vl := v.length()
+	var left := count * 8
+	while left > 0:
+		# One runner: it climbs, wanders, and is thickest half way up.
+		var at := Vector2(_rng.randf() * ul, 0.0)
+		var heading := _rng.randf_range(-0.6, 0.6)
+		var reach := vl * lerpf(0.3, 1.15, _rng.randf())
+		var bush := _rng.randf_range(0.05, 0.13)
+		var phase := _rng.randf() * TAU
+		var gone := 0.0
+		while gone < reach and left > 0:
+			heading = clampf(heading * 0.92 + _rng.randf_range(-0.5, 0.5), -1.25, 1.25)
+			var to := at + Vector2(sin(heading), cos(heading)) * 0.15
+			to = to.clamp(Vector2.ZERO, Vector2(ul, vl))
+			var along := un * (to.x - at.x) + vn * (to.y - at.y)
+			if along.length() < 0.02:
+				break
+			var p := origin + un * at.x + vn * at.y + normal * 0.01
+			_push_leaf(Basis(along.cross(normal).normalized() * 0.011, along, normal), p, Color(0.05, 0.045, 0.03), -1.0)
+			var full := 0.55 + 0.75 * sin(clampf(gone / reach, 0.0, 1.0) * PI)
+			for k in int(_rng.randf_range(6.0, 17.0) * full):
+				var fu := clampf(lerpf(at.x, to.x, _rng.randf()) + _rng.randfn(0.0, bush), 0.0, ul)
+				var fv := clampf(lerpf(at.y, to.y, _rng.randf()) + _rng.randfn(0.0, bush), 0.0, vl)
+				var s := _rng.randf_range(0.032, 0.068)
+				# Leaves lie like shingles: tip down, lifted off the wall.
+				var b := base * Basis(Vector3.BACK, PI + _rng.randf_range(-0.8, 0.8)) * Basis(Vector3.RIGHT, _rng.randf_range(-0.9, -0.1)) * Basis(Vector3.UP, _rng.randf_range(-0.5, 0.5))
+				_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), origin + un * fu + vn * fv + normal * _rng.randf_range(0.012, 0.06),
+					_leaf_color(_rng.randf() < 0.07), _cell(IVY_CELLS), 0.12, phase + _rng.randf())
+				left -= 1
+			at = to
+			gone += 0.15
+
+
+## A curtain of creepers over an edge from `a` to `b`: most short, a few long.
+func _drape(a: Vector3, b: Vector3, count: int, longest: float) -> void:
+	for i in count:
+		var p := a.lerp(b, _rng.randf()) + Vector3(_rng.randf_range(-0.03, 0.03), _rng.randf_range(-0.01, 0.02), _rng.randf_range(-0.03, 0.03))
+		_strand(p, 0.12 + longest * pow(_rng.randf(), 1.9), false)
+
+
+## Leaves blown into a bank against a wall. `wall` points from the bank to the wall.
+func _drift(rect: Rect2, count: int, height: float, wall: Vector3, y: float = 0.0) -> void:
+	for i in count:
+		var fx := _rng.randf()
+		var fz := _rng.randf()
+		var near := (fx if wall.x > 0.0 else 1.0 - fx) if absf(wall.x) > 0.5 else (fz if wall.z > 0.0 else 1.0 - fz)
+		near = pow(near, 0.6)      # crowd towards the wall
+		if absf(wall.x) > 0.5:
+			fx = near if wall.x > 0.0 else 1.0 - near
+		else:
+			fz = near if wall.z > 0.0 else 1.0 - near
+		var p := Vector3(rect.position.x + fx * rect.size.x, y + 0.008 + _rng.randf() * height * near * near, rect.position.y + fz * rect.size.y)
+		var s := _rng.randf_range(0.06, 0.13)
+		var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, -PI * 0.5 + _rng.randf_range(-0.7, 0.7))
+		var dead := _rng.randf() < 0.9
+		_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p, _leaf_color(dead), _cell(DEAD_CELLS if dead else LIVE_CELLS))
+
+
+func _shards(rect: Rect2, count: int) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1, 1)
+	mm.mesh = quad
+	mm.instance_count = count
+	for i in count:
+		var s := _rng.randf_range(0.012, 0.04)
+		var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, -PI * 0.5 + _rng.randf_range(-0.2, 0.2))
+		b = b.scaled_local(Vector3(s, s * _rng.randf_range(0.4, 1.0), 1.0))
+		var p := Vector3(rect.position.x + _rng.randf() * rect.size.x, 0.008, rect.position.y + _rng.randf() * rect.size.y)
+		mm.set_instance_transform(i, Transform3D(b, p))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = Mats.get_mat(&"glass")
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+
+func _limb(from: Vector3, to: Vector3, r0: float, r1: float, layers: int) -> void:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = r1
+	cyl.bottom_radius = r0
+	cyl.height = from.distance_to(to)
+	cyl.radial_segments = 7
+	cyl.rings = 1
+	var up := (to - from).normalized()
+	var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized()
+	_batch(cyl, Transform3D(Basis(side, up, side.cross(up)), (from + to) * 0.5), &"bark", layers)
+
+
+## A trunk to walk into. The street's trees get their looks from DressStreet;
+## the one indoors is a sapling, built here.
+func _tree(base: Vector3, height: float, radius: float, outside: bool) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = base + Vector3(0, height * 0.5, 0)
+	var cs := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = radius + 0.05
+	shape.height = height
+	cs.shape = shape
+	body.add_child(cs)
+	if not outside:
+		body.add_to_group(&"nav")
+	add_child(body)
+	if outside:
+		return
+	var lean := Vector3(_rng.randf_range(-0.3, 0.3), 0, _rng.randf_range(-0.3, 0.3)) * 0.4
+	var top := base + Vector3(0, height, 0) + lean
+	_limb(base, top, radius, radius * 0.45, 1)
+	# It reaches for the skylight: thin boughs, leaves near the top.
+	for i in 6:
+		var ang := float(i) / 6.0 * TAU + _rng.randf()
+		var start := base.lerp(top, _rng.randf_range(0.55, 0.95))
+		var reach := _rng.randf_range(0.35, 0.8)
+		var tip := start + Vector3(cos(ang) * reach, _rng.randf_range(0.2, 0.6), sin(ang) * reach)
+		_limb(start, tip, radius * 0.3, 0.006, 1)
+		var phase := _rng.randf() * TAU
+		for k in 26:
+			var p := start.lerp(tip, _rng.randf_range(0.3, 1.1)) + Vector3(_rng.randfn(0.0, 0.1), _rng.randfn(0.0, 0.1), _rng.randfn(0.0, 0.1))
+			var s := _rng.randf_range(0.09, 0.15)
+			var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(0.6, 2.2))
+			_push_leaf(b.scaled_local(Vector3(s, s, 1.0)), p, _leaf_color(false), _cell(LIVE_CELLS), 0.5, phase)
+
+
+func _flush_leaves() -> void:
+	for zone: StringName in _leaves:
+		_zone = zone
+		var leaves: Array = _leaves[zone]
+		if leaves.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1, 1)
+		quad.center_offset = Vector3(0, 0.5, 0)
+		mm.mesh = quad
+		mm.instance_count = leaves.size()
+		for i in leaves.size():
+			mm.set_instance_transform(i, leaves[i][0])
+			mm.set_instance_color(i, leaves[i][1])
+			mm.set_instance_custom_data(i, leaves[i][2])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = Mats.get_mat(&"leaf")
+		mmi.layers = SUN_LAYERS if zone == &"outside" else 1
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_put(mmi)
+	_leaves.clear()
+
+
+# ---------------------------------------------------------------- effects
+
+## A grain is round and soft, not a square.
+static func _speck() -> GradientTexture2D:
+	var t := GradientTexture2D.new()
+	t.width = 16
+	t.height = 16
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.gradient = Gradient.new()
+	t.gradient.set_color(0, Color.WHITE)
+	t.gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	return t
+
+
+func dust_emitter(amount: int, extents: Vector3, lifetime: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = lifetime
+	p.one_shot = true
+	p.explosiveness = 0.0
+	p.emitting = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = extents
+	p.direction = Vector3.DOWN
+	p.spread = 40.0
+	p.initial_velocity_min = 0.0
+	p.initial_velocity_max = 0.06
+	p.gravity = Vector3(0, -0.25, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.4
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.006, 0.006)
+	var mat := StandardMaterial3D.new()
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_color = Color(0.85, 0.82, 0.74, 0.5)
+	mat.albedo_texture = _speck()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	quad.material = mat
+	p.mesh = quad
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+## The silent twin of footsteps overhead: dust shaken loose from the ceiling.
+func ceiling_dust(upper_pos: Vector3) -> void:
+	if _dust_cooldown > 0.0 or upper_pos.y < UP - 0.5:
+		return
+	var below := Vector3(upper_pos.x, 1.0, upper_pos.z)
+	var room := graph.room_at(below)
+	if room == &"lobby" or room == &"outside" or room == &"stairs":
+		return
+	_dust_cooldown = 0.3
+	var p := dust_emitter(16, Vector3(0.25, 0.01, 0.25), 2.6)
+	p.explosiveness = 0.85
+	p.position = Vector3(upper_pos.x, H - 0.04, upper_pos.z)
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(3.4).timeout.connect(p.queue_free)
+
+
+## Water coming through the ceiling: a drop you can watch fall, the sound when
+## it lands, and a ring on the puddle. `catch_height` > 0 means it lands in
+## something before it reaches the floor.
+func _drip(pos: Vector3, room: StringName, catch_height: float = 0.0) -> void:
+	_wet().drip(pos, room, catch_height, _rng.randf_range(0.5, 3.0))
+
+
+func _update_drips(delta: float) -> void:
+	if water != null:
+		water.tick(delta)
+
+
+## Something touched standing water (a foot going in, a thing landing).
+func ripple_at(pos: Vector3, strength: float, room: StringName = &"") -> void:
+	if water != null:
+		water.disturb(pos, strength, room)
+
+
+## The building is never silent and never still: it settles, the wind finds a
+## way in and moves everything that hangs, something dry shifts in a corner.
+func _update_ambience(delta: float) -> void:
+	# You hear it coming before it is here: time enough to use it.
+	if _gust_due > 0.0:
+		_gust_due -= delta
+		if _gust_due <= 0.0:
+			gust = 1.0
+	if gust > 0.0:
+		gust = maxf(0.0, gust - delta * 0.22)
+		Mats.set_wind(gust)
+	_ambient_cd -= delta
+	if _ambient_cd > 0.0 or Game.player == null or not is_instance_valid(Game.player):
+		return
+	_ambient_cd = _rng.randf_range(9.0, 21.0)
+	var here := Game.player.global_position
+	var roll := _rng.randf()
+	if roll < 0.42:
+		# A beam taking up the strain somewhere the player is not.
+		var spots := [Vector3(13.5, 2.8, 2.5), Vector3(2.0, UP + 2.6, 6.8), Vector3(12.0, 2.8, 11.0), Vector3(8.0, 5.8, 3.0), Vector3(3.0, 2.8, 2.0), Vector3(14.0, UP + 2.6, 6.8)]
+		var spot: Vector3 = spots[_rng.randi() % spots.size()]
+		if spot.distance_to(here) > 5.0:
+			Sfx.play_at(&"settle", spot, _rng.randf_range(-13.0, -6.0), Sfx.rpitch(0.9, 0.25), 7.0)
+	elif roll < 0.78:
+		_gust_due = 0.8
+		Sfx.play_at(&"gust", Vector3(4.5, TOP, 11.25), -9.0 if graph.is_inside(here) else -4.0, Sfx.rpitch(1.0, 0.15), 14.0)
+		if _leaf_fall != null:
+			_leaf_fall.amount = 9
+			get_tree().create_timer(6.0).timeout.connect(func() -> void: _leaf_fall.amount = 5)
+	else:
+		var heaps := [Vector3(1.2, 0.05, 6.3), Vector3(4.5, 0.05, 12.9), Vector3(1.2, 0.05, 0.8), Vector3(2.0, UP + 0.05, 2.0)]
+		var heap: Vector3 = heaps[_rng.randi() % heaps.size()]
+		if heap.distance_to(here) > 3.5:
+			Sfx.play_at(&"rustle", heap, _rng.randf_range(-16.0, -10.0), Sfx.rpitch(1.0, 0.2), 4.0)
+
+
+## Shattered glass on the floor becomes a loud surface to walk on.
+func add_glass_patch(pos: Vector3, radius: float) -> void:
+	if pos.y > 1.5:
+		return
+	var rect := Rect2(pos.x - radius, pos.z - radius, radius * 2.0, radius * 2.0)
+	surfaces.push_front({"rect": rect, "type": &"glass"})
+	_shards(rect, 40)
+
+
+func surface_at(pos: Vector3) -> StringName:
+	if pos.y > UP - 0.6:
+		return &"tile"
+	var p := Vector2(pos.x, pos.z)
+	var found: StringName = &""
+	for s: Dictionary in surfaces:
+		if (s.rect as Rect2).has_point(p):
+			var type: StringName = s.type
+			if type == &"glass":
+				return type
+			if found == &"" or type == &"water":
+				found = type
+	if found != &"":
+		return found
+	return &"tile"
+
+
+## Where the hunter leaves the pack after a catch: deeper every time.
+func pack_spot(catch_count: int, caught_at: Vector3) -> Vector3:
+	if catch_count <= 1:
+		return caught_at
+	if catch_count == 2:
+		return Vector3(9.0, 0.02, 1.7)
+	return Vector3(2.4, UP + 0.02, 0.4)
+
+
+# ---------------------------------------------------------------- navigation
+
+func _bake_nav() -> void:
+	var nm := NavigationMesh.new()
+	nm.cell_size = 0.1
+	nm.cell_height = 0.1
+	nm.agent_radius = 0.3
+	nm.agent_height = 1.8
+	nm.agent_max_climb = 0.3
+	nm.agent_max_slope = 50.0
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
+	nm.geometry_source_group_name = &"nav"
+	var source := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, source, self)
+	NavigationServer3D.bake_from_source_geometry_data(nm, source)
+	_nav_region = NavigationRegion3D.new()
+	_nav_region.navigation_mesh = nm
+	add_child(_nav_region)
+	nav_map = get_world_3d().navigation_map
+
+
+## True once the navigation server has synced the baked mesh.
+func nav_ready() -> bool:
+	if not nav_map.is_valid():
+		return false
+	var path := NavigationServer3D.map_get_path(nav_map, nest_pos, Vector3(4.5, 0.0, 12.0), true)
+	return path.size() >= 2 and path[path.size() - 1].distance_to(Vector3(4.5, 0.0, 12.0)) < 1.0
+
+
+func find_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	if not nav_map.is_valid():
+		return PackedVector3Array([from, to])
+	var path := NavigationServer3D.map_get_path(nav_map, from, to, true)
+	if path.size() < 2:
+		return PackedVector3Array([from, to])
+	return path
+
+
+func snap_to_nav(p: Vector3) -> Vector3:
+	if not nav_map.is_valid():
+		return p
+	return NavigationServer3D.map_get_closest_point(nav_map, p)
+
+
+# ------------------------------------------------------------ kept between sessions (src/core/save_game.gd)
+
+func to_save() -> Dictionary:
+	var open: Array[StringName] = []
+	for id: StringName in graph.rooms:
+		if (graph.rooms[id] as RoomGraph.Room).wanderable:
+			open.append(id)
+	return {"clock": _clock, "gust": gust, "gust_due": _gust_due, "next_sound": _ambient_cd, "dice": _rng.state, "open": open}
+
+
+func from_save(d: Dictionary) -> void:
+	_clock = SaveFile.field(d, "clock", _clock)
+	gust = SaveFile.field(d, "gust", 0.0)
+	_gust_due = SaveFile.field(d, "gust_due", 0.0)
+	_ambient_cd = SaveFile.field(d, "next_sound", _ambient_cd)
+	_rng.state = SaveFile.field(d, "dice", _rng.state)
+	for id: Variant in SaveFile.field(d, "open", []):
+		if graph.rooms.has(id):
+			(graph.rooms[id] as RoomGraph.Room).wanderable = true

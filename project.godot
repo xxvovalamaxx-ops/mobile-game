@@ -1,0 +1,160 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[afterward]
+
+phone/render_lines=720
+
+[application]
+
+config/name="Afterward"
+config/description="An overgrown world, one building at a time. First playable: Building #1."
+config/version="0.1.0"
+run/main_scene="res://scenes/main.tscn"
+run/max_fps.mobile=30
+config/features=PackedStringArray("4.6", "Mobile")
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
+config/icon="res://icon.svg"
+
+[autoload]
+
+Game="*res://src/core/game.gd"
+NoiseBus="*res://src/core/noise_bus.gd"
+Sfx="*res://src/core/sfx.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+sensors/enable_accelerometer=true
+sensors/enable_gyroscope=true
+
+[navigation]
+
+3d/default_cell_size=0.1
+3d/default_cell_height=0.1
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level.mobile=1
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d.mobile=1
+anti_aliasing/quality/use_debanding=true
+lights_and_shadows/positional_shadow/atlas_size=2048
+lights_and_shadows/positional_shadow/atlas_size.mobile=2048
+lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=1
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality.mobile=2
+mesh_lod/lod_change/threshold_pixels=3.0
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[shader_globals]
+
+air_light={
+"type": "sampler3D",
+"value": ""
+}
+air_origin={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+air_size={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+air_cells={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+shell_light={
+"type": "sampler2D",
+"value": ""
+}
+shell_age={
+"type": "sampler2D",
+"value": ""
+}
+shell_lean={
+"type": "sampler2D",
+"value": ""
+}
+torch_air={
+"type": "sampler3D",
+"value": ""
+}
+torch_air_on={
+"type": "float",
+"value": 0.0
+}
+light_levels={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
+sky_left={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+as_day={
+"type": "float",
+"value": 1.0
+}
+real_sky={
+"type": "float",
+"value": 0.0
+}
+sky_red={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+sky_green={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+sky_blue={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+beam_dir={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+beam_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+sky_look={
+"type": "sampler2D",
+"value": ""
+}
+sky_look_power={
+"type": "float",
+"value": 1.0
+}
+yard_air={
+"type": "vec4",
+"value": Vector4(1, 8, 0, 0)
+}

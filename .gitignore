@@ -1,0 +1,19 @@
+# Godot 4
+.godot/
+*.translation
+export_credentials.cfg
+
+# Builds
+build/
+android/
+*.apk
+*.aab
+*.keystore
+
+# Tools
+__pycache__/
+*.pyc
+tests/shots/
+
+# AI concept pictures: look targets for us only, never shipped, never committed
+look_targets/

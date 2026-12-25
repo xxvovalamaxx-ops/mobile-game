@@ -1,0 +1,212 @@
+# AFTERWARD - design record
+
+Working title. This file is the source of truth for decisions. Short on purpose.
+
+## The hook
+You, from today, are put down a hundred years from now. It all ended fifty years ago, and nobody has touched
+anything since. You walk into ONE overgrown building and get shivers.
+No scripted scares: a living thing that hears, objects that make noise, and your own thumbs.
+
+## AS IS: the rule for the whole world (owner, 22 December)
+"It is literally like you took a random building from a real-life apocalyptic world, as is, and put it into a game.
+This is the reference for the whole world." The owner's 15 pictures are that reference, for every room and every place after it.
+So nothing looks designed: things lie where fifty years left them, no surface is clean or flat or of one material, every bit of
+decay has a cause, sizes and construction are real. In short: it must look like a scan of a real ruin. Full rules: docs/swarm/WAVE4.md.
+
+## The feeling (owner, 23 December 2026)
+"Like this world was just put there from real life into the phone." Not a game look and not a filter: a real place, as a phone camera carried in at two in the morning would show it.
+**Ask of every texture, light, sound and rule: if a real person stood here at 2 AM with freezing hands and one dying torch, would this make them hold their breath?**
+- **Ordinary dread.** Nothing screams or jumps out. Rooms stopped mid-errand: keys in a bowl, shoes in a row, dishes drying, laundry half folded, under fifty years of dust, plaster and ivy.
+- **Night.** `src/world/night.gd`: the sky gives next to nothing, the torch and what the walls throw back give the rest. No fill light, no milky haze. The dark is not zero either: in the owner's
+  night pictures (`look_targets/owner_23` to `25`) it lies at 2 to 5 % with a sensor's grain, the lit part near 45 %. Measure new views against them.
+- **The torch.** One soft, slightly uneven beam with no ring in it (`tools/gen_cookie.py`). The hand and the torch's body stay in shadow with a faint rim.
+- **Wet matter.** Stone soaked dark, thin water in the low places, swollen matte wood that never shines like plastic.
+- **Cold, small and loud.** Every sound you make feels like a mistake. Rain and wind are your cover, silence is the warning.
+- **The creature** is a blind, damp, breathing mistake living where it used to be at home. Mostly you hear it, or see something pass a door frame.
+
+## Locked (do not re-litigate)
+- Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
+- Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
+- No AI-made models or textures in the game: free scans, artists' work and our own Blender work only (the owner's master plan, 23 December, evening;
+  a permission given earlier that day is withdrawn, and nothing AI-made was ever in). AI pictures may serve as references.
+- HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
+- Solo first, then async friend layer, then optional live co-op.
+- No forced ads, timers, energy or pay-to-win.
+
+## First playable: Building #1 ("District Clinic 4")
+Pass/fail: chills with headphones inside 5 minutes, or nothing else gets built.
+
+| Floor | Rooms |
+|---|---|
+| Ground | Lobby (double height, broken skylight), corridor, exam room, kitchen (the fridge), locked storeroom, stairwell |
+| Upper | Hall with a balcony over the lobby, ward (its nest) |
+
+### The first 60 seconds
+- You start on the street. The first gesture is pushing the front door. No tutorial text.
+- The door shuts behind you: daylight and birdsong are cut off.
+- It starts dormant upstairs. Staged beat: it wakes after ~26 s and is heard pacing overhead
+  (hum, footsteps, dust falling from the ceiling) before it ever comes down.
+- Forcing the front door wakes it straight away. The game never says so.
+- When it stirs by itself it hears badly at first and is wide awake only after a minute and a half: time to hear it hum before it hears you.
+  Woken by a noise it is awake at once (`drowsy` in `src/hunter/hunter.gd`).
+
+### The apartment, and who hunts you (owner's direction, 2026-12-22)
+The feeling to chase: you step into a home where time stopped in the middle of an ordinary day. Beds made, ironing on the bed, a clock on the
+nightstand, coats still on the hooks: they only went out to the shop, and the child was told to wait. You can touch and take anything, and you feel you should not.
+- The apartment is at the end of the upper hall (`flat_hall`, `flat_living`, `flat_bed`): the only bright rooms in the building.
+- **It is the child of this family.** It was told to wait, they never came back, and it never left. Nothing ever says so. You can work it out:
+  - Height marks on the bedroom door frame. The pencil stops at 1.20 m. Scratches carry on alone: 1.60, 2.00, 2.40.
+  - One toy is missing from the row on the small bed. It is in the nest, worn smooth.
+  - The nest is laid out like that bed. The spoons in a row are the family's; there is not one on the laid table.
+  - It hums the tune of the music box on the dressing table.
+- **The music box** is the one thing in the game it will come to without hunting. Wind it and it stops, listens, and comes slowly.
+  When the tune runs out, it remembers that you are there.
+
+## Rules of the world
+**Noise** is a number 0-100 that travels through doorways and (weakly) through walls and floors.
+
+| Sound | Loudness |
+|---|---|
+| Crouched step / slow step / walk / run | up to 9 / 12 / 20 / 38 |
+| Each bottle or jar in the pack, unless crouched | +1.5 (6 at most) |
+| Breath: at rest / afraid / out of breath | 5 / 7 / 16 |
+| Door eased / door forced | 0 / up to 55 |
+| Fridge seal eased / yanked | ~16 / 72 |
+| Bottle smashing | 85 |
+| Flinching (phone moved, while it listens close by) | 9-16 |
+
+Glass underfoot is louder, dead leaves quieter, water slightly louder. Shut doors muffle.
+
+**Thumbs.** Doors, drawers and the fridge follow your finger. Speed is volume: slow is silent,
+fast screams. The fridge is rusted shut and has to break loose first.
+
+**Wind.** A gust is heard coming for a moment, then covers sound for a few seconds. Walk when it blows.
+
+**Running** is a decision: the thumb has to go well past the stick's ring and stay there.
+
+**It lets go.** At the height of a hunt, once you have been quiet for a while, it loses the thread and leaves for
+the far end of the building. It never learns from having caught you: that would punish whoever is struggling.
+
+**Hold still.** The gyroscope reads flinches as breath noise, but only while it listens or searches within six metres.
+Switch in the pause menu. No microphone.
+
+**Silent twins.** Everything important is also felt or seen: heartbeat haptics, ceiling dust.
+
+## Hunter #1: one of "the ones who stayed"
+Someone who never left, after fifty years in the dark. Blind now, far too tall, half overgrown, and still in some way a child.
+It should be hard to understand and impossible to laugh at. Not a zombie; the word is not used.
+Its look is set by the owner's pictures (22 December): a starved man's body, the skull split open by
+wet orange frills of fungus, tendrils, torn jeans. The brief is docs/swarm/CREATURE.md.
+- **Senses:** hearing only. The torch is safe. It walks to where a sound WAS, and guesses wrong
+  when the sound was faint.
+- **Tell:** it hums while it wanders. The hum stopping is the warning.
+- **States:** dormant, wander, listen, investigate, hunt, search, stunned.
+- **Genes:** hearing, persistence, territorial, speed, door patience (later hunters recombine these).
+- **Cannot be killed.** Counterplay: throw something elsewhere, shut doors, stay still, or smash
+  glass right next to it (stunned 4 s, then it hunts harder for 22 s).
+- **Caught = thrown out, not dead.** It keeps your pack: left where you fell the first time, in the
+  stairwell the second, in its nest after that. Keys stay in your pocket.
+- It opens doors itself, slowly.
+
+**Director (light touch).** Chooses which ROOM it drifts to when idle. Never your exact spot,
+never your own room, and it backs off after a scare so tension comes in waves.
+
+## Hunter #2: the night nurse (23 December; plays with `-- --monster=nurse`, her own body is being made)
+The owner asked for a different monster beside the first, which stays as it is. She is of the staff who chose to stay.
+Tall, grey, no mouth, a torn blue dress and apron, and far too many small milky eyes on her skull and one shoulder.
+- **The opposite of the first:** she sees light and hardly hears. The torch, safe until now, is what brings her.
+- **Tell:** at the first glint she stops and stares. A second later she comes, a second after that she hunts: that is your time to put it out.
+- **Counterplay:** torch off and step aside; or point the beam at a wall, and she goes there. Into her eyes from close by it holds her
+  for four seconds, once, and then she is faster (`src/hunter/nurse.gd`).
+- One building with both would make every step a choice: light brings her, noise brings the child.
+- Her pictures came from Meshy and a turnaround from Tripo; the model in the game is our own, sculpted after them.
+
+## Things
+Every prop has a material, tags and a state; rules read those, not item names
+(anything `fragile` + `glass` shatters loudly, bottle or jar).
+A run ends when you walk away carrying something worth having.
+
+## Decided by Claude while building (open to change)
+- **Pillar 2, looting:** no inventory screen. A pack holds 12 things, bare hands hold 3.
+  Value comes from what is rare and sealed, not from stats.
+- **Pillar 4, safehouse:** what you carry out is the progression. The safehouse is built from it;
+  friends see what you brought back, not a leaderboard. Not in this build.
+- **Pillar 5, mystery:** told only through objects (three readable things in this build).
+  Nothing explains the fall. The staff of this clinic chose to stay; that is all you learn.
+
+## How the building is made to look and move
+- **Surfaces and props are real.** Photo-scanned materials and scanned or artist-made models, all
+  CC0 from Poly Haven (`assets/CREDITS.md`; `tools/fetch_assets.py` downloads the exact set).
+  Shaders add what a scan cannot know about this building:
+  where the damp runs, where paint let go, where leaves drift, which tiles are under water.
+- **Light.** Daylight only gets in where there is a hole for it: gaps between window boards
+  (with branches moving behind them), the skylight, the front door as far as it is open. The
+  torch is the one moving shadow. Bloom, film grain and dark corners on top; a brightness
+  setting for bright rooms.
+- **Nothing is nailed down.** Chairs, tins, bottles, the wheelchair and the bucket are physical.
+  Walk into them and they move and are heard; so does the hunter, which knocks through them
+  instead of stepping round. Bottles stood in doorways are alarms. Doors keep swinging after you
+  let go and slam if you let them.
+- **The building is never still.** Leaves and creepers move in a draught that comes in gusts,
+  leaves fall under the skylight, drips land and ring the puddles, feet ring them too, cloud
+  crossing the sun dims every patch of daylight together, and the structure settles out loud.
+- **Phone budget.** Each room is drawn only when it can be seen. Small static pieces are merged
+  per room and material, plants are drawn in beds from the scans' simpler detail levels, the
+  window lights keep still shadow maps. Measured on a PC running the phone renderer: most
+  interior views are 60-350 draw calls and 25-220k triangles; the lobby by torchlight and the
+  yard through the open front door are the heaviest (about 530 draw calls, 430k triangles).
+  `tests/shots.tscn -- --count` prints where they come from. Not yet measured on a phone.
+
+## Saving
+- The run is kept by itself: on every change of room, every 18 s of play, the moment you are caught or get out, and
+  when the app loses focus or is closed. No save button, no slots. A new start screen waits with one word: Continue.
+- You come back to a paused game, with the hunter at least 8 m away (unless it is still asleep), standing still and deaf for 3 s.
+  Closing the game is no way out of being caught.
+- The building is rebuilt from its seeds (`Building.seeds`); the file holds only what is no longer as it was built, by the
+  place each thing was built at. So a new version of the building can read an old run.
+- `to_save()` / `from_save()` sit side by side at the end of each class. Add a field to both; read it with `SaveFile.field`,
+  which says what to do when it is missing. Raise `SaveFile.VERSION` only when an old field changes its meaning.
+- Not kept, because it is over in seconds: water rings and footprints, dust, sounds, a door in your hand.
+
+## Extras that bring rules of their own
+Off unless the player turns them on (pause screen, Extras). With the switch off none of this is loaded.
+
+### Free hands (`src/free_hands`, extra `hands`)
+No rule knows the name of a thing. Each reads what it is made of, what it weighs, how big it is and how it lies.
+Whoever pushes, pushes with newtons; whatever stands in the way holds newtons. The same for you, for it, for a spring.
+What you take, carry or throw is seen in the free hand, and leaves from it. There is no new button.
+
+| With a thumb | What happens |
+|---|---|
+| Tap a thing | It goes in the pack. What does not go in a pack comes into the hands |
+| Rest a finger on anything loose | It comes into the hands, whatever it is. Over 1.6 kg or 36 cm it takes both arms: slower, no running, the torch out to the side |
+| Then tap | It is put down there, upright and silent: on the floor, a table, a shelf, another box |
+| Then tap a door | It is set against that door: tilted under the handle if it is tall enough, pushed in under the leaf if it is flat enough |
+| Throw button | It is thrown. All throws have the same work in them, so a tin flies and a chair does not |
+| Rest on the throw button | The next thing from the pack comes into the hand, to be stood somewhere |
+| Rest a finger on what is over 12 kg (with what is piled on it), and walk | It is dragged for as long as the finger stays |
+
+- **Doors.** Weight behind a door slows whoever pushes it, more the further it is from the hinge. Wood wedges well, plastic and
+  cloth less, metal slips, glass breaks. A door that shuts by itself stays open if something stands in it. Holding the handle holds the door.
+- **It pushes too:** 160 N wandering, 260 N looking, 460 N hunting, a third more in each heave. A plastic chair under the
+  handle (450 N) keeps a wandering or a curious one out; hunting, it breaks in, heave after heave. After 2.6 / 4.6 / 8 seconds with
+  nothing to show for it, it gives up and leaves that way alone for 55 s, unless it hears you clearly. A pile in an open doorway works the same way.
+- **Loads fall** when what holds them up goes, loot included, and it is your noise if you did it.
+- **Soft things swallow noise.** Cloth 85 %, dead leaves half, shallow water a third. Glass survives landing on a coat.
+- **Glass breaks** whatever it was made into, stays on the floor it broke on, and crunches under its feet as well as yours.
+- **Nothing passes through it.** Hit it with something and it knows where that came from; enough weight costs it its balance.
+- Its arms do not reach through a wall or a shut door.
+- For anyone placing things: `_loose(...)` with an honest material and weight is all it takes. Fixed but soft: `Matter.pad(body, 0.7)`.
+- Each class in the folder extends one of the game's own and stands in for it (`Extras.stand_in`).
+
+### Later visits (`src/visits`, extra `visits`)
+The first time inside is always the same. Every later run has its own seed (`building.seeds.visit`), apart from the decoration's: the
+keys lie in one of three places, four in ten things have changed places, and one inner door has rusted into its frame. Walls never move.
+
+## Not real yet
+- **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt
+  and rig. So do the player's hand and the items you pick up.
+- All audio is synthesized placeholder.
+- Not measured on a phone yet: frame rate, heat, and whether it is dark enough to scare but
+  bright enough to play outdoors.
+- No safehouse, one building, one hunter.

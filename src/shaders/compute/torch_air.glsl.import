@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cmuayratdjusf"
+path="res://.godot/imported/torch_air.glsl-49ff59540fdefd0da2a0d3dcb14f8e02.res"
+
+[deps]
+
+source_file="res://src/shaders/compute/torch_air.glsl"
+dest_files=["res://.godot/imported/torch_air.glsl-49ff59540fdefd0da2a0d3dcb14f8e02.res"]
+
+[params]
+
