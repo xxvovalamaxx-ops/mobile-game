@@ -1065,6 +1065,7 @@ func _run() -> void:
 	# And the extras that bring classes of their own: loaded only here, in games started with their switch on.
 	await (load("res://tests/test_hands.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_visits.gd") as GDScript).new().run(self)
+	await (load("res://tests/test_travels.gd") as GDScript).new().run(self)
 
 
 ## The body: feet that do not skate, a head that fits under a door, and a

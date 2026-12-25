@@ -18,6 +18,7 @@ const LIST: Array[Dictionary] = [
 		"brings": "res://src/free_hands/free_hands.gd"},
 	{"id": &"visits", "name": "Later visits", "tells": "After your first time inside, the keys and some things are not where they were", "at_first": false},
 	{"id": &"heavens", "name": "Real sun and moon", "tells": "The day goes by: evening, dark, moonlight, morning", "at_first": false},
+	{"id": &"travels", "name": "Light that travels", "tells": "What the torch hits gives its own colour back, and that light goes on, round corners and through open doors", "at_first": false},
 	{"id": &"water", "name": "Standing water", "tells": "Deep puddles that mirror the house and the torch, and give your steps away", "at_first": false},
 	{"id": &"fallen", "name": "Fallen plaster", "tells": "What fifty years dropped on the floors, and it crunches", "at_first": false},
 	{"id": &"sign", "name": "Sign on the canopy", "tells": "The clinic's name in iron letters over the door, one of them loose", "at_first": false},

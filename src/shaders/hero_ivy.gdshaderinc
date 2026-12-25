@@ -46,6 +46,9 @@ void ivy_air(vec3 wpos, out vec3 plus, out vec3 minus, out vec3 tone) {
 			vec3 p = (wpos + n * 0.10 - air_origin) / air_size;
 			float deep = clamp(p.z * air_cells.z, 0.5, air_cells.z - 0.5) + float(axis * 2 + back) * air_cells.z;
 			vec3 got = layers_to_light(textureLod(air_light, vec3(p.xy, deep / stack), 0.0));
+			if (torch_air_on > 0.5) {
+				got += textureLod(torch_air, vec3(p.xy, deep / stack), 0.0).rgb;
+			}
 			sum += got;
 			if (back == 0) {
 				plus[axis] = dot(got, lum);

@@ -7,7 +7,7 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 ## Commands (Windows, this PC)
 - Godot: `%LOCALAPPDATA%\Programs\Godot\4.6.3\Godot_v4.6.3-stable_win64_console.exe` (`$GD` below)
 - Import after adding files: `$GD --headless --import`
-- Tests, about 25 s, expect `121 checks, 0 failed` or more: `$GD --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro`
+- Tests, about 2 min, expect `741 checks, 0 failed` or more (and `-- --skip-intro --extras=all`): `$GD --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro`
 - Renders, about 10 s: `$GD --rendering-method mobile --audio-driver Dummy --resolution 1600x900 res://tests/shots.tscn -- --skip-intro --only=05_,07_`
 - Re-bake the daylight, 1 to 2 min: `python tools/bake/run.py --samples 256` (1024 for the final one)
 - Always give these a time limit: a script error can leave Godot waiting forever.
@@ -28,18 +28,21 @@ beam, wet broken tile, banks of dead leaves. On a phone, at a steady 30 fps.
 - **Branch `phone-edition`, folder `.claude/worktrees/phone-test`, is the phone copy.** Everything shrunk goes there: smaller textures, packed light and meshes, lower detail. It takes new work from this branch by merging this branch into it, never the other way.
 - Experiments happen in a copy of their own. A build that works is stored as a finished product in `D:\GitHub Projects\AFTERWARD builds\<date> <name>\`, with a note of what it is.
 
-## RESUME HERE (24 December 2026, afternoon)
-- **Newest rule (owner): optimize, never lower quality** (`docs/PIPELINE.md`, "Our standard"). The phone edition breaks it in six places: 720 lines stretched, less MSAA and anisotropy, smaller textures, smaller shadow maps,
-  193 plainer meshes, fewer leaves and plant shadows. It is a measuring tool until those are won back. Research goes into `docs/OPTIMIZE_SPEED.md` and `docs/OPTIMIZE_MEMORY.md`.
-- Working copy: branch `next-version` (folder `.claude/worktrees/torch-light`). Main game: 347150f, uploaded; nothing of `heavens`, `fallen` or the new apartment is in it yet.
-- Joined in the working copy: real sun and moon with the painted sky, yard step 1, fallen plaster round 1, the apartment's hall and living room (LIVING says walls and big furniture are final), hinge and cabinet repairs.
-  Last full runs, before the apartment was joined: 601 checks with extras off, 594 with `--extras=all`, 0 failed.
-- Final light: `scratchpad/final_light.sh` (log beside it) gives the apartment new light in the ordinary day (`tools/bake/patch_day.py`: every other room keeps its light to the bit) and traces everything for sun and moon
-  into `bake_final`. The result `assets/baked/heavens_light.res` (56 MB) is committed once, at the very end.
-- The ordinary day's bake has two old faults (light smeared by shared corners, hidden layers written last). Repairing them changes the day's look: show the owner before and after first.
-- Phone edition 3 is stored and joined into `phone-edition` (5ef5eb4, not uploaded): 16 of 16 emulator starts without a freeze, later starts 14 s, first start 34 to 58 s. Never run on a real phone. It has no real sky yet.
-- Teams at work: SKY aa1e7c10940846c32, YARD a3ae78b1f203e653d, LIVING a2ec7fe589e8263d9 (small things), MATTER a099a26aee5ada2e3 (two extras), WATER a63ca1c305e1c061a, PLASTER a62537e74ab3c558a (round 2), IRON aea2a17d29bf811c4 (sign),
-  PHONE ad1e4e72b177340da (three repairs for the full game, branch `main-repairs`).
+## RESUME HERE (25 December 2026, night)
+- **Main game:** 1b664bf, uploaded, stored as "2026-12-25 full quality 5" (bookmark `full-quality-2026-12-25`): 733 checks with the extras off, 703 with all on, 0 failed.
+- **Working copy:** branch `next-version` (folder `.claude/worktrees/torch-light`), 8810b00 and later: the extra `travels` (the torch's light really bounces: `src/world/torch_air.gd`, compute shader,
+  fitted against traced photons; the camera set for the room), 741 and 711 checks, 0 failed.
+- **Friend test, round 1: 0 of 12** (two blind judges). What gave us away and who repairs it: `docs/swarm/WAVE5.md`. Measured since: real walls reflect 45 to 65 %, ours 10 to 17 % (SURFACE); photos of torch-lit rooms
+  have a median brightness of 0.05 to 0.11, ours had 0.002 (CAMERA, `travels`). The photos and the scripts that make the blind sets are in the scratchpad, `friend/`.
+- **The owner's PDF of 953 points** ("make sure you did everything in here, the highest quality"): checked point by point with proof; tables go to `docs/checklist/`. Gaps become teams: PLAY (fair catches, breath, steps upstairs, touch),
+  SHELL (loading, back button, 60 pictures a second, view angle, gamepad, captions, languages, licences), SOUND.
+- **Teams of wave 5** (base 3a0cd64, one worktree each): EDGES a22a101499a0a3d15, SURFACE a118de729cc0588b3, PLANTS a38c2c715df29b8c7, CAMERA a9178fe83f7e5551b, OBJECTS a5063ac6bd884dc53, FLAT ac6d2af87856aae68,
+  FAULTS abfa565508bb10eee, ENGINE af5e89ec3a41e1e1f, PLAY a3572a659fbccaf81.
+- **After they are joined:** trace the light once more with the new wall colours (`tools/bake/README.md`, `heavens_all.sh`, `torch_cells.py`), then a new blind test at new spots, then main game, store, upload.
+- Newest rule (owner): optimize, never lower quality (`docs/PIPELINE.md`, "Our standard"). The phone edition breaks it in six places and is only a measuring tool until those are won back. Speed: a warm iPhone 12 is about 1.1 times this PC's
+  small chip, a warm S21 about 0.8 times; the game needs to become 3 to 5 times faster there (`docs/OPTIMIZE_SPEED.md`). Memory: `docs/OPTIMIZE_MEMORY.md`; unfinished picture streaming on branch `worktree-agent-afa162cf78702fe44`.
+- Waiting for the owner: a free Samsung developer account and a yes to upload the phone version to Samsung's rented phones (heat and speed); listening to the sounds; gloved or bare hand.
+- The ordinary day's bake still has two old faults (light smeared by shared corners, hidden layers written last). Repairing them changes the day's look: show the owner before and after first.
 
 ## NOW (23 December 2026, midnight) - the owner's last words count most
 **Rule: add, never replace** (`docs/swarm/ADDONS.md`). Every new thing is a line in `Extras.LIST` with a switch on the pause screen (Extras). All off = the game exactly as it was.

@@ -220,7 +220,7 @@ func _set_flashlight(on: bool, silent: bool) -> void:
 	_light.visible = on
 	_spill.visible = on
 	_beam.visible = on
-	_bounce.visible = on
+	_bounce.visible = on and TorchAir.now == null
 	_held.lit = on
 	if not silent:
 		_held.click()
@@ -289,7 +289,7 @@ func _update_bounce(delta: float) -> void:
 		mean += most * 0.2
 	var glare := lerpf(least, mean, 0.35)
 	var k := 1.0 - exp(-delta * 14.0)
-	var eye := RealLight.lamp()
+	var eye := RealLight.lamp() * TorchAir.exposure()
 	energy *= eye
 	_light.light_energy = lerpf(_light.light_energy, torch * glare * eye, 1.0 - exp(-delta * 7.0))
 	_spill.light_energy = lerpf(_spill.light_energy, spill * lerpf(0.35, 1.0, glare) * eye, 1.0 - exp(-delta * 7.0))

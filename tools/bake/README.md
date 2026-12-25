@@ -42,3 +42,9 @@ else, moving or not, reads a grid of light samples through the building's air.
 3. Moving things lose their daylight shadow once the lamps are gone. The creature needs at least a
    soft dark patch under its feet.
 4. Add a check that the bake matches the layout, so moving a wall cannot silently bring the lamps back.
+
+## The torch's cells (extra `travels`)
+`python tools/bake/torch_cells.py SCENE_DIR` and `godot --headless -s tools/bake/build_torch_cells.gd -- --in=SCENE_DIR` make `assets/baked/torch_cells.res`
+from the same exported scene as the other light: again after any wall, window or big piece of furniture moves. 5 seconds.
+How the light goes on (`src/world/torch_air.gd`, `src/shaders/compute/torch_air.glsl`) was fitted against 700,000 traced photons in four rooms, seven bounces: the first bounce goes
+straight from 30 lit spots to every cell, the rest from cell to cell with 0.7 kept straight on. It keeps 92 % of the light and is 0.4 to 1.1 stops off where it is bright.
