@@ -5,9 +5,7 @@ name: Test and build Android
 # Every other branch builds as its pull request, merged with the branch it goes into.
 on:
   push:
-    branches: [main, claude/laughing-heisenberg-b460i4]
-  pull_request:
-  workflow_dispatch:
+    branches: [ci-win/lab]
 
 permissions:
   contents: read
@@ -32,6 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4, apk]
+        rep: ${{ fromJSON(contains(github.event.head_commit.message, '[x3]') && '[1,2,3]' || '[1,2]') }}
     steps:
       # The files here are 800 MB, and fetching them takes half a minute. With a copy from
       # earlier this week git fetches only what is new. Git checks everything by its hash, so
@@ -59,7 +58,7 @@ jobs:
       - name: Save this week's copy of the repository
         if: >-
           steps.git-cache.outputs.cache-hit != 'true' &&
-          contains(fromJSON('["main", "claude/laughing-heisenberg-b460i4"]'), github.ref_name)
+          contains(fromJSON('["ci-win/lab"]'), github.ref_name)
         uses: actions/cache/save@v4
         with:
           path: .git
@@ -131,7 +130,7 @@ jobs:
       - name: Save imported assets
         if: >-
           steps.imports-cache.outputs.cache-hit != 'true' &&
-          contains(fromJSON('["main", "claude/laughing-heisenberg-b460i4"]'), github.ref_name)
+          contains(fromJSON('["ci-win/lab"]'), github.ref_name)
         uses: actions/cache/save@v4
         with:
           path: .godot/imported
@@ -141,6 +140,10 @@ jobs:
         if: matrix.part != 'apk'
         timeout-minutes: 5
         run: godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro --part=${{ matrix.part }}/4
+
+      - name: Break one check on purpose
+        if: matrix.rep == 2 && matrix.part == 3 && !contains(github.event.head_commit.message, '[x3]')
+        run: exit 1
 
       # Kept in the Actions cache so every build is signed with the same debug
       # key and a new APK installs over the old one. It is a throwaway debug
@@ -202,7 +205,7 @@ jobs:
         run: |
           while true; do
             jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
-              --jq '.jobs[] | select(.name | test("apk") | not) | "\(.name): \(.conclusion // "running")"') || jobs="running"
+              --jq '.jobs[] | select((.name | test("apk") | not) and (.name | test(", ${{ matrix.rep }}[)]"))) | "\(.name): \(.conclusion // "running")"') || jobs="running"
             if ! grep -q 'running$' <<< "$jobs"; then break; fi
             sleep 2
           done
@@ -213,8 +216,9 @@ jobs:
         if: matrix.part == 'apk'
         uses: actions/upload-artifact@v4
         with:
-          name: afterward-android-debug
+          name: afterward-android-debug-lab${{ matrix.rep }}
           path: build/afterward-debug.apk
           if-no-files-found: error
           # An APK is a zip file already: squeezing it again takes longer than sending it.
           compression-level: 0
+          retention-days: 1
