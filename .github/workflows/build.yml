@@ -187,3 +187,5 @@ jobs:
           name: afterward-android-debug
           path: build/afterward-debug.apk
           if-no-files-found: error
+          # An APK is a zip file already: squeezing it again takes longer than sending it.
+          compression-level: 0
