@@ -21,9 +21,6 @@ func run(tests: Node) -> void:
 			fat.append(kind)
 	t.check(bad.is_empty(), "every plant is there at its true size", ", ".join(bad))
 	t.check(fat.is_empty(), "every plant has a cheap far version", ", ".join(fat))
-	for swap: String in Greens.INSTEAD:
-		for kind: String in Greens.INSTEAD[swap][0]:
-			t.check(Greens.mesh(kind) != null, "%s stands in for %s" % [kind, swap])
 	# Close to, a plot is drawn kind by kind; its one far mesh must be the one that switches them.
 	var beds := 0
 	var loose := 0

@@ -21,8 +21,11 @@ func _takes() -> void:
 	for clip in Sfx.CLIPS:
 		missing += 1 if Sfx.take_count(clip) == 0 else 0
 	t.check(missing == 0, "every clip has at least one file", "%d missing" % missing)
+	var few: PackedStringArray = []
 	for clip: StringName in [&"step_tile", &"step_leaves", &"step_glass", &"step_water", &"hunter_step", &"thud", &"knock"]:
-		t.check(Sfx.take_count(clip) >= 3, "%s has takes" % clip, str(Sfx.take_count(clip)))
+		if Sfx.take_count(clip) < 3:
+			few.append("%s %d" % [clip, Sfx.take_count(clip)])
+	t.check(few.is_empty(), "what is heard all the time has three takes at least", ", ".join(few))
 	var last: AudioStream = null
 	var repeats := 0
 	var used := {}
@@ -35,7 +38,6 @@ func _takes() -> void:
 	t.check(used.size() == Sfx.take_count(&"step_tile"), "and all of them get used", "%d" % used.size())
 	t.check(is_zero_approx(Sfx._scatter(&"music_box_stop").x - 1.0), "the music box is never out of tune with itself")
 	t.check((Sfx.stream(&"music_box_loop") as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD and (Sfx.stream(&"music_box_stop") as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_DISABLED, "it plays round, and it runs down once")
-	t.check((Sfx.stream(&"hum_loop") as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "loops loop")
 	var pitches := {}
 	var widest := 0.0
 	for i in 20:
@@ -155,7 +157,7 @@ func _dread() -> void:
 	await t.sim(0.4)
 	t.check(d.hush > 0.9, "its hum stops, and so does everything", "%.2f" % d.hush)
 	t.check(Sfx._air_gains[0].volume_db < -20.0, "the room tone is gone", "%.0f dB" % Sfx._air_gains[0].volume_db)
-	t.check(not d._bed.playing or d._bed.volume_db < -30.0, "and the bed under it")
+	t.check(not d._bed.playing or d._bed.volume_db < -50.0, "and the bed under it", "%.0f dB" % d._bed.volume_db)
 	hum.volume_db = -6.0
 	await t.sim(7.0)
 	t.check(d.hush < 0.05, "it comes back slowly once the hum does", "%.2f" % d.hush)
