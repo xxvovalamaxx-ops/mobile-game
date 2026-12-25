@@ -1,0 +1,298 @@
+page,chapter,point,star,status,proof,gap
+15,15 3D modelling,"Vertices, edges and faces",0,idea,the meshes of all 213 models in assets/models,
+15,15 3D modelling,Triangles,0,idea,the budget and the level choice in src/world/portal_cull.gd count them,
+15,15 3D modelling,Triangle budget,1,part,"docs/swarm/WAVE5.md sets 1.1 million triangles and 450 draws a view; tests only guard single things (tests/run_tests.gd:576, :1089)","The corridor is already over the budget and no test fails when a view goes over it: add a check over all views to tests/shots.gd and take hidden weight out of the corridor (ENGINE, EDGES)."
+15,15 3D modelling,Topology,0,part,"assets/models/own/corridor/walls.glb (219,380 triangles); friend/game/game_12.jpg","Torn paper and broken plaster end in straight 2 to 5 cm segments and zigzags: give the broken rims big, medium and tiny chips (EDGES in the clinic, FLAT in the apartment)."
+15,15 3D modelling,Box modelling and subdivision,0,done,"tools/models/bed_forms.py:110 and :195 (chamfered forms, smoothed by angle)",
+15,15 3D modelling,Hard surface,0,part,"assets/models/own/iron, fridge; tests/test_iron.gd:30","The fridge has crude lettering and no door seam or gasket, and pipes and cables begin and end nowhere (OBJECTS)."
+15,15 3D modelling,Sculpting,0,done,"tools/models/build_hunter.py, hunter_head.py: the creature with baked colour, normal and surface maps",
+15,15 3D modelling,Retopology,1,part,"tools/models/build_hunter.py:804 decimate(), body_near / mid / far in hunter.glb","The creature's light mesh is only decimated: lay clean rings round shoulder, elbow, knee and jaw so it bends without creases. No team has the creature now."
+15,15 3D modelling,Photogrammetry,0,owner,"assets/CREDITS.md:7 (free photo scans are used); docs/PIPELINE.md, What only the owner can do","Photograph one real peeling wall, an old door and a rusted radiator, 60 to 100 overlapping pictures each in even light."
+15,15 3D modelling,Laser and phone scanning,0,not ours,photo scans do the same job without a sensor,
+15,15 3D modelling,Gaussian splatting,0,not ours,it cannot be lit by the torch or collided with,
+15,15 3D modelling,Kitbashing,0,done,"tools/models/*_kit.py (front, exam, items, home, bed kits), src/world/iron.gd",
+15,15 3D modelling,Modular kits,1,done,"src/world/building.gd:795 _door(), :896 _window(): one door and one window set, placed everywhere",
+15,15 3D modelling,CAD conversion,0,not ours,no engineering models are used,
+15,15 3D modelling,AI-made models,0,not ours,locked by the owner: none in the game (docs/PIPELINE.md),
+15,15 3D modelling,Scale and pivot,0,done,"src/world/building.gd:1093-1098 places doors by the hinge, in metres; docs/PIPELINE.md stage 1 has real sizes",
+15,15 3D modelling,Normals and smoothing,0,done,tools/models/bed_forms.py:195-196; tangents ensured on 201 of 213 imports,
+15,15 3D modelling,Weighted normals and bevels,0,part,bevels in tools/models/bed_forms.py:110; none on the boxes of Building._trim (src/world/building.gd:469),"Boards, bars and battens made by _trim are plain boxes with razor edges: give them worn, chamfered edges that catch the torch (OBJECTS)."
+15,15 3D modelling,LOD (level of detail),1,done,generate_lods on 211 of 213 imports; src/world/portal_cull.gd LEAVE chooses by measured error; *_far meshes in assets/baked/hero,
+15,15 3D modelling,Impostors,0,done,src/world/yard_sky.gd (pictures of trees) and src/shaders/hero_front_far.gdshader,
+15,15 3D modelling,Virtual geometry,0,not ours,needs an engine of our own; docs/OPTIMIZE_SPEED.md row 8,
+15,15 3D modelling,Collision model,0,done,"boxes src/world/building.gd:280, convex hulls src/world/loose.gd (_hulls), capsule src/hunter/hunter.gd:78",
+15,15 3D modelling,Naming and folders,0,done,README.md Layout; assets/models/own/<room>/,
+15,15 3D modelling,File formats,0,done,213 glTF and GLB files; the source is the Python in tools/models,
+15,15 3D modelling,Mesh cleanup,0,part,tests/holes.gd looks for holes,"Holes, unlit pale polygons and glowing edge lines still show at the friend-test spots (FAULTS)."
+15,15 3D modelling,Quantised vertices,0,part,"force_disable_compression=false on all 213 imports, but 129 MB of corners are at full precision (docs/OPTIMIZE_MEMORY.md)",Join pack_meshes.gd from the phone edition and compare pictures: about 60 MB back at 0.02 mm typical movement. No Wave 5 team has it.
+16,16 Textures and materials,UV unwrapping,0,part,tools/models/bed_forms.py:501; src/shaders/planar.gdshaderinc,"Where a wall turns a corner or shows its thickness the scan smears into fur and stripes (SURFACE, FLAT)."
+16,16 Textures and materials,Texel density,0,part,"measured from the glTF files: covered_car 162, worn_metal_rack 255, utility_box 259, wooden_crate 286, crutches 304, SchoolChair 364, wheelchair 389 dots a metre, against about 900 that a 1080-line picture shows at 1 m",Fetch the 2k or 4k maps of these scans with tools/fetch_assets.py: they are two to five times too soft from one metre. No team has it (nearest: OBJECTS).
+16,16 Textures and materials,Tiling textures,0,done,"assets/textures (Poly Haven scans), repeat_enable in src/shaders/hero_walls.gdshader",
+16,16 Textures and materials,Trim sheets,1,missing,"grep over src/world and tools/models: no trim sheet; every skirting, casing and board wears a tiling scan","Make one 2k sheet of chipped skirting, casing, board ends and pipe collars and lay the edges of _trim (building.gd:469) and the casings on it (nearest: SURFACE)."
+16,16 Textures and materials,Texture atlas,1,done,"assets/models/own/items/items_wares_*, items_metal_*, items_cloth_*; src/world/bed_kit.gd:5; hero_ivy leaf atlas",
+16,16 Textures and materials,UDIM,0,not ours,"film tool; our walls use tiling scans under a mask, which is sharper close up",
+16,16 Textures and materials,Baking detail,1,done,"tools/models/bed_forms.py:516-536 (NORMAL bake); hunter_normal.png, skin_normal.png",
+16,16 Textures and materials,Second UV set,0,done,30 of 213 models carry a second set; hero_age(UV2) in src/shaders/hero_walls.gdshader; charts in src/world/baked_light.gd:17,
+16,16 Textures and materials,Padding,0,done,"tools/models/bed_forms.py:536 margin_type EXTEND, bed_furniture.py:568",
+16,16 Textures and materials,PBR (physically based rendering),1,part,"97 shaders set ROUGHNESS, metal comes from maps (src/shaders/model.gdshader)","Plaster, brick, paper and wood all show the same dull even sheen: each needs its own roughness range and relief (SURFACE)."
+16,16 Textures and materials,Base colour,0,done,"colour maps of src/shaders/hero_walls.gdshader are divided by their mean, so no scan brings its own light",
+16,16 Textures and materials,Roughness,1,part,"src/shaders/hero_walls.gdshader and hero_exam.gdshader use fixed numbers (0.92, 0.95, 0.6 + noise); wall.gdshader:68 and hero_floor read a map","Read each scan's own roughness map in hero_walls, hero_exam and the other room shells instead of one number per material (SURFACE)."
+16,16 Textures and materials,Metallic,0,done,"src/shaders/model.gdshader: metal = map, less where it rusts",
+16,16 Textures and materials,Normal map,1,done,all normal samplers but one data map carry hint_normal (script over 379 samplers),
+16,16 Textures and materials,"Height, parallax and displacement",0,done,true relief: corridor/walls.glb is real geometry (src/shaders/hero_walls.gdshader:3),
+16,16 Textures and materials,Ambient occlusion map,0,done,AO = arm.r in src/shaders/model.gdshader; mask_tex shade in hero_walls.gdshader,
+16,16 Textures and materials,Emissive,0,done,"only sky holes and the torch lens glow: src/shaders/skyhole.gdshader, src/player/held_torch.gd",
+16,16 Textures and materials,Transparency,0,part,alpha_to_coverage leaves (hero_ivy.gdshader); ten glass and mirror shaders,"Window and bottle glass reads as a black hole with white scribbles: show the room behind it, dirt and a true reflection (OBJECTS)."
+16,16 Textures and materials,Subsurface scattering,0,part,"own light() in src/shaders/skin.gdshader, hunter_skin.gdshader, hero_ivy.gdshader",Hand and creature have it; the judges still saw no light through the leaves (PLANTS).
+16,16 Textures and materials,"Clear coat, sheen and anisotropy",0,missing,"grep over src/shaders: no CLEARCOAT, ANISOTROPY, RIM or sheen","Add a clear coat to enamel and oil paint (fridge, doors), sheen to curtain and bedding, brushed highlights to the torch barrel (SURFACE, CAMERA for the torch)."
+16,16 Textures and materials,Measured values,0,part,sky and sun are physical (src/world/heavens.gd:9); surface colours were tuned by eye to the owner's pictures,"Write a table of measured albedo and roughness for plaster, paint, rust, wet tile and wood, and a test that every shader's average stays inside it (SURFACE)."
+16,16 Textures and materials,Mipmaps,1,part,"import scan of 420 pictures: 64 have mipmaps/generate=false, nearly all of them on surfaces you walk past","Turn mipmaps on for living/*, items/*, iron/*, sign/*, exam/shell_*, upper/walls_*, fallen/papers.jpg, cardboard_box, corridor_floor/floor_map.png: they shimmer in every camera move. No Wave 5 team has it."
+16,16 Textures and materials,Texture compression,1,part,"import scan: 75 of 420 raw (compress/mode=0), only 9 high quality","Press the raw ones except cookies, ripple.png and living/detail_* (295 to 74 MB) and set high_quality so Android gets ASTC, not ETC2 (docs/OPTIMIZE_MEMORY.md row 2). No Wave 5 team has it."
+16,16 Textures and materials,Channel packing,0,done,*_arm and *_orm maps; four-channel mask_tex in src/shaders/hero_walls.gdshader,
+16,16 Textures and materials,Colour space,0,done,"script over 379 samplers: every colour map is source_color, data maps are not (sky_look is linear light, bark_nor is slope data)",
+16,16 Textures and materials,Anisotropic filtering,0,part,137 of 379 samplers ask for it; project.godot anisotropic_filtering_level.mobile=1,Phones get 2x where the PC gets 4x: raise .mobile to 2 once speed is won back (ENGINE).
+16,16 Textures and materials,Decals,0,done,"laid as thin meshes: water_print, iron_stain, bed_mark, soft_mark shaders",
+16,16 Textures and materials,Vertex painting,0,done,"147 of 213 models have vertex colour; hero_walls.gdshader reads material, edge and lift from it",
+16,16 Textures and materials,Triplanar mapping,0,part,"src/shaders/planar.gdshaderinc: one side only, picked by the biggest axis",Blend two sides over the last centimetres of a corner so patterns do not snap or stretch (SURFACE).
+17,16 Textures and materials,Detail maps,0,done,"craze_tex and craze_normal in src/shaders/hero_walls.gdshader; living/detail_grain, detail_weave",
+17,16 Textures and materials,Breaking repetition,0,part,noise at three sizes in src/shaders/hero_walls.gdshader,"The same flake, wallpaper speck, brick tone and ivy leaf still come back in one view (SURFACE, PLANTS, FLAT)."
+17,16 Textures and materials,Procedural textures,0,done,"tools/models/*_prints.py, tools/gen_cookie.py, noise in src/world/materials.gd:36",
+17,16 Textures and materials,Texture painting,0,done,"by script: tools/models/corridor_doors_paint.py, hand_skin.py",
+17,16 Textures and materials,Texture streaming,0,part,picture_stream.gd exists only as an unproven prototype (docs/OPTIMIZE_MEMORY.md),"The game holds 1,524 MB on the graphics chip: finish the by-room streamer or it may be closed by Android. No Wave 5 team has it."
+17,16 Textures and materials,Virtual texturing,0,not ours,"not in the engine, and one building does not need it",
+17,17 Characters and creatures,Concept and turnaround,0,done,docs/swarm/CREATURE.md: the look is the owner's picture; 40 pictures in look_targets,
+17,17 Characters and creatures,Anatomy,0,part,src/hunter/hunter_body.gd:4; PROGRESS.md known faults,"Cheeks and neck read as bark and roots and the shelves as thin petals: shape muscle, tendon and thick fleshy rims. No team has the creature now."
+17,17 Characters and creatures,"Sculpt, retopology, bake, paint",0,done,"tools/models/build_hunter.py to hunter.glb, hunter_color / normal / surface.png",
+17,17 Characters and creatures,Edge loops,0,part,tools/models/build_hunter.py:804 (decimated),Same as Retopology: rings round the joints and the jaw.
+17,17 Characters and creatures,Skin,0,part,"src/shaders/hunter_skin.gdshader, skin.gdshader: wrapped red light, thin places glow",The hand shows wet plastic highlights and no pores at arm's length (CAMERA); the creature's body still looks like dry clay in places (no team).
+17,17 Characters and creatures,Eyes,0,not ours,the creature has no eyes: its face is fungus (hunter_body.gd:5),
+17,17 Characters and creatures,Hair and fur,0,not ours,no creature here has hair or fur,
+17,17 Characters and creatures,Clothing,0,done,"torn jeans on the creature, own two-sided material (src/shaders/hunter_skin.gdshader:3)",
+17,17 Characters and creatures,First-person hands,1,part,"src/player/held_torch.gd, assets/models/own/hand_torch","The hand and torch look the same in every picture and the skin shines like plastic: more poses, dirt, pores, true sheen (CAMERA)."
+17,17 Characters and creatures,Character variety,0,part,"src/hunter/hunter_genes.gd, nurse.gd (behaviour only, off by default)","The night nurse wears the child's body: finish her own body, parked on worktree-agent-a48937e8edb4aeb49."
+17,17 Characters and creatures,Uncanny valley,0,idea,avoided on purpose: the creature is clearly not human (src/hunter/hunter_body.gd:4),
+17,17 Characters and creatures,Digital doubles,0,not ours,no real person appears in the game,
+17,18 Animation and rigging,Skeleton,0,done,"hunter.glb 65 joints, hunter_head.glb 14",
+17,18 Animation and rigging,Skinning and weights,0,done,JOINTS_0 and WEIGHTS_0 in hunter.glb and hunter_head.glb,
+17,18 Animation and rigging,Bones per point limit,1,done,"one JOINTS_0 set only, so four at most",
+17,18 Animation and rigging,Control rig,0,not ours,no hand animation: poses are numbers in src/hunter/hunter_body.gd,
+17,18 Animation and rigging,IK and FK,0,done,"src/hunter/hunter_body.gd:735 _limb(), :622 _solve_arms()",
+17,18 Animation and rigging,Blend shapes,0,done,"fingers: src/player/held_torch.gd:82, :222",
+17,18 Animation and rigging,Correctives and twist bones,0,done,"a twist bone in each forearm: tools/models/build_hunter.py:739, :756",
+17,18 Animation and rigging,Keyframes and curves,0,not ours,by design there are no clips (src/hunter/hunter_body.gd header),
+17,18 Animation and rigging,The twelve principles,0,idea,"used in the poses and in src/player/camera_motion.gd (weight, settle, overshoot)",
+18,18 Animation and rigging,Motion capture,0,not ours,the creature moves by code,
+18,18 Animation and rigging,Video-based capture,0,not ours,the creature moves by code,
+18,18 Animation and rigging,Retargeting,0,not ours,both monsters use one skeleton,
+18,18 Animation and rigging,Loops and cycles,0,done,"src/hunter/hunter_body.gd:679 gait driven by the distance covered, so it never skates",
+18,18 Animation and rigging,Animation state machine,1,done,"src/hunter/hunter_body.gd:258 _pose_for(), one pose for each Hunter.State (:269-374)",
+18,18 Animation and rigging,Blend trees,0,done,src/hunter/hunter_body.gd:679: walk to run by `fast`,
+18,18 Animation and rigging,Layers and masks,0,done,src/hunter/hunter_body.gd:395 _feel_wall(): one hand reads the wall while the legs walk,
+18,18 Animation and rigging,Additive animation,0,done,breath and sway in src/player/camera_motion.gd; tendrils in hunter_body.gd:521,
+18,18 Animation and rigging,Animation events,0,done,"steps by distance: src/player/player.gd:401, src/hunter/hunter.gd:566",
+18,18 Animation and rigging,Foot IK,0,part,src/hunter/hunter_body.gd:685 tilts both feet by one floor normal,On the stairs its feet cut into the steps: cast one ray for each foot and plant it on the tread. No team has it.
+18,18 Animation and rigging,Look-at,0,done,src/hunter/hunter_body.gd:508 _listen(),
+18,18 Animation and rigging,Motion matching,0,not ours,needs a large motion library,
+18,18 Animation and rigging,Procedural animation,0,done,src/hunter/hunter_body.gd:521 _grow(): frills and tendrils,
+18,18 Animation and rigging,Physical animation,0,part,src/hunter/hunter_body.gd:362 has one STUNNED pose,"A hit only brings one fixed pose: push the spine and head away from the blow with a spring, by direction and weight. No team has it."
+18,18 Animation and rigging,Animation compression,0,not ours,there are no clips,
+18,18 Animation and rigging,Vertex animation textures,0,not ours,no crowds; broken glass is real bodies (src/world/shatter.gd),
+18,18 Animation and rigging,Animation LOD,0,not ours,only one creature moves at a time,
+18,19 2D art and 2D games,Pixel art,0,not ours,2D,
+18,19 2D art and 2D games,Vector art,0,done,src/ui/icons.gd (HudInk) draws every icon as shapes,
+18,19 2D art and 2D games,Sprites and sprite sheets,0,not ours,2D,
+18,19 2D art and 2D games,Tilemaps,0,not ours,2D,
+18,19 2D art and 2D games,Autotiling,0,not ours,2D,
+18,19 2D art and 2D games,Parallax layers,0,not ours,2D,
+18,19 2D art and 2D games,Skeletal 2D animation,0,not ours,2D,
+18,19 2D art and 2D games,2D lights and normal maps,0,not ours,2D,
+18,19 2D art and 2D games,Y-sorting,0,not ours,2D,
+18,19 2D art and 2D games,Nine-slice,0,done,"StyleBoxFlat buttons, src/ui/overlays.gd:50",
+18,19 2D art and 2D games,Pixel-perfect camera,0,not ours,2D,
+19,20 Building the world,Terrain,0,done,"the yard is modelled ground: assets/models/own/front/ground.glb (84,569 triangles)",
+19,20 Building the world,Erosion,0,done,rain is followed over the house itself: tools/bake/age.py,
+19,20 Building the world,Vegetation,1,part,"assets/models/own/corridor/ivy.glb, greens.glb; src/world/hero_ivy.gd","Ivy leaves are flat, one size and face us, no heavy stems, none dead or eaten; moss is a flat patch with a cut edge (PLANTS)."
+19,20 Building the world,Instancing,1,done,"MultiMesh in src/world/hero_ivy.gd:201, greens.gd:219, yard_sky.gd:115",
+19,20 Building the world,Wind,0,done,"src/shaders/hero_ivy.gdshader vertex(), driven by Mats.set_wind (src/world/building.gd:1874)",
+19,20 Building the world,"Roads, rivers and fences",0,not ours,"one yard, closed off by mist",
+19,20 Building the world,Water,0,done,"src/shaders/standing_water.gdshader: tea-brown depth, silt, rings, mirror (extra `water`); puddles in hero_floor.gdshader",
+19,20 Building the world,Sky,0,done,src/shaders/heavens_sky.gdshader from a table of air physics (tools/sky),
+19,20 Building the world,Clouds,0,done,"src/world/heavens.gd:58, tools/sky/clouds.py: one pattern for picture and light",
+19,20 Building the world,"Sun, moon and stars",0,done,"src/world/heavens.gd (48.5 north, 5 October 2126); tests/test_heavens.gd",
+19,20 Building the world,Weather,0,part,src/world/heavens.gd:391-397 rain follows the clouds; src/shaders/street_rain.gdshader,The sound of rain plays under a clear sky too: outside_loop has rain baked in (assets/CREDITS.md) and nothing links it to Heavens.rain. Split it into wind and rain and drive the rain by Heavens.rain.
+19,20 Building the world,Layout,0,done,src/world/building.gd rooms in metres; docs/PIPELINE.md stage 1,
+19,20 Building the world,Set dressing,0,part,src/world/dress_*.gd,"Rooms are nearly empty of small, personal, accidental things (OBJECTS in the clinic, FLAT in the apartment)."
+19,20 Building the world,"Dirt, damage and age",1,part,tools/bake/age.py places damp by cause,"Edges of broken plaster and torn paper are all one size and end in straight segments (EDGES, FLAT)."
+19,20 Building the world,Reference matching,0,part,tests/friend.gd; docs/swarm/WAVE5.md: 0 of 12 taken for photographs,"Repeat the blind test after Wave 5 and fix what gives the pictures away, worst first (Lead)."
+19,20 Building the world,Scatter tools,0,done,"tools/models/corridor_ivy.py, drifts.py, fallen.py (keeps the paths clear)",
+19,20 Building the world,Level streaming,0,not ours,"one building, always loaded; rooms are hidden, not unloaded",
+19,20 Building the world,Chunks and grids,0,done,"walls and ivy cut into pieces of about 2 m (assets/baked/hero, src/world/hero_ivy.gd:6)",
+19,20 Building the world,HLOD,0,done,"corridor_walls_*_far, exam_shell_*_far, upper_walls_*_far in assets/baked/hero",
+19,20 Building the world,Loading tricks,0,not ours,nothing loads while you play,
+19,20 Building the world,World save,0,done,"src/core/save_game.gd; tests/test_save.gd, save_kill.gd",
+19,21 Procedural generation,Seeds,0,done,src/world/building.gd:96; src/visits/changes.gd,
+19,21 Procedural generation,Noise terrain,0,not ours,no landscape,
+19,21 Procedural generation,Dungeon methods,0,not ours,"one real floor plan, built by hand",
+19,21 Procedural generation,Wave function collapse,0,not ours,"one real floor plan, built by hand",
+19,21 Procedural generation,Grammars and L-systems,0,done,the ivy grows by rules: tools/models/corridor_ivy.py --grow,
+20,21 Procedural generation,Prefab stitching,0,not ours,the building is one real place,
+20,21 Procedural generation,Poisson disk sampling,0,not ours,"real litter clumps; it is placed by where it fell, not evenly",
+20,21 Procedural generation,Checking the result,0,done,tests/test_visits.gd:86 (50 visits: the key can be reached); tests/run_tests.gd plays it through,
+20,21 Procedural generation,Node tools,0,not ours,the same work is done by Python in Blender (tools/models),
+20,21 Procedural generation,In advance or while playing,0,done,"made on the PC and stored: assets/models/own, assets/baked",
+20,22 Lighting and shadows,"Directional, point, spot and area",0,done,"src/world/real_light.gd:11, src/player/player.gd:118-165; window light is traced",
+20,22 Lighting and shadows,Real units,0,part,the sky is in measured units (src/world/heavens.gd:9),"The torch is a number tuned by eye: give it lumens and a beam angle in the same units, so torch and daylight keep their true ratio (Lead)."
+20,22 Lighting and shadows,Falloff,0,part,"src/player/player.gd:124 spot_attenuation 0.85, :138 1.3","Real light falls with the square (2.0): ours carries too evenly, which makes the smooth round spot with dark round it. Set 2.0 and correct strength and exposure (Lead)."
+20,22 Lighting and shadows,Light cookies,0,done,src/player/player.gd:130 torch_cookie; src/world/building.gd:965 slats,
+20,22 Lighting and shadows,Emissive surfaces,0,done,sky in the openings lights the rooms through the traced light: tools/bake/bake.py,
+20,22 Lighting and shadows,Number of lights,1,done,"a handful of live lamps, all round the torch (src/player/player.gd:118-165, held_torch.gd:48-49); day lamps are dropped when there is a bake",
+20,22 Lighting and shadows,Global illumination,1,part,traced daylight in assets/baked; torch bounce by src/world/torch_air.gd (extra `travels`),With the extra off the torch's bounce is one lamp (player.gd:147) and rooms stay black round the spot: judges saw hardly any bounce (Lead).
+20,22 Lighting and shadows,Baked lightmaps,1,done,"assets/baked/clinic_light.res, src/world/baked_light.gd",
+20,22 Lighting and shadows,Light probes,0,done,a 3D grid of air light: air_light in src/shaders/baked.gdshaderinc,
+20,22 Lighting and shadows,Reflection probes,1,part,"11 probes, src/world/building.gd:1391-1401, taken once at the start (:1449)","They know nothing of the torch or an opened door, so wet tile, glass and mirrors do not show the lit wall: add the torch's lit spot to the reflection in the shaders (Lead, OBJECTS for glass)."
+20,22 Lighting and shadows,Planar reflections and mirrors,0,missing,grep: no SubViewport in src; exam_mirror.gdshader and bed_mirror.gdshader only show a probe,"Draw the room a second time into a small picture while the exam or bedroom mirror is in view, with torch, hand and creature in it (OBJECTS)."
+20,22 Lighting and shadows,Real-time GI,0,done,"src/world/torch_air.gd with compute/torch_air.glsl, made for this building (extra `travels`)",
+20,22 Lighting and shadows,Ray tracing,0,not ours,too heavy for phones while playing; used for the bake,
+20,22 Lighting and shadows,Path tracing,0,done,tools/bake/bake.py (Cycles) traces the daylight,
+20,22 Lighting and shadows,Image-based lighting,0,done,"sky_look, the picture of the sky for windows and puddles (src/world/real_light.gd)",
+20,22 Lighting and shadows,Shadow maps,1,done,src/player/player.gd:127-129; project.godot gives the torch 1024 dots,
+20,22 Lighting and shadows,Cascades,0,done,"src/world/real_light.gd:42 two splits, blended",
+20,22 Lighting and shadows,"Bias, acne and peter-panning",0,done,"src/world/real_light.gd:46-47, src/player/player.gd:128",
+20,22 Lighting and shadows,Soft shadows,0,part,fixed blur: src/player/player.gd:129,"Edges are equally soft near and far: widen the blur with the distance behind the object, as a 4 cm reflector does (Lead)."
+20,22 Lighting and shadows,Contact shadows,0,part,"only under the creature: src/shaders/contact_shadow.gdshader, hunter_body.gd:226","Loose plaster and paper do not darken the wall behind them, so they float: bake or lay a soft shade behind each piece (EDGES, Lead)."
+20,22 Lighting and shadows,Shadow caching,0,part,"docs/OPTIMIZE_SPEED.md: the torch's is cheap to redraw, the sun's is redrawn every frame and not measured",Measure the sun's shadow with --extras=heavens and keep it still while the sun has not moved (ENGINE).
+20,22 Lighting and shadows,Capsule and blob shadows,0,done,src/shaders/contact_shadow.gdshader,
+20,22 Lighting and shadows,Mixed lighting,0,done,"traced daylight for still things, live torch and sun for the rest",
+21,22 Lighting and shadows,"Key, fill and rim light",0,not ours,staged light is against the owner's rule of real causes,
+21,22 Lighting and shadows,Contrast and darkness,0,part,brightness slider src/ui/overlays.gd:230; friend/sheet_game.jpg,"About a third of the 26 friend-test pictures are nearly black outside the spot: more bounce, not more brightness (Lead)."
+21,22 Lighting and shadows,Light as a guide,0,idea,"daylight under the lobby skylight and through the open doors leads inward (building.gd, skyshaft.gdshader)",
+21,22 Lighting and shadows,Eye adaptation,0,done,src/world/eye.gd; five rays in src/player/player.gd:263,
+21,23 How a picture is drawn,CPU side,0,idea,measured on screen by src/ui/readout.gd,
+21,23 How a picture is drawn,Draw call,0,idea,counted by tests/phone_speed.gd; budget 450 a view,
+21,23 How a picture is drawn,Vertex stage,0,idea,leaf shapes are placed here (hero_ivy.gdshader),
+21,23 How a picture is drawn,Rasterising,0,idea,the engine's work,
+21,23 How a picture is drawn,Fragment stage,0,idea,our main cost by far (docs/OPTIMIZE_SPEED.md),
+21,23 How a picture is drawn,Depth buffer,0,idea,the engine's work,
+21,23 How a picture is drawn,Blending,0,idea,"beams, glass and water; 3 to 15 ms (docs/OPTIMIZE_SPEED.md)",
+21,23 How a picture is drawn,Render targets,0,idea,"picture, shadow map and glow",
+21,23 How a picture is drawn,Swap chain,0,idea,"frame pacing by the engine, 30 a second (project.godot max_fps.mobile)",
+21,23 How a picture is drawn,Forward,1,done,project.godot rendering_method mobile,
+21,23 How a picture is drawn,Clustered forward (Forward+),0,not ours,phones get the plain forward renderer,
+21,23 How a picture is drawn,Deferred,0,not ours,costs too much memory on phones,
+21,23 How a picture is drawn,Tile-based GPU,1,part,src/shaders/lens.gdshader:7 reads the finished picture back,"That read takes the picture out of the chip's fast memory and copies it: grade and grain in the last pass instead, same picture (ENGINE with CAMERA)."
+21,23 How a picture is drawn,Visibility buffer,0,not ours,needs an engine of our own,
+21,23 How a picture is drawn,Compute shaders,0,done,"src/shaders/compute: torch_air, heavens_air, heavens_walls",
+21,23 How a picture is drawn,Mesh shaders,0,not ours,not on our phones,
+21,23 How a picture is drawn,GPU-driven rendering,0,not ours,needs an engine of our own,
+21,23 How a picture is drawn,Vulkan,0,done,project.godot Mobile renderer; the Android preset,
+21,23 How a picture is drawn,Metal,0,owner,export_presets.cfg has only Android,Decide on iPhone: it needs an Apple developer account (99 dollars a year) and a Mac or a rented one for the build.
+21,23 How a picture is drawn,Direct3D 12 and 11,0,not ours,phone first,
+21,23 How a picture is drawn,OpenGL ES,0,not ours,phones too old for Vulkan cannot run it,
+21,23 How a picture is drawn,WebGL and WebGPU,0,not ours,no browser version,
+22,23 How a picture is drawn,Frustum culling,1,done,"the engine, and the sheaves of src/world/portal_cull.gd",
+22,23 How a picture is drawn,Occlusion culling,1,done,src/world/portal_cull.gd walks the doorways from the eye,
+22,23 How a picture is drawn,Back-face culling,0,done,cull_back is the rule; both sides only where a thing is thin (cull_disabled in 41 shader lines),
+22,23 How a picture is drawn,Distance culling,0,done,"visibility_range in src/world/iron.gd:428, fallen.gd:99, greens.gd:187",
+22,23 How a picture is drawn,Batching,0,done,src/world/building.gd:521 _flush_trims(); src/world/shade_body.gd joins shadows,
+22,23 How a picture is drawn,Overdraw,1,part,"holes cost 17 to 26 ms, see-through 3 to 15 ms on the small chip (docs/OPTIMIZE_SPEED.md)","Near things first, cut-out leaves last: draw_order.gd is written but unproven and not joined (ENGINE)."
+22,23 How a picture is drawn,Depth prepass,0,part,the Mobile renderer has none,The near-first order of draw_order.gd stands in for it; prove and join it (ENGINE).
+22,24 Shaders,Shader languages,0,idea,Godot's own language (120 files in src/shaders) and GLSL for compute,
+22,24 Shaders,Visual shader editors,0,not ours,all shaders are written as text,
+22,24 Shaders,Uniforms and globals,0,done,project.godot [shader_globals]; src/world/baked_light.gd:47,
+22,24 Shaders,UV tricks,0,done,src/shaders/water_run.gdshader,
+22,24 Shaders,Vertex movement,0,done,"src/shaders/hero_ivy.gdshader, lace.gdshader",
+22,24 Shaders,Fresnel,0,done,"src/shaders/standing_water.gdshader light(), hero_ivy.gdshader",
+22,24 Shaders,Wetness,0,done,wet in src/shaders/hero_walls.gdshader and wall.gdshader:153,
+22,24 Shaders,Refraction,0,part,the floor shifts under water: src/shaders/hero_floor.gdshader:143; nothing in glass (grep refract),"Bottles, jars and thick window glass do not bend what stands behind them: shift the room's light inside item_glass.gdshaderinc (OBJECTS)."
+22,24 Shaders,Dissolve,0,not ours,nothing burns or fades by magic,
+22,24 Shaders,Triplanar and world-space effects,0,done,damp and moss by place: hero_age() in hero_walls.gdshader,
+22,24 Shaders,Toon and stylised shading,0,not ours,photoreal,
+22,24 Shaders,Stencil,0,not ours,no outlines or portals,
+22,24 Shaders,Ray marching,0,done,nine steps through the air in src/shaders/yard_beam.gdshader,
+22,24 Shaders,Shader variants,1,part,120 .gdshader files; first start 34 to 58 s on the emulator (PROGRESS.md),"Merge near-twin shaders (the room shells, the glasses) and switch the shader baker on in export_presets.cfg. No Wave 5 team has it."
+22,24 Shaders,Shader compile stutter,1,part,warm_up.gd and later.gd exist only on branch phone-edition; export_presets.cfg has no shader_baker,"Bring the warm-up into this game so torch, breaking glass, creature and water have been drawn once before play starts. No Wave 5 team has it."
+22,24 Shaders,Precision,0,idea,"the engine halves numbers where the chip can (docs/research/phone_rendering.md, a.10)",
+22,24 Shaders,Branches and texture reads,0,part,hero_walls.gdshader has 41 reads written in it (docs/OPTIMIZE_SPEED.md),"Pack its maps and read only what counts at that spot, with the same picture (ENGINE, SURFACE)."
+22,25 Image quality and post-processing,Aliasing,0,part,MSAA plus alpha_to_coverage on leaves,"64 pictures without mipmaps shimmer (see Mipmaps), and thin wires and webs break up (FAULTS, FLAT)."
+22,25 Image quality and post-processing,MSAA,1,part,"project.godot msaa_3d=2 (4x), msaa_3d.mobile=1 (2x)",Phones get half the smoothing of the PC: win 4x back through speed (ENGINE).
+23,25 Image quality and post-processing,FXAA and SMAA,0,not ours,they soften the whole picture; MSAA does the edges,
+23,25 Image quality and post-processing,TAA,0,not ours,the Mobile renderer has none; our own trial (fine_picture.gd) failed the same-picture rule,
+23,25 Image quality and post-processing,Specular aliasing,0,part,only leaves lose gloss with distance (hero_ivy.gdshader); roughness mode is 0 on all 420 imports,"Raise roughness where the normal map gets finer than a pixel, in the shared wall, floor and prop code, so wet grain does not sparkle (SURFACE)."
+23,25 Image quality and post-processing,Render scale,0,part,project.godot phone/render_lines=720; src/core/game.gd phone_scale(),"Phones draw 720 lines and stretch them, against the owner's rule: full lines when speed is won back (ENGINE)."
+23,25 Image quality and post-processing,Dynamic resolution,1,not ours,locked: never lower the picture for speed,
+23,25 Image quality and post-processing,Upscalers,0,not ours,"locked, unless the picture is the same",
+23,25 Image quality and post-processing,Frame generation,0,not ours,adds delay and ghosts,
+23,25 Image quality and post-processing,Variable rate shading,0,not ours,visible at any useful gain (docs/OPTIMIZE_SPEED.md row 6),
+23,25 Image quality and post-processing,HDR rendering,0,part,"10-bit picture, white ends at 2.0 (docs/research/phone_rendering.md a.1, a.4); no hdr_2d in project.godot","Sun through a gap and the torch's hot spot cannot burn out like in a photograph: try hdr_2d for the 3D picture and measure it (CAMERA, ENGINE)."
+23,25 Image quality and post-processing,Tone mapping,1,done,src/main.gd:203 AgX,
+23,25 Image quality and post-processing,Exposure,0,done,"src/main.gd:150, src/world/eye.gd, TorchAir.exposure()",
+23,25 Image quality and post-processing,Colour grading and LUTs,0,part,src/shaders/lens.gdshader balance and tints,A brown-green tint lies over everything; photographs of ruins have clear colours (CAMERA).
+23,25 Image quality and post-processing,Dithering (debanding),0,part,project.godot use_debanding=true,"In see-through light it shows as a raster of dots: friend/game/game_16.jpg, ward, 16:36. The likely cause is this setting on the added beams: check, and take it out there (Lead)."
+23,25 Image quality and post-processing,HDR screens,0,not ours,not in this engine version for phones,
+23,25 Image quality and post-processing,Calibration,0,part,brightness slider in the pause screen (src/ui/overlays.gd:230),"Before the first start show a dark picture with a sign that should just be visible, and set brightness by it. No team has it."
+23,25 Image quality and post-processing,Bloom,0,done,src/main.gd:211 glow,
+23,25 Image quality and post-processing,Fog,1,part,"depth fog src/main.gd:204, sheets of mist, torch cone beam.gdshader",The torch cone goes through people and railings without a shadow in it: cut it by the torch's shadow or by the depth hit (Lead).
+23,25 Image quality and post-processing,Ambient occlusion (SSAO),0,not ours,the Mobile renderer has none; corners are dark from the traced light,
+23,25 Image quality and post-processing,Screen-space reflections,0,not ours,the Mobile renderer has none; probes and water shaders do it,
+23,25 Image quality and post-processing,Depth of field,0,missing,grep: no CameraAttributes or dof in src,"Hand and torch 40 cm from the lens are as sharp as the wall: blur them slightly when the eye is far off, as a real lens does (CAMERA)."
+23,25 Image quality and post-processing,Motion blur,0,not ours,"the Mobile renderer gives no motion data, and it makes phone players sick",
+23,25 Image quality and post-processing,"Vignette, grain and lens effects",0,part,"src/shaders/lens.gdshader: vignette 0.55, grain 0.05",Grain is even and the corners too dark; real noise grows in the shadows and bright spots clip (CAMERA).
+23,25 Image quality and post-processing,Sharpening,0,not ours,a filter; the picture is drawn sharp,
+23,26 Particles and visual effects,Emitters,0,done,"src/world/building.gd:1798 dust_emitter(), :1139 falling leaves",
+23,26 Particles and visual effects,CPU or GPU particles,0,done,few and on the processor: CPUParticles3D,
+23,26 Particles and visual effects,Flipbooks,0,not ours,no fire or thick smoke in the game,
+23,26 Particles and visual effects,Billboards,0,done,src/world/building.gd:1817,
+23,26 Particles and visual effects,Mesh particles,0,part,glass shards are real pieces (src/world/shatter.gd); falling leaves are flat 8.5 cm squares (building.gd:1152),Give the leaves that fall through the skylight a bent leaf shape that tumbles and stays lying (PLANTS).
+23,26 Particles and visual effects,Trails and ribbons,0,not ours,nothing leaves a streak,
+24,26 Particles and visual effects,Soft particles,0,missing,"src/world/door_leaf.gd:109-126: 20 cm puffs, no fade near a surface (grep proximity)",Fade each puff of plaster dust by its distance to the door and wall so no straight cut shows. No team has it.
+24,26 Particles and visual effects,Dust in light,1,done,src/player/player.gd:177: 70 motes lit by the lamps; specks in beam.gdshader,
+24,26 Particles and visual effects,Light shafts,0,part,"src/shaders/yard_beam.gdshader, shaft.gdshader, skyshaft.gdshader","In the ward at 16:36 the sun's shaft is a solid bright plank with a dot raster that hides the room (friend/game/game_16.jpg): far thinner air, soft ends, no dither (Lead)."
+24,26 Particles and visual effects,Particle lighting,0,done,dust is lit: src/world/building.gd dust material is a shaded StandardMaterial3D,
+24,26 Particles and visual effects,Collision,0,done,shards fall and lie (src/world/shatter.gd); drops splash (src/world/water.gd),
+24,26 Particles and visual effects,Simulation tools,0,not ours,our own scripts do it: tools/bake/age.py,
+24,26 Particles and visual effects,Timing,0,done,"src/world/door_leaf.gd:101 colour ramp: quick start, slow end",
+24,26 Particles and visual effects,Budget,0,done,16 to 70 specks at a time,
+24,27 Sound,Recording and Foley,0,part,"assets/CREDITS.md:112: all but heartbeat, pickup and the two dread loops are recordings","Your own body is silent: no cloth, pack or sleeve when you turn, crouch or run. Add a quiet cloth layer to player.gd:401 and record the last four sounds."
+24,27 Sound,Sound libraries,0,done,assets/CREDITS.md: source and licence of every clip,
+24,27 Sound,Layering,0,done,"src/core/sfx.gd _settle_on(); doors use hinge, latch, thud and dust (src/world/draggable.gd)",
+24,27 Sound,Synthesis,0,done,tools/gen_audio.py: heartbeat and the dread layers,
+24,27 Sound,Editing,0,part,"measured: silence before the sound, step_leaves up to 52 ms, step_water 47, glass_smash 64, clink 58, paper 115 (docs/SOUND.md asks for under 5)","Trim the starts, or steps and breaking glass come late after the picture."
+24,27 Sound,Variation,1,done,"src/core/sfx.gd next_take() and SPREAD; eight tile steps, six of the others; tests/test_sound.gd:34",
+24,27 Sound,Formats,0,done,all 132 clips import as QOA (compress/mode=2),
+24,27 Sound,Sample rate and channels,0,done,"measured: mono 44.1 kHz in the world, stereo for the two ambiences",
+24,27 Sound,3D positioning,1,done,AudioStreamPlayer3D in src/core/sfx.gd _voice(),
+24,27 Sound,Distance falloff,0,done,src/core/acoustics.gd voice_gain(),
+24,27 Sound,Occlusion and obstruction,1,done,src/core/acoustics.gd path(); tests/test_sound.gd:61-103,
+24,27 Sound,Reverb,1,part,src/core/acoustics.gd SPACES has nine places,"The three rooms of the apartment have no entry and get a tail from their size alone, in spite of carpet, sofa and curtains: tune flat_hall, flat_living, flat_bed. No team has sound."
+24,27 Sound,Binaural sound (HRTF),1,missing,"docs/SOUND.md: Steam Audio looked at, not installed; plain left and right only","On headphones you cannot hear above, below or behind: the creature upstairs is only left or right. Build Steam Audio for 16 KB pages and use it for the creature, steps and doors. Needs the owner's yes to install."
+24,27 Sound,Room tone and ambience,0,part,src/main.gd:126-127: one inside loop and one outside loop,"Lobby, kitchen, stairs and apartment share one tone: give each its own (pipes, wind in the skylight, dead still upstairs) and fade by room."
+24,27 Sound,Random one-shots,0,done,"src/world/building.gd _update_ambience(): every 9 to 21 s, by chance",
+24,27 Sound,Surface sounds,0,part,src/world/building.gd:1909 returns tile for everything upstairs; the creature has one step (hunter.gd:573),"The apartment's boards and rug, the ward's leaves and wet spots all click like tile: add step_wood and step_rug, map surfaces upstairs, and let the creature's step follow the floor."
+24,27 Sound,Doppler,0,not ours,nothing passes by at speed,
+24,27 Sound,Voices and priority,0,part,"src/core/sfx.gd: FAINT_DB drops what cannot be heard, ten body voices, no limit in the world",Set a limit of voices and never let shards or drips push out the creature or a door.
+24,27 Sound,Buses,0,part,"src/core/sfx.gd _setup_buses(): World, Elsewhere, Foley, Head, Body, Outside, Dread",The player has no volume at all in the settings: add one for everything and one for the dread layer (src/ui/overlays.gd:230).
+24,27 Sound,Ducking,0,done,src/core/dread.gd hush turns the building down when the humming stops,
+25,27 Sound,Compressor and limiter,0,done,src/core/sfx.gd: AudioEffectHardLimiter on Master,
+25,27 Sound,Loudness,0,part,"no LUFS value anywhere (grep docs/SOUND.md, tools, tests)","Measure the 45 s tour of tests/listen.tscn, set a target and a test that keeps it."
+25,27 Sound,Dynamic range,0,done,HUSH_DB -38 and the shriek at full level (src/core/sfx.gd),
+25,27 Sound,Phone speaker and headphones,1,part,measured: heartbeat and dread_loop have all their energy under 300 Hz,On a phone speaker the heartbeat and the dread are not there: add a quiet layer at 400 to 1500 Hz. Then the owner listens for five minutes on headphones and on the speaker; nobody has yet.
+25,27 Sound,Audio latency,0,owner,nothing set in project.godot; not measurable on this PC,"Play it on a real phone, wired and on Bluetooth, and say whether steps and doors sound late."
+25,27 Sound,Interruptions,0,part,src/ui/overlays.gd:367 pauses when the app loses focus,"Pulling out the headphones does not pause, so the shriek comes out of the speaker: listen for the headphone signal of Android and pause."
+25,27 Sound,Middleware,0,not ours,own small player does the job,
+25,28 Music and voice,Theme and motif,0,done,one lullaby for hum and music box (docs/SOUND.md; src/world/music_box.gd),
+25,28 Music and voice,Adaptive music,0,done,"src/core/dread.gd: one layer follows danger, one follows nearness",
+25,28 Music and voice,Layers and transitions,0,done,src/core/dread.gd _drive(); the box runs down in tune with its loop (music_box.gd),
+25,28 Music and voice,Stingers,0,done,"shriek and caught (src/hunter/hunter.gd:246, src/main.gd:375)",
+25,28 Music and voice,Silence,0,done,src/core/dread.gd hush: 7 to 13 s of nothing when the hum stops,
+25,28 Music and voice,Voice casting and direction,0,not ours,nobody speaks in the game,
+25,28 Music and voice,Voice recording,0,missing,"src/player/player.gd:510 _breathe_out() tells the creature, but no sound is played (no breath clip for the player)","You never hear your own breath, though the noise bar and the ending count it: record calm, out of breath, held and frightened breaths and play them there."
+25,28 Music and voice,Computer voices,0,not ours,"no spoken words, and no AI-made sound",
+25,28 Music and voice,Music rights,0,done,"assets/CREDITS.md: public domain, CC0 and CC BY with credit on the pause screen",
+25,29 Menus and interface,Main menu,0,part,src/ui/overlays.gd:129 is only a headphone sign and Continue,"Build a first screen in the game's own look: continue, begin, settings, credits."
+25,29 Menus and interface,HUD,0,done,src/ui/hud.gd: controls sink to a trace after 4 s,
+25,29 Menus and interface,In-world interface,0,part,src/ui/overlays.gd:188: a note opens as a flat beige panel in the engine's default type,"Hold the real sheet up in the left hand under the torch, with its own handwriting, instead of a panel (nearest: CAMERA for the hand)."
+25,29 Menus and interface,Pause and settings,0,part,src/ui/overlays.gd:230; saved in src/core/game.gd save_settings(),"No volume, no left-handed switch although hud.gd:47 `mirrored` works, and the column is full: make pages."
+25,29 Menus and interface,Inventory and map,0,part,no inventory screen by design (docs/DESIGN.md:130),You cannot see what the pack holds until you are out: show the real things for a moment when you look down at the pack. No team has it.
+25,29 Menus and interface,Loading screen,0,missing,src/main.gd _ready() builds everything before the first picture; boot_splash/show_image=false,14 to 58 s of black at the start (emulator) looks like a crash: bring the title and warm-up from branch phone-edition here.
+25,29 Menus and interface,"Title, logo and splash",0,missing,project.godot boot_splash is black; assets/title/title.png is only on phone-edition,"Make the first seconds: the name, a sound, the door."
+25,29 Menus and interface,Error messages,0,part,src/core/save_game.gd:186 only writes to the log,When the phone is full the player never learns the run was not saved: say so once in plain words and what to do.

@@ -1,0 +1,400 @@
+page,chapter,point,star,status,proof,gap
+26,29 Menus and interface,Screen shapes,1,part,HUD relays out for any size (src/ui/hud.gd:135); menus are one fixed column (src/ui/overlays.gd:84),"On a 20:9 phone (720 units high) the pause column adds up to about 743 units and Extras to about 780, so first and last rows are cut (worked out, not rendered): join the paged pause_screen.gd of branch worktree-agent-a33c255a1feb3748e (commit a7486ae), page Extras too, test 4:3, 16:9, 20:9 and foldable"
+26,29 Menus and interface,Safe area,1,part,"HUD keeps clear of notch on both sides (src/ui/hud.gd:127-147, re-read every second :353; tests/run_tests.gd:1210)","Menus ignore it: the Numbers switch and the sound credits sit 28 units from the bottom corners (src/ui/overlays.gd:278,286); use Hud.insets() for every overlay"
+26,29 Menus and interface,Anchors and containers,0,done,"src/ui/overlays.gd:84 CenterContainer + VBox, src/ui/hud.gd:135 _layout on resize; project.godot stretch canvas_items/expand",
+26,29 Menus and interface,Scaling,0,part,src/ui/hud.gd:144 stops growing past 85 mm,"Menu text of 12 to 17 units is 7 to 10 dp on a 6.1 inch phone (overlays.gd:286,312,318): smallest text 21 units (12 sp) and a text size choice"
+26,29 Menus and interface,Visual hierarchy,0,part,"HUD sinks to a trace and shows only what matters (src/ui/hud.gd:25-26,330)","Pause screen is 13 rows of equal weight (overlays.gd:_build_pause): five entries first, the rest one tap away"
+26,29 Menus and interface,Consistency,0,done,"each HUD button has one action (src/ui/hud.gd _trigger), one theme for all menus (overlays.gd:50)",
+26,29 Menus and interface,Navigation and focus,0,part,src/ui/overlays.gd:367 back opens the pause screen,"Godot's quit_on_go_back is on by default and never switched off in main or phone-edition, so Android back also quits the game: set it false and handle back in note, extras, pause, summary; focus frame is removed (overlays.gd:66), so no gamepad or keyboard menus"
+26,29 Menus and interface,Fonts,0,part,"src/ui/hud.gd:105 uses ThemeDB.fallback_font, no font file in the project","Choose and ship a font that covers the languages planned, with its licence in the credits"
+26,29 Menus and interface,SDF text,0,idea,not needed: canvas_items stretch draws letters at the screen's real size,
+26,29 Menus and interface,Icons,0,done,"src/ui/icons.gd vector icons, built per pixel size in hud.gd:_layout; not yet tried on a person without words",
+26,29 Menus and interface,Movement in menus,0,done,"src/ui/overlays.gd _leave_intro 0.5 s fade, menus open at once",
+26,29 Menus and interface,Sound in menus,0,missing,no Sfx or vibrate call in src/ui/overlays.gd,"A quiet click and an 8 ms tick for every button, switch and slider step in overlays.gd _button"
+26,29 Menus and interface,Prompts,0,done,"src/main.gd:299 touch or mouse wording, overlays.gd:291 keys only on a computer",
+26,29 Menus and interface,Interface performance,0,part,HUD drawn from ready meshes (hud.gd:_layout HudInk.build_set),hud.gd _process calls queue_redraw() every frame even when all is still: redraw only when a value changed
+26,29 Menus and interface,Usability test,0,owner,,"Give the phone to someone who never saw it, say nothing, note where they stop"
+26,30 Accessibility,Text size and contrast,0,part,"computed: note title 3.8:1, sound credits 3.7 to 4.0:1, 'Tap to put it down' 3.8:1 over the street; the rest 4.7 or better",Raise those three to 4.5:1 and add a text size setting (ready in branch worktree-agent-a33c255a1feb3748e (commit a7486ae))
+26,30 Accessibility,Subtitles,0,missing,no captions in src (grep),"Captions with direction for sounds that matter are finished and tested in branch worktree-agent-a33c255a1feb3748e (commit a7486ae), src/ui/captions.gd: join it (conflicts only in game.gd, player.gd, overlays.gd)"
+26,30 Accessibility,Colour blindness,0,done,"HUD uses one ink; state shown by shape and brightness (src/ui/hud.gd:21,540-602)",
+26,30 Accessibility,Control changes,0,part,"HUD can be mirrored (src/ui/hud.gd:47, run_tests.gd:1273)","No switch for left hand, no button size or place, no hold/tap choice for crouch: join the Touch page of branch worktree-agent-a33c255a1feb3748e (commit a7486ae) and add button size"
+26,30 Accessibility,Motion options,0,done,"Camera motion switch stops sway and shake (src/player/player.gd:494-505, overlays.gd:252); no motion blur; hold-still can be off",
+26,30 Accessibility,Flashing light,0,done,"no flicker, strobe or lightning anywhere in src (grep); a catch is one fade to black (src/main.gd:376)",
+26,30 Accessibility,Hearing,0,part,"heartbeat in the hand, noise bar, ceiling dust (hud.gd:_heartbeat, building.gd:1830)","The main warning, the hum stopping, is sound only (dread.gd:92), and there is no mono switch: captions plus a mono option on the master bus"
+26,30 Accessibility,Screen readers,0,missing,no tts or accessibility names in src,At least read menu rows and notes aloud with DisplayServer.tts_speak; TalkBack itself is not covered by Godot 4.6 on Android as far as known
+26,30 Accessibility,Difficulty options,0,missing,no setting; only fixed mercy rules (docs/DESIGN.md 'It lets go'),"One gentler choice that lowers the hunter's hearing, speed and persistence genes in src/hunter/hunter.gd"
+26,30 Accessibility,Clear language,0,part,short plain sentences throughout,Nothing ever says what the goal is (carry something out): one quiet line on the pause screen
+26,30 Accessibility,Content warnings,0,missing,intro shows only 'Headphones recommended' (overlays.gd:136),"One line before the first start: horror, a child creature, body horror, loud sounds"
+26,30 Accessibility,Accessibility laws and tags,0,owner,,Fill in the stores' accessibility answers once captions and text size are in
+27,31 Languages and regions,Text outside the code,0,missing,"no tr() or translation file (grep); about 57 item names in src/world/items.gd, 45 lines in overlays.gd, main.gd, player.gd, extras.gd","Move every line to a CSV with keys, call tr(), add the locale list to project.godot"
+27,31 Languages and regions,Text growth,0,missing,fixed column widths 460 to 560 units (overlays.gd),Lay out for a third more text and test with stretched text
+27,31 Languages and regions,Right-to-left,0,missing,no layout_direction in src,"Hebrew and Arabic: mirrored menus, a font with those letters, checked letter order"
+27,31 Languages and regions,Asian scripts,0,missing,one built-in font,Only when such a language is chosen: a reduced Noto CJK font as fallback
+27,31 Languages and regions,Plurals and gender,0,missing,overlays.gd builds 'time%s' and '%d x %s' by gluing,Use tr_n() with whole sentences
+27,31 Languages and regions,"Numbers, dates and money",0,not ours,only minutes:seconds and small counts are shown,
+27,31 Languages and regions,Text inside pictures,0,done,every readable paper also opens as text (src/world/items.gd:133-174); painted words are set dressing,
+27,31 Languages and regions,Dubbing,0,not ours,nobody speaks in the game,
+27,31 Languages and regions,Cultural check,0,owner,,Ask one native reader per language and market
+27,31 Languages and regions,Fake translation test,0,missing,no pseudolocalization in project.godot,Switch on internationalization/pseudolocalization in a test and check that nothing is cut
+27,31 Languages and regions,Translators' notes,0,missing,no table yet,"A notes column (where, length limit, picture) in the CSV"
+27,31 Languages and regions,Language testing,0,owner,,A native speaker plays each language once it exists
+27,32 Multiplayer and networking,Local multiplayer,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Peer to peer,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Listen server,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Dedicated server,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Turn-based and asynchronous,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Server authority,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Replication,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Remote procedure calls,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Lockstep,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Rollback,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Client prediction,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Reconciliation,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Interpolation,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Lag compensation,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+27,32 Multiplayer and networking,Tick rate,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,Interest management,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,"UDP, TCP, WebSocket, WebRTC and QUIC",0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,"Latency, jitter and packet loss",0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,Bandwidth,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,NAT traversal and relays,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,Host migration,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,Reconnect,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,Spectating and replays,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,32 Multiplayer and networking,Network simulation,0,not ours,"solo first (docs/DESIGN.md 'Locked'); friends are Phase 4, paper only",
+28,33 Online services,Accounts and login,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Matchmaking,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Lobbies and parties,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Leaderboards and achievements,0,not ours,decided against a leaderboard (docs/DESIGN.md Pillar 4),
+28,33 Online services,Databases,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Game server hosting,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Load testing,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Content delivery network,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Remote config,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Feature flags,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Push notifications,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Chat and moderation,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Voice chat,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Player-made content,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Service monitoring,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Ready-made backends,0,not ours,the game has no network code and no internet permission,
+28,33 Online services,Offline mode,0,done,no HTTPRequest or HTTPClient in src (grep); package asks only for VIBRATE (aapt2 on afterward-phone.apk),
+29,34 Security and cheating,Never trust the client,0,not ours,solo and offline: nothing to cheat others with,
+29,34 Security and cheating,Memory and save editing,0,not ours,solo and offline: nothing to cheat others with; a save still cannot carry code (src/core/save_file.gd:113),
+29,34 Security and cheating,Speed and movement checks,0,not ours,solo and offline: nothing to cheat others with,
+29,34 Security and cheating,Anti-cheat tools,0,not ours,solo and offline: nothing to cheat others with,
+29,34 Security and cheating,Bots,0,not ours,solo and offline: nothing to cheat others with,
+29,34 Security and cheating,Purchase checking,0,not ours,"nothing is sold in the build yet; comes with an unlock, if chosen",
+29,34 Security and cheating,Device integrity,0,not ours,solo and offline: nothing to cheat others with,
+29,34 Security and cheating,Encryption,0,not ours,no connection and no personal data; saves hold only the run,
+29,34 Security and cheating,Secrets,0,done,"no key, token or .env among tracked file names; .gitignore bars *.keystore and export_credentials.cfg; tools/check_apk.py KEEP_OUT refuses keys",
+29,34 Security and cheating,Copy protection,0,not ours,left to the store,
+29,34 Security and cheating,Dependency risk,0,part,no add-ons at all; only Godot and three GitHub actions (.github/workflows/build.yml),"CI downloads Godot without checking its SHA-512, and actions are pinned by tag: add the sum and pin by commit"
+29,34 Security and cheating,Rate limits,0,not ours,the game has no network code and no internet permission,
+29,34 Security and cheating,Reporting route,0,owner,no contact anywhere; the repository is public,Choose a support address; it then goes on the pause screen and the store page
+29,35 Finding what is slow,Frame budget,1,part,33 ms target and judge set (docs/OPTIMIZE_SPEED.md 'The target'),"Full game measured 138 ms in the lobby and 150 ms in the corridor on the small chip, where a phone's 33 ms is about 27 to 37: win back a factor of 4 (draw order, packed surface shaders) before anything else"
+29,35 Finding what is slow,CPU-bound or GPU-bound,1,done,"docs/OPTIMIZE_SPEED.md 'Where the time goes': graphics chip, pixels, surface shaders first (PC measurement)",
+29,35 Finding what is slow,Profiler,1,done,src/ui/readout.gd on the phone; --gpu-profile and tests/cost.gd on the PC,
+29,35 Finding what is slow,Tools,0,part,engine figures and own scenes only,Run Android GPU Inspector or Perfetto once a real phone is there
+29,35 Finding what is slow,1% low,0,part,"worst frame of 2 s (src/ui/readout.gd:57), worst per spot in phone-edition --tour",Print the 1% low over a whole tour
+29,35 Finding what is slow,Stutter,1,part,phone-edition: src/start.gd and warm_up.gd build 100s of pipelines before play and shaders are baked,"The main game has no warm-up and no shader_baker, and even phone-edition's first walk had 17 of 734 frames over 50 ms: bring both to main and finish them"
+29,35 Finding what is slow,Test on real devices,1,owner,never run on a real phone (phone-edition docs/PHONE.md line 3),Connect an Android phone or approve a rented one
+29,35 Finding what is slow,Repeatable test run,0,done,"tests/phone_speed.gd fixed places and phone sizes; phone-edition --tour, 25 fixed spots",
+29,35 Finding what is slow,Performance tests in the build,0,part,"tests/test_weight.gd:72-79 fails when a view goes over 350,000 triangles or 260 draws, with exceptions","No limit on memory, package size or shader reads: add them so CI fails"
+29,35 Finding what is slow,Change one thing at a time,0,done,docs/OPTIMIZE_SPEED.md table removes one part at a time; tests/cost.gd,
+30,36 Making the processor faster (CPU),Fewer updates,0,done,"focus every 0.08 s (src/player/player.gd:462), resting things sleep (tests/test_save.gd:374)",
+30,36 Making the processor faster (CPU),Time slicing,0,part,phone-edition builds the house in steps (assembly.gd),Main builds everything in one frame (src/main.gd building.assemble()): bring assembly.gd over
+30,36 Making the processor faster (CPU),Update by distance,0,done,"faint sounds are not started (src/core/sfx.gd:294), creature swaps detail (src/hunter/hunter_body.gd:165-173)",
+30,36 Making the processor faster (CPU),Fewer draw calls,1,part,"merged per room, MultiMesh (src/world/building.gd:1687), portal culling","Corridor at 710 draws and 1.2 million triangles (PROGRESS.md) against 260 and 350,000: draw less there"
+30,36 Making the processor faster (CPU),Cheaper physics,0,done,"Jolt, box shapes, sleeping bodies; everything at rest after coming back (tests/test_save.gd:374)",
+30,36 Making the processor faster (CPU),Cheaper AI,0,done,one hunter on one navigation map (src/world/building.gd:1961-1968),
+30,36 Making the processor faster (CPU),No creating in the middle of play,0,part,plain sounds come from a pool (src/core/sfx.gd:67-92),"Each placed sound makes and frees an AudioStreamPlayer3D (sfx.gd:296,309): pool those too"
+30,36 Making the processor faster (CPU),Caching,0,done,"materials and meshes kept once (src/world/bed_kit.gd:19, door_leaf.gd:29)",
+30,36 Making the processor faster (CPU),Better algorithms,0,done,src/world/portal_cull.gd draws only what doorways let you see,
+30,36 Making the processor faster (CPU),More cores,0,done,saving writes on a worker thread (src/core/save_game.gd:176); loading stays on one because Godot 4.6 breaks (phone-edition docs/PHONE.md),
+30,36 Making the processor faster (CPU),Native code,0,idea,"not needed: the graphics chip is the limit, not scripts (docs/OPTIMIZE_SPEED.md)",
+30,37 Making the graphics chip faster (GPU),Fill rate,0,part,known as the limit: half as wide and high saves 90 ms (docs/OPTIMIZE_SPEED.md),"Cheaper pixels with the same picture: near things first, fewer reads per pixel"
+30,37 Making the graphics chip faster (GPU),Memory bandwidth,1,part,MSAA and texture reads measured,"Raw pictures and a full-screen read each frame cost it most: press the pictures, fold the lens pass, then measure on a phone"
+30,37 Making the graphics chip faster (GPU),Triangle cost,0,part,detail levels and a limit exist (tests/weigh.gd:8),Corridor and creature views are 1.0 to 1.2 million triangles with the torch's shadow: hidden and tiny ones have to go
+30,37 Making the graphics chip faster (GPU),Shader cost,0,part,src/shaders/hero_walls.gdshader has 41 texture reads written in it (docs/OPTIMIZE_SPEED.md),"Pack its maps together and read only where they count, picture compared"
+30,37 Making the graphics chip faster (GPU),See-through layers,0,part,cost 3 to 15 ms (docs/OPTIMIZE_SPEED.md),Cut web and mist cards closer to what they show
+30,37 Making the graphics chip faster (GPU),Shadow cost,0,done,"one moving shadow light, the torch, 0.7 to 1.6 ms (docs/OPTIMIZE_SPEED.md); window lamps keep still maps",
+30,37 Making the graphics chip faster (GPU),Post effects,0,part,"tone, glow and lens 5 to 6 ms (docs/OPTIMIZE_SPEED.md)",Join the lens to the last pass instead of a second full-screen one
+30,37 Making the graphics chip faster (GPU),Render passes on phones,0,part,src/shaders/lens.gdshader reads hint_screen_texture,"That read ends the pass and sends the picture out of the chip and back: needs a way without it, or a phone measurement that it is cheap"
+30,37 Making the graphics chip faster (GPU),Cut-out leaves,0,part,holes cost 17 to 26 ms (docs/OPTIMIZE_SPEED.md),"Finish and prove draw_order.gd (holes last) and whole.gd, neither ever run to the end"
+30,37 Making the graphics chip faster (GPU),Baking,0,done,assets/baked/clinic_light.res made by tools/bake/run.py,
+30,37 Making the graphics chip faster (GPU),Quality levels,1,not ours,locked by the owner: one full quality for every promised phone,
+30,37 Making the graphics chip faster (GPU),"Same picture, less work",0,done,tools/memory/compare.py measures two sets of pictures; rule in docs/PIPELINE.md 'Our standard',
+30,"38 Memory, loading and size",Memory budget,1,part,"weighed: 1,524 MB on the graphics card (docs/OPTIMIZE_MEMORY.md)","No limit is set, and the proven 202 MB saving (reflection_count=12) is in phone-edition only, not in main's project.godot"
+30,"38 Memory, loading and size",Texture memory,1,part,"1,127 MB, of which 295 MB is 49 pictures left unpressed by accident (docs/OPTIMIZE_MEMORY.md)","Set those .import files to compressed after comparing pictures, and a test that fails on raw ones"
+30,"38 Memory, loading and size",Shared memory,0,idea,known and used in docs/OPTIMIZE_MEMORY.md,
+31,"38 Memory, loading and size",Low-memory warning,0,missing,no NOTIFICATION_OS_MEMORY_WARNING in src (grep),"Handle it by letting go of pictures of unseen rooms; Godot sends it on iOS only, so Android needs a small plugin"
+31,"38 Memory, loading and size",Fragmentation,0,idea,"handled by engine and driver, nothing to build",
+31,"38 Memory, loading and size",Streaming and unloading,0,part,prototype picture_stream.gd in worktree agent-afa162cf78702fe44 only (docs/OPTIMIZE_MEMORY.md),"Finish it: whole pictures only for rooms that can be seen, running walk with a slow disk"
+31,"38 Memory, loading and size",Background loading,1,part,"phone-edition: src/start.gd shows the title and builds in steps, rooms come while you play (later.gd)","Main loads and builds in one block behind a black screen (project.godot show_image=false): bring start.gd, assembly.gd and later.gd over"
+31,"38 Memory, loading and size",Load time,0,part,phone-edition: later starts 13.5 to 14 s on the emulator (docs/PHONE.md),Main has no such work in it; about half of a first start is handing shaders to the driver one by one
+31,"38 Memory, loading and size",Start-up time,0,part,"phone-edition first start 57.5 s with new shaders, second 18.7 s, later 14 s (emulator); goal 40 and 15",First start is not reached and never timed on a phone
+31,"38 Memory, loading and size",Build size,0,part,"last CI package of the main game 696 MB (GitHub artifact, 24 Dec); phone-edition 486 MB","Main is over Google's 500 MB base limit: press pictures, leave out unused ones, split into an install-time asset pack"
+31,"38 Memory, loading and size",Finding unused files,0,part,tools/check_apk.py and tools/stray; phone-edition leaves out about 17 unused files,Main's export_presets.cfg exclude_filter does not have that list: copy it
+31,"38 Memory, loading and size",Duplicates,0,done,0.1 MB of twins found (docs/OPTIMIZE_MEMORY.md),
+31,"38 Memory, loading and size",Compression,0,part,sounds as QOA (assets/audio/*.import compress/mode=2),Pictures lie unpacked in the APK; measure a bundle as Google Play would compress it
+31,"38 Memory, loading and size",Asset bundles and packs,0,missing,"export_presets.cfg: use_gradle_build=false, export_format=0 (APK)",Gradle build with an app bundle and install-time asset pack
+31,39 Phones and tablets,Heat,1,part,capped at 30 pictures a second (project.godot run/max_fps.mobile=30),"Never measured: 30 minutes of --tour in a loop on a real phone, logging getThermalHeadroom"
+31,39 Phones and tablets,Battery,1,part,30 cap; hidden rooms not drawn,The paused game still draws the full 3D picture behind the menu: hold the last picture and stop 3D while paused; then measure on a phone
+31,39 Phones and tablets,Chip families,0,owner,"only a GeForce, a small AMD chip and Google's emulator so far","Approve rented phones with Adreno, Mali and Apple chips"
+31,39 Phones and tablets,Minimum device,1,part,iPhone 12 and Galaxy S21 class chosen (docs/OPTIMIZE_SPEED.md 'The target'),"Package still installs from Android 7 (minSdk 24, aapt2): set min_sdk to the S21's Android 11 and a Vulkan level so weaker phones never see it"
+31,39 Phones and tablets,Device tiers,0,not ours,locked by the owner: no weaker tiers,
+31,39 Phones and tablets,Screens,0,part,"any width, notch, high refresh capped at 30 (hud.gd, project.godot)",Folding a phone while playing and very bright or dim screens are untested
+31,39 Phones and tablets,Graphics driver bugs,0,owner,unknown until real phones,"Same rented phones, old and new Android"
+31,39 Phones and tablets,Adaptive Performance and Game Mode,0,missing,no thermal or JavaClassWrapper call in src (grep); planned in docs/research/phone_rendering.md:74,"Read getThermalHeadroom every 10 s and log it; since quality may not drop, use it to warn in tests"
+31,39 Phones and tablets,App lifecycle,1,done,"src/core/save_game.gd:147 saves on focus lost, pause, back and close; tests/test_save.gd:332, tests/save_kill.gd kills the game while writing",
+31,39 Phones and tablets,Permissions,0,done,only VIBRATE (aapt2 on afterward-phone.apk),
+31,39 Phones and tablets,Orientation,0,done,project.godot orientation=4 turns both landscape ways; same inset on both sides (hud.gd:127),
+31,39 Phones and tablets,Back button and gestures,0,part,"src/ui/overlays.gd:367 opens the pause screen, save_game.gd:147 saves","Back also quits the game at once (quit_on_go_back default true, never set): one accidental edge swipe closes it. Fixed and tested in branch worktree-agent-a33c255a1feb3748e (commit a7486ae), overlays.gd:49"
+31,39 Phones and tablets,Do not disturb and calls,0,part,"losing focus pauses and saves (overlays.gd:367, save_game.gd:147), 3 s of grace after",Pulling out headphones does not pause and the horror plays on the speaker: listen for Android's ACTION_AUDIO_BECOMING_NOISY
+31,39 Phones and tablets,Offline play,0,done,"no network code, no internet permission",
+31,39 Phones and tablets,Storage full,0,part,"a half-written save is refused and the old one kept (src/core/save_file.gd:46, test_save.gd:167)",The player is never told (save_game.gd:186 only logs): one line on screen
+31,39 Phones and tablets,APK and AAB,0,part,debug APK from CI and PC,No app bundle: Google Play takes nothing else for a new game
+31,39 Phones and tablets,Signing key,0,owner,only a throwaway debug key (build.yml),Create the upload key with a password only you know and keep it in two places
+32,39 Phones and tablets,Target API level,0,done,targetSdkVersion 36 in the 4.6.3 export template and in afterward-phone.apk (aapt2),
+32,39 Phones and tablets,16 KB memory pages,0,done,libgodot_android.so and libc++_shared.so for arm64 have PT_LOAD align 0x4000 (read from the template),
+32,39 Phones and tablets,Processor types,0,done,"arm64-v8a only (export_presets.cfg, aapt2)",
+32,39 Phones and tablets,Android vitals,0,owner,,Comes with the Play Console account; look at it in every test track
+32,39 Phones and tablets,ANR,0,part,phone-edition gives a picture between steps (src/start.gd),"Main blocks its only thread for the whole load (src/main.gd _ready), which Android can report as frozen after 5 s"
+32,39 Phones and tablets,Mac and Xcode,0,missing,no iOS preset and no macOS job in build.yml,"iOS preset and a macOS runner, when iOS is started"
+32,39 Phones and tablets,Certificates and profiles,0,owner,,"Apple developer account, 99 USD a year"
+32,39 Phones and tablets,TestFlight,0,owner,,Needs that account
+32,39 Phones and tablets,Privacy manifest,0,missing,no iOS preset,Fill in Godot's privacy fields in the iOS preset: nothing collected
+32,39 Phones and tablets,Metal and MetalFX,0,idea,Godot draws through Metal on iOS by itself; upscaling is locked out by the owner,
+32,39 Phones and tablets,Game Center,0,not ours,no leaderboards by design,
+32,"40 Computers, consoles, web and VR",Windows,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Mac and Linux,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Steam Deck and handhelds,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR","PlayStation, Xbox and Nintendo",0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Certification,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Console memory and speed,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Browser,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Instant and mini games,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",VR,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",AR,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Hand and eye tracking,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Smart TV and cloud gaming,0,not ours,phone first (docs/DESIGN.md 'Locked'),
+32,"40 Computers, consoles, web and VR",Cross-play and cross-save,0,part,saves survive a new version (tests/test_save.gd:479),A new phone loses the run: export_presets.cfg user_data_backup/allow=false; allow Android's own backup for user://run.save and settings.cfg
+32,"40 Computers, consoles, web and VR",Porting,0,idea,iOS later by cloud build (docs/DESIGN.md),
+33,41 Tools and pipeline,Version control,1,done,"git, 493 commits on next-version, GitHub",
+33,41 Tools and pipeline,Git LFS,0,missing,"git lfs ls-files is empty; assets/baked/heavens_light.res is 62 MB, .git 1.9 GB","Track *.res, *.glb and big pictures with LFS from now on; GitHub refuses files over 100 MB"
+33,41 Tools and pipeline,Branches and merging,0,done,"next-version, phone-edition and one branch per team",
+33,41 Tools and pipeline,File locking,0,done,one owner per file (docs/swarm/WAVE5.md 'Who owns what'),
+33,41 Tools and pipeline,Backups,1,part,main line on GitHub up to 1b664bf,"phone-edition (28 commits) and about 50 team branches, with the finished comfort settings, exist only on drive D, as do the stored builds; push them, copy builds elsewhere, restore once as a test"
+33,41 Tools and pipeline,Commit messages,0,done,git log says what and why,
+33,41 Tools and pipeline,Automatic builds (CI),1,part,build.yml: 733 checks and an APK on every push; last push green,The last pull request run failed 3 checks that depend on timing; next-version and phone-edition do not trigger it; its headless export leaves shaders untranslated
+33,41 Tools and pipeline,Build scripts,0,part,"commands in docs/PHONE.md, tools/check_apk.py","One script that imports, tests, exports and checks the package"
+33,41 Tools and pipeline,Debug and release builds,0,missing,build.yml uses --export-debug; the stored phone package is 'application-debuggable' (aapt2),"A release export signed with the real key, without the Numbers switch and command-line cheats"
+33,41 Tools and pipeline,Version numbers,0,part,"0.1.0 in project.godot, shown in the package",version/code stays 1 and nothing on screen names the build: raise it in CI and show version and commit on the pause screen
+33,41 Tools and pipeline,Symbols,0,missing,no symbols stored,Keep Godot's native debug symbols for 4.6.3 with each release and upload them to Play
+33,41 Tools and pipeline,Asset cache,0,part,CI keeps Godot itself (build.yml),Cache .godot/imported too
+33,41 Tools and pipeline,Source and game files,0,done,tools/models/*.py make assets/models/own; originals fetched by tools/fetch_assets.py,
+33,41 Tools and pipeline,Import settings,0,part,settings kept in git per file,65 .import files say compress/mode=0 by accident (docs/OPTIMIZE_MEMORY.md): set them and test for it
+33,41 Tools and pipeline,Naming rules,0,done,"folders by asset, team prefixes, src by area (README.md 'Layout')",
+33,41 Tools and pipeline,Asset checks,0,part,"tests/test_items.gd:46 finds missing models, tools/check_apk.py strays","Nothing checks picture size, compression or missing textures"
+33,41 Tools and pipeline,Custom editor tools,0,done,"tools/bake, tests/prop_sheet, tests/holes, tools/memory/census",
+33,41 Tools and pipeline,Hot reload,0,idea,Godot does it in the editor; work here runs by script,
+33,41 Tools and pipeline,Mod support,0,not ours,not planned for a phone story game,
+33,41 Tools and pipeline,Art programs,0,idea,Blender by script (tools/models),
+33,41 Tools and pipeline,AI helpers,0,done,"rule and reasons written down: no AI-made models or textures (docs/DESIGN.md 'Locked', docs/PIPELINE.md)",
+33,41 Tools and pipeline,Task board,0,done,PROGRESS.md and docs/swarm/WAVE5.md say who does what next,
+33,42 Testing,Unit tests,0,done,"tests/test_save.gd, test_sound.gd, test_heavens.gd",
+33,42 Testing,Integration tests,0,done,tests/run_tests.gd plays the building with simulated fingers,
+34,42 Testing,Smoke test,0,done,"every CI run starts, plays and exports (build.yml); phone-edition 16 emulator starts",
+34,42 Testing,Regression test,0,done,733 checks in CI,
+34,42 Testing,Screenshot comparison,1,part,"tests/shots.gd takes them, tools/memory/compare.py measures difference",No approved set is kept (tests/shots is git-ignored) and nothing compares by itself: store one set per release and fail over a limit
+34,42 Testing,Bot play,0,part,scripted playthrough in tests/run_tests.gd,"A player that wanders by chance for an hour with random seeds, reporting falls through floors and stuck spots"
+34,42 Testing,Soak test,0,missing,no long run in tests,"Two hours at normal speed, memory and object count every minute, fail if they climb"
+34,42 Testing,Performance test,0,part,tests/test_weight.gd triangles and draws,Memory and package size on every build
+34,42 Testing,Playtest,1,owner,nobody but the makers has played it (PROGRESS.md),"Five people with headphones, watched in silence"
+34,42 Testing,Functional testing,0,missing,no hand list,"A one-page list for a real phone: every button, switch, rotation, call, lock, back"
+34,42 Testing,Exploratory testing,0,owner,,Ask the playtesters to try to break it
+34,42 Testing,Device testing,1,owner,only Google's Android 14 emulator,Connect or approve rented phones
+34,42 Testing,Compatibility,0,owner,,"Same rented phones, Android 11 to 16"
+34,42 Testing,Compliance testing,0,owner,,Upload to the internal track and read Google's pre-launch report
+34,42 Testing,Localisation testing,0,missing,"one language, texts in code",Follows the text table
+34,42 Testing,Accessibility testing,0,owner,,"One player who is deaf or hard of hearing, once captions are in"
+34,42 Testing,Interrupted play,0,part,tests/test_save.gd:332 fakes lost focus; save_kill.gd on a PC,"Not done on Android: script a call, lock, home and kill through adb on the emulator"
+34,42 Testing,Progress testing,0,done,"every room reachable (tests/run_tests.gd:406-412), being caught puts you out and never ends it (main.gd:_put_out)",
+34,42 Testing,Open and closed beta,0,owner,,12 testers for 14 days are required for a new personal account
+34,42 Testing,Bug report,0,missing,no form; repository has 0 issues,"A GitHub issue form: steps, expected, phone, version"
+34,42 Testing,Severity and priority,0,done,worst first in docs/swarm/WAVE5.md and CRITIC_1.md,
+34,42 Testing,Triage,0,done,each wave decides who fixes what (docs/swarm/WAVE5.md),
+34,42 Testing,Known issues,0,part,for ourselves in PROGRESS.md 'Known weak',A short honest list for testers
+34,43 Debugging and crashes,Reproduce,0,done,fixed seeds (building.seeds) and --fixed-fps 60,
+34,43 Debugging and crashes,Logs,0,part,"START and TOUR lines, warnings",Godot writes no log file on phones by default: switch on debug/file_logging/enable_file_logging.mobile in project.godot
+34,43 Debugging and crashes,Breakpoints,0,idea,Godot editor,
+34,43 Debugging and crashes,Call stack,0,idea,Godot editor and log,
+34,43 Debugging and crashes,Debug drawing,0,done,"debug lines on F3 (src/ui/hud.gd:616), pink holes (tests/holes.gd)",
+34,43 Debugging and crashes,Debug menu and cheats,0,part,"start options --hour, --extras, --monster, Numbers",Reachable in every build: allow only where OS.is_debug_build()
+34,43 Debugging and crashes,Frame debugger,0,idea,not used yet; RenderDoc when a picture needs it,
+34,43 Debugging and crashes,Halving the search,0,idea,"git bisect is possible, tests are quick",
+35,43 Debugging and crashes,Memory checkers,0,idea,no native code of our own,
+35,43 Debugging and crashes,Heisenbug,0,idea,the freeze on the title was one (phone-edition docs/PHONE.md),
+35,43 Debugging and crashes,Crash reporting,0,missing,nothing reports a crash (grep),"Without internet: use Play's own crash and freeze reports, upload symbols, and offer the last log file for sharing after a bad end"
+35,43 Debugging and crashes,Crash-free rate,0,owner,,Read it in the Play Console from the first test track on
+35,43 Debugging and crashes,Bug report button,0,missing,Numbers only shows figures (src/ui/readout.gd),"Test builds: one press saves picture, log, seed, position and version and opens the share sheet"
+35,43 Debugging and crashes,Replay files,0,missing,"seeds are kept, input is not",Record touches with the seed in test builds
+35,44 Data and live updates,Events,0,not ours,the game collects nothing and has no internet permission; Play Console figures are enough,
+35,44 Data and live updates,Retention,0,owner,,Read it in the Play Console
+35,44 Data and live updates,Daily and monthly players,0,owner,,Read it in the Play Console
+35,44 Data and live updates,Funnel,0,not ours,the game collects nothing and has no internet permission; Play Console figures are enough,
+35,44 Data and live updates,Heat maps,0,not ours,the game collects nothing and has no internet permission; Play Console figures are enough,
+35,44 Data and live updates,A/B test,0,not ours,the game collects nothing and has no internet permission; Play Console figures are enough,
+35,44 Data and live updates,Privacy by design,0,done,collects nothing: only VIBRATE asked for (aapt2),
+35,44 Data and live updates,Seasons and events,0,not ours,no live service,
+35,44 Data and live updates,Content updates,0,done,"saves rebuild from seeds and find things by place (docs/DESIGN.md 'Saving', tests/test_save.gd:479)",
+35,44 Data and live updates,Hotfix,0,part,tags full-quality-* and stored builds,"Write down the path: branch from the released tag, raise version/code, test, upload"
+35,44 Data and live updates,Staged rollout,0,owner,,Choose 5% in the Play Console at release
+35,44 Data and live updates,Rollback plan,0,part,older builds stored in 'AFTERWARD builds',Play never goes back a version: keep the last good one ready to build under a higher code
+35,44 Data and live updates,Forced update,0,not ours,"offline game, old versions keep working",
+35,44 Data and live updates,Player support,0,owner,,An address and somebody who answers
+35,44 Data and live updates,Community,0,owner,,"Decide whether there is a Discord, and who runs it"
+35,45 Earning money,Paid game,0,owner,no price model anywhere in docs,"Decide: paid once, or free first part with one unlock"
+35,45 Earning money,Free with purchases,0,not ours,no pay-to-win (docs/DESIGN.md 'Locked'),
+35,45 Earning money,Demo and full unlock,0,owner,,Same decision; needs billing if chosen
+35,45 Earning money,Extra content (DLC),0,not ours,"more buildings are Phase 4, paper only",
+35,45 Earning money,Season pass and battle pass,0,not ours,locked: no pressure,
+35,45 Earning money,Subscription,0,not ours,locked: no pressure,
+35,45 Earning money,Rewarded ads,0,not ours,no ads,
+36,45 Earning money,Banner and full-screen ads,0,not ours,no ads,
+36,45 Earning money,Loot boxes,0,not ours,locked,
+36,45 Earning money,Virtual money,0,not ours,locked,
+36,45 Earning money,Store billing,0,not ours,only if the unlock is chosen,
+36,45 Earning money,Restore purchases,0,not ours,only if the unlock is chosen,
+36,45 Earning money,Regional prices,0,owner,,Set in the store with the price
+36,45 Earning money,Refunds,0,owner,,Through the store
+36,45 Earning money,Lifetime value and cost per install,0,not ours,no paid adverts planned,
+36,45 Earning money,Other funding,0,owner,,Decide whether to look for a publisher or grant
+36,45 Earning money,Fair design,0,done,"no ads, timers, energy or pay-to-win (docs/DESIGN.md 'Locked')",
+36,"46 Law, rights and ratings",Copyright,0,done,"every texture, model, sound and the star data has a source line (assets/CREDITS.md); no AI-made assets",
+36,"46 Law, rights and ratings",Licences,0,part,CC BY credits on the pause screen (overlays.gd:286),"Godot's MIT notice and its libraries' notices are not in the package (*.md is left out, no Engine.get_license_text in src): add them to a credits page"
+36,"46 Law, rights and ratings",Trademark,0,owner,'Afterward' is a working title (docs/DESIGN.md),Search the name in the stores and trade mark registers before the page goes up
+36,"46 Law, rights and ratings",Similar designs,0,owner,a blind hunter that hears and has a skull split open by orange fungus (docs/DESIGN.md 'Hunter #1'),That is very close to the Clicker of The Last of Us: ask a lawyer or change the head before any public picture
+36,"46 Law, rights and ratings",Contracts,0,not ours,nobody else makes anything for the game,
+36,"46 Law, rights and ratings",Credits,0,part,one line of 12-unit text in a corner of the pause screen (overlays.gd:286),"A credits page: Poly Haven authors, Blender Studio, all recordings, Godot and libraries, the owner"
+36,"46 Law, rights and ratings",AI-made content,0,owner,"no AI assets, but code and sculpting scripts were written with AI",Answer the stores' question about AI honestly
+36,"46 Law, rights and ratings",Privacy law,0,done,"no personal data, no network",
+36,"46 Law, rights and ratings",Privacy policy,0,missing,none in the project or repository,"Write a short page (nothing is collected), link it on the pause screen; the owner puts it online"
+36,"46 Law, rights and ratings",Children,0,owner,,Set the target audience to adults or 16+ in the store form
+36,"46 Law, rights and ratings",Tracking consent,0,not ours,nobody is tracked,
+36,"46 Law, rights and ratings",Age ratings,0,owner,,"Answer the IARC questionnaire: horror, a child creature, gore"
+36,"46 Law, rights and ratings",Terms of use,0,not ours,the stores' standard terms are enough for a solo offline game,
+36,"46 Law, rights and ratings",Consumer law,0,owner,,Matters once there is a price
+36,"46 Law, rights and ratings",Real places and people,0,done,no real place or logo; the CC0 body mesh and recordings are listed (assets/CREDITS.md),
+36,"46 Law, rights and ratings",Export and banned content,0,owner,,Follow what the rating says per country
+36,"46 Law, rights and ratings",Company and tax,0,owner,,Decide who owns the game and its income
+36,47 Putting it on the stores,Developer accounts,0,owner,,"Open the Google Play account now: identity check, then 12 testers for 14 days"
+36,47 Putting it on the stores,Store page,0,missing,"no text, pictures or video for it; launcher icon is a plain placeholder (icon.svg) and all launcher_icons/* are empty","Real icon with adaptive layers, 512 icon, feature graphic, 6 screenshots, short and long text"
+37,47 Putting it on the stores,Store search (ASO),0,missing,nothing written,"Title, short text and words people search for"
+37,47 Putting it on the stores,Test tracks,0,owner,,"Internal track first, then the closed test"
+37,47 Putting it on the stores,Review,0,owner,,Leave two weeks for a refusal
+37,47 Putting it on the stores,Common refusals,0,part,"few permissions, no broken links","Privacy page, a release build and the back button come first"
+37,47 Putting it on the stores,Data safety and privacy labels,0,owner,true answer: nothing collected,Fill in the form
+37,47 Putting it on the stores,Reviewer access,0,not ours,no login,
+37,47 Putting it on the stores,Pre-orders and pre-registration,0,owner,,Decide with the release date
+37,47 Putting it on the stores,Release date,0,owner,,Choose one
+37,47 Putting it on the stores,Regions,0,owner,,Choose one or two countries to begin with
+37,47 Putting it on the stores,"Steam, Epic, itch.io and GOG",0,not ours,phone first,
+37,47 Putting it on the stores,Other Android stores,0,not ours,Google Play first,
+37,47 Putting it on the stores,Large downloads,0,missing,"one 696 MB package (main), 486 MB (phone-edition)",Install-time asset pack through an app bundle
+37,48 Marketing,Target player,0,missing,docs/DESIGN.md has the hook but not who it is for,One sentence in docs/DESIGN.md
+37,48 Marketing,Hook,0,done,docs/DESIGN.md 'The hook',
+37,48 Marketing,Trailer,0,part,tests/film.tscn films play with its real sound; one 90 s film stored,A cut trailer with the best five seconds first
+37,48 Marketing,Honest pictures,0,done,tests/shots.gd takes them from the running game,
+37,48 Marketing,Press kit,0,missing,none,"Logo, pictures, facts, contact in one folder"
+37,48 Marketing,Wishlists,0,not ours,Steam only,
+37,48 Marketing,Demo and festivals,0,owner,,Decide later
+37,48 Marketing,Creators and streamers,0,owner,,"Later, with keys and rules"
+37,48 Marketing,Short videos,0,owner,,Post clips; tests/film.tscn can make them
+37,48 Marketing,Website and mailing list,0,owner,,A page of your own; the privacy policy needs one anyway
+37,48 Marketing,Paid adverts,0,owner,,Only if you want to spend
+37,48 Marketing,Reviews,0,missing,no in-app review request,"Google's own review window after a successful way out, once (small Android plugin)"
+37,49 The team,Producer,0,idea,PROGRESS.md and the lead session,
+37,49 The team,Creative or game director,0,idea,the owner (docs/DESIGN.md),
+37,49 The team,Game designer,0,idea,docs/DESIGN.md 'Rules of the world',
+37,49 The team,Level designer,0,idea,src/world/building.gd,
+38,49 The team,Gameplay programmer,0,idea,"src/player, src/hunter",
+38,49 The team,Engine and graphics programmer,0,idea,docs/OPTIMIZE_SPEED.md,
+38,49 The team,"AI, network and tools programmers",0,idea,"src/hunter, tools; no network",
+38,49 The team,Concept artist,0,idea,the owner's reference pictures,
+38,49 The team,"Environment, prop and character artists",0,idea,tools/models,
+38,49 The team,Technical artist,0,idea,src/shaders,
+38,49 The team,Animator and rigger,0,idea,src/hunter/hunter_body.gd,
+38,49 The team,Lighting artist,0,idea,"tools/bake, src/world/real_light.gd",
+38,49 The team,Effects artist,0,idea,src/world/water.gd,
+38,49 The team,Interface designer,0,idea,src/ui,
+38,49 The team,Sound designer and composer,0,idea,docs/SOUND.md,
+38,49 The team,Writer,0,idea,texts in src/world/items.gd,
+38,49 The team,Tester (QA),0,owner,automated only,People: see Playtest
+38,49 The team,"Localisation, community, marketing and support",0,owner,nobody,Decide who does it
+39,Useful numbers,"30 FPS, 33.3 ms",0,part,capped at 30 (project.godot),Not reached on the small chip at full quality: 138 to 150 ms (docs/OPTIMIZE_SPEED.md)
+39,Useful numbers,"60 FPS, 16.7 ms",0,not ours,30 chosen because of heat,
+39,Useful numbers,"90 FPS, 11.1 ms",0,not ours,VR and fast phones,
+39,Useful numbers,"120 FPS, 8.3 ms",0,not ours,competitive games,
+39,Useful numbers,Door size,0,done,"leaf 1.04 x 2.045 m, a little wider as games do (src/world/hero_doors.gd:16)",
+39,Useful numbers,Ceiling height,0,done,"3.0 m, an old public building (src/world/building.gd:24)",
+39,Useful numbers,Stair step,0,part,"16 steps for 3.2 m (tools/models/upper.py:831-833): 20 cm high, 26.6 cm deep","The project's own rule says 17 cm (docs/PIPELINE.md): 18 or 19 steps in upper.py, at the next bake"
+39,Useful numbers,Eye height,0,done,1.62 m (src/player/player.gd:14),
+39,Useful numbers,Walking speed,0,done,"1.35 slow, 2.5 brisk, 3.9 running m/s (src/player/player.gd:306)",
+39,Useful numbers,Direct sun,0,idea,only with the extra 'heavens': real radiance values (src/world/heavens.gd:10),
+39,Useful numbers,Overcast day,0,idea,"the ordinary day, set by eye (src/main.gd:_build_environment)",
+39,Useful numbers,Office light,0,idea,no lamps burn in the building,
+39,Useful numbers,"Living room, evening",0,idea,no lamps burn in the building,
+39,Useful numbers,Full moon,0,done,0.00003 beside a noon sun of 10 (src/world/heavens.gd:10),
+39,Useful numbers,Not compressed (RGBA8),0,part,docs/OPTIMIZE_MEMORY.md,"49 pictures, 295 MB, are still like that"
+39,Useful numbers,ASTC 4x4,0,part,"import_etc2_astc=true; most pictures become ETC2, which measured worse (2.78 against 0.82)",Set high_quality on colour maps so phones get ASTC 4x4
+39,Useful numbers,ASTC 6x6,0,idea,Godot 4.6 cannot make it on import; 4.8 can,
+39,Useful numbers,ASTC 8x8,0,idea,"measured, not chosen yet (docs/OPTIMIZE_MEMORY.md)",
+40,Interface and sound numbers,Smallest touch button,0,part,"play buttons 9 mm, 61 dp (tests/run_tests.gd:1206)","Menu rows are 48 to 62 units = 27 to 35 dp, sliders 40 = 23 dp (overlays.gd:109,239,309,328): 84 units (48 dp) each"
+40,Interface and sound numbers,Text contrast,0,part,computed from overlays.gd colours,"Three texts at 3.7 to 4.0 to 1: note title, sound credits, 'Tap to put it down'"
+40,Interface and sound numbers,Flashes,0,done,none in src (grep),
+40,Interface and sound numbers,Loudness,0,missing,only a peak limiter at -0.5 dB (src/core/sfx.gd:116),Measure the tests/listen.tscn tour in LUFS and set the master level to about -18
+40,Interface and sound numbers,Speed of sound,0,idea,"one building: 25 m is 0.07 s, not heard",
+40,Store rules,Google Play account,0,owner,,"25 USD, once"
+40,Store rules,Apple developer account,0,owner,,"99 USD a year, when iOS starts"
+40,Store rules,New personal Google accounts,0,owner,,Find 12 testers for 14 days in a row
+40,Store rules,Google Play Android version,0,done,target 36 (aapt2 on afterward-phone.apk and on the template),
+40,Store rules,Google Play memory pages,0,done,arm64 libraries aligned to 16 KB (read from the template),
+40,Store rules,Google Play size limits,0,part,phone-edition 486 MB,Main at 696 MB does not fit the 500 MB base: asset pack
+40,Store rules,Google Play large-download notice,0,part,both editions are over 200 MB,Cannot be avoided at this quality; make it as small as the same picture allows and say so on the page
+40,Store rules,Google Play bad-behaviour limits,0,owner,,Watch crash and freeze rates in the Console
+40,Store rules,iPhone size limit,0,done,far under 4 GB,
+40,Store rules,Apple build tools,0,missing,no iOS build,"macOS runner with the iOS 27 SDK, target iOS 15 or later, when iOS starts"
+40,Store rules,Google's share,0,idea,matters with a price,
+40,Store rules,Apple's share,0,idea,matters with a price,
+41,Checklist before release,It can be finished from start to end with no debug tools,0,done,tests/run_tests.gd:668 walks out with loot and ends the run,
+41,Checklist before release,No place where the player gets stuck for ever,0,part,"rooms reachable, nothing kills you (run_tests.gd:406)","No random long walk has looked for stuck spots, and Free hands can pile things in doorways"
+41,Checklist before release,"Saving, closing and coming back works every time",0,done,"tests/test_save.gd:332-430, tests/save_kill.gd",
+41,Checklist before release,A save from the previous version still opens,0,part,old places are found again (test_save.gd:479),"No real old save is kept as a test, and a raised VERSION drops the run without telling (save_file.gd:102)"
+41,Checklist before release,The first ten minutes are clear to a new player,0,owner,one hint after 22 s at the door (main.gd:299),"Watch a new player: stick, crouch and running are never explained"
+41,Checklist before release,"Pause, settings and quit work everywhere",0,part,overlays.gd,"Back quits; pause screen taller than a phone; 'Start over' deletes the run without asking (overlays.gd:272, main.gd:_restart); no volume"
+41,Checklist before release,Steady frame rate on the weakest promised phone,0,part,30 cap,Not measured on any phone; four times too slow on the stand-in chip
+41,Checklist before release,Thirty minutes of play without overheating or slowing,0,owner,,A real phone
+41,Checklist before release,No freeze the first time an effect or room appears,0,part,phone-edition warm-up,Not in main; 17 slow frames on phone-edition's first walk
+41,Checklist before release,Memory stays level after an hour,0,missing,never run,Soak test
+41,Checklist before release,Start-up and loading times measured and accepted,0,part,phone-edition docs/PHONE.md 'Start times',First start 57.5 s against a goal of 40
+41,Checklist before release,Dark scenes are readable on a dim and on a bright screen,0,part,brightness slider 0.7 to 1.8 (overlays.gd),No picture to set it by: show a barely visible mark beside the slider; look at it on phones
+41,Checklist before release,"No missing textures, holes or floating objects",0,part,tests/holes.gd,"docs/swarm/WAVE5.md point 2 still lists holes, pale polygons and glowing edges"
+41,Checklist before release,Buttons stay clear of camera holes and corners,0,part,in play yes (hud.gd:127),In menus no: Numbers switch and credits in the corners
+41,Checklist before release,Sound is good on the phone speaker and in headphones,0,owner,nobody has listened yet (docs/SOUND.md),Listen five minutes each way
+41,Checklist before release,Calls and unplugged headphones are handled,0,part,calls: overlays.gd:367,Unplugging is not
+41,Checklist before release,"Subtitles, text size, motion and vibration options",0,part,motion and vibration (overlays.gd:236-262),Captions and text size wait in branch worktree-agent-a33c255a1feb3748e (commit a7486ae)
+41,Checklist before release,Every language checked on the screen,0,missing,"English only, in code",Text table first
+41,Checklist before release,Content warning and correct age rating,0,missing,none,Warning before the first start; the rating is the owner's form
+41,Checklist before release,Tested by people who never saw it before,0,owner,,Five people
+41,Checklist before release,"A licence on file for every sound, font, model and library",0,part,"sounds, models, pictures yes (assets/CREDITS.md)",The font and Godot's libraries are missing; the repository itself has no licence line
+41,Checklist before release,Credits complete,0,part,six sounds and Poly Haven (overlays.gd:286),Credits page
+41,Checklist before release,"Privacy policy online, store forms match the game",0,missing,none,Write the page; the owner puts it online
+41,Checklist before release,"No keys, passwords or test servers inside the build",0,done,tools/check_apk.py; no servers; tracked file names clean,
+41,Checklist before release,Signing keys backed up in two safe places,0,owner,no release key yet,Make it and store it twice
+41,Checklist before release,Version number raised and symbols stored,0,missing,"version/code=1, no symbols",See Version numbers and Symbols
+41,Checklist before release,Crash reports arrive and can be read,0,missing,none,Play's reports plus stored symbols
+41,Checklist before release,"Store page, icon, screenshots and trailer ready",0,missing,none,See Store page
+41,Checklist before release,Released to a small percentage first,0,owner,,Play Console
+41,Checklist before release,A plan and a person ready for a quick fix,0,owner,tags and stored builds help,Name the person and keep a day free after release

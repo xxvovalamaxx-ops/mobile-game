@@ -154,5 +154,5 @@ void fragment() {
 	AO = arm.r * shade;
 	AO_LIGHT_AFFECT = 0.55;
 	SPECULAR = 0.4;
-	IRRADIANCE = indoors ? shell_light_at(UV2, n, bumped) : vec4(0.0);
+	IRRADIANCE = indoors ? shell_light_at(UV2, n, bumped) + vec4(torch_light_at(wpos, bumped), 0.0) : vec4(0.0);
 }
