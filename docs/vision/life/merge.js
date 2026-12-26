@@ -1,0 +1,1 @@
+const fs=require('fs');const out=[];for(const s of process.argv.slice(2)){const p=JSON.parse(fs.readFileSync(`pool_${s}.json`));p.forEach((L,k)=>{(out[k]=out[k]||[]).push(...L.slice(0,8))})}fs.writeFileSync('pool.json',JSON.stringify(out));
