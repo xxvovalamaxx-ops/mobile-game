@@ -23,10 +23,10 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 	ALPHA = 1.0 - smoothstep(0.55, 1.0, edge + UV.y * 0.35);
 	ROUGHNESS = 0.42;
-	SPECULAR = 0.4;
+	SPECULAR = 0.1;
 	vec4 air = air_light_at(wpos, vec3(0.0, 1.0, 0.0));
-	IRRADIANCE = vec4(air.rgb * 0.5, air.a);
-	RADIANCE = vec4(air.rgb * 0.3, air.a);
+	IRRADIANCE = vec4(air.rgb * 0.35, air.a);
+	RADIANCE = vec4(air.rgb * 0.1, air.a);
 }
 
 void light() {
@@ -35,6 +35,6 @@ void light() {
 	float tv = dot(strand, VIEW);
 	float sl = sqrt(max(0.0, 1.0 - tl * tl));
 	float shine = pow(max(0.0, sl * sqrt(max(0.0, 1.0 - tv * tv)) - tl * tv), 40.0);
-	DIFFUSE_LIGHT += lamp * sl * 0.35 / PI;
-	SPECULAR_LIGHT += lamp * shine * 0.10 * (0.4 + lane);
+	DIFFUSE_LIGHT += lamp * sl * 0.22 / PI;
+	SPECULAR_LIGHT += lamp * shine * 0.012 * (0.3 + lane);
 }

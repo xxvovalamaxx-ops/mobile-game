@@ -50,7 +50,7 @@ def skin(sp_):
     wn = M.ramp(M.math('ADD', wound, M.math('MULTIPLY', M.math('SUBTRACT', M.noise(r, 60, 5, .65), .5), .9)), .42, .6); wc = M.mix(M.ramp(M.noise(r, 130, 4, .6), .4, .62), (.045, .006, .006, 1), (.15, .026, .018, 1)); c = M.mix(wn, c, wc); rim = M.math('MULTIPLY', M.ramp(M.math('ADD', wound, M.math('MULTIPLY', M.math('SUBTRACT', M.noise(r, 60, 5, .65), .5), .9)), .22, .45), .6); 
     bn = M.ramp(M.math('ADD', blood, M.math('SUBTRACT', M.noise(M.scale(r, (1, .3, 1)), 55, 5, .7), .5)), .42, .55); c = M.mix(M.math('MULTIPLY', bn, .92), c, (.045, .004, .003, 1)); c = M.mix(inside, c, (.06, .008, .008, 1))
     wet = M.math('MAXIMUM', M.math('MAXIMUM', wn, M.math('MULTIPLY', bn, .8)), M.math('MULTIPLY', M.ramp(M.noise(r, 12, 4, .6), .45, .62), q('wet', .6)))
-    h1 = M.math('ADD', M.math('MULTIPLY', pores, .5), M.math('MULTIPLY', crea, .9)); nor = M.bump(h1, .0011, .75); nor = M.bump(v, .0022, .8, nor); nor = M.bump(M.math('ADD', M.noise(r, 60, 5, .65), M.math('MULTIPLY', wn, -.6)), .004, .55, nor)
+    h1 = M.math('ADD', M.math('MULTIPLY', pores, .5), M.math('MULTIPLY', crea, .9)); bk = q('bumpk', 1.); nor = M.bump(h1, .0011 * bk, .75); nor = M.bump(v, .0022 * bk, .8, nor); nor = M.bump(M.math('ADD', M.noise(r, 60, 5, .65), M.math('MULTIPLY', wn, -.6)), .004 * bk, .55, nor)
     M.set(Base_Color=c, Roughness=M.math('SUBTRACT', M.ramp(fine_, .3, .7, .52, .72), M.math('MULTIPLY', wet, .34)), Normal=nor, Subsurface_Weight=.16, Subsurface_Radius=(1., .32, .16), Subsurface_Scale=.012, Coat_Weight=M.math('MULTIPLY', wet, .55), Coat_Roughness=.16, Specular_IOR_Level=.45); return M.m
 
 def simple(name, col, rough=.5, **k): M = Mat(name); M.set(Base_Color=(*col, 1), Roughness=rough, **k); return M.m

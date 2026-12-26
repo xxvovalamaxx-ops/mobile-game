@@ -1,5 +1,7 @@
 # AFTERWARD: what happened, and the rules it left behind
 
+> The story as people lived it, with the kin and the drawings, is in [WORLD.md](WORLD.md) and `world/index.html`. This file is the longer note behind it.
+
 ## In one sentence
 We cured organ rejection. The cure spread. Now no body knows where it ends.
 
