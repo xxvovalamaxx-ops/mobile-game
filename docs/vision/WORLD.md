@@ -1,5 +1,7 @@
 # AFTERWARD: what happened
 
+> Not decided yet. Five other worlds are in [`worlds/index.html`](worlds/index.html): Nothing Hurts, Come Back, Good Dog, Do Not Wake, Still Growing. The owner picks one.
+
 **We made a cure so good that everybody wanted it. Then nothing that touched came apart again.**
 
 ## The cure
