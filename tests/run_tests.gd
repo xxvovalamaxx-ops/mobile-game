@@ -4,7 +4,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 res://tests/tests.tscn -- --skip-intro
 ##
 ## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd,
-## `--only=hands` and `--only=visits` the test of that extra.
+## `--only=hands` and `--only=visits` the test of that extra. `--only=cull` walks on for much longer beside what is held back.
 ## Exit code 0 when every check passes. `--only=save` runs just tests/test_save.gd, `--only=living` the apartment's.
 
 var main: Node
@@ -331,7 +331,7 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
-	for only: String in ["save", "hands", "visits"]:
+	for only: String in ["save", "hands", "visits", "cull"]:
 		if OS.get_cmdline_user_args().has("--only=" + only):
 			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
 			return
@@ -1066,6 +1066,7 @@ func _run() -> void:
 	await (load("res://tests/test_hands.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_visits.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_travels.gd") as GDScript).new().run(self)
+	await (load("res://tests/test_cull.gd") as GDScript).new().run(self)
 
 
 ## The body: feet that do not skate, a head that fits under a door, and a
