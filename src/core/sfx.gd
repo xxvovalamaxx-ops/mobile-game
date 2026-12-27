@@ -238,8 +238,10 @@ func next_take(clip: StringName) -> AudioStream:
 	return takes[i]
 
 
+## From the sounds' own dice, like every other draw made for a sound: a loop starts again when the audio
+## thread says so, in real time, and the hunter's next step must not depend on that.
 func rpitch(base: float = 1.0, spread: float = 0.08) -> float:
-	return base * randf_range(1.0 - spread, 1.0 + spread)
+	return base * rng.randf_range(1.0 - spread, 1.0 + spread)
 
 
 ## x = pitch factor, y = level in dB.

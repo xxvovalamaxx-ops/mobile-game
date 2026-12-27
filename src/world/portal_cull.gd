@@ -9,6 +9,11 @@ extends Node
 ## held an arm from the eye and needs the same openings for its shadows, so they are taken a little wide.
 ##
 ## Nodes keep their own `visible`: the renderer is told directly, so zones and distances work as before.
+##
+## When everything has to be looked at again (a door leaves its frame, a room is shown, something new appears, you walk
+## through a doorway), a thing is passed over only if the answer cannot have changed since it was last asked: its rooms
+## are still out of sight, or you still stand in them, or neither it nor the eye has moved. tests/test_cull.gd holds
+## what comes out against the plain way, thing by thing and frame by frame.
 
 const Strays := preload("res://src/world/strays.gd")
 const LEEWAY := 0.20            # metres added round every opening: a torch held off to the side, a leaf that sways, an eye on the move
@@ -17,6 +22,9 @@ const STEEP := 0.45             # this near to the wall of an opening, all that 
 const STILL := 0.012            # the eye has not moved
 const JUMP := 0.30              # further than this in one frame: look at everything at once
 const DEEPEST := 5              # openings one behind the other
+## What decides how a thing is drawn: that it is in sight and nothing else; from the lobby also how; how, and from where;
+## something that has to be worked out each time.
+enum {SIGHT, LOBBY, WAY, ALWAYS}
 
 ## How coarse a thing may be. The importer writes down how far each simpler version of a mesh strays
 ## and is wrong by anything from five to a thousand times, so the engine keeps full detail far too long.
@@ -153,6 +161,17 @@ class Thing extends RefCounted:
 	var shell := false              # a piece of a wall or a ceiling
 	var throws := false             # it moves, and throws a shadow of its own
 	var thrown := true              # does it now
+	# What is known since it was last judged. -1: nothing, ask again.
+	var told := -1                  # what sees() said: 0 out of sight, 1 through an opening, 2 you are in its room
+	var stamp := -1                 # after which look round that was
+	var shows := -1                 # the same, once its own zone and its parts have had their say
+	var mood := -1                  # where the eye was in general (`_mood`)
+	var steady := false             # from everywhere in its room it is seen the same way
+	var care := ALWAYS              # what else has a say in whether and how it is drawn (_care_of)
+	var stood := Transform3D()      # where it was then, if it moves
+	var id := 0
+	var place := 0                  # its turn among all things
+	var key: PackedInt32Array       # the group it is in. One that moves may have left those rooms since
 
 
 ## Things that stand in the same rooms. A room out of sight costs nothing, one you are in only needs a
@@ -164,6 +183,35 @@ class Group extends RefCounted:
 	var index := 0
 	var due := 0.0                  # how many are waiting for a look
 	var owed := 0                   # and how many still have to be looked at from where you stopped
+	var movers: Array[Thing] = []   # those of them that can move,
+	var fickle: Array[Thing] = []   # those that stay put but take more than being in sight,
+	var fixed := 0                  # how many stay put in all,
+	var box: AABB                   # and the room these take up together
+	var told := -1                  # 0: every one of them is known to be out of sight, 2: in sight, -1: they differ
+	var stamp := -1                 # after which look round they were all judged
+
+	func add(t: Thing) -> void:
+		var at := things.size()
+		while at > 0 and things[at - 1].place > t.place:
+			at -= 1
+		things.insert(at, t)
+		t.key = cells
+		told = -1
+		stamp = -1
+		if t.moves:
+			movers.append(t)
+			return
+		box = box.merge(t.box) if fixed > 0 else t.box
+		fixed += 1
+		if t.care != SIGHT or not t.parts.is_empty():
+			fickle.append(t)
+
+	func drop(t: Thing) -> void:
+		things.erase(t)
+		movers.erase(t)
+		fickle.erase(t)
+		if not t.moves:
+			fixed -= 1              # `box` stays as wide as it was: that only costs a few questions
 
 
 var b: Building
@@ -180,8 +228,13 @@ var _fresh := PackedByteArray() # cell -> 1 if one of them is new since the last
 var _through := 0.0             # and of the nearest one that showed what sees() was last asked about
 var _things: Array[Thing] = []
 var _movers: Array[Thing] = []
-var _known := {}                # instance id -> true
+var _known := {}                # instance id -> its Thing, or null for what is left alone
 var _new: Array[GeometryInstance3D] = []
+var _gone := {}                 # has left the tree: for good, or to come back under another parent
+var _strayed := {}              # what has moved out of the rooms of its group
+var _placed := 0
+var _looks := 0                 # how often we have looked round
+var _owing := false             # does any group still have to be looked at from where you stopped?
 var _shown := {}                # zone -> was its holder visible
 var _from := Vector3.INF
 var _doors := 0
@@ -192,6 +245,7 @@ var _strays := {}
 var light := Edition.light()    # the phone's edition: only then is anything left out or made plainer
 var _in_lobby := false
 var _below := false             # the eye is in the lobby or the yard, under the balcony's edge
+var _mood := 0                  # both, and whether it is upstairs, as one number
 var _finest := 0.004            # metres of the importer's own figure the engine lets pass, per metre
 
 
@@ -240,9 +294,11 @@ func _ready() -> void:
 	get_tree().node_added.connect(func(n: Node) -> void:
 		if n is GeometryInstance3D and b.is_ancestor_of(n):
 			_new.append(n as GeometryInstance3D))
+	get_tree().node_removed.connect(_left)
 
 
 func _exit_tree() -> void:
+	get_tree().node_removed.disconnect(_left)
 	_show_all()
 
 
@@ -263,7 +319,7 @@ func _process(_delta: float) -> void:
 
 ## One look round from here.
 func step(eye: Vector3) -> void:
-	_take_in()
+	var anew := _take_in()
 	var doors := 0
 	for i in GAPS.size():
 		if GAPS[i][4] != &"" and _is_open(GAPS[i][4]):
@@ -283,38 +339,163 @@ func step(eye: Vector3) -> void:
 		_from = eye
 		_doors = doors
 		look(eye)
-	for key: PackedInt32Array in _groups:
-		var group: Group = _groups[key]
-		var state := 0
-		var fresh := false
-		for c in group.cells:
-			state = maxi(state, _state[c])
-			fresh = fresh or _fresh[c] == 1
-		# A new way of seeing in, such as up the stairwell once you stand under it, shows things all at once.
-		if all or fresh or state != group.state:
-			group.due = group.things.size()
-		elif moved > 0.0 and state > 0:
-			# Nothing that shows through an opening may be older than the leeway.
-			group.due = minf(group.due + group.things.size() * moved / (LEEWAY * 0.9 if state == 1 else 0.45), group.things.size())
-		elif moved == 0.0 and state > 0 and group.owed > 0:
-			group.due = mini(group.owed, ceili(group.things.size() * 0.15))
-			group.owed -= int(group.due)
-		if moved > 0.0:
-			group.owed = group.things.size()
-		group.state = state
-		for i in floori(group.due):
-			group.index = (group.index + 1) % group.things.size()
-			_judge(group.things[group.index])
-		group.due -= floorf(group.due)
-	# What can move is looked at even when you stand still.
-	for i in range(0 if all else _beat, _movers.size(), 1 if all else 4):
-		_judge(_movers[i])
+	# With the eye at rest and nothing owed there is nothing in here to do.
+	if all or anew or moved > 0.0 or _owing:
+		_owing = false
+		for group: Group in _groups.values():
+			if anew:
+				group.index = 0
+				group.due = 0.0
+				group.owed = 0
+			var state := 0
+			var fresh := false
+			for c in group.cells:
+				state = maxi(state, _state[c])
+				fresh = fresh or _fresh[c] == 1
+			# A new way of seeing in, such as up the stairwell once you stand under it, shows things all at once.
+			var whole := all or anew or fresh or state != group.state
+			if whole:
+				group.due = 0.0
+			elif moved > 0.0 and state > 0:
+				# Nothing that shows through an opening may be older than the leeway.
+				group.due = minf(group.due + group.things.size() * moved / (LEEWAY * 0.9 if state == 1 else 0.45), group.things.size())
+			elif moved == 0.0 and state > 0 and group.owed > 0:
+				group.due = mini(group.owed, ceili(group.things.size() * 0.15))
+				group.owed -= int(group.due)
+			if moved > 0.0:
+				group.owed = group.things.size()
+			_owing = _owing or (state > 0 and group.owed > 0)
+			group.state = state
+			if whole:
+				_judge_all(group, state)
+			elif group.due >= 1.0:
+				if state != group.told:
+					group.told = -1
+				elif group.movers.is_empty() and group.fickle.is_empty():
+					group.index = (group.index + floori(group.due)) % group.things.size()      # all known
+					group.due -= floorf(group.due)
+					continue
+				for i in floori(group.due):
+					group.index = (group.index + 1) % group.things.size()
+					var t := group.things[group.index]
+					if t.moves:
+						_judge_mover(t)
+					else:
+						_ask(t, state)
+				group.due -= floorf(group.due)
+	# What can move is looked at even when you stand still. (With `all` every group has just seen to its own.)
+	if not all:
+		for i in range(_beat, _movers.size(), 4):
+			_judge_mover(_movers[i])
 	_beat = (_beat + 1) % 4
 	_follow_hunter()
 
 
+## Everything in a group, less what cannot have changed.
+func _judge_all(group: Group, state: int) -> void:
+	for t in group.movers:
+		_judge_mover(t)
+	if group.stamp == _looks:
+		return
+	if state == 1 and _clear(group):
+		state = 0
+	if state == 1:
+		for t in group.things:
+			if t.stamp != _looks and not t.moves:
+				_judge(t)
+	elif state != group.told:
+		for t in group.things:
+			if not t.moves:
+				_ask(t, state)
+	elif state == 2:
+		for t in group.fickle:
+			_ask(t, 2)
+	group.told = state if state != 1 else -1
+	group.stamp = -1 if light else _looks
+
+
+## Does all of a group that stays put lie outside of every sheaf that reaches its rooms? You are in none of them.
+func _clear(group: Group) -> bool:
+	for c in group.cells:
+		if _state[c] != 1:
+			continue
+		for sheaf: Array in _sheaves[c]:
+			var out := false
+			for p: Plane in sheaf:
+				if p.distance_to(group.box.get_support(-p.normal)) > 0.001:      # clear of any rounding
+					out = true
+					break
+			if not out:
+				return false
+	return true
+
+
+## Judge one that stays put, unless the answer is known. `state` is that of its group.
+func _ask(t: Thing, state: int) -> void:
+	if t.stamp == _looks:
+		return
+	if state == 0:
+		if t.told == 0:
+			return
+	elif state == 2 and t.told > 0:
+		if (t.told == 2 and t.steady) or (t.parts.is_empty() and (t.care == SIGHT or (t.care == LOBBY and not _in_lobby and t.mood & 1 == 0))):
+			return
+	_judge(t)
+
+
+## The same for one that can move, by itself and by the rooms it is in now.
+func _judge_mover(t: Thing) -> void:
+	if not is_instance_valid(t.g) or not t.g.is_inside_tree():
+		return
+	var stands := t.g.global_transform
+	if stands != t.stood:
+		t.stood = stands
+		var now := _box(t.g)
+		if now != t.box:
+			t.box = now
+			t.cells = _cells_of(now, t.home)
+			t.steady = _is_steady(t)
+			t.stamp = -1
+			if t.cells != t.key:
+				_strayed[t] = true
+	elif t.drawer == null:
+		if t.stamp == _looks:
+			return
+		if t.told == 0:
+			var near := 0
+			for c in t.cells:
+				near |= _state[c]
+			if near == 0:
+				return
+	_judge(t)
+
+
+## The engine shows it by itself, whatever it was told, when its room is shown and when it comes back into the tree.
+func _forget(t: Thing) -> void:
+	t.told = -1
+	t.stamp = -1
+	var group: Group = _groups.get(t.key)
+	if group != null:
+		group.told = -1
+		group.stamp = -1
+
+
+func _shown_again(t: Thing) -> void:
+	if t.unseen and t.g.is_visible_in_tree():
+		_forget(t)
+
+
+func _left(n: Node) -> void:
+	if n is GeometryInstance3D:
+		var t: Thing = _known.get(n.get_instance_id())
+		if t != null:
+			_forget(t)
+			_gone[t] = true      # the engine says so twice of what goes with its parent
+
+
 ## Which rooms can be seen from here, and through which sheaves of sight.
 func look(eye: Vector3) -> void:
+	_looks += 1
 	var before := _trails
 	_trails = []
 	for i in _state.size():
@@ -325,6 +506,7 @@ func look(eye: Vector3) -> void:
 	var here := cell_at(eye)
 	_in_lobby = _names[here] == &"lobby"
 	_below = eye.y < Building.UP - 0.2 and (_names[here] == &"lobby" or _names[here] == &"outside")
+	_mood = int(_in_lobby) + 2 * int(_below) + 4 * int(eye.y > Building.UP - 0.2)
 	_walk(here, eye, [], 1, 0.0)
 	for i in _trails.size():
 		for trail: int in _trails[i]:
@@ -390,21 +572,28 @@ static func caution(gap: float) -> float:
 ## Could any part of `box`, standing in one of these cells, be in sight? 0 no, 1 through an opening, 2 it is in here.
 func sees(box: AABB, cells: PackedInt32Array) -> int:
 	var found := 0
-	_through = INF
+	var nearest := INF
 	for c in cells:
-		if _state[c] == 2:
+		var state := _state[c]
+		if state == 2:
+			_through = nearest
 			return 2
-		if _state[c] == 1:
-			for i in (_sheaves[c] as Array).size():
-				var out := float(_beyond[c][i]) >= _through
-				var sheaf: Array = [] if out else _sheaves[c][i]
+		if state == 1:
+			var i := 0
+			for sheaf: Array in _sheaves[c]:
+				var off: float = _beyond[c][i]
+				i += 1
+				if off >= nearest:
+					continue
+				var out := false
 				for p: Plane in sheaf:
 					if p.distance_to(box.get_support(-p.normal)) > 0.0:
 						out = true
 						break
 				if not out:
 					found = 1
-					_through = _beyond[c][i]
+					nearest = off
+	_through = nearest
 	return found
 
 
@@ -413,26 +602,39 @@ func gap_to(box: AABB) -> float:
 
 
 func _judge(t: Thing) -> void:
-	if not is_instance_valid(t.g) or not t.g.is_inside_tree():
-		return
-	if t.moves:
-		var now := _box(t.g)
-		if now != t.box:
-			t.box = now
-			t.cells = _cells_of(now, t.home)
 	var seen := sees(t.box, t.cells)
-	t.chosen = seen != 0          # what is held back from here on is in sight, and left out all the same
-	# A board of the floor upstairs that hangs into the corridor is still upstairs: seen through the hole.
-	if seen == 2 and not t.home.is_empty() and sees(t.box, t.home) == 1:
-		seen = 1
-	if seen == 1 and not t.parts.is_empty():
-		var any := false
-		for part in t.parts:
-			if sees(part, t.cells) > 0:
-				any = true
-				break
-		if not any:
-			seen = 0
+	var shows := seen
+	if seen > 0 and (t.care != SIGHT or not t.parts.is_empty()):
+		# A board of the floor upstairs that hangs into the corridor is still upstairs: seen through the hole.
+		if seen == 2 and not t.steady and not t.home.is_empty() and sees(t.box, t.home) == 1:
+			shows = 1
+		if shows == 1 and not t.parts.is_empty():
+			shows = 0
+			for part in t.parts:
+				if sees(part, t.cells) > 0:
+					shows = 1
+					break
+	# Where nothing has changed that could decide it, it is as it was.
+	var same := false
+	if seen == 0:
+		same = t.told == 0
+	elif t.care == SIGHT or (t.care == LOBBY and not _in_lobby and t.mood & 1 == 0):
+		same = t.told > 0 and (t.shows > 0) == (shows > 0)
+	else:
+		same = t.care == WAY and not _in_lobby and seen == t.told and shows == t.shows and t.mood == _mood
+	if not same and (not is_instance_valid(t.g) or not t.g.is_inside_tree()):
+		return
+	t.told = seen
+	t.shows = shows
+	t.mood = _mood
+	t.stamp = -1 if light else _looks
+	if not same:
+		_settle(t, seen, shows)
+
+
+## Hold it back or show it. `raw` is what sees() said, `seen` the same once its own zone and its parts have had their say.
+func _settle(t: Thing, raw: int, seen: int) -> void:
+	t.chosen = raw != 0           # what is held back from here on is in sight, and left out all the same
 	if t.drawer != null and t.drawer.open_fraction() < 0.004:
 		seen = 0
 	# What stands inside the flat, seen from downstairs through the hole and past its door, is a few dark pixels.
@@ -447,13 +649,13 @@ func _judge(t: Thing) -> void:
 	if seen == 0:
 		_hold(t, true)
 		return
-	var gap := (t.box.position - _from).max(_from - t.box.end).max(Vector3.ZERO).length()
 	if not light:
 		_as_before(t, seen)
 		# As it always was: from well inside the lobby, and from the floor above, nobody can tell a shadow in the
 		# corridor from the dark.
 		_hold(t, t.dark and seen == 1 and ((_in_lobby and _through > 2.2) or (_from.y > Building.UP - 0.2 and t.box.end.y < Building.UP + 0.3)))
 		return
+	var gap := (t.box.position - _from).max(_from - t.box.end).max(Vector3.ZERO).length()
 	if t.dark:
 		_hold(t, t.needless or gap > (LOOSE_REACH if t.swarm.is_valid() else SHADOW_REACH) or (seen == 1 and gap > (2.5 if t.swarm.is_valid() else 1.2)))
 		return
@@ -486,6 +688,29 @@ func _judge(t: Thing) -> void:
 		var off := maxf(gap, _through) if seen == 1 else gap
 		_swap(t, _plain_for(t, off, BEYOND if seen == 1 else 1.0))
 	_hold(t, false)
+
+
+## Once you are in one of its rooms, is it seen the same way from every spot in there? Not if it belongs to other rooms as
+## well: then its own zone may still be seen through an opening.
+func _is_steady(t: Thing) -> bool:
+	if light or t.drawer != null:
+		return false
+	if not t.home.is_empty():
+		for c in t.cells:
+			if not t.home.has(c):
+				return false
+	return true
+
+
+## A shadow and the boards upstairs depend on which way they are seen and from which floor. What is heavy, and swarms, are
+## drawn coarser from the lobby (_as_before). What lies in a drawer asks the drawer, and in the phone's edition everything
+## depends on how far off it is.
+func _care_of(t: Thing) -> int:
+	if light or t.drawer != null:
+		return ALWAYS
+	if t.dark or t.board:
+		return WAY
+	return LOBBY if t.many > 0 or t.full > 800 else SIGHT
 
 
 ## At full quality nothing is simplified, but for the one thing the game always did: from well inside the
@@ -548,14 +773,19 @@ func _hold(t: Thing, off: bool) -> void:
 			if t.twin.visible != stand:
 				t.twin.visible = stand
 	if off or t.plain > 0:
-		RenderingServer.instance_set_visible(t.g.get_instance(), false)
+		_tell(t.g, false)
 		t.unseen = true
 	elif t.unseen:
 		t.unseen = false
-		RenderingServer.instance_set_visible(t.g.get_instance(), t.g.is_visible_in_tree())
+		_tell(t.g, t.g.is_visible_in_tree())
 	if off != t.off:
 		t.off = off
 		hidden += 1 if off else -1
+
+
+## The tests listen in here.
+func _tell(g: GeometryInstance3D, on: bool) -> void:
+	RenderingServer.instance_set_visible(g.get_instance(), on)
 
 
 ## Could anybody tell, from `off` metres, a version that strays this much?
@@ -634,18 +864,23 @@ func _show_all() -> void:
 		if is_instance_valid(t.g):
 			t.plain = 0
 			_hold(t, false)
+		t.told = -1
+		t.stamp = -1
+	for group: Group in _groups.values():
+		group.told = -1
+		group.stamp = -1
 	hidden = 0
 	_from = Vector3.INF
 
 
-## Things built since the last frame.
-func _take_in() -> void:
+## Things built since the last frame, each into the group it belongs to. True if anything has come into the tree.
+func _take_in() -> bool:
 	if _new.is_empty():
-		return
+		return false
 	for g in _new:
 		if not is_instance_valid(g) or not g.is_inside_tree() or _known.has(g.get_instance_id()) or g.has_meta(&"plain_of"):
 			continue
-		_known[g.get_instance_id()] = true
+		_known[g.get_instance_id()] = null
 		# The cards that stand for the dark behind an opening: nothing may show if they are missing.
 		var card := g.material_override as StandardMaterial3D
 		if card != null and card.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
@@ -702,16 +937,50 @@ func _take_in() -> void:
 			_pair(t)
 		if not t.moves and g is MeshInstance3D and t.size > 3.0 and (t.full if t.full > 0 else 1) < 2500 and t.levels.is_empty():
 			_split(t)
+		t.id = g.get_instance_id()
+		t.steady = _is_steady(t)
+		t.care = _care_of(t)
+		_placed += 1
+		t.place = _placed
+		_known[t.id] = t
 		_things.append(t)
+		_group_with(t.cells).add(t)
+		g.visibility_changed.connect(_shown_again.bind(t))
 	_new.clear()
-	_things = _things.filter(func(t: Thing) -> bool: return is_instance_valid(t.g))
-	_movers = _movers.filter(func(t: Thing) -> bool: return is_instance_valid(t.g))
-	_groups.clear()
-	for t in _things:
-		if not _groups.has(t.cells):
-			_groups[t.cells] = Group.new()
-			(_groups[t.cells] as Group).cells = t.cells
-		(_groups[t.cells] as Group).things.append(t)
+	var away := {}
+	for t: Thing in _gone:
+		if not is_instance_valid(t.g):
+			_known.erase(t.id)
+			_things.erase(t)
+			_movers.erase(t)
+			_strayed.erase(t)
+			_ungroup(t)
+		elif not t.g.is_inside_tree():
+			away[t] = true
+	_gone = away
+	for t: Thing in _strayed:
+		if t.cells != t.key:
+			_ungroup(t)
+			_group_with(t.cells).add(t)
+	_strayed.clear()
+	return true
+
+
+func _group_with(cells: PackedInt32Array) -> Group:
+	if not _groups.has(cells):
+		var group := Group.new()
+		group.cells = cells
+		_groups[cells] = group
+	return _groups[cells]
+
+
+func _ungroup(t: Thing) -> void:
+	var group: Group = _groups.get(t.key)
+	if group == null:
+		return
+	group.drop(t)
+	if group.things.is_empty():
+		_groups.erase(t.key)
 
 
 ## Stand its plain version beside it, if there is one.
