@@ -415,7 +415,7 @@ func _update_sound(delta: float) -> void:
 	if _loop != null and _loop.stream != null:
 		if t > 0.001:
 			if not _loop.playing:
-				_loop.play(randf() * 0.5)
+				_loop.play(Sfx.rng.randf() * 0.5)
 			_loop.volume_db = lerpf(-34.0, 4.0, pow(t, 0.6)) + lerpf(-9.0 * (1.0 - t), 1.5, rough)
 			_loop.pitch_scale = pitch * lerpf(0.7, 1.35, t) * lerpf(0.93, 1.09, rough)
 		elif _loop.playing:
