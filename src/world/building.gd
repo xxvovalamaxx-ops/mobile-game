@@ -1439,6 +1439,7 @@ func _build_lamps() -> void:
 		_day_lights.append([crack, crack.light_energy])
 
 
+## Every probe needs a place of its own on the graphics card, or the game crashes there: one more means a higher reflection_count in project.godot.
 func _probe(center: Vector3, size: Vector3) -> void:
 	var p := ReflectionProbe.new()
 	p.position = center

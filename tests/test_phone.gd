@@ -8,6 +8,7 @@ var t: Node
 func run(tests: Node) -> void:
 	t = tests
 	_settings()
+	_probes()
 	await _readout()
 
 
@@ -33,6 +34,19 @@ func _settings() -> void:
 		lines.append(roundi(mini(screen.x, screen.y) * Game.phone_scale(screen)))
 	t.check(lines == [720, 720, 720, 720], "720 lines of world on every phone screen", str(lines))
 	t.check(is_equal_approx(t.main.get_viewport().scaling_3d_scale, 1.0) and Engine.max_fps == 0, "and none of it touches a computer's picture")
+
+
+## The graphics card keeps a place for every reflection probe, and only as many as the setting says. One probe too many
+## crashes the game there, and with no screen attached nothing would show it. So they are counted.
+func _probes() -> void:
+	print("\n== reflections: a place for every probe")
+	const PLACES := "rendering/reflections/reflection_atlas/reflection_count"
+	var probes: int = t.main.find_children("*", "ReflectionProbe", true, false).size()
+	var places: int = mini(ProjectSettings.get_setting_with_override(PLACES), on_phone(PLACES))
+	var tells := "%d probes, %d places" % [probes, places]
+	if probes > places:
+		tells += ": raise %s in project.godot to %d, or the game crashes on a real graphics card" % [PLACES, probes]
+	t.check(probes > 0 and probes <= places, "every reflection probe in the building has a place on the graphics card", tells)
 
 
 func _readout() -> void:
