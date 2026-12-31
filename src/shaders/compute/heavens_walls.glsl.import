@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://f18wof4fwnm6"
+path="res://.godot/imported/heavens_walls.glsl-4950617009cd3bf08abafc8b31b7401c.res"
+
+[deps]
+
+source_file="res://src/shaders/compute/heavens_walls.glsl"
+dest_files=["res://.godot/imported/heavens_walls.glsl-4950617009cd3bf08abafc8b31b7401c.res"]
+
+[params]
+

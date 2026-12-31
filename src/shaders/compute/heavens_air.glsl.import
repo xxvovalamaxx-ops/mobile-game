@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://g48wlitxb0mv"
+path="res://.godot/imported/heavens_air.glsl-5bcabd73832c2e4013f6459b6fa85adb.res"
+
+[deps]
+
+source_file="res://src/shaders/compute/heavens_air.glsl"
+dest_files=["res://.godot/imported/heavens_air.glsl-5bcabd73832c2e4013f6459b6fa85adb.res"]
+
+[params]
+
