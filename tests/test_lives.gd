@@ -333,3 +333,4 @@ func _kept() -> void:
 	await start(number, false)
 	var hooks := _here().filter(func(l: Loose) -> bool: return l.freeze and l.item_id == &"coat_small")
 	t.check(not b.seeds.has("lives") and hooks.size() == 1 and _sign("Bells") == null, "with the switch off there was only ever the family")
+	t.check(Items.def(&"note_list").text == Items.DB[&"note_list"].text, "and the list on their fridge is theirs", String(Items.def(&"note_list").text).left(40).c_escape())

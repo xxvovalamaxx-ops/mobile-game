@@ -9,6 +9,17 @@ const LONG := 75.0                       # s: no way out takes longer
 const FASTEST := deg_to_rad(80.0)        # a second: nobody's view is turned faster than this
 const LEVEL := deg_to_rad(1.6)           # the horizon never tips by more
 
+
+## The screen, and what was drawn on it.
+class Seen extends Hud:
+	var ink := {}
+
+	func _stamp(id: StringName, at: Vector2, alpha: float, zoom: float = 1.0, angle: float = 0.0, colour: Color = INK) -> void:
+		if alpha > 0.03:
+			ink[id] = true
+		super(id, at, alpha, zoom, angle, colour)
+
+
 var t: Node
 var c: Caught
 var p: Player
@@ -42,11 +53,18 @@ func run(tests: Node) -> void:
 	await _given()
 	await _dropped()
 	await _pulled_over()
+	await _two_alike()
+	await _doing_nothing()
 	await _light()
 	await _dragged()
+	await _doors_left_open()
+	await _room_beside_a_door()
+	await _on_the_step()
 	await _cut_short()
 	await _closed_meanwhile()
 	await _by_touch()
+	await _menu_meanwhile()
+	await _on_the_screen()
 	await _switched_off()
 	Game.drag_shown = shown
 	Game.camera_motion = motion
@@ -338,6 +356,52 @@ func _pulled_over() -> void:
 	t.check(c.ended == &"stun" and h.state == Hunter.State.STUNNED and Game.state == Game.State.PLAYING, "glass bursting at its feet costs it its hold, as anywhere else", "%s, %d" % [c.ended, h.state])
 
 
+func _two_alike() -> void:
+	print("\n== caught: two of the same")
+	await start()
+	mood(0.0, 0.0, 0.0)
+	c.wants.took = {&"battery": 9, &"rope": 9, &"can_beans": 9}
+	await grab(HALL, [&"battery", &"battery", &"rope", &"can_beans"])
+	await watch(holding, 4.0)
+	var out: Array[StringName] = []
+	for i in 3:
+		c._busy = 0.0
+		c.hold_out()
+		out.append(c._hand)
+		await t.sim(0.2)
+	t.check(out == [&"battery", &"rope", &"can_beans"], "with two alike in the pack the next thing is still the next thing", str(out))
+
+
+## Whatever rattles of itself while it holds you is not you.
+func _doing_nothing() -> void:
+	print("\n== caught: you do nothing")
+	for spot: Vector3 in [Vector3(1.95, 0.05, 9.55), Vector3(1.95, 0.05, 11.0), Vector3(4.85, Building.UP + 0.05, 2.3), Vector3(1.5, Building.UP + 0.05, 1.7)]:
+		await start()
+		mood(0.0, 0.0, 0.0)
+		var knocks := [0]
+		var listen := func(ev: Dictionary) -> void: knocks[0] += int(holding() and ev.source is Loose)
+		NoiseBus.noise_emitted.connect(listen)
+		await grab(spot, [&"rope"], _beside(spot))
+		c.wants.took = {&"rope": 9}
+		c.left = 20.0
+		await watch(on_your_own, 7.0)
+		NoiseBus.noise_emitted.disconnect(listen)
+		t.check(Caught.held() and knocks[0] < 10, "at %s it holds you, whatever stands at your back" % spot, "'%s' after %.1f s, %d knocks" % [c.ended, took, knocks[0]])
+	await start()
+	mood(0.0, 0.0, 0.0)
+	b.entry_door.value = b.entry_door.max_value * 0.9
+	b.entry_door._apply()
+	await grab(Vector3(4.5, 0.05, 13.45), [&"rope"], Vector3(0.0, 0.0, -0.7))
+	c.wants.took = {&"rope": 9}
+	c.left = 20.0
+	await watch(on_your_own, 6.0)
+	t.check(Caught.held(), "its own front door falling shut is no news to it", "'%s' after %.1f s, shock %.2f" % [c.ended, took, c.shock])
+	# But what really bangs still is.
+	var shock := c.shock
+	NoiseBus.emit_noise(h.global_position + Vector3(1.0, 0.0, 0.0), 55.0, &"impact", b.entry_door, true)
+	t.check(c.shock > shock + 0.3 or on_your_own(), "until it is louder than it ever was", "%.2f, then %.2f" % [shock, c.shock])
+
+
 func _light() -> void:
 	print("\n== caught: the torch")
 	await start()
@@ -379,10 +443,11 @@ func _nurse() -> void:
 
 func _dragged() -> void:
 	print("\n== caught: nothing for it")
-	var from := {"the corridor": HALL, "the kitchen": Vector3(12.0, 0.05, 11.0), "the ward upstairs": Vector3(3.0, Building.UP + 0.05, 3.0)}
+	var from := {"the corridor": HALL, "the kitchen": Vector3(12.0, 0.05, 11.0), "the ward upstairs": Vector3(3.0, Building.UP + 0.05, 3.0),
+		"the west side of the lobby": Vector3(1.9, 0.05, 12.7)}
 	if OS.get_cmdline_user_args().has("--only=caught"):
-		from.merge({"the exam room": Vector3(3.0, 0.05, 3.0), "the lobby": Vector3(4.5, 0.05, 11.5), "the storeroom": Vector3(12.5, 0.05, 3.2),
-			"the flat's living room": Vector3(12.0, Building.UP + 0.05, 10.0), "the bedroom": Vector3(12.0, Building.UP + 0.05, 3.0), "the stairs": Vector3(9.0, 0.05, 1.7)})
+		from.merge({"right before the front door": Vector3(4.7, 0.05, 13.4), "the east side of the lobby": Vector3(6.7, 0.05, 12.7), "the exam room": Vector3(3.0, 0.05, 3.0), "the lobby": Vector3(4.5, 0.05, 11.5), "the storeroom": Vector3(12.5, 0.05, 3.2),
+			"the flat's living room": Vector3(12.0, Building.UP + 0.05, 10.0), "the bedroom": Vector3(12.0, Building.UP + 0.05, 3.0), "the far corner of the flat": Vector3(15.0, Building.UP + 0.05, 12.45), "the stairs": Vector3(9.0, 0.05, 1.7)})
 	for where: String in from:
 		await start()
 		mood(0.0, 0.0, 0.0)
@@ -409,6 +474,83 @@ func _dragged() -> void:
 		await t.sim(1.0)
 		t.check(p.global_position.distance_to(stood) < 0.05 and p.is_on_floor(), "  and you stand there")
 	Game.camera_motion = true
+
+
+## The ways it goes are made for shut doors. One that stands open across them is gone round.
+func _doors_left_open() -> void:
+	print("\n== caught: a door stood open")
+	var up := Building.UP + 0.05
+	var plans := [[&"flat_living", 1.0, Vector3(13.55, up, 11.0)], [&"kitchen", 1.0, Vector3(10.65, 0.05, 9.55)]]
+	if OS.get_cmdline_user_args().has("--only=caught"):
+		plans.append_array([[&"flat_living", 0.5, Vector3(12.1, up, 9.55)], [&"flat_bed", 1.0, Vector3(13.55, up, 0.85)], [&"flat_front", 1.0, Vector3(9.0, up, 9.0)]])
+	for plan: Array in plans:
+		await start()
+		mood(0.0, 0.0, 0.0)
+		var d: Draggable = b.doors[plan[0]]
+		d.value = (d.max_value if absf(d.max_value) > absf(d.min_value) else d.min_value) * float(plan[1])
+		d._apply()
+		await t.sim(0.5)
+		var at := b.snap_to_nav(plan[2]) + Vector3.UP * 0.05
+		await grab(at, [&"rope"], _beside(at))
+		c.wants.took = {&"rope": 9}
+		c.left = 1.5
+		var still := [0.0]
+		await watch(func() -> bool:
+			if c.step == Caught.Step.DRAG and c._opening == null:
+				still[0] = maxf(still[0], c._still_for)
+			return on_your_own(), LONG)
+		t.check(c.ended == &"out" and black == 0.0 and still[0] < 2.5, "%s %.0f%% open, you at %s: round it, and out" % [plan[0], float(plan[1]) * 100.0, at.snapped(Vector3.ONE * 0.1)], "%s after %.0f s, stood still for %.1f s" % [c.ended, took, still[0]])
+
+
+## Where to stand while a door opens towards you takes some looking. No single picture waits for all of it.
+func _room_beside_a_door() -> void:
+	print("\n== caught: room beside a door")
+	await start()
+	mood(0.0, 0.0, 0.0)
+	var at := b.snap_to_nav(Vector3(12.0, Building.UP, 3.0)) + Vector3.UP * 0.05
+	await grab(at, [&"rope"], _beside(at))
+	c.wants.took = {&"rope": 9}
+	c.left = 1.0
+	await watch(func() -> bool: return c._opening != null or on_your_own(), LONG)
+	# What one look costs on this machine, just now.
+	var look := INF
+	for i in 9:
+		var t0 := Time.get_ticks_usec()
+		for k in 10:
+			c._clear(p.global_position, h.global_position)
+			b.snap_to_nav(p.global_position)
+		look = minf(look, (Time.get_ticks_usec() - t0) / 10.0)
+	var first := INF
+	for i in 5:
+		var t0 := Time.get_ticks_usec()
+		c._make_room()
+		first = minf(first, Time.get_ticks_usec() - t0)
+	t.check(first < look * 20.0, "its hand comes down on the handle, and nothing stands still for that", "as long as %.0f looks" % (first / look))
+	var turns := 0
+	while turns < 200 and (c._looked < c._places.size() or not c._for_it.is_empty()):
+		turns += 1
+		c._look_round()
+	t.check(turns > 4 and turns < 60, "it is done looking round before the handle gives", "%d steps" % turns)
+	await watch(on_your_own, LONG)
+	t.check(c.ended == &"out", "and there was room", String(c.ended))
+
+
+## It had you with one foot in the street.
+func _on_the_step() -> void:
+	print("\n== caught: on the doorstep")
+	await start()
+	mood(0.0, 0.0, 0.0)
+	b.entry_door.value = b.entry_door.max_value
+	b.entry_door._apply()
+	await grab(Vector3(4.55, 0.05, 14.2), [&"keys", &"rope"], Vector3(0.0, 0.0, -0.75))
+	t.check(Caught.held() and not t.g.is_inside(p.global_position), "it reaches you on the doorstep", str(h.global_position))
+	c.wants.took = {&"rope": 9}
+	c.left = 1.5
+	await watch(on_your_own, LONG)
+	await t.frames(2)
+	t.check(c.ended == &"out" and black == 0.0 and turned < FASTEST and jumped < 0.09, "and throws you down the steps from there, eyes open", "%s, black %.1f, %.3f m at once" % [c.ended, black, jumped])
+	t.check(not t.g.is_inside(p.global_position) and p.inventory == [&"keys"] and not p.has_pack and Game.catches == 1 and pack_lying() != null, "without your pack, as ever", str(p.inventory))
+	t.check(t.g.is_inside(h.global_position) and is_zero_approx(b.entry_door.value), "it has gone in, and the door is shut", str(h.global_position))
 
 
 ## Where it can stand beside `at`.
@@ -554,6 +696,130 @@ func _by_touch() -> void:
 	t.check(p.move_input.y < -0.5 and p.velocity.length() > 0.5, "let go, you are off without lifting it", "%.2f, %.1f m/s" % [p.move_input.y, p.velocity.length()])
 	t._finger(3, stick, false)
 	await t.frames(2)
+	Game.touch_ui = false
+
+
+## A finger lifted while the menu is up is lifted, whoever was told of it.
+func _menu_meanwhile() -> void:
+	print("\n== caught: the menu, and a thumb lifted behind it")
+	await start()
+	mood(0.0, 0.0, 0.0)
+	c.wants.took = {&"rope": 9}
+	var hud: Hud = t.main.hud
+	var overlays: Overlays = t.main.overlays
+	hud.modal = false
+	Game.touch_ui = true
+	await t.frames(2)
+	await grab(HALL, [&"rope"])
+	c.left = 30.0
+	await watch(holding, 4.0)
+	var stick := hud._stick_home
+	var push := Vector2(40.0, -60.0) * hud._s
+	t._finger(0, stick, true)
+	await t.frames(1)
+	t._slide(0, stick + push, push)
+	await t.frames(2)
+	var pulled := c._struggle()
+	overlays.open_pause()
+	await t.frames(5)
+	t._finger(0, stick, false)
+	await t.frames(5)
+	overlays.close_pause()
+	await t.sim(0.5)
+	t.check(pulled > 0.9 and c._struggle() == 0.0, "nobody touches the glass, and nobody pulls", "%.2f, then %.2f" % [pulled, c._struggle()])
+	c._let_go(&"noise")
+	await t.sim(1.0)
+	t.check(p.move_input == Vector2.ZERO and p.velocity.length() < 0.1, "let go, you stay where you are until you walk", str(p.move_input))
+	t._finger(0, stick, true)
+	await t.frames(1)
+	t._slide(0, stick + push, push)
+	await t.frames(3)
+	var walks := p.move_input.length()
+	t._finger(0, stick, false)
+	await t.frames(3)
+	t.check(walks > 0.5 and p.move_input == Vector2.ZERO, "and the stick is the stick", "%.2f, then %s" % [walks, p.move_input])
+	# However a finger got lost, the menu finds all of them gone, and the next one down starts anew.
+	hud._fingers.clear()
+	hud._stick_id = 0
+	hud._stick_vec = Vector2(0.0, -1.0)
+	overlays.open_pause()
+	await t.frames(3)
+	overlays.close_pause()
+	await t.frames(3)
+	t.check(p.move_input == Vector2.ZERO and hud._stick_id == -1, "nor does the screen ever walk on by itself", "%s, %d" % [p.move_input, hud._stick_id])
+
+	# A thumb that slides a little on a button does nothing else.
+	await start()
+	mood(0.0, 0.0, 0.0)
+	hud = t.main.hud
+	hud.modal = false
+	await grab(HALL, [&"rope"])
+	c.left = 30.0
+	await watch(holding, 4.0)
+	var chair := await _stand_a_chair()
+	var light: Vector2 = hud._buttons[&"light"].center
+	t._finger(1, light, true)
+	await t.frames(1)
+	for i in 3:
+		t._slide(1, light + Vector2(2.0 * i, 0.0), Vector2(2.0, 0.0))
+		await t.frames(1)
+	t._finger(1, light, false)
+	await t.sim(0.8)
+	t.check(not p.flashlight_on and chair.global_basis.y.y > 0.95 and c._busy == 0.0, "the torch goes out and the chair stays where it is", "%.2f" % chair.global_basis.y.y)
+	Game.touch_ui = false
+
+
+## On your free side, within reach.
+func _stand_a_chair() -> Loose:
+	var chair: Loose = null
+	for l in b.loose:
+		if is_instance_valid(l) and not l.small and l.size.y > 0.7 and l.mass < 12.0 and l.position.y < 1.5:
+			chair = l
+			break
+	var side := p.global_basis * Vector3(-0.95, 0.0, -0.25)
+	chair.global_transform = Transform3D(Basis(Vector3.UP, 0.4), p.global_position + side + Vector3.UP * (chair.size.y * 0.5 + 0.01))
+	chair.linear_velocity = Vector3.ZERO
+	chair.angular_velocity = Vector3.ZERO
+	chair.wake()
+	await t.sim(0.7)
+	return chair
+
+
+## One hand is free, and it can be seen what for.
+func _on_the_screen() -> void:
+	print("\n== caught: what there is for a thumb")
+	await start()
+	mood(0.0, 0.0, 0.0)
+	c.wants.took = {&"rope": 9}
+	Game.touch_ui = true
+	t.main.hud.modal = false
+	var seen := Seen.new()
+	seen.player = p
+	t.main.hud.get_parent().add_child(seen)
+	await grab(HALL, [&"keys", &"rope"])
+	c.left = 6.0
+	await watch(holding, 4.0)
+	await t.sim(1.0)
+	seen.ink.clear()
+	await t.frames(5)
+	t.check(seen.ink.has_all([&"stick", &"knob", &"light", &"throw", &"crouch", &"pause"]), "the stick and the buttons are there while it holds you", str(seen.ink.keys()))
+	t.check(not seen.ink.has(&"open") and not seen.ink.has(&"point"), "and no hand on things you cannot get to")
+	var at := seen._stick_home + Vector2(30.0, -20.0)
+	t._finger(0, at, true)
+	await t.frames(1)
+	t._slide(0, at + Vector2(0.0, 72.0) * seen._s, Vector2(0.0, 72.0) * seen._s)
+	await t.sim(0.4)
+	t.check(seen._stick_seen.distance_to(at) < 2.0 and seen._knob_seen.y > 0.8, "the stick goes with the thumb that pulls", "%s, %s" % [seen._stick_seen - at, seen._knob_seen])
+	t._finger(0, at, false)
+	var beat: float = seen._beats[-1].x if not seen._beats.is_empty() else -1.0
+	await t.sim(1.6)
+	t.check(Game.tension > 0.5 and not seen._beats.is_empty() and seen._beats[-1].x > beat, "and your heart goes on")
+	await watch(func() -> bool: return c.step == Caught.Step.DRAG and c.time > 1.0, 20.0)
+	seen.ink.clear()
+	await t.frames(5)
+	t.check(seen.ink.has(&"light") and seen.ink.has(&"pause") and not seen.ink.has(&"throw") and not seen.ink.has(&"crouch"), "dragged off, only what still does something", str(seen.ink.keys()))
+	seen.queue_free()
+	await watch(on_your_own, LONG)
 	Game.touch_ui = false
 
 

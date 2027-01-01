@@ -58,6 +58,7 @@ func _ready() -> void:
 	building = Extras.kind(Building).new()
 	building.name = "Building"
 	building.seeds = saver.seeds(building.seeds)
+	Items.own.clear()      # whoever lived there in the last game took their papers along
 	if Extras.on(&"lives"):
 		building.seeds["lives"] = (load("res://src/world/lives.gd") as GDScript).call(&"begin", saver.kept, save_path != "")
 	add_child(building)

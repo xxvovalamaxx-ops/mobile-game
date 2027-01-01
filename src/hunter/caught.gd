@@ -27,6 +27,11 @@ const SMELL := 1.15             # s it takes to find out what you are holding ou
 const LEAD := 0.76              # m it is ahead while it drags you
 const DRAG_SPEED := 2.15        # m/s
 const LONGEST := 50.0           # s: if it is not at the door by then something is in the way
+const WEDGED := 1.5             # s on the same spot, and it pulls itself out from between two pieces of furniture
+const BARRED := 4.5             # s on the same spot, and there is no getting through there
+const LOOKS := 8                # places a step it looks at for room beside a door
+const ITS_OWN := 45.0           # dB: so loud may a thing fall that it knocked down itself
+const FORGETS := 3.0            # dB a second: so fast a noise that went on all the time is news to it again
 const DOOR_STAND := Vector3(5.35, 0.05, 13.2)      # where it stands to pull the front door open: beside its swing
 const DOORSTEP := Vector3(4.55, 0.0, 14.05)
 const BACK_IN := Vector3(5.2, 0.05, 11.4)          # Hunter.after_catch
@@ -95,10 +100,25 @@ var _wait_it := Vector3.ZERO    # where it waits for that, and where you do
 var _wait_you := Vector3.ZERO
 var _pin := Vector3.ZERO        # its hinge, and where its edge will be once it is open
 var _tip := Vector3.ZERO
+var _shut_way := Vector3.ZERO   # from the hinge along the leaf: shut,
+var _open_way := Vector3.ZERO   # and square to that, where it opens to
+var _sweep := 0.0
+var _places: PackedVector3Array = []    # where there might be room beside that door,
+var _looked := 0                # how many of them it has looked at,
+var _for_it: PackedVector3Array = []    # and where there is some
+var _for_you: PackedVector3Array = []
+var _best_it := Vector3.ZERO
+var _best_you := Vector3.ZERO
+var _least := INF
 var _slid := 0.0                # m since the last sound of cloth
 var _heels := Vector3.INF       # how far the marks of your heels go (tracks.gd)
 var _from := Vector3.ZERO
 var _still_for := 0.0
+var _mark := Vector3.ZERO       # where it was when it last got on
+var _planned: PackedVector3Array = []   # its way out, as we left it
+var _behind := Vector3.ZERO     # where you lie while it opens the front door
+var _on_step := false           # it got you outside already
+var _used_to := {}              # what it has heard lately: whose noise (instance id) -> how loud, and when
 var _landed := false
 var _fingers := {}
 
@@ -123,6 +143,12 @@ func _ready() -> void:
 	NoiseBus.noise_emitted.connect(_on_noise)
 
 
+func _notification(what: int) -> void:
+	# While the menu is up nobody tells us which fingers are lifted. One that is still there afterwards says so by moving.
+	if what == NOTIFICATION_PAUSED:
+		_fingers.clear()
+
+
 ## It has you, and this is showing it.
 static func held() -> bool:
 	return now != null and now.step != Step.FREE
@@ -133,9 +159,17 @@ static func spares() -> bool:
 	return now != null and now._mercy > 0.0
 
 
-## Is there anything the free hand could hold out?
-static func can_offer() -> bool:
-	return held() and now.step <= Step.HOLD and not now._things().is_empty()
+## Which buttons do something while it has you (hud.gd shows those, and only those): the torch until you are thrown out, and
+## what the free hand can do, for as long as it is free.
+func takes(button: StringName) -> bool:
+	match button:
+		&"light":
+			return step < Step.THROW
+		&"throw":
+			return step <= Step.HOLD and not _things().is_empty()
+		&"crouch":
+			return step <= Step.HOLD and _p.has_pack
+	return true
 
 
 # ------------------------------------------------------------ it gets you
@@ -179,6 +213,8 @@ func take(count: int) -> bool:
 	_dig = null
 	_landed = false
 	_still_for = 0.0
+	_on_step = false
+	_used_to.clear()
 	_fingers.clear()
 	# As long as it cares to look. One that has been paid before waits longer for it.
 	left = _dice.randf_range(8.5, 11.5) * lerpf(0.8, 1.1, clampf(_h.genes.persistence, 0.0, 2.0) * 0.5) * (0.75 if _h.enraged > 0.0 else 1.0) + 0.8 * minf(wants.paid, 4.0)
@@ -205,12 +241,13 @@ func _go(to: int) -> void:
 	time = 0.0
 
 
-## The nearest wall somebody can be held against, or the floor. Of two alike the one you need not be turned round for, and
-## from which it gets on towards the door.
+## The nearest wall somebody can be held against, or the floor. Of two alike the one you need not be turned round for, from
+## which it gets on towards the door, and where no chair is in between. It stands where it can walk away from again.
 func _find_hold() -> void:
 	var at := _p.global_position
 	var ahead := Vector3.ZERO
-	if Game.graph.is_inside(at):
+	var inside: bool = Game.graph.is_inside(at)
+	if inside:
 		var way := _b.find_path(at, DOOR_STAND)
 		for i in way.size():
 			if _flat(way[i] - at).length() > 0.4:
@@ -231,9 +268,10 @@ func _find_hold() -> void:
 		spot.y = at.y
 		var stand := spot + n * APART
 		var far := _flat(spot - at).length()
-		if far > FAR_WALL or not _clear(at, spot) or not _clear(spot, stand):
+		if far > FAR_WALL or not _clear(at, spot) or not _clear(spot, stand) or (inside and not _has_room(stand)):
 			continue
 		var cost := far + 0.3 * absf(angle_difference(_yaw, _yaw_to(n))) - 0.35 * n.dot(ahead)
+		cost += 0.8 * _stands_there(spot) + 0.5 * _stands_there((at + spot) * 0.5) + 0.3 * _stands_there(stand)
 		if cost < best:
 			best = cost
 			_spot = spot
@@ -245,7 +283,40 @@ func _find_hold() -> void:
 		_face = ahead if ahead != Vector3.ZERO and _clear(at, at + ahead * APART) else _flat(_h.global_position - at).normalized()
 		if _face == Vector3.ZERO:
 			_face = -_p.global_basis.z
+		if inside and not _has_room(at + _face * APART):
+			for i in range(1, 16):      # the nearest way round to where it has room
+				var dir := _face.rotated(Vector3.UP, (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 16.0)
+				if _has_room(at + dir * APART) and _clear(at, at + dir * APART):
+					_face = dir
+					break
 		_stand = at + _face * APART
+
+
+## How far that is from floor it can walk on.
+func _off_floor(at: Vector3) -> float:
+	return _flat(_b.snap_to_nav(at) - at).length()
+
+
+## Whether it can stand there and walk off again: the floor is wide enough for it.
+func _has_room(at: Vector3) -> bool:
+	return _off_floor(at) < 0.1 and _against(at, Hunter.MASK).is_empty()
+
+
+## 1 if something loose and heavy stands there, else 0.
+func _stands_there(at: Vector3) -> float:
+	return 0.0 if _against(at, Loose.BIG).is_empty() else 1.0
+
+
+## What a body that stands there would be pressed against.
+func _against(at: Vector3, mask: int) -> Array[Dictionary]:
+	var body := CapsuleShape3D.new()
+	body.radius = 0.29
+	body.height = 1.5
+	var there := PhysicsShapeQueryParameters3D.new()
+	there.shape = body
+	there.transform.origin = at + Vector3.UP * 0.95      # clear of the stairs
+	there.collision_mask = mask
+	return _b.get_world_3d().direct_space_state.intersect_shape(there, 4)
 
 
 ## Nothing between the two, and floor to stand on at the far one.
@@ -288,6 +359,11 @@ func _physics_process(delta: float) -> void:
 			_press(delta)
 			_pull = move_toward(_pull, 0.35, delta * 1.2)
 			if time > 1.0:
+				# Something at your back that gives no further: then that is where it holds you, and it stops pushing.
+				var short := _flat(_p.global_position - _spot)
+				if short.length() > 0.04:
+					_spot += short
+					_stand += short
 				_go(Step.HOLD)
 		Step.HOLD:
 			_press(delta)
@@ -297,10 +373,14 @@ func _physics_process(delta: float) -> void:
 			_press(delta)
 			_pull = move_toward(_pull, 0.7, delta)
 			if time > 0.9:
-				if Game.drag_shown and Game.graph.is_inside(_p.global_position):
-					_start_drag()
-				else:
+				if not Game.drag_shown:
 					_cut()
+				elif Game.graph.is_inside(_p.global_position):
+					_start_drag()
+				else:      # you were on the step already: from there it is only down
+					_on_step = true
+					_leave_pack()
+					_throw_from(_p.global_position)
 		Step.DRAG:
 			_pull = move_toward(_pull, 1.0, delta * 1.5)
 			_follow(delta)
@@ -431,7 +511,10 @@ func _pack_at() -> Vector3:
 
 ## Into the pack and out with a thing, held out to it. Once more, and it is the next thing.
 func hold_out() -> void:
-	var things := _things()
+	var things: Array[StringName] = []
+	for id in _things():
+		if not things.has(id):      # two of a kind are the same to hold out
+			things.append(id)
 	if step != Step.HOLD or _busy > 0.0 or _done > 0.0 or things.is_empty():
 		return
 	var i := (things.find(_hand) + 1) % things.size()
@@ -597,6 +680,9 @@ func torch() -> void:
 # ------------------------------------------------------------ what it hears meanwhile
 
 func _on_noise(ev: Dictionary) -> void:
+	if step == Step.CLOSE and ev.source is Loose:      # what comes off the shelf because it puts you up against it, it did itself
+		_used_to[(ev.source as Object).get_instance_id()] = Vector2(ITS_OWN, Game.now())
+		return
 	if step != Step.HOLD or ev.source == _h or _done > 0.0:
 		return
 	var level: float = NoiseBus.perceive(ev, _h.ear_position()).level
@@ -606,9 +692,17 @@ func _on_noise(ev: Dictionary) -> void:
 		_let_go(&"stun")
 		return
 	level *= minf(_h.genes.hearing, 1.2)
-	if level < 14.0:
+	# The chair that rattles at your back, its own front door falling shut: what goes on and on is no news to it. Only what
+	# is louder than that was.
+	var heard := 14.0
+	if is_instance_valid(ev.source):
+		var id := (ev.source as Object).get_instance_id()
+		var last: Vector2 = _used_to.get(id, Vector2.ZERO)
+		heard = maxf(heard, last.x - (Game.now() - last.y) * FORGETS)
+		_used_to[id] = Vector2(maxf(level, last.x - (Game.now() - last.y) * FORGETS), Game.now())
+	if level <= heard:
 		return
-	shock += (level - 14.0) / 45.0 * _h.genes.startle
+	shock += (level - heard) / 45.0 * _h.genes.startle
 	_noise_at = ev.pos
 	_gaze = &"noise"
 	_gaze_left = _dice.randf_range(0.7, 1.3)
@@ -770,18 +864,24 @@ func _tear() -> void:
 	_p.shake(0.45 if Game.camera_motion else 0.0)
 
 
-func _start_drag() -> void:
-	_go(Step.DRAG)
-	# The first time it does not care for it and leaves it lying there.
+## The first time it does not care for the pack and leaves it lying there.
+func _leave_pack() -> void:
 	if is_instance_valid(_pack_prop) and _count <= 1:
 		_pack_prop.queue_free()
 		_pack_prop = Items.build_visual(&"pack")
 		_b.add_child(_pack_prop)
 		_pack_prop.global_position = _b.pack_spot(_count, _main._caught_at + Vector3(0.0, 0.02, 0.0))
+
+
+func _start_drag() -> void:
+	_go(Step.DRAG)
+	_leave_pack()
 	_h._go(DOOR_STAND)
+	_round_open_doors()
 	_trail = PackedVector3Array([_p.global_position, _h.global_position])
 	_opening = null
 	_still_for = 0.0
+	_mark = _h.global_position
 	_slid = 0.0
 	_heels = _p.global_position
 
@@ -793,6 +893,8 @@ func drive(delta: float) -> void:
 			_walk_to(_stand, 1.7, _p.global_position, delta)
 		Step.DRAG:
 			_drag(delta)
+		Step.THROW when _on_step:
+			_walk_to(_stand, 1.2, _p.global_position, delta)
 		Step.THROW:
 			_walk_to(DOOR_STAND, 1.2, DOOR_STAND + Vector3(0.2, 0.0, 1.0), delta)      # you behind it, the handle at its right hand
 		Step.DOOR:
@@ -818,7 +920,6 @@ func _walk_to(at: Vector3, speed: float, towards: Vector3, delta: float) -> void
 
 
 func _drag(delta: float) -> void:
-	var before := _h.global_position
 	if _h._door != null and _h._door != _opening:
 		_opening = _h._door
 		_still_for = 0.0
@@ -831,81 +932,170 @@ func _drag(delta: float) -> void:
 		_h.state = Hunter.State.CATCHING
 		_cut()
 		return
+	if _h._path != _planned:      # it has thought of another way
+		_round_open_doors()
+	# Trembling on the spot is not getting on.
+	_still_for += delta
+	if _flat(_h.global_position - _mark).length() > 0.25:
+		_mark = _h.global_position
+		_still_for = 0.0
+	elif _still_for > WEDGED and _off_floor(_h.global_position) > 0.02:
+		# Out over the corner of it, to where there is floor again.
+		_h.global_position += _flat(_b.snap_to_nav(_h.global_position) - _h.global_position).limit_length(0.5 * delta)
 	if _trail[-1].distance_to(_h.global_position) > 0.08:
 		_trail.append(_h.global_position)
-	_still_for = 0.0 if before.distance_to(_h.global_position) > 0.002 else _still_for + delta
 	if there:
 		if _flat(_h.global_position - DOOR_STAND).length() < 0.7:
 			_go(Step.THROW)
 			_from = Vector3.INF
+			_behind = _clear_of_the_door()
 			Sfx.play_at(&"rattle", _b.entry_door.handle_world(), -5.0, Sfx.rpitch(0.9))
 		else:
 			_cut()
-	elif _still_for > 9.0:
+	elif _still_for > BARRED:
 		_cut()
 
 
-## A door that opens towards you needs room to do it, as every door does: where the two of you stand meanwhile.
+## The floor it finds its way on knows no doors. Where one stands open across it, the way goes round its edge.
+func _round_open_doors() -> void:
+	var way := PackedVector3Array([_h.global_position]) + _h._path.slice(_h._path_i)
+	for d: Draggable in _b.doors.values():
+		if d.open_fraction() > 0.03 and not (d.is_blocking() and _leads_through(way, d.portal)):      # what is in its way it opens
+			way = _round_the_leaf(way, d)
+	_h._path = way
+	_h._path_i = 1
+	_planned = way
+
+
+func _leads_through(way: PackedVector3Array, portal: RoomGraph.Portal) -> bool:
+	for i in range(1, way.size()):
+		if absf(way[i].y - portal.pos.y) < 1.6 and _flat(Geometry3D.get_closest_point_to_segment(portal.pos, way[i - 1], way[i]) - portal.pos).length() < 0.45:
+			return true
+	return false
+
+
+func _round_the_leaf(way: PackedVector3Array, d: Draggable) -> PackedVector3Array:
+	const ROOM := 0.42           # as near as its middle may come to the edge
+	const AGAINST := 0.36        # and to the face
+	var hinge := d.global_position
+	var along := _flat(d.global_basis.x).normalized()
+	var edge := hinge + along * d.leaf_size.x
+	var beyond := edge + along * 0.2
+	var first := -1
+	var last := -1
+	for i in range(1, way.size()):
+		if absf(way[i].y - hinge.y) < 1.0 and Geometry2D.segment_intersects_segment(_plan(way[i - 1]), _plan(way[i]), _plan(hinge), _plan(beyond)) != null:
+			first = i if first < 0 else first
+			last = i
+	if first < 0:
+		return way
+	# What lies right up against it goes too.
+	while first > 1 and _from_line(way[first - 1], hinge, edge) < AGAINST:
+		first -= 1
+	while last < way.size() - 1 and _from_line(way[last], hinge, edge) < AGAINST:
+		last += 1
+	var across := along.cross(Vector3.UP)
+	var side := signf(across.dot(way[last] - hinge))
+	if signf(across.dot(way[first - 1] - hinge)) == side:
+		return way.slice(0, first) + way.slice(last)
+	var out := way.slice(0, first)
+	for at: Vector3 in [edge + along * ROOM, edge + across * side * ROOM]:
+		var free := _b.snap_to_nav(at)
+		out.append(free if _flat(free - at).length() < 0.3 else at)
+	return out + way.slice(last)
+
+
+static func _plan(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
+
+
+static func _from_line(at: Vector3, a: Vector3, b: Vector3) -> float:
+	return _plan(at).distance_to(Geometry2D.get_closest_point_to_segment(_plan(at), _plan(a), _plan(b)))
+
+
+## A door that opens towards you needs room to do it, as every door does: where the two of you stand meanwhile. It has its
+## hand on the handle first, and looks round for such a place a little at a time (_look_round).
 func _make_room() -> void:
 	_wait_it = _h.global_position
 	_wait_you = _p.global_position
+	_places.clear()
+	_for_it.clear()
+	_for_you.clear()
+	_best_it = _wait_it
+	_best_you = _wait_you
+	_least = INF
+	_looked = 0
 	var hinge := (_opening.get_parent() as Node3D).global_transform * _opening.base_pos
 	var most := _opening.max_value if absf(_opening.max_value) > absf(_opening.min_value) else _opening.min_value
-	var shut := Basis(Vector3.UP, _opening.base_yaw) * Vector3.RIGHT
-	var open := Basis(Vector3.UP, _opening.base_yaw + signf(most) * PI * 0.5) * Vector3.RIGHT
+	_shut_way = Basis(Vector3.UP, _opening.base_yaw) * Vector3.RIGHT
+	_open_way = Basis(Vector3.UP, _opening.base_yaw + signf(most) * PI * 0.5) * Vector3.RIGHT
 	_pin = hinge
 	_tip = hinge + Basis(Vector3.UP, _opening.base_yaw + most * 0.8) * Vector3.RIGHT * (_opening.leaf_size.x + 0.36)
-	var sweep := _opening.leaf_size.x + 0.42      # Draggable._blocked: as near as a body may be
-	var clear_of_it := func(at: Vector3) -> bool:
-		var to := _flat(at - hinge)
-		return to.dot(open) < 0.0 or to.dot(shut) < -0.75 or to.length() > sweep
+	_sweep = _opening.leaf_size.x + 0.42      # Draggable._blocked: as near as a body may be
 	# It goes where it can get out of again. You are dragged, and may lie half under the bed.
-	var for_it: PackedVector3Array = []
-	var for_you: PackedVector3Array = []
-	if clear_of_it.call(_wait_it) and not _behind_it(_wait_it, _opening.portal.pos):
-		if clear_of_it.call(_wait_you):
+	if _off_the_swing(_wait_it) and not _behind_it(_wait_it, _opening.portal.pos):
+		if _off_the_swing(_wait_you):
 			return
-		for_it.append(_wait_it)
-	if clear_of_it.call(_wait_you):
-		for_you.append(_wait_you)
-	var spots: PackedVector3Array = []
+		_for_it.append(_wait_it)
+	if _off_the_swing(_wait_you):
+		_for_you.append(_wait_you)
 	var middle := (_wait_it + _wait_you) * 0.5
 	for x in range(-5, 6):
 		for z in range(-5, 6):
 			if x * x + z * z < 30:
-				spots.append(Vector3(middle.x + x * 0.3, _wait_it.y, middle.z + z * 0.3))
+				_places.append(Vector3(middle.x + x * 0.3, _wait_it.y, middle.z + z * 0.3))
 	for i in 7:      # right at the edge of its swing there is often just enough room for one
-		var on_edge := hinge + shut.slerp(open, i / 6.0) * (sweep + 0.02)
-		spots.append(Vector3(on_edge.x, _wait_it.y, on_edge.z))
-	for at in spots:
-		if not clear_of_it.call(at):
-			continue
-		var off := _flat(_b.snap_to_nav(at) - at).length()
-		if off > 0.3 or not _clear(_wait_it, at):
-			continue
-		for_you.append(at)
-		if off < 0.05 and not _behind_it(at, _opening.portal.pos):
-			for_it.append(at)
-	var least := INF
-	for it in for_it:
+		var on_edge := hinge + _shut_way.slerp(_open_way, i / 6.0) * (_sweep + 0.02)
+		_places.append(Vector3(on_edge.x, _wait_it.y, on_edge.z))
+
+
+func _off_the_swing(at: Vector3) -> bool:
+	var to := _flat(at - _pin)
+	return to.dot(_open_way) < 0.0 or to.dot(_shut_way) < -0.75 or to.length() > _sweep
+
+
+## A few places, and when it has seen them all a few pairs of them, each step: long done by the time the handle gives.
+func _look_round() -> void:
+	if _looked < _places.size():
+		for i in mini(LOOKS, _places.size() - _looked):
+			var at := _places[_looked]
+			_looked += 1
+			if not _off_the_swing(at):
+				continue
+			var off := _off_floor(at)
+			if off > 0.3 or not _clear(_best_it, at):
+				continue
+			_for_you.append(at)
+			if off < 0.05 and not _behind_it(at, _opening.portal.pos):
+				_for_it.append(at)
+		return
+	var tries := 3
+	while tries > 0 and not _for_it.is_empty():
+		var it := _for_it[-1]
+		_for_it.resize(_for_it.size() - 1)
 		var steps := _flat(it - _h.global_position).length()
-		if steps < least and steps > 0.05:
+		if steps < _least and steps > 0.05:
 			steps += _in_the_way(_h.global_position, it) * 2.0
-		if steps >= least:
+		if steps >= _least:
 			continue
-		for you in for_you:
+		tries -= 1
+		for you in _for_you:
 			var apart := _flat(it - you).length()
 			var cost := steps + _flat(you - _p.global_position).length() + absf(apart - LEAD) * 2.0
-			if cost >= least or apart < 0.6 or apart > 1.1:
+			if cost >= _least or apart < 0.6 or apart > 1.1:
 				continue
 			cost += _in_the_way(it, you) + _in_the_way(_p.global_position, you) + (1.0 if _behind_it(it, you) else 0.0)
 			# Not past it so close that your face goes through its ribs.
 			var past := _flat(it - Geometry3D.get_closest_point_to_segment(it, _p.global_position, you)).length()
 			cost += maxf(0.0, 0.6 - past) * 5.0
-			if cost < least:
-				least = cost
-				_wait_it = it
-				_wait_you = you
+			if cost < _least:
+				_least = cost
+				_best_it = it
+				_best_you = you
+	if _for_it.is_empty() and _least < INF:
+		_wait_it = _best_it
+		_wait_you = _best_you
+		_least = INF
 
 
 ## Whether the open leaf stands between the two.
@@ -932,6 +1122,7 @@ func _in_the_way(from: Vector3, to: Vector3) -> float:
 ## Its hand on the handle, then a step back with the leaf, and you with it. False once the way is free.
 func _wait_for_door(delta: float) -> bool:
 	_still_for += delta
+	_look_round()
 	_h.velocity.x = 0.0
 	_h.velocity.z = 0.0
 	if _h._door != null:
@@ -951,8 +1142,10 @@ func _wait_for_door(delta: float) -> bool:
 		var on := _b.find_path(at - out * 0.7, _h._dest)
 		_h._path = _round_it(_h.global_position, at + out * 0.75) + PackedVector3Array([at - out * 0.7]) + on.slice(1)
 		_h._path_i = 1
+		_round_open_doors()
 		_trail = _round_it(_p.global_position, _h.global_position)
 		_still_for = 0.0
+		_mark = _h.global_position
 		_opening = null
 		return false
 	if _h._door == null or _h._door_timer < 0.5:
@@ -1011,33 +1204,60 @@ func _drag_over(moved: float) -> void:
 		_b.ripple_at(_p.global_position, 1.2)
 
 
+## Where you lie while it opens the front door: behind it, and out of the swing of the leaf, which would stop against you.
+## From there the way out leads past it and not through it.
+func _clear_of_the_door() -> Vector3:
+	var d := _b.entry_door
+	var way := _flat(_p.global_position - DOOR_STAND).normalized()
+	if way == Vector3.ZERO:
+		way = Vector3.FORWARD
+	for i in 37:
+		var at := DOOR_STAND + way.rotated(Vector3.UP, (i + 1) / 2 * (1 if i % 2 else -1) * PI / 18.0) * LEAD
+		if _flat(at - d.global_position).length() > d.leaf_size.x + 0.44 and _from_line(DOOR_STAND, at, DOORSTEP) > 0.5 and _off_floor(at) < 0.1:
+			return at
+	return DOOR_STAND + way * LEAD
+
+
+## And out.
+func _throw_from(at: Vector3) -> void:
+	if step != Step.THROW:
+		_go(Step.THROW)
+	_from = at
+	time = 0.0
+	Sfx.play(&"whoosh", -9.0, Sfx.rpitch(0.7))
+	Game.vibrate(90, 0.8)
+
+
 ## The door is pulled open, and out you go: over the sill, down the steps.
 func _slide(delta: float) -> void:
 	var d := _b.entry_door
 	if _from == Vector3.INF:
+		# It pulls you round behind it by the arm first.
 		var was := _p.global_position
-		var near := _h.global_position + _flat(was - _h.global_position).normalized() * LEAD
-		_p.global_position = was.move_toward(Vector3(near.x, was.y, near.z), delta * 1.1)
+		var arm := _flat(was - _h.global_position)
+		var turn := arm.signed_angle_to(_flat(_behind - _h.global_position), Vector3.UP)
+		arm = arm.normalized().rotated(Vector3.UP, clampf(turn, -1.1 / LEAD * delta, 1.1 / LEAD * delta)) * LEAD
+		var near := _h.global_position + arm
+		_p.global_position = was.move_toward(Vector3(near.x, was.y, near.z), delta * 1.3)
 		_drag_over(was.distance_to(_p.global_position))
 		_view(delta, _yaw_to(_flat(DOORSTEP - _p.global_position)), 0.12, 0.78, 1.3)
-		if not d.ai_busy and d.open_fraction() < 0.7 and time > 0.5:
+		var clear := _flat(_p.global_position - _behind).length() < 0.1
+		if clear and not d.ai_busy and d.open_fraction() < 0.7 and time > 0.5:
 			d.ai_open(1.1)
-		if d.open_fraction() >= 0.7:
-			_from = _p.global_position
-			time = 0.0
-			Sfx.play(&"whoosh", -9.0, Sfx.rpitch(0.7))
-			Game.vibrate(90, 0.8)
+		if clear and d.open_fraction() >= 0.7:
+			_throw_from(_p.global_position)
 		elif time > 6.0:
 			_cut()
 		return
 	if not d.ai_busy and d.open_fraction() < 0.78:      # held open until you are through
 		d.ai_open(0.6)
 	var out: Vector3 = _main.WAKE_SPOT
-	var first := _flat(DOORSTEP - _from).length()
-	var whole := first + _flat(out - DOORSTEP).length()
+	var sill := DOORSTEP if _from.z < DOORSTEP.z else _from
+	var first := _flat(sill - _from).length()
+	var whole := first + _flat(out - sill).length()
 	var t := clampf(time / 2.1, 0.0, 1.0)
 	var gone := whole * (1.0 - (1.0 - t) * (1.0 - t))
-	var at := _from.lerp(DOORSTEP, gone / maxf(first, 0.01)) if gone < first else DOORSTEP.lerp(out, (gone - first) / maxf(whole - first, 0.01))
+	var at := _from.lerp(sill, gone / maxf(first, 0.01)) if gone < first else sill.lerp(out, (gone - first) / maxf(whole - first, 0.01))
 	var under := _ray(Vector3(at.x, _p.global_position.y + 0.8, at.z), Vector3.DOWN * 2.0, 1)
 	at.y = move_toward(_p.global_position.y, (under.position as Vector3).y if not under.is_empty() else 0.0, delta * 2.0)
 	_drag_over(_flat(at - _p.global_position).length())
@@ -1061,6 +1281,8 @@ func _slide(delta: float) -> void:
 ## On the ground, looking back at the door until it is shut. Then you get up.
 func _lie(delta: float) -> void:
 	_p.velocity = Vector3.ZERO
+	if _on_step and _h.global_position.z > 13.6 and not _b.entry_door.ai_busy and _b.entry_door.open_fraction() < 0.78:
+		_b.entry_door.ai_open(0.6)      # it has to get in itself first
 	_view(delta, 0.0, 0.06, 0.42 if time < 1.4 else Player.EYE_CROUCH if _p.crouching else Player.EYE_STAND, 0.75)
 	var facing := absf(angle_difference(_yaw, 0.0)) < 0.06
 	if (_b.entry_door.open_fraction() < 0.01 and facing and time > 3.0) or time > 7.0:
@@ -1288,10 +1510,16 @@ func _gaze_at(h: Hunter) -> Vector3:
 func _struggle() -> float:
 	if not Game.touch_ui:
 		return _p._keyboard_move().length()
+	var pulling := thumb()
+	return minf(pulling[1].length(), 1.0) if not pulling.is_empty() else 0.0
+
+
+## The thumb on the stick side: where it came down, and how far it is from there, in reaches of the stick. Empty: there is none.
+func thumb() -> PackedVector2Array:
 	for f: Dictionary in _fingers.values():
-		if f.get("role") == &"stick":
-			return minf((f.travel as Vector2).length() / (Hud.STICK_REACH * _main.hud._s), 1.0)
-	return 0.0
+		if f.role == &"stick":
+			return [f.at - f.travel, f.travel / (Hud.STICK_REACH * (_main.hud as Hud)._s)]
+	return []
 
 
 func _turn_eyes(px: Vector2, gain: float = 1.0) -> void:
@@ -1325,6 +1553,7 @@ func _input(event: InputEvent) -> void:
 			if on != &"":
 				hud._pressed_button = on
 				hud._pressed_flash = 0.14
+				_fingers[touch.index] = {"role": &"button"}      # however it slides on there, it is nothing else
 			match on:
 				&"light":
 					torch()
@@ -1341,6 +1570,8 @@ func _input(event: InputEvent) -> void:
 			if not _fingers.has(drag.index):      # it was on the glass already when it got you
 				_finger_down(drag.index, drag.position)
 			var f: Dictionary = _fingers[drag.index]
+			if f.role == &"button":
+				return
 			f.travel += drag.relative
 			f.at = drag.position
 			if f.role == &"look":

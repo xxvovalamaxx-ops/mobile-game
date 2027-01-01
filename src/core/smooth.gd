@@ -38,7 +38,8 @@ enum Cover {NONE, TURN, NEAR, DARK, BLACK}
 
 static var now: Smooth           # the one at work, if there is one
 static var steers := false       # the sharpness is ours just now (main.gd leaves it alone then)
-static var _known: Mind          # goes on through "Start over": the phone is still as warm as it was
+static var _known: Mind          # goes on through "Start over": the phone is still as warm as it was,
+static var _known_hand := false        # and what was set by hand is still set by hand
 
 var mind: Mind
 var by_hand := false             # the player has moved the sharpness
@@ -77,6 +78,7 @@ static func begin(with: Node) -> void:
 ## With the extra off nothing of it stays: the next start is the plain one, and what was set by hand is nobody's.
 static func _forget() -> void:
 	_known = null
+	_known_hand = false
 	if FileAccess.file_exists(START):
 		DirAccess.remove_absolute(START)
 	var kept := ConfigFile.new()
@@ -101,8 +103,11 @@ func _ready() -> void:
 		mind = _known if _known != null and path != "" else Mind.new()
 		if mind != _known:
 			_recall()
+		else:
+			by_hand = _known_hand
 		if path != "":
 			_known = mind
+			_known_hand = by_hand
 	mind.top = _top()
 	mind.want = mini(mind.want, mind.top)
 	mind.pace = FrameWatch.pace()
@@ -345,6 +350,7 @@ func _on_settings() -> void:
 	if not is_equal_approx(Game.render_scale, _own):
 		_own = Game.render_scale
 		by_hand = true
+		_known_hand = _known_hand or path != ""
 		steers = false
 		get_viewport().scaling_3d_scale = clampf(Game.render_scale, 0.5, 1.0)
 		_save()

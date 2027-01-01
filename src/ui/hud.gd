@@ -66,6 +66,7 @@ var _run_wait := 0.0
 var _stick_home := Vector2.ZERO
 var _stick_seen := Vector2.ZERO   # where the ring is drawn: it glides home
 var _knob_seen := Vector2.ZERO
+var _thumb_on := false
 var _buttons: Dictionary = {} # id -> { center, radius, hit }
 var _glow: Dictionary = {}    # id -> Vector3(on, pressed, visible), each eased 0..1
 var _pressed_button: StringName = &""
@@ -168,9 +169,16 @@ func _layout() -> void:
 
 
 func _button_visible(id: StringName) -> bool:
+	if Caught.held():
+		return Caught.now.takes(id)
 	if id == &"throw":
-		return player != null and (Caught.can_offer() if Caught.held() else player.can_throw())
+		return player != null and player.can_throw()
 	return true
+
+
+## Is there anything for a thumb to do just now: while you play, and while it has you and one hand is free.
+func shown() -> bool:
+	return player != null and not modal and (Game.playing() or Caught.held())
 
 
 ## The button a thumb at `pos` means: the nearest one within reach.
@@ -202,6 +210,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
+			if t.index == _stick_id:      # it was lifted while nobody was looking
+				_stick_id = -1
+				_stick_vec = Vector2.ZERO
 			_press(t.index, t.position)
 		else:
 			_release(t.index, t.position)
@@ -268,8 +279,6 @@ func _release(index: int, pos: Vector2) -> void:
 
 
 func _release_all() -> void:
-	if _fingers.is_empty():
-		return
 	for index: int in _fingers.keys():
 		if _fingers[index].role == &"grab" and player != null:
 			player.touch_end()
@@ -322,12 +331,14 @@ func _ease_controls(delta: float) -> void:
 	_awake_left = maxf(0.0, _awake_left - delta)
 	_presence = move_toward(_presence, 1.0 if _awake_left > 0.0 else 0.0, delta * (8.0 if _awake_left > 0.0 else 0.7))
 	var k := 1.0 - exp(-delta * 14.0)
-	if _stick_id != -1:
-		_stick_seen = _stick_origin
-	else:
-		_stick_seen = _stick_seen.lerp(_stick_home, k)
+	# While it has you the thumb is caught.gd's, and pulls against it.
+	var thumb := Caught.now.thumb() if Caught.held() else PackedVector2Array()
+	if _stick_id != -1 and thumb.is_empty():
+		thumb = [_stick_origin, _stick_vec]
+	_thumb_on = not thumb.is_empty()
+	_stick_seen = thumb[0] if _thumb_on else _stick_seen.lerp(_stick_home, k)
 	# The knob stops at the ring, and only steps over it for a run.
-	_knob_seen = _knob_seen.lerp(_stick_vec.limit_length(1.4 if _running else 1.0), 1.0 - exp(-delta * 30.0))
+	_knob_seen = _knob_seen.lerp(thumb[1].limit_length(1.4 if _running else 1.0) if _thumb_on else Vector2.ZERO, 1.0 - exp(-delta * 30.0))
 	if player == null:
 		return
 	var down: Array[StringName] = []
@@ -368,7 +379,7 @@ func _ease_vitals(delta: float) -> void:
 	elif _noise_hold <= 0.0:
 		_noise_peak = maxf(_noise_shown, _noise_peak - delta * 26.0)
 	var busy := level > 3.0 or Game.tension > 0.12 or Game.now() - NoiseBus.last_player_noise_time < 2.5
-	_vitals_alpha = move_toward(_vitals_alpha, 1.0 if busy and Game.playing() else 0.0, delta * (4.0 if busy else 0.8))
+	_vitals_alpha = move_toward(_vitals_alpha, 1.0 if busy and shown() else 0.0, delta * (4.0 if busy else 0.8))
 
 
 ## Loudness that is still heard on the far side of a shut door.
@@ -387,7 +398,7 @@ func _heartbeat(delta: float) -> void:
 		_dub_pending -= delta
 		if _dub_pending < 0.0 and Game.tension > 0.3:
 			Game.vibrate(28, clampf(0.25 + Game.tension * 0.5, 0.0, 1.0))
-	if not Game.playing():
+	if not (Game.playing() or Caught.held()):
 		return
 	var gap := 60.0 / lerpf(54.0, 138.0, Game.tension)
 	_beat_timer -= delta
@@ -497,9 +508,10 @@ func _ease_cue(delta: float) -> void:
 # ------------------------------------------------------------ drawing
 
 func _draw() -> void:
-	if player == null or not Game.playing() or modal:
+	if not shown():
 		return
-	_draw_cue()
+	if Game.playing():
+		_draw_cue()
 	if Game.touch_ui:
 		_draw_stick()
 		_draw_buttons()
@@ -515,15 +527,14 @@ func _stamp(id: StringName, at: Vector2, alpha: float, zoom: float = 1.0, angle:
 
 
 func _draw_stick() -> void:
-	var held := _stick_id != -1
 	var seen := lerpf(GHOST, 1.0, _presence)
-	if held:
+	if _thumb_on:
 		seen = maxf(seen, 0.62)
 	_stamp(&"stick", _stick_seen, seen * 0.46)
 	for i in 4:
 		var side := Vector2.from_angle(i * PI * 0.5)
 		_stamp(&"arrow", _stick_seen, seen * (0.42 + 0.5 * maxf(0.0, side.dot(_knob_seen))), 1.0, i * PI * 0.5)
-	_stamp(&"knob", _stick_seen + _knob_seen * 56.0 * _s, seen * (0.72 if held else 0.55))
+	_stamp(&"knob", _stick_seen + _knob_seen * 56.0 * _s, seen * (0.72 if _thumb_on else 0.55))
 
 
 func _draw_buttons() -> void:

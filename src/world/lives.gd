@@ -398,7 +398,6 @@ static var forced := -1         # tests: the number the next run throws
 ## The number this run was given: the kept run's own, or a new one. 0 is the family as it always was, and what every
 ## test and every picture gets that does not ask for somebody else (`-- --life=pryce`).
 static func begin(kept: Dictionary, keeps: bool) -> int:
-	Items.own.clear()
 	if not kept.is_empty():
 		return int(SaveFile.field(kept.get("seeds", {}), "lives", 0))      # a run from before there were others was the family's
 	if forced >= 0:

@@ -358,6 +358,30 @@ func _hand() -> void:
 	Game.render_scale = was
 	Game.settings_changed.emit()
 	t.check(is_equal_approx(view.scaling_3d_scale, clampf(was, 0.5, 1.0)), "as it was")
+	# "Start over" builds everything anew, and the phone goes on.
+	const KEEP := "user://test_saves/smooth.cfg"
+	DirAccess.make_dir_recursive_absolute("user://test_saves")
+	Smooth._known = null
+	var first := Smooth.new(t.main, KEEP)
+	t.add_child(first)
+	Game.render_scale = 0.8
+	Game.settings_changed.emit()
+	var phone := first.mind
+	first.free()
+	var again := Smooth.new(t.main, KEEP)
+	t.add_child(again)
+	t.check(again.mind == phone and again.by_hand and not Smooth.steers and is_equal_approx(view.scaling_3d_scale, 0.8), "after \"Start over\" it is still yours", "by hand %s, %.2f" % [again.by_hand, view.scaling_3d_scale])
+	again._save()
+	var kept := ConfigFile.new()
+	t.check(kept.load(KEEP) == OK and kept.get_value("player", "by_hand", false), "and the next time the game is opened")
+	again.path = ""
+	again.free()
+	Smooth._known = null
+	for old: String in [KEEP, KEEP.get_basename() + "_start.cfg"]:
+		if FileAccess.file_exists(old):
+			DirAccess.remove_absolute(old)
+	Game.render_scale = was
+	Game.settings_changed.emit()
 	var on: Dictionary = Extras._on.duplicate()
 	Extras._on[&"smooth"] = false
 	Smooth.begin(t.main)

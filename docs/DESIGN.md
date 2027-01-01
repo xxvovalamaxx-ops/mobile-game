@@ -250,8 +250,8 @@ through what you carry. That lasts about ten seconds; pulling against it makes i
 - **What it wants is what it is short of** (`Wants`): hungry by the hour, hurt after a bang, bored with what it has had, and what its genes
   make it like. What is worth enough it takes, and lets go. What is worth nothing to it is knocked out of your hand. It remembers what it
   got, so the same thing buys less the next time. It carries its things home, where they can be fetched.
-- **Noise** takes its mind off you; enough of it and it lets go. Glass bursting beside the child stuns it, as anywhere. She who comes for light loses you in the dark.
-- **Nothing given:** it takes the pack and walks you out, by the same paths and through the same doors it always uses. What you lose is what was always lost.
+- **Noise** takes its mind off you; enough of it and it lets go. What goes on rattling, and what it knocks over itself, is no news to it. Glass bursting beside the child stuns it, as anywhere. She who comes for light loses you in the dark.
+- **Nothing given:** it takes the pack and walks you out, by the same paths and through the same doors it always uses, and round those that stand open. What you lose is what was always lost.
 - **Your heels** leave two lines in the dust from where it got you to the front door. They are still there when you come back in.
 - **Who it is** decides the numbers: how much it can use a tin, what it asks before it opens its hand, how a bang startles it. They come from its
   record (next part). However it ends, `Caught.over` says so once, and the record hears it. What it has just let go it does not track down again.
@@ -259,7 +259,7 @@ through what you carry. That lasts about ten seconds; pulling against it makes i
 - Closing the game while it has you counts as thrown out. `tests/stand_caught.tscn` makes pictures of every step.
 
 ### Life that goes on (`src/life`, extra `alive`, on by default)
-Some thirty creatures live on this block as small records: where each sleeps, what it lives on, what it fears, what hurt it, how it is built, and how
+Some sixty creatures, more or fewer as it goes, live on this block as small records: where each sleeps, what it lives on, what it fears, what hurt it, how it is built, and how
 much of a person is left. They go on living while nobody plays, a few nights between two visits. What a body does it becomes: whoever breaks doors gets thicker arms.
 One of them has a body in the house: the one that hunts you. The others are heard, over the ceiling and under the floor, and seen by what they have done.
 - **One life, both ways.** `Neighbours.numbers()` turns its record into what the hunter is (`HunterGenes`), and what happens in the house goes back into the record:
