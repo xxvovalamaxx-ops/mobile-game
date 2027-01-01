@@ -33,6 +33,7 @@ var drowsy := 0.0                  # seconds until it is wide awake: it stirred 
 var tune_until := -1.0             # the music box: until then it comes to it, and listens, and does nothing else
 var _tune_pos := Vector3.ZERO
 var grace := 0.0                   # seconds it stands still and hears nothing: you have only just come back
+var nose: RefCounted               # the extra `tracks`: how it follows your prints (nose.gd)
 
 var _path := PackedVector3Array()
 var _path_i := 0
@@ -82,6 +83,8 @@ func _ready() -> void:
 	col.position.y = 0.9
 	add_child(col)
 	_build_body()
+	if Extras.on(&"tracks") and genes.smell > 0.0:
+		nose = load("res://src/hunter/nose.gd").new(self)
 	# It does not step round a chair. Whatever is loose in its way gets
 	# knocked aside, and you hear that from two rooms off.
 	_legs = Area3D.new()
@@ -323,6 +326,8 @@ func after_catch() -> void:
 	velocity = Vector3.ZERO
 	_recent.clear()
 	tune_until = -1.0
+	if nose != null:
+		nose.let_be(0.0)
 	_set_state(State.WANDER)
 	_idle_time = 2.5
 	_path = PackedVector3Array()
@@ -398,6 +403,8 @@ func _fall_and_slide(delta: float) -> void:
 
 
 func _tick_wander(delta: float) -> void:
+	if nose != null and nose.leads(delta):
+		return
 	if _idle_time > 0.0:
 		_idle_time -= delta
 		_stand(delta)
@@ -421,6 +428,8 @@ func _pick_wander() -> void:
 
 
 func _tick_search(delta: float) -> void:
+	if nose != null and nose.leads(delta):
+		return
 	_search_left -= delta
 	if _search_left <= 0.0:
 		var room := Game.graph.room_at(_search_center)
@@ -639,6 +648,8 @@ func _update_audio(delta: float) -> void:
 	_nails.volume_db = _nails_db + _occl.db
 	_breath.volume_db = _breath_db + _occl.db
 	_breath.pitch_scale = breath_pitch
+	if nose != null:
+		nose.voice(delta)
 	for p: AudioStreamPlayer3D in [_hum, _nails, _breath]:
 		p.attenuation_filter_cutoff_hz = _occl.cutoff
 

@@ -4,6 +4,7 @@ extends Resource
 ## so new variants are data, not new code.
 
 @export var hearing := 1.0          ## >1 hears quieter things
+@export var smell := 1.0            ## >1 follows older tracks, 0 none at all (the extra `tracks`)
 @export var persistence := 1.0      ## how long it keeps searching
 @export var territorial := 0.6      ## 0 roams anywhere .. 1 keeps close to its nest
 @export var speed := 1.0
@@ -26,6 +27,7 @@ static func sound_hunter() -> HunterGenes:
 static func light_hunter() -> HunterGenes:
 	var g := HunterGenes.new()
 	g.hearing = 0.35
+	g.smell = 0.0
 	g.persistence = 1.25
 	g.territorial = 0.2
 	g.speed = 0.92

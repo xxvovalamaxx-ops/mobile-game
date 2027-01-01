@@ -166,7 +166,7 @@ A run ends when you walk away carrying something worth having.
   place each thing was built at. So a new version of the building can read an old run.
 - `to_save()` / `from_save()` sit side by side at the end of each class. Add a field to both; read it with `SaveFile.field`,
   which says what to do when it is missing. Raise `SaveFile.VERSION` only when an old field changes its meaning.
-- Not kept, because it is over in seconds: water rings and footprints, dust, sounds, a door in your hand.
+- Not kept, because it is over in seconds: water rings and wet footprints, dust in the air, sounds, a door in your hand.
 
 ## Extras that bring rules of their own
 Off unless the player turns them on (pause screen, Extras). With the switch off none of this is loaded.
@@ -211,6 +211,20 @@ and whose three other names are on the board at the street. Four of the twenty t
 - **Nothing explains it.** The only words are names, labels and the list they wrote for themselves.
 - Walls, windows, big furniture and the light bake stay. Everything is made of models the house already has. Lights and draw cost stay about the family's.
 - Tests and pictures get the family unless they ask: `-- --life=pryce`. To write another life: a dictionary in `LIVES`, places in `PLACES`; `--only=lives` says what does not lie still.
+
+### Tracks and smell (`src/world/tracks.gd`, `src/hunter/nose.gd`, extra `tracks`, on by default)
+Every floor remembers feet: whose, how well the dust took them, when, and whether the sole was washed. You see the prints; the
+child smells the same ones, from the same list. A print fades for both at the same rate (a third is left after 110 s), so it never
+knows more than there is to see. It has no other way to find you by this: not where you are, not how far.
+- **What takes a print:** dust well, plaster powder better, broken glass a little less, thin dust half as well (so an old line has holes in it), dead leaves not at all. Creep, and you tread lighter.
+- **Water** washes the sole. The next ten steps or so are wet, plain to see, and smell of nothing.
+- **The draught.** Where a window is gone (`Tracks.OPENINGS`; one that breaks later: `broken_window(at)`), a gust goes out by every open door in line
+  with it. Stand in between, and your smell is in the next room before you. A shut door keeps it in.
+- **When it notices.** On its way somewhere it has to cross your line; standing about, it finds one a step to the side.
+- **What you see it do:** the humming stops, the head goes down and swings, short pulls of breath. It takes the line, now and then the
+  wrong way first. Where the line ends the head comes up, it goes on a little, casts left and right, wider each time, and goes back to where it was
+  sure. Eight tries, then it has lost it, and does not take up what it has already been along.
+- Sounds come first, and so does the director. The nurse goes by light and has no nose (`HunterGenes.smell`).
 
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt

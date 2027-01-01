@@ -385,6 +385,8 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 				p.elbow[s] = Vector3(x, -0.3, 0.2)
 				p.curl[s] = 0.42
 				p.shrug[s] = 0.28
+	if h.nose != null:
+		h.nose.pose(p)
 	if h._door != null:
 		_work_handle(h, p)
 	return p

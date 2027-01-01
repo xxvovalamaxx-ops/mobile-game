@@ -165,6 +165,8 @@ func assemble() -> void:
 		ShadeBody.gather(self)
 		if Extras.on(&"water"):
 			load("res://src/world/standing_water.gd").build(self)
+		if Extras.on(&"tracks"):
+			load("res://src/world/tracks.gd").build(self)
 	_bake_nav()
 
 
@@ -1987,7 +1989,10 @@ func to_save() -> Dictionary:
 	for id: StringName in graph.rooms:
 		if (graph.rooms[id] as RoomGraph.Room).wanderable:
 			open.append(id)
-	return {"clock": _clock, "gust": gust, "gust_due": _gust_due, "next_sound": _ambient_cd, "dice": _rng.state, "open": open}
+	var d := {"clock": _clock, "gust": gust, "gust_due": _gust_due, "next_sound": _ambient_cd, "dice": _rng.state, "open": open}
+	if water != null and water.tracks != null:
+		d["tracks"] = water.tracks.to_save()
+	return d
 
 
 func from_save(d: Dictionary) -> void:
@@ -1999,3 +2004,5 @@ func from_save(d: Dictionary) -> void:
 	for id: Variant in SaveFile.field(d, "open", []):
 		if graph.rooms.has(id):
 			(graph.rooms[id] as RoomGraph.Room).wanderable = true
+	if water != null and water.tracks != null:
+		water.tracks.from_save(SaveFile.field(d, "tracks", {}))

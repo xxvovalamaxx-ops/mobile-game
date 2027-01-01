@@ -21,6 +21,7 @@ const LIST: Array[Dictionary] = [
 	{"id": &"travels", "name": "Light that travels", "tells": "What the torch hits gives its own colour back, and that light goes on, round corners and through open doors", "at_first": false},
 	{"id": &"water", "name": "Standing water", "tells": "Deep puddles that mirror the house and the torch, and give your steps away", "at_first": false},
 	{"id": &"fallen", "name": "Fallen plaster", "tells": "What fifty years dropped on the floors, and it crunches", "at_first": false},
+	{"id": &"tracks", "name": "Tracks and smell", "tells": "Every floor remembers feet, yours and its. You read them with your eyes, it reads the same ones with its nose, and water washes them off", "at_first": true},
 	{"id": &"sign", "name": "Sign on the canopy", "tells": "The clinic's name in iron letters over the door, one of them loose", "at_first": false},
 	{"id": &"smooth", "name": "Smooth by itself", "tells": "On a phone: the picture gets as fine as this phone can keep up, and changes only where you cannot see it", "at_first": true},
 	{"id": &"lives", "name": "Who lived here", "tells": "Every new run somebody else had the flat upstairs: their name at the bell, their things as they left them", "at_first": true},
