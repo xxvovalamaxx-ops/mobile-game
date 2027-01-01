@@ -199,6 +199,21 @@ What you take, carry or throw is seen in the free hand, and leaves from it. Ther
 - For anyone placing things: `_loose(...)` with an honest material and weight is all it takes. Fixed but soft: `Matter.pad(body, 0.7)`.
 - Each class in the folder extends one of the game's own and stands in for it (`Extras.stand_in`).
 
+### Doors that give (`src/free_hands/door_strain.gd`, extra `strain`, on by default; needs `hands`)
+How long a blocked door will hold is never shown. It is heard, at the place of the part that is really giving.
+- **A blow** (621 N hunting) goes through whatever stands behind the leaf. What that can bear is one share, the rest is the frame's:
+  1. the leaf knocks where it was hit: dead with weight behind it, loose without;
+  2. the feet scrape as far as they slide, by the floor they stand on, and the leaf comes after them: a gap of some centimetres;
+  3. the frame creaks at the hinge that took it, deeper the less there is of it;
+  4. at 66, 40, 20 and 8 % of the frame a screw drops and is heard landing. At 0 the hinges let go: a block is worth a third, 500 N at most.
+- **A wooden chair under a handle** goes from under it on tiles within one attack (about 8 blows, 11 s). One of plastic bears two
+  blows of a wandering one and then two of a curious one. On boards, all rooms upstairs, its feet bite: it holds two attacks and goes in the third. A load of 135 kg that hardly
+  slides, or a row of chests caught against a wall, holds one. Nothing holds for ever.
+- **You** are 380 N standing against the leaf, 510 walking into it, less by the hinge; 260 with the thumb on it, 390 shoving. Between two
+  blows it has 322, so a body or a shove closes a gap with no chair in it, and a hand that only holds does not. Each blow is felt in the thumb as hard as it came through.
+- What a frame has lost stays lost (`frame`, kept in a saved run). Wandering, it does a door no harm.
+- To tune: `--only=strain --tell --tune` writes down every sound of every blow, where it came from and how loud.
+
 ### Later visits (`src/visits`, extra `visits`)
 The first time inside is always the same. Every later run has its own seed (`building.seeds.visit`), apart from the decoration's: the
 keys lie in one of three places, four in ten things have changed places, and one inner door has rusted into its frame. Walls never move.

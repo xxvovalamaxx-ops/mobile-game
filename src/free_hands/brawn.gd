@@ -226,7 +226,6 @@ func _shoulder(d: FreeDoor, delta: float) -> void:
 	if heave >= 1.1:
 		heave = 0.0
 		d.shoulder(strength() * Matter.HEAVE)
-		Game.vibrate(24, 0.3)
 	d.ai_push = strength() * (Matter.HEAVE if heave < 0.4 else 0.7)
 	if not d.ai_busy:
 		d.ai_open(1.5)

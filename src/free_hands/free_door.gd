@@ -48,6 +48,7 @@ func shoulder(push: float) -> void:
 	var k := clampf(push / (Matter.HUNT * Matter.HEAVE), 0.25, 1.0)
 	Sfx.play_at(&"thud", handle_world(), lerpf(-9.0, 3.0, k), Sfx.rpitch(lerpf(1.0, 0.78, k)), 5.0)
 	_shiver_speed += lerpf(0.3, 0.95, k)
+	Game.vibrate(24, 0.3)
 	if sheds_dust:
 		_shed_dust(k)
 	for l in wedges:
