@@ -758,7 +758,10 @@ func _animate(delta: float) -> void:
 	var p := Game.player
 	_sniffs -= delta
 	_big.gaze = p.head_position() if p != null and (burns or _sniffs > 0.0) and state != State.DORMANT else Vector3.INF
-	_big.wants[1] = _hold_lamp() if carried else _door_post()
+	_big.wants[0] = _hold_lamp() if carried else null
+	_big.wants[1] = _door_post()
+	if state == State.CATCHING and p != null:
+		_big.ask_up = lerpf(_big.ask_up, clampf(to_local(p.head_position()).y - 0.28, 0.55, 1.40), 1.0 - exp(-delta * 3.0))
 	_big.animate(self, delta)
 	_open_hand.open(state == State.CATCHING and not has_it and state_time > 0.5)
 	_lying.open(has_it and not carried)
@@ -769,7 +772,7 @@ func _animate(delta: float) -> void:
 
 
 func _palm() -> Vector3:
-	return to_global((_big.joint("hdR") as Vector3) * 0.4 + (_big.joint("fgR") as Vector3) * 0.6)
+	return to_global((_big.joint("hdL") as Vector3) * 0.4 + (_big.joint("fgL") as Vector3) * 0.6)
 
 
 ## Through a doorway it takes hold of the post on its right and pulls the rest of itself after.
@@ -791,7 +794,7 @@ func _door_post() -> Variant:
 
 
 func _hold_lamp() -> Dictionary:
-	return {"at": to_global(Vector3(0.27, 1.02, -0.46)), "reach": global_basis * Vector3(-0.55, -0.15, -0.8), "palm": global_basis * Vector3(-0.6, 0.7, 0.35), "curl": 1.05}
+	return {"at": to_global(Vector3(-0.27, 1.02, -0.46)), "reach": global_basis * Vector3(0.55, -0.15, -0.8), "palm": global_basis * Vector3(0.6, 0.7, 0.35), "curl": 1.05}
 
 
 func _build_lamp() -> void:
@@ -844,7 +847,7 @@ func _carry_lamp(delta: float) -> void:
 	var face: Vector3 = to_global((_big.joint("head") as Vector3) + (_big.facing("head", Vector3(0.0, 0.0, -0.12)) as Vector3)) if state == State.DORMANT else den + Vector3.UP * 0.35
 	var at := Transform3D(Basis.looking_at(face - put), put)
 	if not lies:
-		var way := (_big.facing("hdR", Vector3(-0.25, -0.75, -0.6)) as Vector3)
+		var way := (_big.facing("hdL", Vector3(-0.235, -0.29, -0.92)) as Vector3)
 		at = Transform3D(Basis.looking_at(global_basis * way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), _palm())
 	_lamp.global_transform = at if _lamp.global_position.distance_to(at.origin) > 3.0 else _lamp.global_transform.interpolate_with(at, 1.0 - exp(-delta * (3.0 if lies else 22.0)))
 	var full: float = Game.player.torch * RealLight.lamp()

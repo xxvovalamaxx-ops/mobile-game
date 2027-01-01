@@ -103,6 +103,7 @@ class Pose:
 var skeleton: Skeleton3D
 var mesh: MeshInstance3D
 var now := Pose.new()
+var ask_up := 1.24                         # how high over its floor it holds the open hand: under the eyes of whoever stands there, in their light
 var wants: Array = [null, null]             # a place in the world this hand should be on (Vector3), or nothing
 var gaze := Vector3.INF                     # what it looks at, in the world
 var gait := 0.0                             # cycles walked
@@ -283,11 +284,12 @@ func _pose_for(h: Node3D, speed: float) -> Pose:
 			p.head = Vector3(0.05, 0.0, 0.16)
 			p.aim = 1.0
 			p.jaw = Vector2(-0.34, -0.42)
-			p.hand[R] = Vector3(0.20, 1.12, -1.00)
-			p.reach[R] = Vector3(-0.10, -0.12, -1.0)
-			p.palm[R] = Vector3(-0.20, 1.0, 0.0)
-			p.elbow[R] = Vector3(0.7, -1.0, 0.1)
-			p.curl[R] = 0.16
+			# The left one: your torch is in your right hand, so that is the side your light is on, and its mouth stays clear of the arm.
+			p.hand[L] = Vector3(-0.24, ask_up, -0.79)
+			p.reach[L] = Vector3(0.36, -0.53, -0.73)     # the fingers hang a little: you look into the palm
+			p.palm[L] = Vector3(0.10, 0.76, -0.64)
+			p.elbow[L] = Vector3(-0.9, -0.7, 0.1)
+			p.curl[L] = 0.08
 	# Upright it gets lower the faster it goes: the weight wants to be over the next foot.
 	var fast := smoothstep(0.9, 2.2, speed) * (1.0 - p.ground[R])
 	p.hips.y -= 0.06 * fast

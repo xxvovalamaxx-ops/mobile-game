@@ -260,7 +260,7 @@ func _physics_process(delta: float) -> void:
 	if rolls:
 		_update_roll(delta, touching)
 	elif drum and not freeze:
-		angular_damp = LEGS_DAMP if touching and absf(global_basis.y.y) < 0.6 else 0.9
+		_on_its_legs(delta, touching)
 	if not small and flat > 0.3 and absf(linear_velocity.y) < 0.4 and touching and Game.now() >= maxf(_next_scrape, _quiet_until):
 		# Legs dragging across the floor.
 		_next_scrape = Game.now() + 0.3
@@ -271,6 +271,19 @@ func _physics_process(delta: float) -> void:
 	_prev_spin = angular_velocity
 	if global_position.y < -5.0:
 		queue_free()
+
+
+## Big and round, lying on its side. Only the turning about its own axis is stopped: falling over it is as
+## quick and as loud as ever. Hardly turning any more it is left to the engine, or it would never go to sleep.
+func _on_its_legs(delta: float, touching: bool) -> void:
+	var axis := global_basis.y
+	var lies := touching and absf(axis.y) < 0.6
+	var spin := angular_velocity.dot(axis)
+	if lies and absf(spin) > 0.3:
+		angular_velocity -= axis * spin * (1.0 - exp(-LEGS_DAMP * delta))
+	var damp := LEGS_DAMP if lies and angular_velocity.length() < 0.5 else 0.9
+	if angular_damp != damp:
+		angular_damp = damp
 
 
 ## A tin on its side: the sound turns as fast as it does.
