@@ -128,6 +128,8 @@ func _letting_go() -> void:
 	player.place(Vector3(1.0, 0.05, 5.6), 0.0)
 	h.global_position = Vector3(8.0, 0.05, 6.3)
 	await t.frames(3)
+	if h.nose != null:      # a silence: nothing heard of you, and nothing new on the floor either (what you left there keeps it at it, nose.gd)
+		h.nose.let_be(0.0)
 	h._begin_search(Vector3(8.0, 0.05, 6.3))
 	h._search_left = 60.0
 	d.menace = 1.0

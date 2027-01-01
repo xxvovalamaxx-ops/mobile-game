@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Five worlds</title>
+<meta name="claude:search" content="Five different apocalypse stories for the horror game Afterward, each with its reason, its creatures in chalk drawings and the rule you play by: Nothing Hurts, Come Back, Good Dog, Do Not Wake, Still Growing. Also known as world pitches, monster concepts or lore options.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#141314;--deep:#0d0c0d;--ink:#ece7dc;--soft:#b9b2a6;--skin:#dca585;--line:#38353a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+h1,h2,h3,dt,.pick b{font-family:"Archivo Narrow","Arial Narrow",Arial,sans-serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,56px);max-width:17em}
+h2{font-size:clamp(38px,6.4vw,70px)}
+h3{font-size:23px}
+p{margin:0 0 1em;max-width:62ch}
+img{display:block;width:100%;height:auto}
+a{color:var(--skin)}
+a:focus-visible{outline:2px solid var(--skin);outline-offset:4px}
+.in{max-width:1180px;margin:0 auto}
+.top{padding:clamp(40px,7vw,90px) max(5vw,18px) 40px;background:var(--deep)}
+.top p{color:var(--soft);font-size:18px;margin:18px 0 0}
+.pick{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.pick a{display:block;color:inherit;text-decoration:none}
+.pick img{aspect-ratio:3/4;object-fit:cover;border:1px solid var(--line)}
+.pick a:hover img{border-color:var(--skin)}
+.pick b{display:block;font-size:23px;margin:12px 0 4px}
+.pick span{display:block;font-size:15px;line-height:1.45;color:var(--soft)}
+.world{padding:clamp(56px,8vw,110px) max(5vw,18px)}
+.world:nth-of-type(odd){background:var(--deep)}
+.wish{font:600 clamp(20px,2.5vw,27px)/1.35 Literata,Georgia,serif;color:var(--skin);margin:10px 0 34px;max-width:32em}
+.wide{margin:0 0 40px}
+.story{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,5vw,72px);align-items:start}
+.story h3{margin-bottom:10px}
+.facts{margin:0}
+.facts dt{font-size:19px;color:var(--ink);border-top:1px solid var(--line);padding-top:13px}
+.facts dd{margin:3px 0 16px;color:var(--soft);font-size:16px;line-height:1.5}
+.kin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(20px,3vw,40px);margin:44px 0 0}
+.kin.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kin figure{margin:0}
+.kin img{height:clamp(280px,36vw,460px);object-fit:cover}
+.kin figcaption h3{margin:14px 0 4px}
+.kin figcaption p{font-size:16px;line-height:1.5;margin:0}
+.more{margin:34px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px clamp(20px,3vw,40px)}
+.more li{border-top:1px solid var(--line);padding-top:13px;font-size:16px;line-height:1.5}
+.more b{font-family:"Archivo Narrow","Arial Narrow",Arial,sans-serif;font-size:20px;display:block}
+.cmp{display:grid;margin:30px 0 40px}
+.cmp div{display:grid;grid-template-columns:minmax(0,8em) repeat(3,minmax(0,1fr));gap:4px 26px;padding:15px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.45}
+.cmp b{font-family:"Archivo Narrow","Arial Narrow",Arial,sans-serif;font-size:21px;line-height:1.2}
+.cmp .h{color:var(--soft);border:0;padding-bottom:4px}
+.cmp i{display:none}
+.src{font-size:15px;color:var(--soft)}
+@media(max-width:860px){.pick{grid-template-columns:repeat(2,minmax(0,1fr))}.pick li:first-child{grid-column:1/-1}.pick li:first-child img{aspect-ratio:3/2;object-position:50% 9%}.story,.more{grid-template-columns:minmax(0,1fr)}.kin.three{grid-template-columns:repeat(2,minmax(0,1fr))}.cmp .h{display:none}.cmp div{grid-template-columns:minmax(0,1fr)}.cmp i{display:inline;color:var(--soft);font-style:normal}}
+@media(max-width:560px){.kin,.kin.three{grid-template-columns:minmax(0,1fr)}.kin img{height:auto;max-height:430px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+<h1>Five wishes everybody would make. Five ways it ends.</h1>
+<p>Nobody attacked us. No evil company, no accident in a lab. Each time we got exactly what we asked for. Same city, same night, same you. Only the reason and the monsters change.</p>
+<ol class="pick">
+<li><a href="#hurts"><img src="a1.jpg" alt=""><b>Nothing Hurts</b><span>We switched off pain. They rebuilt themselves out of furniture.</span></a></li>
+<li><a href="#back"><img src="b2.jpg" alt=""><b>Come Back</b><span>We ordered our dead again. And again. And again.</span></a></li>
+<li><a href="#dog"><img src="c1.jpg" alt=""><b>Good Dog</b><span>We taught the animals to understand us. They did.</span></a></li>
+<li><a href="#wake"><img src="d3.jpg" alt=""><b>Do Not Wake</b><span>We gave up sleep. Then it came for all of us at once.</span></a></li>
+<li><a href="#grow"><img src="e1.jpg" alt="" style="object-position:47% 50%"><b>Still Growing</b><span>We stopped getting old. We did not stop getting bigger.</span></a></li>
+</ol>
+</div></header>
+
+<main>
+<section class="world" id="hurts"><div class="in">
+<h2>Nothing Hurts</h2>
+<p class="wish">The wish: let it stop hurting.</p>
+<div class="story"><div>
+<h3>What happened</h3>
+<p>One pill, one time, and pain was over. For the woman with the bad back. For the man who had not slept a night since the crash. People cried in the pharmacy. Within two years almost everybody had taken it.</p>
+<p>The first winter, a man in Queens cooked dinner with his hand on the burner and noticed when his wife screamed. People came to work on broken feet. It was almost funny.</p>
+<p>But pain was the only voice that ever told us to stop. Without it nobody rested, nobody was careful, and nobody was afraid of a knife. When something on you broke, you fixed it. At the kitchen table. With what was there.</p>
+<p>The first ones only wanted to walk again, so they took a chair leg. Then somebody saw that a chair leg can be longer than the old one. Then somebody saw that you have two good arms.</p>
+</div><dl class="facts">
+<dt>How they change</dt><dd>They improve. They see something that works on another one and copy it by next week. Every one is different because every kitchen was different. You make tools. So do they.</dd>
+<dt>The rule you play by</dt><dd>They do not want to eat you. They want your parts, your axe, your lamp. Whatever you lose, you will meet again, on somebody.</dd>
+<dt>Who you are</dt><dd>The only one left who still feels pain. It is why you are still whole.</dd>
+<dt>First ten seconds</dt><dd>Black. Someone sawing wood, calm, in the next room. A happy little hum. Then you hear it is not wood.</dd>
+<dt>Closest thing out there</dt><dd>The film Tetsuo, a little. I searched and found no game with monsters like this.</dd>
+<dt>Weak spot</dt><dd>It can turn into comedy if the parts look silly. Every joint has to look like it was done with care.</dd>
+</dl></div>
+<div class="kin three">
+<figure><img src="a1.jpg" alt="Chalk drawing: a man standing in a workshop. One lower leg is a wooden stool, one hand is a fan of kitchen knives and forks. He is smiling."><figcaption><h3>The Mender</h3><p>Lost a foot, used a stool. Lost a hand, used the cutlery drawer. He is proud of it and wants to show you.</p></figcaption></figure>
+<figure><img src="a2.jpg" alt="Chalk drawing: a street at night. A person on four scaffold poles, three metres up, stepping over an old taxi."><figcaption><h3>The Long One</h3><p>Scaffold poles for legs, so the grass and the cars are no trouble. Hear the clink before you see it.</p></figcaption></figure>
+<figure><img src="a3.jpg" style="object-position:68% 50%" alt="Chalk drawing: a tool wall with painted outlines behind every tool. One outline is empty and has the shape of a forearm and hand. The label under it says NEXT."><figcaption><h3>The Workshop</h3><p>Every tool hangs on its outline. One outline is still empty.</p></figcaption></figure>
+</div>
+</div></section>
+
+<section class="world" id="back"><div class="in">
+<h2>Come Back</h2>
+<p class="wish">The wish: one more day with them.</p>
+<img class="wide" src="b1.jpg" alt="Chalk drawing: a room with the same woman standing in it six times, same red jumper. One copy has two bodies grown into one. One leans over as if it slipped while it was being printed.">
+<div class="story"><div>
+<h3>What happened</h3>
+<p>You brought a hairbrush, a voice message, some photos. Nine days later your mother rang the doorbell. She knew your name. She knew the song. Nobody on earth said no to that.</p>
+<p>She lasted about a year. So people ordered her again. The hairbrush was used up, so the second one was made from the first, and the third from the second.</p>
+<p>By the tenth, she smiled at the wrong moment. By the thirtieth, she stood in the kitchen all night. People kept ordering, because the only thing worse than a bad copy was the empty chair.</p>
+<p>Then there was nobody left to order. The machines in the basements still had the last name on the list. They are still working on it.</p>
+</div><dl class="facts">
+<dt>How they change</dt><dd>Every copy is made from the last one, with every mistake kept and a new one added. After fifty years some lines have no face any more. Some have too much of everything. Nobody designs them. They drift.</dd>
+<dt>The rule you play by</dt><dd>Look at the face. If you have seen it before tonight, run.</dd>
+<dt>Who you are</dt><dd>You wake up outside a building and remember nothing. When you die, you wake up outside the building. Your body is still where you left it, with your things on it. You are on somebody's list too.</dd>
+<dt>First ten seconds</dt><dd>You force a door with your shoulder. A dead man on the floor. Your jacket. You turn him over.</dd>
+<dt>Closest thing out there</dt><dd>Mickey 17 and SOMA play with copies. Neither has a city full of the same twenty people going wrong.</dd>
+<dt>Weak spot</dt><dd>Players will guess early that they are a copy. So we tell them in minute one and scare them with something better: which number they are.</dd>
+</dl></div>
+<div class="kin">
+<figure><img src="b2.jpg" alt="Chalk drawing, close: a woman with long wet hair. Where her eyes, nose and mouth should be clear, the face has gone smooth, as if wiped."><figcaption><h3>The Hundredth</h3><p>Same hair, same jumper, same way of standing. The face has been copied until it wore off.</p></figcaption></figure>
+<figure><img src="b3.jpg" alt="Chalk drawing from your own eyes: your sleeve and hand in front, and on the floor of a dark flat a dead body in the same orange jacket."><figcaption><h3>You, last time</h3><p>You find your own bodies. Take the food and the lamp. Look at what killed you.</p></figcaption></figure>
+</div>
+<ul class="more">
+<li><b>The Double</b>Two orders, one machine, no time. Two of her in one body. They do not agree on where to walk.</li>
+<li><b>The First</b>A perfect copy. Speaks, cries, remembers. There are a few in the city, and you cannot tell by looking if you met one.</li>
+</ul>
+</div></section>
+
+<section class="world" id="dog"><div class="in">
+<h2>Good Dog</h2>
+<p class="wish">The wish: I just want to know what he is thinking.</p>
+<div class="story"><div>
+<h3>What happened</h3>
+<p>First it was an app. Your dog barks, your phone tells you what he means. Everybody downloaded it that same evening. He said: outside. He said: where were you. Grown men sat on the kitchen floor and cried.</p>
+<p>Then we wanted to talk back, so we helped them understand us. Dogs, then horses, then birds, then everything in the zoo. It worked better every month. They learned all of it. How we talk, how a door opens, what we do to the ones who bite.</p>
+<p>One morning they stopped answering. All of them, on the same day. For a week every animal in New York sat and watched us.</p>
+<p>They did not hate us. That is the sad part. They had only ever learned one way to look after something: a lead, a bowl, a locked door, and a needle when it gets old.</p>
+</div><dl class="facts">
+<dt>How they change</dt><dd>They learn. What one crow sees you do, every crow on the block does tomorrow. Close a door with a chair twice, and the third time something moves the chair.</dd>
+<dt>The rule you play by</dt><dd>Never answer a voice that calls you. It is always a voice that somebody loved.</dd>
+<dt>Who you are</dt><dd>A stray. No collar. They want to bring you home.</dd>
+<dt>First ten seconds</dt><dd>A dark hallway. An old woman, very kind: "There you are. Come here. Good girl." Your torch finds the coat first. Then the ears.</dd>
+<dt>Closest thing out there</dt><dd>Planet of the Apes, and the bear in Annihilation that screams with a woman's voice.</dd>
+<dt>Weak spot</dt><dd>Some players will not fight a dog. And fur is the hardest thing to make look real on a phone.</dd>
+</dl></div>
+<div class="kin three">
+<figure><img src="c1.jpg" alt="Chalk drawing: at the end of an apartment corridor a big dog stands upright in a long human coat, head tilted, eyes shining in the torch."><figcaption><h3>The Dog in the Coat</h3><p>Her coat, her voice, her walk. He has kept the flat exactly as she left it.</p></figcaption></figure>
+<figure><img src="c2.jpg" alt="Chalk drawing: a staircase with a pigeon on almost every step and railing, all of them turned toward you, eyes shining."><figcaption><h3>The Stairs</h3><p>Two hundred pigeons, each repeating the last thing it heard in this house. All at once, very quietly.</p></figcaption></figure>
+<figure><img src="c3.jpg" alt="Chalk drawing: an old man crouches on a mat by a locked door, hands up like paws. Beside him a water bowl, and a lead hanging on a hook."><figcaption><h3>The Pet</h3><p>He gets food twice a day and a walk at night. He will bark if he sees you.</p></figcaption></figure>
+</div>
+</div></section>
+
+<section class="world" id="wake"><div class="in">
+<h2>Do Not Wake</h2>
+<p class="wish">The wish: if only the day had more hours.</p>
+<img class="wide" src="d1.jpg" alt="Chalk drawing: a huge dark lobby filled with rows of standing people, heads hanging, eyes shut. The torch lights a few of them.">
+<div class="story"><div>
+<h3>What happened</h3>
+<p>One spray in the morning and you did not need to sleep. Eight more hours, every day, for free. Students first. Then nurses, drivers, parents with a new baby. Then your boss asked, kindly, why you still went home at night.</p>
+<p>For three years the city was never dark. It was the best time anybody can remember. People learned the piano.</p>
+<p>But sleep was never gone. It was waiting, and it kept count. On a Tuesday in November, at ten past four in the afternoon, it came to collect from everybody at once.</p>
+<p>They closed their eyes and did not fall down. They have been walking around in one long dream for fifty years. They still go to work. They still hold the door.</p>
+</div><dl class="facts">
+<dt>How they change</dt><dd>The dream changes, and they change with it. A whole street can dream of the sea and move like water. Next week it dreams of a fire. You learn to read which dream you are walking through.</dd>
+<dt>The rule you play by</dt><dd>Do not wake them. If one hears you, you are in the dream, and then all of them can see you.</dd>
+<dt>Who you are</dt><dd>You have not slept since you got here. Your own eyes start to close. The game does it to your screen.</dd>
+<dt>First ten seconds</dt><dd>Your torch flickers out. You hit it. Light: two hundred people, an arm's length away, all breathing in at the same time.</dd>
+<dt>Closest thing out there</dt><dd>A Quiet Place and The Last of Us taught everybody to be quiet. Here the whole city is breathing around you, and you are getting tired too.</dd>
+<dt>Weak spot</dt><dd>From far away they look like people. It lives from sound and from how they move, less from how they look.</dd>
+</dl></div>
+<div class="kin">
+<figure><img src="d2.jpg" alt="Chalk drawing: an old woman in a nightdress, eyes shut, walks a circle worn pale into the wooden floor of an empty room."><figcaption><h3>The Walker</h3><p>The same circle, fifty years. Her feet have worn it into the floor. Do not step on the pale part.</p></figcaption></figure>
+<figure><img src="d3.jpg" alt="Chalk drawing: a man runs straight at you down a corridor, arms out, mouth wide open, eyes shut."><figcaption><h3>The Nightmare</h3><p>He is not chasing you. He is running away from something in his dream. His eyes are shut and you are in the way.</p></figcaption></figure>
+</div>
+<ul class="more">
+<li><b>The Night Shift</b>They still work. They clean, type on dead keyboards, build walls where there were doors. The map changes because somebody dreamed it.</li>
+<li><b>The Bed</b>The tired ones found each other. One floor of a hotel, wall to wall, hundreds lying down. The only way out is across.</li>
+</ul>
+</div></section>
+
+<section class="world" id="grow"><div class="in">
+<h2>Still Growing</h2>
+<p class="wish">The wish: I do not want to get old.</p>
+<img class="wide" src="e1.jpg" alt="Chalk drawing: an apartment corridor. At the end it is completely blocked by one enormous human face, looking at you.">
+<div class="story"><div>
+<h3>What happened</h3>
+<p>One visit, one signature, and you stayed the age you were. Your knees stopped aching. Your father looked like your brother. The richest people went first, then there was a credit for it, then your job paid for it.</p>
+<p>After a few years everybody needed new shoes. People joked about it. Then new beds. Then the doors.</p>
+<p>The ones who understood early ran outside, to the park, to the river. The others stayed home, because home was safe. They ate what was in the fridge and waited for a doctor, and one morning they could not get through the bedroom door.</p>
+<p>They are still at home. They cannot die and they cannot leave. Some of them still know their name.</p>
+</div><dl class="facts">
+<dt>How they change</dt><dd>They never stop. The hand that was in the hall last week is in the stairwell today. You can come back to a building and find it full.</dd>
+<dt>The rule you play by</dt><dd>Is that a wall, or is it warm? Put your hand on it first.</dd>
+<dt>Who you are</dt><dd>You are normal size. In fifty years you are the first one who still fits through the doors. All of them want you to bring them something.</dd>
+<dt>First ten seconds</dt><dd>You lean on a wall in the dark to catch your breath. The wall breathes in.</dd>
+<dt>Closest thing out there</dt><dd>Attack on Titan has giants. Theirs run in fields. Ours are stuck behind a front door, crying.</dd>
+<dt>Weak spot</dt><dd>Hard to fight something that is a building. It is more a place to get through than an enemy to kill.</dd>
+</dl></div>
+<div class="kin">
+<figure><img src="e2.jpg" alt="Chalk drawing: a night street. A giant arm hangs out of the broken wall of an apartment building and rests on the roof of a taxi."><figcaption><h3>The Arm</h3><p>Fourth floor. Some nights it feels along the street, car by car, very carefully. It is looking for food, or for a hand.</p></figcaption></figure>
+<figure><img src="e3.jpg" alt="Chalk drawing: a doorway. Behind it a face so large that only half fits in the frame, and a fist the size of a table."><figcaption><h3>The Neighbour</h3><p>Lives in 9C. Lives in all of 9C. Polite if you talk to him, and very lonely, and he does not know how strong he is.</p></figcaption></figure>
+</div>
+<ul class="more">
+<li><b>The Thin</b>They grew but had nothing to eat. Four metres long and light as a bicycle. They fold themselves into cupboards and lift shafts.</li>
+<li><b>Hair</b>Hair kept growing too. Two floors of it, up to your waist, and it belongs to somebody who feels it when you pull.</li>
+</ul>
+</div></section>
+
+<section class="world" id="choose"><div class="in">
+<h2>So, which one?</h2>
+<div class="cmp" role="table" aria-label="The five worlds compared">
+<div class="h" role="row"><span role="columnheader"></span><span role="columnheader">Why you feel it</span><span role="columnheader">Why it lasts for hours</span><span role="columnheader">Why it could be soon</span></div>
+<div role="row"><b role="rowheader">Nothing Hurts</b><span role="cell"><i>Why you feel it: </i>Everybody knows somebody who hurts.</span><span role="cell"><i>Why it lasts: </i>No two are alike, and they copy your tools.</span><span role="cell"><i>Why soon: </i>We already take something for everything.</span></div>
+<div role="row"><b role="rowheader">Come Back</b><span role="cell"><i>Why you feel it: </i>Everybody has lost someone.</span><span role="cell"><i>Why it lasts: </i>Each death leaves a body and a new copy, so dying is part of the story.</span><span role="cell"><i>Why soon: </i>You can already pay <a href="https://www.nbcnews.com/news/rcna242131">to get your dead dog again</a> and <a href="https://www.npr.org/2024/07/18/nx-s1-5040583/china-ai-artificial-intelligence-dead-avatars">to chat with your dead father</a>.</span></div>
+<div role="row"><b role="rowheader">Good Dog</b><span role="cell"><i>Why you feel it: </i>You love the monster before you meet it.</span><span role="cell"><i>Why it lasts: </i>They learn your tricks, so you need new ones.</span><span role="cell"><i>Why soon: </i>A big tech company <a href="https://www.thestar.com.my/tech/tech-news/2025/05/08/china039s-baidu-looks-to-patent-ai-system-to-decipher-animal-sounds">asked for a patent on it</a> already.</span></div>
+<div role="row"><b role="rowheader">Do Not Wake</b><span role="cell"><i>Why you feel it: </i>Everybody is tired.</span><span role="cell"><i>Why it lasts: </i>The dream changes the rules each night.</span><span role="cell"><i>Why soon: </i>We already sell less sleep in every shop.</span></div>
+<div role="row"><b role="rowheader">Still Growing</b><span role="cell"><i>Why you feel it: </i>Everybody is afraid of getting old.</span><span role="cell"><i>Why it lasts: </i>Buildings fill up and change while you are away.</span><span role="cell"><i>Why soon: </i>Rich people already spend fortunes on it.</span></div>
+</div>
+<h3>My pick: Come Back</h3>
+<p>It is the only one that explains your own idea: the world just appeared, and you did too. Dying makes sense in it. The monsters really do develop on their own, copy after copy. And it hurts, because everybody has a name they would have typed in.</p>
+<p>Second is Nothing Hurts. It has the best looking monsters of the five, and they craft the same way you do.</p>
+<p>They can also be mixed. The Mender can walk through any of these cities.</p>
+<p class="src">The first world, where nothing that touches comes apart again, is still on the table too: <a href="https://claude.ai/artifact/UcbbSHo9Un2gFXW3fSer7T">What happened</a>.</p>
+</div></section>
+</main>
+</body>
+</html>

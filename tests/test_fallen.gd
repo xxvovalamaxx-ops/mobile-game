@@ -174,15 +174,18 @@ func _a_minute_with_it(t: Node, b: Building, heard: Array) -> void:
 	var crunched: int = Fallen.crunched
 	me.throw_item()
 	var landed := Vector3.ZERO
+	# Watched from the bang on: it is there within two seconds, and by then it may already be on its way to somewhere else.
+	var nearest := 99.0
 	for i in 150:
 		await t.frames(1)
 		if landed == Vector3.ZERO:
 			for e: Dictionary in heard:
 				if e.kind == &"impact" and (e.pos as Vector3).x > 4.0:
 					landed = e.pos
+		else:
+			nearest = minf(nearest, Vector2(it.global_position.x - it.last_heard_pos.x, it.global_position.z - it.last_heard_pos.z).length())
 	t.check(landed != Vector3.ZERO and me.inventory.is_empty(), "half a brick flies down the corridor and lands with a bang", "%.1v" % landed)
 	t.check(it.state in [Hunter.State.LISTEN, Hunter.State.INVESTIGATE, Hunter.State.HUNT, Hunter.State.SEARCH] and it.last_heard_pos.distance_to(landed) < 3.5, "the creature goes for the noise, not for you", "state %d, %.1f m off" % [it.state, it.last_heard_pos.distance_to(landed)])
-	var nearest := 99.0
 	for i in 720:
 		await t.frames(1)
 		nearest = minf(nearest, Vector2(it.global_position.x - it.last_heard_pos.x, it.global_position.z - it.last_heard_pos.z).length())

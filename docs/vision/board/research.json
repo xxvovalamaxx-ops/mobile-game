@@ -1,0 +1,1121 @@
+[
+ {
+  "facts": [
+   {
+    "fact": "THE TEN-SECOND RULE. The works that made people ask 'what is this' hid what they were. P.T. came out under a false studio name with no mention of its series. The first Longlegs clips named neither the film nor its actors. Unrecord made people argue whether it was real footage. In each case the first question is about what they are looking at, not about a monster.",
+    "use": "0-3 s: black, one nose-breath, cloth, wind between towers. 3-6 s: the eye opens too close to focus on something ordinary (wet asphalt, a hand). 6-10 s: one ordinary thing behaves wrongly and nobody comments. No title, no date, no establishing skyline before second 40. Only one wrong thing: two wrong things read as 'horror film', one reads as 'what is this'.",
+    "sure": "reasoned",
+    "source": "https://www.slashfilm.com/1610386/how-do-you-sell-horror-movie-2024-longlegs-doing-everything-right"
+   },
+   {
+    "fact": "P.T.: a 2019 camera hack showed that once you pick up the flashlight, the ghost is attached behind your back. The player never sees that model. It is sold only by a shadow on the wall with no source and by sounds too close behind.",
+    "use": "Give the stairwell a follower that the film never shows and never admits. From the moment the flashlight is in the hand: (1) your footfall is 5% too heavy, a second foot hidden under yours; (2) when you stop, cloth settles 0.3 s after yours; (3) one time only, two shadows leave your feet on the wall. Never turn round and find it.",
+    "sure": "sourced",
+    "source": "https://kotaku.com/the-scariest-thing-in-p-t-was-following-you-all-along-1837985295"
+   },
+   {
+    "fact": "P.T. is one L-shaped corridor repeated. The corner hides the second half every time, and small details (radio, door, light) change. By the tenth pass the radio murder story, already heard, is familiar and becomes background.",
+    "use": "Use the building's own repetition: every landing has the same turn, bulkhead lamp, standpipe and floor number. Show floors 2, 3 and 4 as strictly alike in 6 s each, then change ONE thing for a physical reason (floor 5: a wheeled shopping cart that was on 4, wet tyre marks behind it). Slow the camera before each turn, not after: the fear is in the half you cannot see.",
+    "sure": "sourced",
+    "source": "https://press-start.gla.ac.uk/press-start/article/view/121"
+   },
+   {
+    "fact": "Alien: Isolation mixes in real time. As the creature approaches, environment sounds are lowered while its sounds and the player's own movement sounds are raised. The composer says the music was deliberately not tied directly to distance, because that would give the position away.",
+    "use": "The arrival signal is a subtraction. Over 6-8 s drop the rain, drips and wind by about 10-12 dB and lift your own sleeve, tongue and keys by 4-6 dB. No low tone. Do it once with something there, once with nothing there, so the viewer cannot use it as an alarm.",
+    "sure": "sourced",
+    "source": "https://www.pcgamer.com/uk/the-audio-of-alien-isolation"
+   },
+   {
+    "fact": "A Quiet Place: the sound editors worked by removing. They took out creature voices because the remaining sounds became stronger, and used complete 'digital zero' at only about three moments, when the deaf girl's implant is off. Skinamarink, wrapped in hiss for its whole length, reportedly has one shot with dead audio.",
+    "use": "True zero (no room tone) is allowed ONCE, 1.5-2.5 s, at the peak, with the picture still clearly moving, otherwise phone viewers think the file broke. What ends it must be tiny and near: a drop from your chin landing on the jacket. Everywhere else 'silence' means a real room tone.",
+    "sure": "sourced",
+    "source": "https://www.hollywoodreporter.com/heat-vision/why-john-krasinskis-silent-film-a-quiet-place-is-a-sound-designers-dream-1100522"
+   },
+   {
+    "fact": "Resident Evil 7's audio team recorded over 700 props and small events, including mould dropping on the floor, and its audio director built the house from everyday noises and the hero's own movement. A critic described spinning round at his own footsteps.",
+    "use": "Build a list of 60-80 one-shot sounds, each with a named cause: wet plaster letting go in palm-size plates, a cast-iron riser ticking as it cools, a window sash weight knocking inside the wall, a lift cable humming in the draught, a pigeon's nails on duct metal. No generic 'creak 04'. Let the first fright be your own boot on a loose floor tile.",
+    "sure": "sourced",
+    "source": "https://blog.native-instruments.com/engineering-the-sound-of-fear/"
+   },
+   {
+    "fact": "The Last of Us clicker is human mouths: performers Misty Lee and Phillip Kovats, plus a developer's own mouth noise. Finding the right click and screech took months.",
+    "use": "The bodies in the dark get human sound only, no animals, no pitched-down roar. Record 3-4 adults: tongue leaving the palate, lips parting, a sleeper's swallow, a hum through a closed mouth, a yawn, a comforting 'mm-mm'. Join two people into one voice by splicing the start of one vowel to the end of another. It has to sound like someone you could know.",
+    "sure": "sourced",
+    "source": "https://nerdist.com/article/the-last-of-us-voice-actors-make-creepy-clicker-sounds-video/"
+   },
+   {
+    "fact": "Hereditary: engine, music and gasping rise together to the impact, then everything goes quiet and stays so. The film holds on the brother's face for over a minute. He looks toward the rear-view mirror and pulls back. The team even over-cleaned the dialogue until it had digital artefacts, for a vacuum feeling.",
+    "use": "In first person there is no face to hold on, so hold on the HANDS. After the worst event: one unbroken 40-60 s shot of your two hands in your lap doing a stupid small task (trying to close a zip whose tab is missing). Room tone, breath, nothing else. The eyes start to go back to the door twice and come back to the zip.",
+    "sure": "sourced",
+    "source": "https://asoundeffect.com/hereditary-sound/"
+   },
+   {
+    "fact": "Hereditary puts the mother on the bedroom ceiling behind the son in the dark. The film hides figures that need your eyes to adjust, and quite a few viewers missed her on first viewing.",
+    "use": "Once in the film, put a complete body in plain frame for at least 12 s with no sound, no camera nod and no reaction from 'you'. Light it 1.5-2 stops above black, against a pale wall, upper third, still. 'You' never notice. Half the audience will, and they will tell the other half.",
+    "sure": "sourced",
+    "source": "https://bloody-disgusting.com/editorials/3535054/hereditary-hidden-clues/"
+   },
+   {
+    "fact": "It Follows shows all 360 degrees because danger may come from any side. In the school hallway the camera pans slowly from a fixed point and the walking figure is nearer on each pass, with nobody noticing.",
+    "use": "In the lobby, turn slowly on the spot with the weak beam: three sweeps of about 12 s each, same speed. Between sweeps something is different, and the camera does not stop on it. Make the change a matter of counting (see gifts), because 'closer at every flicker' is worn out.",
+    "sure": "sourced",
+    "source": "https://www.filmcomment.com/david-robert-mitchell-it-follows-review/"
+   },
+   {
+    "fact": "The Descent: sets were mostly lit by what the characters carried, so lighting was never the same twice; 21 cave sets were re-dressed and shot from new angles to look like a whole system. The cast did not see the crawlers until the first scene with them.",
+    "use": "A small team can build 2 landing modules, 1 corridor module and 6 dressing kits (wet, dry, burnt, papered, stripped, overgrown). The only moving light is in your left hand, so the same module never repeats. Never add a mystery blue moonlight inside: outside light enters only by a real window or shaft.",
+    "sure": "sourced",
+    "source": "https://www.imdb.com/title/tt0435625/trivia"
+   },
+   {
+    "fact": "[REC] was shot in story order. Actors got only a few pages, were split into groups and told different things, and the crew kept filming through accidental falls. The lead was told to 'react to whatever happens' in the night-vision scene and did not know the ending.",
+    "use": "Record the voice and breath performer the same way: in story order, standing, holding a real flashlight, watching the picture for the FIRST time, not told what comes. One 9-minute take, mic at the collarbone. Keep the stumbles. Make them climb real stairs before the stair scene.",
+    "sure": "sourced",
+    "source": "https://www.eyeforfilm.co.uk/feature/2008-08-12-qa-with-jaume-balaguero-about-rec-feature-story-by-rory-ford"
+   },
+   {
+    "fact": "Blair Witch: the crew followed the actors by GPS points, cut the food a little each day, played recordings of small children outside the tent at night and shook it. The last shot, a man facing a corner, works because a townsperson mentioned that detail long before, and nothing explains it again.",
+    "use": "Two tools. (1) A harmless sound at the wrong hour and place: somebody drying dishes behind a door on floor 9. (2) Plant the ending as an object seen early for 2 s without comment (a notice, a child's drawing, a way of tying a knot), then make the final image its answer. No line of dialogue may point at it.",
+    "sure": "sourced",
+    "source": "https://dreadcentral.com/news/182776/making-blair-witch-project-part-5-art-haunting"
+   },
+   {
+    "fact": "Under the Skin's cruellest scene is a baby left screaming on a beach. The heroine never looks at it, and hours later the film returns and the child is still there. Sound designer Johnnie Burn walked Glasgow for a week or two with a microphone hidden in an umbrella to get real streets.",
+    "use": "Let one terrible thing go unremarked: you walk past it because you must, the beam slides over it, the sound continues behind you for two more floors. For ambience, record real night air: wind across the open top of a stairwell, rain on a fire escape, a big empty lobby. Library 'city ambience' is what sounds fake.",
+    "sure": "sourced",
+    "source": "https://filmmakermagazine.com/?p=85224"
+   },
+   {
+    "fact": "Skinamarink cost about $15,000 and shows people on screen for only about 10 of its 100 minutes. No sound was recorded during filming; dialogue was recorded clean and then degraded; many shots were lit only by the TV; some voices sound far away and yet whispered in your ear.",
+    "use": "Borrow one thing only: distance that disagrees with itself. A voice with the echo of four floors down but the mouth detail (lip, saliva) of 10 cm. Use it once. Do not borrow the grain, hiss or odd corners: that look is now a genre badge.",
+    "sure": "sourced",
+    "source": "https://www.slashfilm.com/1167199/how-skinamarink-director-kyle-edward-ball-used-sound-to-tell-the-story"
+   },
+   {
+    "fact": "Amnesia: The Bunker makes light cost noise. The hand-cranked torch rattles 'like a tin full of stones' and can bring the creature; when the generator fuel ends, it roams freely. Resident Evil Requiem (Feb 2026) repeats the bargain: its stalker heeds light and sound, and using the lighter is risky.",
+    "use": "Beating the dying flashlight is the loudest thing you do in the lobby. Write it as a decision: three soft hits with the palm, nothing; you wait 4 s listening; then you must hit it hard on your hip bone. The light returns weaker each time (white, then yellow, then orange). The viewer should beg you to stop hitting it.",
+    "sure": "sourced",
+    "source": "https://www.siliconera.com/preview-resident-evil-requiem-grace-sections-feel-thoughtful/"
+   },
+   {
+    "fact": "Iron Lung locks the player in a blind submarine: outside is known only through a grainy still camera and hull noises, and the scripted falls in oxygen and pressure do not even affect play.",
+    "use": "At least once, information comes through a single bad channel: a mail slot, a door viewer looked through from the wrong side (a coin of light, a shape crossing it), an ear pressed to steel. Hold 15 s on a peephole of 1 cm. What crosses it covers the light twice as long as a person should.",
+    "sure": "sourced",
+    "source": "https://en.wikipedia.org/wiki/Iron_Lung_(video_game)"
+   },
+   {
+    "fact": "Unrecord looked real because of behaviour more than detail: exposure that blows out and then recovers when you go from inside to outside, muted natural light, wide-lens distortion, motion smear, pixelated faces. The press now says indie copies jumped on the bodycam wagon with no reason for the camera, and players complain of fisheye nausea.",
+    "use": "Keep the physics, drop the camera. This is an eye: pupil adjusts in 0.5-1 s toward light, minutes toward dark; focus hunts from hand to wall; no lens dirt, no timecode, no fisheye, no colour fringes. The proof of life is a hand that touches the wall before every corner and a shadow that is yours.",
+    "sure": "sourced",
+    "source": "https://www.dsogaming.com/news/this-new-bodycam-horror-game-shows-why-unreal-engine-5s-unrecord-is-in-a-league-of-its-own/"
+   },
+   {
+    "fact": "Nickel Boys, the best recent first-person film, rehearsed a month with a small camera and found literal point of view too shaky and badly centred. The aim became 'not photographing sight, but photographing what sight feels like'. On trauma the team asked where a person really looks, and it is never at the wound itself.",
+    "use": "First full meeting with a joined body: the eye refuses it. It goes to a shoelace, a wedding ring, a shirt button done up properly, then to the floor, then back. Total time on the 'wrong' part: under 1.5 s in the first 10 s. Stabilise about 70% of head motion; let hands and breath carry the rest.",
+    "sure": "sourced",
+    "source": "https://www.motionpictures.org/2024/12/nickel-boys-cinematographer-jomo-fray-takes-new-angle-on-a-difficult-past/"
+   },
+   {
+    "fact": "HEARING UNDER MORTAL FEAR. Police in shootings: 82-84% reported sounds diminished, 16-20% some sounds louder; about 51% tunnel vision; 56% sharper visual detail; 56-62% slow motion; 52% lost memory of part of it (113 shootings by 80 officers; survey of 157 officers).",
+    "use": "At the attack do not get louder. In 0.5 s the world goes under a blanket (cut above about 1 kHz, -20 dB), one small sound becomes huge (the door chain running through its slot), the edges of the picture stop registering but the centre turns needle-sharp: thread, a pore, a price tag. No slow motion. The memory gap is an honest hidden cut: next you are two floors up, one shoe gone, and do not know how.",
+    "sure": "sourced",
+    "source": "https://nij.ojp.gov/library/publications/police-officers-perceptual-distortions-during-lethal-force-situations"
+   },
+   {
+    "fact": "FREEZING comes before flight: the body goes still and the heart slows down, and only later races (the effect is well described; one replication found it only marginal with angry faces). Surveyed assault survivors also describe being frozen, mute, cold and numb, unable to call out.",
+    "use": "First sight of it: handheld sway stops dead for 2-4 s, breath stops at the top of an inhale, the heartbeat (if used at all) gets SLOWER and heavier. The mouth opens and only air comes, a dry click in the throat. The scream the viewer expects never arrives. This is the opposite of the racing heartbeat everyone uses.",
+    "sure": "sourced",
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5332864"
+   },
+   {
+    "fact": "The startle reflex runs down the body in order: eyelid 20-40 ms, head 60-120 ms, neck 75-121 ms, shoulders 100-121 ms, arms 125-195 ms, legs 145-395 ms.",
+    "use": "Animate the one or two leaps to this. At 24 fps: frame 1 lids black, frames 2-3 head dips and pulls into the shoulders, frames 3-5 both hands jerk up into view and the beam flies to the ceiling, frames 4-10 knees give. Voice comes last, about 0.3 s, and it is a grunt with the air knocked out, not a word.",
+    "sure": "sourced",
+    "source": "https://en.wikipedia.org/wiki/Startle_response"
+   },
+   {
+    "fact": "BREATH. Fear raises the rate of sighs and makes breathing irregular; sighs also cluster at relief. When you hold your breath, the first 20-30 s at rest give no special discomfort, then the urge starts.",
+    "use": "Do not loop panting. Write breath like dialogue: shallow top-ups without exhale, a caught breath, then a double sigh that shakes on the way out only when the danger has truly passed. Hiding after 17 floors, you last 8-12 s: the belly jerks twice against the closed throat, then a thin leak through the nose. That leak is what is heard.",
+    "sure": "sourced",
+    "source": "https://pubmed.ncbi.nlm.nih.gov/19070689/"
+   },
+   {
+    "fact": "VOICE AND WORDS. Acute stress adds silent pauses and 'um/er' in the middle of phrases. One pilot's voice averaged 124 Hz in routine flight and 200 Hz in an emergency, about 8 semitones higher (a single man, so an example, not a law).",
+    "use": "Lines lose their nouns: 'where's the, where's the.' 'Okay. Okay okay. No.' 'It's fine it's, that's a coat.' 'Hello? ...no. Don't hello.' Counting stairs and losing count at eleven. Pitch climbs without volume. Wrong words left uncorrected ('come on, door' said to a flashlight). Politeness by habit: 'sorry' to a thing you bump in the dark.",
+    "sure": "sourced",
+    "source": "https://pubmed.ncbi.nlm.nih.gov/24555989/"
+   },
+   {
+    "fact": "COLD HANDS. Around 15 C finger skin temperature, dexterity drops markedly (thresholds reported from 12 to 20 C).",
+    "use": "In the making scene the fingers are the enemy: you cannot feel whether the cord is under the thumb, so you look; you pull knots with your teeth and spit grit; the stone head turns in the split because the binding is loose, and the first swing sends it off down the stairwell, 14 landings of clatter. Then silence. Then one of the sounds comes back up.",
+    "sure": "sourced",
+    "source": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12059468/"
+   },
+   {
+    "fact": "UNCERTAINTY AND APPROACH. People facing a 50% chance of an electric shock were more stressed than those facing 0% or 100%. Separately, sounds growing in loudness are heard as changing faster and arriving sooner than they really do.",
+    "use": "Make noises honest half the time: of 10 alarming sounds, 5 are the building, 5 are not, in no pattern, and the viewer finds out which. For an approach use one small steady sound (bare heels on terrazzo) growing for 12-20 s without speeding up, then stop it one step early. Wait 4 s past the moment everyone expects.",
+    "sure": "sourced",
+    "source": "https://www.ucl.ac.uk/news/2016/mar/uncertainty-can-cause-more-stress-inevitable-pain"
+   },
+   {
+    "fact": "DARK AND BIG ROOMS. Cones need about 10 min and rods 30-45 min to adapt, and a flashlight wipes that out in seconds. A 14 ft high hotel lobby with marble floor measured 4.26 s of reverberation. A wall 30 m away returns a knock after about 0.17 s.",
+    "use": "When the light dies, picture = true black plus a drifting afterimage, not blue gloom. In the lobby let sound draw the walls the beam cannot reach: a dropped screw rings, rolls, and its tail lasts 4 s or more, with a separate slap from the far wall. Whispered words smear into a crowd, so you stop talking. Stairwell: tight metallic flutter. Apartment with sofas and carpet: suddenly dead, your own voice in your skull.",
+    "sure": "sourced",
+    "source": "https://www.armstrong.com/en-us/case-study/hospitality/marriott-marquis-acoustibuilt-ceiling-system.html"
+   },
+   {
+    "fact": "ROUGHNESS AND SOURCE CHECK. Screams are special because loudness flutters 30-150 times a second; listeners rate rougher screams scarier, and alarms use the same band. Note on this list: outside pages could not be opened from here, so sourced items were read through search extracts; timings and dB values given in the 'use' column are directing suggestions, not measurements.",
+    "use": "Spend rough sound once. If anyone screams, it is far away, one time, about 1 s, 60-70 times a second of flutter in the throat, and it stops as if a hand closed over it. The rest of the film stays smooth: breath, hum, cloth. Reserve makes the one rough sound physical, even on a phone speaker, where deep rumble does not exist.",
+    "sure": "sourced",
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4562283"
+   }
+  ],
+  "gifts": [
+   "THE FIRST TEN SECONDS: somebody is holding your hand. You are on your back on wet asphalt, eyes shut. A warm thumb strokes the back of your hand, slowly, one 8 cm stroke in about 2 s. That is 3-5 cm per second, inside the 1-10 cm/s range where human skin has nerve fibres tuned to caress, most active at skin warmth of 32 C (Loken 2009, Ackerley 2014). You squeeze back, half asleep. Then you open your eyes, and follow the fingers to the wrist, and the wrist to where it goes. Pulling free takes 3 s and sounds like a plaster coming off slowly. Every later touch in the film uses the same speed, so the body recognises it before the mind does.",
+   "THE AFTERIMAGE SHOWS IT FIRST. The beam rests 5 s on a pale corridor and you notice nothing. It dies. On true black floats the negative of what you just saw, greenish, sliding with your eye: door frames dark, floor dark, and at the end a pale upright shape, because something dark was standing against the pale wall. It fades in about 8 s. The light returns. Only wall.",
+   "TWO BREATHS IN ONE BODY. A joined body has two chests that do not agree: 14 and 19 breaths a minute. They drift apart and fall together exactly every 12 s, and at that moment there is one deep breath, then they part again. In the dark you learn to count how many are in the room by the rhythm. Later, in the quiet place on the stairs, yours falls in step with it.",
+   "THE ECHO HAS ONE EXTRA. In the lobby you hit the flashlight three times; the hall returns three, late. You hit it twice; the hall returns three. No music, no turn of the head, only the hand stopping in the air.",
+   "THE MUMBLE BECOMES A WORD. Behind a closed door a voice is audible but not understandable, because the wood passes the low part and swallows the consonants: only the tune of a question, repeated. Then from the other side a finger lifts the brass mail flap, the high sounds come through, and one word is suddenly perfectly clear and kind. The flap drops. Mumble again.",
+   "THE CORRIDOR TELLS YOU SOMEONE IS THERE. Blind people's 'facial vision' was shown in the 1940s to be hearing: walls answer your footsteps, and sighted people can learn it too. In full dark your shoes scuff back bright from plaster on both sides, step after step; then for two steps the left side answers dull, like a coat cupboard; then bright again. You have just walked past somebody at arm's length. You understand it four steps later.",
+   "COUNT THE COLUMNS. First slow sweep of the lobby: five on the left, five on the right. You mutter the numbers to keep calm. Second sweep: five, six. The sixth is thicker at shoulder height and has stone dust on it like the others, because it has stood there a long time. You do not run. You lower the light, politely, as one does with a sleeper.",
+   "ITS HANDS REMEMBER THE BUILDING. Something passes your hiding place in the dark, and at the mailboxes it stops, and you hear a flat thumb try one small door, the same one, pat inside, find nothing, and close it gently until it clicks. Then the long wet weight goes on up the stairs, and on every landing a palm slaps the dead light switch, once, at exactly the right height."
+  ],
+  "traps": [
+   "Worn-out sounds: braam, riser into silence into bang, violin shriek, slowed pop song or nursery rhyme, music box, sub-drop on a door, a heartbeat that speeds up. The old spoken recording over marching pictures belonged to one 2024 trailer (Kipling's 'Boots', 28 Years Later); any crackly recital now reads as a copy.",
+   "Worn-out pictures: lights that flicker because it is scary, the figure closer at each flicker, the mirror or fridge door that closes on a face, long black hair and crawling on all fours, bloody writing on walls, mannequins, dolls, the endless P.T. hallway, green camcorder night vision with a battery icon, a hand slamming on the glass, the title followed by one last jump.",
+   "First person without a body: a floating camera whose hands appear only to grab things, with no shadow, no weight on stairs, no cloth sound and even breathing. Equally fake: constant shaking. Real heads keep the horizon steady even while running; it is the hands and the light that shake.",
+   "Looped panting. Nobody breathes hard while hiding or while listening. If the breath does not change when the danger changes, experts laugh and headphone viewers mute it. The same goes for a hero who narrates ('what was that?', 'it's locked', 'I have to get out of here').",
+   "A flashlight in a 10 m high lobby that lights the far wall, or a dead flashlight followed by neat blue moonlight in which everything is visible. After a bright beam the eye is blind for minutes. And hitting a torch only helps when a loose contact is the fault: then it comes back at once at some brightness, it does not refill the battery.",
+   "The same reverb everywhere, and silence as an empty track. A small carpeted bedroom with a cathedral tail, or a stone lobby with dry footsteps, tells any sound person in one second that nobody listened to the rooms. Sound behind you must also move when the head turns, or it sits inside the viewer's skull.",
+   "Showing the body in full light and then keeping the camera on it. After about 3 s of clear view the audience stops fearing and starts inspecting joints and textures. Also roaring: if it opens its mouth to threaten, the whole idea (it wants to hold you) is dead and it is an ordinary monster again.",
+   "Hallucination as an excuse: things that vanish when you look back 'because of sanity'. One vanished corpse and the viewer no longer believes any door, stain or noise. Everything seen must stay where it was, and if it moved, there must be a wet track to where it went."
+  ]
+ },
+ {
+  "facts": [
+   {
+    "fact": "REFERENCE FOR SCALE ONLY: the best known recent tower downtown has a public lobby 50 ft (15.2 m) high, in white Carrara marble. The plan is a 200 ft (61 m) square. The concrete core in the middle is about 110 ft (33.5 m) across. That leaves a lobby ring only about 13-14 m deep, and critics called it constrained. Note on sources: this session's network refused direct page fetches, so every item marked 'sourced' was read in search extracts, not on the page itself.",
+    "use": "The real room is tall but not deep. A weak light could find its far wall. The film's lobby has to be deeper than the real one.",
+    "sure": "sourced",
+    "source": "https://www.som.com/projects/one-world-trade-center/"
+   },
+   {
+    "fact": "The bottom 186 ft (57 m) of that tower is a nearly windowless reinforced concrete base. It is dressed in more than 4,000 laminated glass fins, about 13 ft x 2 ft each, with steel slats behind. From the street you see no lobby at all, only entrances.",
+    "use": "Do not copy it: no fins, no white marble, no square plan with cut corners, no spire. A glass-walled lobby you can see into from the street is already a different building and is better for the approach shot.",
+    "sure": "sourced",
+    "source": "https://www.archdaily.com/795277"
+   },
+   {
+    "fact": "RECOMMENDED INVENTED ROOM: 60 m long x 22 m deep x 17 m high (about 22,000 m3). The street side is one glass wall, full height. The opposite side is the core: one flat wall of polished black granite, 17 m high, cut by six dark slots (the elevator banks). The two end walls are pale limestone. The floor is dark terrazzo with thin metal strips every 3 m. There are no columns inside the room and no company name anywhere.",
+    "use": "The metal strips let you count distance: one strip is about four steps. Only the black wall answers the lamp. The other surfaces stay lost.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "A neighbouring tower proves the black wall works. Its lobby is 47 ft high with a wall of polished black Swedish granite nearly a block wide, chosen because it reflects like a mirror. The feldspar grain softens the reflection.",
+    "use": "Your own light comes toward you out of the black wall, soft and swinging, held by a shape you cannot make out. It stops when you stop. The viewer needs two seconds to understand it is you. Use it once.",
+    "sure": "sourced",
+    "source": "https://www.archpaper.com/2014/01/four-world-trade/"
+   },
+   {
+    "fact": "PUT THE TOWER ON THE EAST SIDE, around Water Street and the old slips. That is about 1 km from the memorial and out of its view. It is also where the 2012 storm hit hardest: about 5 ft of water on a museum's ground floor on Water Street, at least 5 ft at one Wall Street building, 8 ft reported on the first floor of a Broad Street office tower, and sub-cellars and parking levels filled with water and sewage.",
+    "use": "This solves the memorial problem by geography, and it gives every stain in the lobby a real cause.",
+    "sure": "sourced",
+    "source": "https://treasuryandrisk.com/2012/11/01/lower-manhattan-offices-suffer-from-sandy"
+   },
+   {
+    "fact": "The 2012 storm tide at the Battery was 14.06 ft above mean lower low water. One engineer's account puts it at about 3 ft over street level in badly flooded streets. The middle projection for sea level in New York is +0.64 to 0.99 m by the 2080s. For comparison, the reference tower on the west side stands about 250-400 m from the Hudson (my estimate from map coordinates).",
+    "use": "After fifty years a storm tide enters the lobby every few years without needing a record storm. Between storms the floor is NOT under water: it is mud, salt and thin puddles from rain.",
+    "sure": "sourced",
+    "source": "https://www.weather.gov/okx/HurricaneSandy5year"
+   },
+   {
+    "fact": "WATER LINES. Every flood leaves a level line on stone. Expect three or four, dead level across all walls, at about 30 cm, 90 cm and 1.5 m, the oldest the faintest. Below the top line: brown silt film, white salt fur in the joints, steel swollen into leaves of rust, white powder on aluminium. Above the line the stone is almost clean.",
+    "use": "Run the light along the line at chest height: it is perfectly straight for 60 m and dips behind nothing. The viewer understands the water was this high without a word. A handprint above the line is newer than the last flood.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "GREEN HAS A LIMIT. Behind a 17 m glass wall, moss and ferns live only where daylight and rain both reach: a strip of 3-6 m inside the broken panes. By 10-15 m in there is algae film at most. At the core it is bare stone and dust. Salt also keeps moss off the floor below the flood line.",
+    "use": "The walk from door to core has four sounds underfoot: wet moss (silent), glass crumbs (sharp), dried mud plates (they break like biscuit), bare stone (the heel rings). The viewer hears you go deeper.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "ECHO RULE: at 8 C sound travels 336 m/s, so every metre to a wall costs 6 ms there and back. Wall at 5 m = 30 ms, 10 m = 60 ms, ceiling at 17 m = 92 ms, black wall at 22 m = about 130 ms, far end at 45 m = 268 ms.",
+    "use": "Give these delays to the sound designer as a table tied to your position in the room. As you walk, one echo gets shorter while the others get longer. The viewer feels the size of the room before seeing it.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "The ear joins a reflection with its source below about 5-10 ms for clicks and about 40-50 ms for speech. Later than that, it is heard as a second sound.",
+    "use": "Near any wall (closer than about 8 m) your cough is one cough. In the middle of the lobby it becomes two. That is the audible line between 'I am in a room' and 'I am somewhere far too big'.",
+    "sure": "sourced",
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4310855"
+   },
+   {
+    "fact": "TAIL OF THE ROOM: my calculation for the invented lobby, with a few broken panes, silt and litter, gives 5-8 s of reverberation in the low and middle range, but only about 3 s above 4 kHz because air eats the high notes. An intact clean lobby would ring for 10 s or more.",
+    "use": "A dropped metal thing loses its brightness first and dies as a dark hum. Never a clean cathedral tail. In the mix: hiss gone after 3 s, hum gone after about 6.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "In a room this live, a quiet voice farther than about 15 m keeps its melody and rhythm but loses its consonants. You can tell that somebody speaks, and roughly the mood, but not the words or the exact direction.",
+    "use": "Something at the far end says a short sentence in a normal, kind tone. You cannot understand it. You nearly answer. No creature sound is needed.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "FLASHLIGHT IN NUMBERS: the industry 'beam distance' is where light falls to 0.25 lux, about a full moon. A dying hand lamp of about 50 candela reaches that at 14 m. At 7 m it still gives 1 lux. On the 17 m ceiling it gives 0.17 lux, on the end wall at 45 m only 0.025 lux. A healthy 1,000 candela lamp gives 63 m by the same rule.",
+    "use": "Render honestly: floor readable to 7-8 m, shapes to 14 m, then nothing but glints. When you beat the lamp and it jumps to full, show the ceiling and the black wall for one second at most, then lose them again.",
+    "sure": "sourced",
+    "source": "https://www.pelican.com/us/fr/support/flashlight-ansi-standards"
+   },
+   {
+    "fact": "Past the edge of the beam only mirror-like things answer: water film, polished metal, glass crumbs, the metal strips. Dirty stone gives back almost nothing. Damp air and your own breath in the cold light up close to the lamp and form a grey veil that hides what is behind it.",
+    "use": "You breathe out, the veil whitens and the lobby disappears. You hold your breath to see. Now the sound also stops, and you hear what the breath was covering.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "Hitting a lamp helps for a real reason: an oxide layer or a weak spring at the battery contact breaks the circuit, and a knock scrapes the contact for a moment. A flat battery does not come back from a knock. It fades evenly.",
+    "use": "The failure must look like a bad contact: instant off, instant on, brightness jumping with your steps. After the third beating, unscrew the cap half a turn and tighten it by feel in the dark. It works better than hitting, and both hands are busy.",
+    "sure": "sourced",
+    "source": "https://www.bobvila.com/articles/why-is-my-flashlight-not-working/"
+   },
+   {
+    "fact": "THE GLASS WALL IS STILL STANDING. Structural silicone taken from a facade after 23 years passed a residual strength test meant to stand for 50 years. Samples after 31 years in Osaka still tore inside the silicone and did not come off the glass.",
+    "use": "Do not show an empty frame. Show a full wall with perhaps one pane in ten gone, dirty and closed. You enter through the one gap, and that gap is behind you for the whole scene.",
+    "sure": "sourced",
+    "source": "https://www.glassonweb.com/article/structural-silicone-glazing-life-expectancy-more-50-years"
+   },
+   {
+    "fact": "Two kinds of ruined glass. (1) Double units upstairs: the edge seal fails, water gets between the panes and they go milky for good. (2) Laminated lobby panes: when broken, the pieces stay stuck to the plastic film. A laminated tempered pane can leave its frame and still remain one sheet.",
+    "use": "From the street the tower's windows look like cataracts: no reflection, no black holes, just grey. In the lobby one broken pane, 2 x 4 m, hangs out of its frame like a heavy wet blanket of glass, moves with the wind and crackles.",
+    "sure": "sourced",
+    "source": "https://www.designingbuildings.co.uk/wiki/Laminated glass"
+   },
+   {
+    "fact": "TURNSTILES: in a comparable tower you tap a card, the turnstile tells you which elevator will come, and the car is already going to your floor. Expect 12-20 waist-high lanes about 60 cm wide, with short glass wings. Cars in this kind of system normally have no floor buttons inside.",
+    "use": "You slide sideways through a 60 cm lane, and your coat catches on a glass wing that gives a dry squeak. Wide bodies cannot use the lanes: they have to go round by the gate for deliveries, and its floor is worn. Inside a car: no buttons, only a blank steel panel. Nobody can choose a floor.",
+    "sure": "sourced",
+    "source": "https://www.asisonline.org/security-management-magazine/articles/2017/06/tech-and-the-turnstile/"
+   },
+   {
+    "fact": "ELEVATOR BANKS: the reference tower has about 71-73 elevators (sources differ). Riders for the upper floors take an express to a transfer floor at 64 and change there. For the film: six slots in the black wall, each a dead-end corridor 3.5 m wide and 14 m long with four doors on each side. Above each slot, big plain numerals: 2-14, 15-28, 29-42.",
+    "use": "Each slot is a dead end that you must look into as you pass: six times black, six times nothing. The numbers alone tell the viewer how high it goes. The last sign gives no floors, only an arrow up.",
+    "sure": "sourced",
+    "source": "https://elevatorworld.com/news/usa-news/new-york/nyc/one-wtc-will-feature-intelligent-elevators/"
+   },
+   {
+    "fact": "THE OPEN SHAFT AT LOBBY LEVEL IS NOT A DEEP PIT. Without pumps the cellars fill to about the level of the groundwater. Near this shore that is roughly 2.5-3 m below the lobby floor. A pebble let go at the sill hits water after about 0.75 s. Upward the shaft runs 60+ floors, about 280 m, and no light comes back.",
+    "use": "You expect a long fall and brace for it, and the splash comes at once, close under your feet, with your own lamp looking up at you from black water. The depth is above you, not below.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "THE SHAFT BREATHES WITH THE WEATHER. When outside is colder than the building's core, air rises. When outside is hotter, it sinks and comes out at the bottom. With 5 C outside and 12 C in the core over 280 m, I calculate about 43 Pa at the lobby doors: a pull of 9-10 kg on a normal door and, through narrow gaps, jets of up to about 8 m/s. A Canadian building digest says air noise at doors can be heard even below 50 Pa.",
+    "use": "Cold night: the draft goes INTO the elevator doors, along the floor, at your ankles. The door crack gives one steady thin note that changes when you put your hand over it. Block it with your palm and hear the note move to the next door.",
+    "sure": "sourced",
+    "source": "https://web.mit.edu/parmstr/Public/NRCan/CanBldgDigests/cbd107_e.html"
+   },
+   {
+    "fact": "An elevator without power does not fall. The brake is closed by springs. If it ever slips, an empty car goes UP, because the counterweight equals the car plus about half the load. A typical car in the reference tower is 4,500 kg against a 7,300 kg counterweight.",
+    "use": "If a car is to move by itself, it rises: a groan, dry ropes creeping past each other, and the car floor lifting a few centimetres above the lobby floor, then stopping. Experts will nod and everyone else will be disturbed.",
+    "sure": "sourced",
+    "source": "https://elevatorworld.com/article/elevators-tend-to-fall-upward-too"
+   },
+   {
+    "fact": "A BUILDING THIS TALL HAS A VOICE. In the 2012 storm and after, people blocks away recorded the reference tower wailing in two tones for hours (the spire is the usual suspect, never settled). Residents of a slender Midtown tower reported creaking, banging, clicking and a trash chute that 'sounds like a bomb'. An engineer said sway makes elevator cables slap in the shaft.",
+    "use": "Tie every building sound to a gust outside. Gust on the glass first; 2-4 seconds later a creak in the walls; then ropes slap high up: tak... tak-tak. The viewer learns the order. Later one slap comes with no gust before it.",
+    "sure": "sourced",
+    "source": "https://tribecacitizen.com/2013/11/29/the-wailing-of-one-world-trade-center/"
+   },
+   {
+    "fact": "A tower of this height sways slowly: one full cycle takes about 7-9 seconds (my estimate, a normal range). A strong wind of 50 mph moves such a top only about 15 cm. Partitions and stair joints creak at the turning points, so every 3.5-4.5 seconds.",
+    "use": "In the fire stair the creak has a rhythm slower than breathing. Your breath falls into step with it. In the lobby you do not feel movement at all, you only hear it from above.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "FIRE STAIR RULE IN NEW YORK: in tall office buildings the stair doors may be locked from the stair side. Only every fourth floor or less must let you back in. The official words are 'NO RE-ENTRY FROM THIS STAIR' on the floor side and 'RE-ENTRY ON THIS FLOOR' on the stair side. The floor number must be bold and at least 3 inches high.",
+    "use": "The sign is generic, legal to show and frightening: you read it by a failing lamp as the door closes behind you. Then three locked doors in a row, and the fourth opens. It is a real reason to climb, and a real reason to stay on one landing.",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/assets/buildings/rules/1_RCNY_27-01.pdf"
+   },
+   {
+    "fact": "LOOK, SMELL AND SOUND OF THE STAIR: a concrete box about 3 x 6 m per floor, no window, 22-24 steps per floor in two flights, painted steel rail, red standpipe as thick as a thigh with a brass valve on each landing. Air: wet lime, cold iron, old paint, stale dust. From the floors below: harbour mud and old heating oil. Bare concrete absorbs only 1-2 percent of sound, so a scrape carries many floors, and you cannot tell above from below.",
+    "use": "After the huge lobby the stair is tight, dry and close: your breath is right at your ears. This contrast is the rest. Sit with your back to the pipe and your shoulder to the door, two steps above the landing.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "New York requires glow strips on steps, landings and doors of tall office stairs. They are tested with only 11 lux for one hour and must still glow at 10, 60 and 90 minutes. The pigment is not used up by time, but water destroys it.",
+    "use": "After fifty dark years the strips are dead until your lamp touches them. Then each step you have lit keeps a faint green edge behind you. On wet floors they stay black. Light and dampness explain it, nobody has to.",
+    "sure": "sourced",
+    "source": "https://www.exitlightco.com/pdf/NYC_BuildingCode_ReferenceStandard_6-1.pdf"
+   },
+   {
+    "fact": "WHAT HANGS AND WHAT MOVES. Lobbies of this class do hang metal art: one Midtown tower has a burst of bronze pieces on tension cables under a ceiling that slopes from 50 to 110 ft. For the film: about 150 bronze blades, 1.2 m long, on 3 mm steel cables. A blade on a 12 m cable swings once in 7 s, on a 4 m cable once in 4 s, whatever it weighs. Other things that move by themselves: the hanging glass sheet, a revolving door with one folded wing, leaves on the floor, rings on puddles.",
+    "use": "First you hear a slow tick far above, each pair of blades with its own beat. Then the lamp finds one blade that has come down to head height, still turning. It tells you there is wind in here, and from where. If one swings faster than its cable allows, somebody touched it.",
+    "sure": "sourced",
+    "source": "https://EN.wikipedia.com/wiki/One_Vanderbilt"
+   }
+  ],
+  "gifts": [
+   "THE KNOCK THAT ARRIVES TWICE. Sound runs about 5,000 m/s in the steel standpipe and 336 m/s in air. Sit with your palm on the red pipe: you feel a tap in the hand, then hear the same tap in the air. The gap is the distance: 0.1 s = 36 m = 9 floors. First tap: hand... (0.7 s) ...ear. Next: 0.5 s. Next: 0.3 s. Then both together. The viewer understands with their own body that it is coming down, without seeing anything.",
+   "THE SECOND WALKER. With a hard end wall 45 m away the echo returns after 268 ms. At a normal pace (1.9 steps a second) it falls exactly between your steps, so somebody else is walking. As you come nearer, his steps slide toward yours and join them. When you stop, one more step comes. Only sharp steps do this (glass crumbs, bare heel on stone). In a real room the slap sits a little under the reverberation, so lift it a few dB. Later, once, the extra step comes after almost a second. No wall in this room is that far.",
+   "YOUR LIGHT STAYS ON THE STAIRS. The glow strips drink from your lamp. When it dies you are not in full dark: the steps you lit are still drawn in faint green, and the ones you never lit are missing. Anything that stood between the lamp and the strip leaves its shape as a dark gap in the line, and that gap stays after the thing has moved away. White light charges them well, a yellow bulb much worse.",
+   "RAIN THAT GOES UP. Drops of half a millimetre to one millimetre fall at only 2-4 m/s. On a cold night the draft in an open shaft can match that. Shine the lamp in: fine drops sink, slow down, hang in front of your face and rise. A feather or a scrap of paper goes up the shaft and does not come back.",
+   "THE CAR THAT BOBS. An elevator car standing in the lobby hangs on about 280 m of steel rope. One person stepping in stretches the ropes by about 4 mm, and the car rocks up and down about once a second, like a boat at a mooring. So: a closed elevator door, and behind it a small creak, once a second, slowly dying out. Somebody in there has just shifted their weight.",
+   "THE BROKEN STRAWS. Water leaking through concrete grows hollow white lime straws under the landings, thin as drinking straws, up to 2 mm a day at the fastest and only where it drips less than once a minute. On one flight they hang in a full white row, except for one gap the width of a body, at head height. The stumps are 5 cm long: whatever broke them last did it at least 25 days ago, and it passes always in the same place. You duck through the same gap.",
+   "THE POLISHED BAND. Fifty years of dust and dried mud have made the lobby walls dull, except for one strip between hip and shoulder height, going round the corner toward the stairs, dark and shiny like an old church bench. Stone gets that only from skin and cloth, rubbing past, thousands of times. The lamp catches it as a long thin line of light. Nobody comments on it.",
+   "THE SHAFT ANSWERS WITH A GROWL. Knock once on the frame of an open shaft. The steel beams at every floor, 4 m apart, each send a piece of the sound back 24 ms after the one before, and the ear makes a note of that: about 42 Hz, a low purr of roughly a second that fades upward. The same kind of effect makes a handclap chirp at a famous Mexican pyramid. It sounds like a very large animal that was asleep. It is only your knuckle, and the viewer cannot be sure. (Calculated by me, not recorded in a real shaft: test it by ear.)"
+  ],
+  "traps": [
+   "A bottomless elevator pit seen from the lobby. The cellars have been full of water for decades: the black surface is about 3 m under the sill. The endless part is overhead.",
+   "A cut rope and a car plunging with sparks. Cars hang on several ropes, brakes close without power, and safeties grip the rails on the way down. An empty car that loses its brake goes up.",
+   "Long shards like daggers. Lobby glass is laminated or tempered: it becomes small cubes, or one crazed sheet held by plastic film. Also wrong: an empty frame. Most of the wall would still be standing.",
+   "Moss, vines and ferns all over the lobby and around the elevators. No light, no green. Green belongs in the first metres behind the broken panes and stops there. Below the flood line it is salt, silt and rust.",
+   "A shout that comes back after two seconds. That needs a wall 340 m away. The far end of this lobby answers in about a quarter of a second, then the tail fades over about 6 s. And no wind howling in the shaft on a mild, still night: it needs cold outside or a real gust.",
+   "Eyes shining in the beam. Human eyes have no reflecting layer like a cat's. At best there is a weak dull red when the lamp is held right beside your own eye. The kin are human: wet corneas give one tiny white point each, and that is worse.",
+   "Working leftovers: a flickering exit sign, a lobby screen, an elevator 'ding', a shop battery from before that still has charge. Nothing on building power or old alkaline cells lives fifty years. The lamp needs a source the viewer can believe, for example a crank or a small solar cell. Also wrong: floor buttons in a car with destination control, and a fire stair where every door opens.",
+   "Making it recognisable as the real tower: white marble 15 m high, vertical glass fins, a square plan with cut corners, a spire, a west-side address, pools or a plaza of trees outside. Any New Yorker will place it in one second, and the film will be about something it never wanted to touch. Use black stone, a long room, the east side, a numbered door and no name."
+  ]
+ },
+ {
+  "facts": [
+   {
+    "fact": "HOW SOLID THIS IS. Steam, Reddit and other web pages were blocked from this session, so nothing here was read on the original page. Every line marked 'sourced' comes from search-engine excerpts of the linked page. Percentages are snapshots from different dates. Forum posts show that a complaint exists, not how common it is.",
+    "use": "Use the lines as direction. Do not print any number or quote publicly before someone opens the link.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "7 DAYS TO DIE. Loved: building a hold with friends and huddling in a corner hoping nothing gets through (about 87% positive of 406,000 reviews). Hated: every building became a 'dungeon on rails'. Zombies sit in closets, ceilings and walls and wake a metre away when you cross an invisible line, so sneaking is pointless. Trader quests also reset a looted house as new: 'immersion breaking', 'like an MMO'. After update 2.0, one week brought about 750 reviews, 32% positive.",
+    "use": "When the apartment door finally breaks, NOTHING jumps out of the room. Hold 6 full seconds on an empty hall. The cost arrives later, from the stairs, because of the noise. Whatever you broke stays broken when you pass it again.",
+    "sure": "sourced",
+    "source": "https://steamcommunity.com/app/251570/discussions/0/594029764725171227/"
+   },
+   {
+    "fact": "RESIDENT EVIL 7 AND VILLAGE. The producer said players found 7 'too scary', so Village was made easier on tension. The part of Village that critics keep naming is the doll house, where your weapons are taken and the scene takes its time. Even its fans call the rest less frightening than the closed Baker house.",
+    "use": "One building, no weapon for at least the first five minutes, daylight never. Do not add a weapon scene to 'give the player something'. The weaponless part is what people remember.",
+    "sure": "sourced",
+    "source": "https://www.gamesradar.com/resident-evil-village-was-balanced-around-resident-evil-7-being-too-scary-to-play"
+   },
+   {
+    "fact": "RESIDENT EVIL 2 REMAKE. The one big follower, Mr. X, was called 'the best and worst part' of the game. People praised the tension and hated him while playing, and a mod that deletes him got press. In the newest game, some players say the stalker parts 'just slow you down'.",
+    "use": "The thing that follows you must be heard, must be losable, and must want something other than speed. Give it one long stop where it is doing something (feeling a door frame, listening) while you are 4 metres away and could leave.",
+    "sure": "sourced",
+    "source": "https://gameinformer.com/2019/01/29/mr-x-is-the-best-and-worst-part-of-resident-evil-2"
+   },
+   {
+    "fact": "RESIDENT EVIL REQUIEM (newest, 27 Feb 2026, about 344,000 at once on Steam). Loved: the frightened, unarmed woman's half. Complaint: the second half goes to the action hero and she shrinks into cutscenes. ALREADY DONE THERE: the dead keep habits from life (a custodian still cleans, a butcher still cooks, some cry).",
+    "use": "A creature repeating its old JOB now looks borrowed. 'The body remembers' has to be a small COURTESY that needs a second person: holding a door, a finger on your knot, moving over on the stair so you can sit.",
+    "sure": "sourced",
+    "source": "https://gamingbolt.com/resident-evil-requiems-zombies-repeat-human-actions-because-its-creepier-says-director"
+   },
+   {
+    "fact": "THE LAST OF US 2. The workbench ambush became famous because the bag menu never pauses the game and players had already used about eight safe benches. Enemies have names, and friends shout them over the body. Complaints: pacing, and being sent back about 12 hours to play the other side. The animation was so good that a rival studio head called the 2018 demo fake, then took it back.",
+    "use": "Craft in real time with the world running. Everyone knows the bench trick, so set it up and do NOT attack: let something gentle happen instead (moment 8). For a shock to work, the same safe thing must have been shown several times first.",
+    "sure": "sourced",
+    "source": "https://www.gamesradar.com/how-naughty-dog-designed-one-of-the-last-of-us-2s-most-surprising-moments"
+   },
+   {
+    "fact": "THE FAILING FLASHLIGHT IS TAKEN GROUND. The Last of Us flickers its lamp until you shake the controller. Amnesia The Bunker uses a hand-pulled lamp whose cord is loud, and players say 'every yank conjures a growl'. That is its most loved idea, together with a creature that answers what you do and has no fixed route. Fast-draining batteries are on lists of worn-out horror habits, and players accept a drain only when an ACTION costs light.",
+    "use": "Beating the lamp is not new, so the RESULT must be. The slaps are counted and something counts them back (moment 7). Let the lamp fail from a cause the eye can see, such as green crust on the contact or a drop on the stairs, never on a timer.",
+    "sure": "sourced",
+    "source": "https://www.gamesradar.com/amnesia-the-bunker-generator"
+   },
+   {
+    "fact": "DYING LIGHT. The first game's night is remembered as real fear. In the second, Techland's director said about 50% of players simply skipped the night. Players said chases were easy to escape and even paid bonus points, and that the fear 'vanished' once they saw the hunters were mostly absent. Reviewers liked The Beast because the night is dangerous again and a flashlight draws the hunters.",
+    "use": "Fear dies when the viewer learns it costs nothing. The first time you are heard, something must be lost for good: the shoes, the light's lens, the way back, or a door that will not shut again.",
+    "sure": "sourced",
+    "source": "https://www.techradar.com/news/dying-light-2-update-focusing-on-combat-to-make-every-night-terrifying"
+   },
+   {
+    "fact": "DAYZ. Loved: long calm, then footsteps or a figure running, 'your heart's pounding', because you never know what the other person wants. Hated: bugs, empty servers, people who shoot without a word, and a world where 'everything else is static'.",
+    "use": "First sight of a kin: about 60 metres down a street, not moving, face not readable, for 10 seconds. Leave the viewer asking 'does it see me, and what does it want', as with a stranger. It must do one thing that is not an attack.",
+    "sure": "sourced",
+    "source": "https://steamcommunity.com/app/221100/discussions/0/412446292761038535/"
+   },
+   {
+    "fact": "PROJECT ZOMBOID. Loved: you are an ordinary person, and you die of your own small mistake (one player left an oven on, lost the storeroom and died on the doorstep). Players also like boarded houses that let them guess who lived there. Hated in Build 42: exhaustion that never lets up and a character who keeps SAYING they are tired.",
+    "use": "Show tiredness in the hands: fumbled cord, a wrong key tried twice, forearm shaking against the wall. Not one line about being tired, cold or hungry. The near-death must trace back to something the viewer saw you do three minutes earlier.",
+    "sure": "sourced",
+    "source": "https://steamcommunity.com/app/108600/discussions/0/540732889492009652"
+   },
+   {
+    "fact": "GREEN HELL. Loved: turning your own arm over and finding the wound yourself, with no health bar. Hated: having to do it all the time (one player pulls leeches 'every 2 minutes') and voices in the head that punish you.",
+    "use": "Exactly ONE body check in the film, about 8 seconds, after the first touch: sleeve up, lamp in the teeth, turn the forearm, press a thumb along it, look for a seam. A strip of cloth you tied on earlier will not lift at one corner. You peel it: a dry sticking-plaster sound and three hairs. No voices.",
+    "sure": "sourced",
+    "source": "https://culturedvultures.com/green-hell-pc-review/"
+   },
+   {
+    "fact": "SONS OF THE FOREST. Loved: a bag that unrolls on the ground with every object lying there, and building with your hands. Disliked: a big, empty map, a weak ending, a bag too slow to use in danger, and 'pointless animations all over the place'. The older game rates higher (about 96% against 89%).",
+    "use": "Lay everything you own on ONE stair, in the light, once. The viewer counts it: six or seven objects, each one seen being picked up earlier in the film. That single shot says 'this is a real game' better than any menu. Never repeat the unpacking.",
+    "sure": "sourced",
+    "source": "https://www.nme.com/features/sons-of-the-forests-best-feature-is-its-tactile-crafting-3403809"
+   },
+   {
+    "fact": "ESCAPE FROM TARKOV. Loved: listening for the slightest sound, because what you carry can be lost for good. Hated: cheaters, broken directional sound and servers. The Steam release in November 2025 opened at roughly 20 to 30% positive.",
+    "use": "The viewer listens only if you are carrying something they want to keep. Give them one object by minute 2 (the working lamp, or water in a jar) and put it at risk by sound: glass clinks on concrete, so you wrap it in a sock on camera.",
+    "sure": "sourced",
+    "source": "https://aleksapavkovic.wixsite.com/website/post/escape-from-tarkov-the-art-of-tension"
+   },
+   {
+    "fact": "S.T.A.L.K.E.R. 2. Loved: atmosphere ('100/10'), storms and sound. Hated: the promised living world was a bubble, with enemies appearing 50 to 100 metres from the player, sometimes in plain sight. Later patches improved both the game and its reviews.",
+    "use": "Nothing may simply appear. Every kin is heard, seen far off, or leaves a trace at least 20 seconds before it is near. Once in the film, let the viewer watch one go about its business across a courtyard, 12 floors down, with no idea that you exist.",
+    "sure": "sourced",
+    "source": "https://steamcommunity.com/app/1643320/reviews/?l=english&browsefilter=toprated"
+   },
+   {
+    "fact": "STATE OF DECAY 2. Loved: a person you grew fond of can die and stay dead, and every resource counts. Disliked: technical faults, and survival systems critics found shallow. The Steam page showed about 85% positive.",
+    "use": "Permanent loss is what this crowd values. In the film a loss must stay lost to the last frame: if the lens cracks in minute 4, the light keeps that same crack-shaped shadow on every wall until the end.",
+    "sure": "sourced",
+    "source": "https://store.steampowered.com/app/495420/State_of_Decay_2_Juggernaut_Edition/"
+   },
+   {
+    "fact": "WHAT NOBODY GIVES THEM, PART 1: DOORS THAT ARE DOORS, AND A PLACE THAT REMEMBERS. Players complain about 'static images' instead of doors, dead cities with barely an open building, houses that refill and enemies that pop in. The designer Warren Spector has asked for years for a game that simulates ONE city block in extreme detail, and no finished game is widely credited with doing it.",
+    "use": "One building, shown as deep and not wide. Within the film pass the same spot twice, so the second pass shows your own damage, your prints, the thing you moved, and one change that is not yours.",
+    "sure": "sourced",
+    "source": "https://kotaku.com/the-director-of-deus-ex-and-epic-mickey-has-plenty-more-1826928185"
+   },
+   {
+    "fact": "WHAT NOBODY GIVES THEM, PART 2 (my reading, except the first item). (a) The world decades later and quiet: a Zomboid player asks to 'warp 20 years, everything a forest with ruins in it'. (b) Being bad at survival without being mocked or nagged. (c) Being WANTED and not hunted, a monster you almost lean back into. (d) Guilt toward a place you break. (e) Dread that keeps its promise without becoming a chore.",
+    "use": "Aim at (c). All twelve games answer 'will it kill me?'. This film can be the first to make a player say 'I nearly let it'. Build one moment where being held would clearly be warmer, drier and easier than going on.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "HOW DOUBT GETS KILLED. Unrecord (2023) looked so real that people said it was filmed police footage. The makers answered with a video flying a free camera through the same level inside the editor. The Day Before did the reverse: short pretty clips, delays, then a near-empty game that shut four days after release.",
+    "use": "Before release, record a 60-second plain screen capture: the same stairwell, camera flown out through the wall, lamp switched off, kin turned around. Post it the same day. Do not wait to be accused.",
+    "sure": "sourced",
+    "source": "https://pcgamer.com/unrecord-dev-posts-noclip-video-to-prove-the-realistic-bodycam-fps-isnt-fake"
+   },
+   {
+    "fact": "MOMENT 1 OF 10 (0:00 to 0:25), THE DRY SHAPE. You wake face down on asphalt in steady rain and push up. Under you is a dry, pale outline of your body. Beside it is a SECOND dry outline, one arm lying across yours. It is already spotting with rain and closes over while you look. Whoever held you got up seconds ago. By my estimate, in rain of about 5 mm an hour such a patch is half gone in 30 to 60 seconds and gone in 2 to 4 minutes.",
+    "use": "The 'what IS this' shot: no noise, no creature, one glance down. The viewer works it out by themselves, which is what makes them stay. Shoot it as one look: hands, own shape, other shape, then up at a street with nobody in it.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "MOMENT 2, CHOOSING THE DOOR. You go along the hall knocking twice, low, on each door and listening: dull steel, dull steel, then one that answers soft because the frame beside it is wet and black. You hit it with the shoulder five times. It hurts, you change shoulder, and the FRAME gives, not the lock: wet wood, plaster, long screws pulling out with a squeal. Then silence, and an empty hall.",
+    "use": "Players see a decision they would make themselves, and force with a price. It also plants your double knock for moment 5. Record the real thing: wet timber, a body in a wet coat, a steel door ringing in its frame.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "MOMENT 3, COUNTING DOORS. New York's housing department requires doors in buildings of three or more flats to close and latch by themselves. So the viewer hears it every time you pass a landing: sigh, then click. After you break the flat open you stand still. Far below: sigh, click. Twenty seconds later, one floor nearer: sigh, click. Then nearer again. Then the next click does not come.",
+    "use": "The noise-has-a-price moment, with no creature on screen. The viewer counts floors in their own head. Set up the sound at least three times before. The missing click means it is standing in the doorway.",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/site/hpd/services-and-information/self-closing-doors.page"
+   },
+   {
+    "fact": "MOMENT 4, SOMEBODY LIVED HERE. An untouched dry flat. The double bed has a wardrobe door screwed upright down its middle. On both sides the paint at pillow height is worn to bare wood in a patch the size of a palm. Two toothbrushes in two jars at opposite ends of the shelf, names on tape. One side of the bed is made. The other is not.",
+    "use": "Gives Zomboid and Last of Us players what they love, a home you read by yourself. Silence for 15 seconds except rain on glass. You take the one useful thing (the cord from a bedside lamp) and turn the other jar back the way it stood. The taking hurts because you know whose it was.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "MOMENT 5, YOUR KNOCK. You are inside a flat with your back against a shut door. Down the corridor something knocks twice, low, on a door and waits, exactly as long as you waited. Then the next door. Then the next. It has your knock. At yours: two knocks, at the height of your own hand.",
+    "use": "The hiding scene no list of features can describe: it learned this from YOU, tonight. Match rhythm and pause to the frame of moment 2. You do not answer. After 11 seconds it moves on and knocks at the next door, and the fear turns into pity.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "MOMENT 6, SOMEBODY IN YOUR FOOTPRINTS. The fifth floor is dry, so it has fifty years of fine grey dust, and on the way up yours are the only prints. On the way down there is a bare print inside each of your shoe prints, same stride. Where you had stopped to listen, it stopped too: two bare feet side by side, facing the wall you had faced.",
+    "use": "Proof that the place remembers, and that the space is continuous. It works only because the film has shown wet floors that hold no prints. Hold the lamp low, almost flat to the floor, so the edges throw shadows.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "MOMENT 7, THE LATE ECHO. In the huge lobby the lamp dies. You slap it with your palm: one, two, three. Each slap comes back off stone 30 metres away in under a fifth of a second (0.17 s). The light returns. You wait. Then three more slaps arrive, palm on stone, a second and a half late.",
+    "use": "Turns a worn-out flashlight beat into the scene people send each other. For the render: rated beam distance is where light falls to 0.25 lux, about a full moon, and equals the square root of candela divided by 0.25. A dying lamp of 25 candela reaches 10 metres, one of 100 reaches 20. The far wall is honestly unreachable.",
+    "sure": "sourced",
+    "source": "https://www.pelican.com/us/fr/support/flashlight-ansi-standards"
+   },
+   {
+    "fact": "MOMENT 8, THE FINGER ON THE KNOT. On the stairs, shaking, you lay out what you have and tie a stone to a table leg with lamp cord. First try: one test swing and the stone turns sideways. You undo it, split the wood, wedge the stone in, wind again, cross the cord, and need a third hand. A finger comes past your shoulder and rests on the crossing, the way anyone helps with a parcel. You have already pulled the knot tight before you understand.",
+    "use": "This is the poster. Nobody is attacked, and the skin gap is about 1 cm. Do not cut, do not add a sound. The only change is that your breathing stops and another breath does not. Real makers report the first-try failure: plain thong bound tight is not enough to hold an axe head.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "MOMENT 9, THE DOOR IS HELD OPEN. You run down. All film long every stair door has shut itself behind you. The next one ahead is standing open. A flat palm at the end of a long arm is holding it, politely, at the height a man holds a door for a stranger. The other way is behind you and no longer empty. You turn sideways, breathe in, and go under the arm without touching.",
+    "use": "The chase ends in manners. The gap is about 50 cm and your coat must not brush. The sleeve that does brush stays caught, and you have to leave the coat hanging there, with something you needed in its pocket.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "MOMENT 10, 'COME ON, COME ON'. The two words you muttered to the dying lamp. In the last seconds you are inside, the door is shut and your back is against it. Two low knocks. Then from the other side, very quietly, in your own voice, the way you talk to something you want to live: 'come on... come on'. Your hand is on the latch. Black before we know.",
+    "use": "The same line said twice with opposite meaning, so the ending needs no explanation and no logo bang. Voice mimics exist in film, so what must be fresh is the TENDERNESS: no distortion, no growl, slightly out of breath, one word swallowed as in the first take. Whoever keeps the world's rules must approve that a kin can speak.",
+    "sure": "reasoned"
+   }
+  ],
+  "gifts": [
+   "THE GLOVES IN THE DOOR. In 2020 a man in Sao Paulo built a 'hug curtain', a clear plastic sheet with arm sleeves so care-home families could hold each other. One mother, 93, was hugged after 70 days (https://www.aljazeera.com/program/newsfeed/2020/6/29/hug-curtain-reunites-brazilian-families-amid-pandemic/). So one flat door has two long silicone gloves sealed into holes at chest height, hanging limp INTO the room. You sit beside them in the dark. Then one glove fills, finger by finger, from the corridor side. It opens its palm and waits. Silicone ages far better than latex, which goes brittle and cracks, so use silicone.",
+   "A saucer by the kitchen sink holding nine cut wedding rings, each snipped once and bent open like a small C, with the side cutters beside them. No comment and no close-up longer than 2 seconds. It is the first sign of what happened here.",
+   "FOREHEAD MARKS. On the inside of a flat door there is a dark greasy oval at forehead height and two worn palm patches. Under them, two heel hollows in the parquet and a kitchen chair facing the door. On the corridor side, at the same height, is a second oval. A steel flat door is about 44 mm thick. That is how far apart they stood.",
+   "EVERY STAIR DOOR HAS ITS OWN VOICE. Old closers leak oil down the door face in a brown fan-shaped stain. An empty closer has no resistance and SLAMS, while a full one sighs and clicks (https://www.buildings.com/smart-buildings/article/10193650/watch-out-for-leaking-door-closers). Let the viewer see the stain on the third floor and hear that door slam. Later, when a slam comes from below, they know exactly which floor it is on.",
+   "THE CRACK THAT TRAVELS. The lamp lens cracks once, on camera. From then on every wall carries the same thin branching shadow. In the last minute that shadow shows on a wall while your own lamp is pointing at the floor.",
+   "It puts the tool back. You drop the finished stone tool in a panic. Later it stands leaning by the door you are hiding behind, handle toward you, the cord wound tighter and neater than you could do it.",
+   "YOUR SPOT IS WARM. You come back to the stair where you sat ten minutes ago and put your palm down. The concrete is warm, and so is the next step, at the exact distance where a second person would sit. It is played only by the hand pulling away and a breath cloud that now shows in the cold air.",
+   "THE BUZZER PANEL. Forty name strips under clouded plastic, most faded to nothing. Beside 11 of them someone has scratched one short line, and beside the rest none. You press one. Nothing. As you walk away, one button on the panel goes in by itself: something behind the wall is leaning on the wires' other end. Use only if the building's power has a visible cause."
+  ],
+  "traps": [
+   "FAKE SIGN 1, BORROWED SHOTS, and SIGN 2, BORROWED WORDS. The Day Before was caught matching at least four shots of a Call of Duty trailer, in the same order, and its voice-over was compared with other games' trailers (https://pcgamer.com/the-day-before-trainwreck-continues-with-accusations-its-copied-other-game-trailers). Banned here: the looping hallway, the family dinner with the madman, the workbench grab, the heavy footsteps in a hat, the clicking blind head, the corpse that cleans floors. 'Don't let them merge' is the slogan of Cronos (2025), where critics called merging underused. Never show two kin merging to become stronger.",
+   "FAKE SIGN 3, IT IS NOT THE GAME. If the film is path-traced and the game a person can touch looks plainer, that is exactly The Day Before's mistake, and this audience does not forgive it. The project's own saved notes describe a phone game with mid-detail real-time graphics, so the gap is real. Say outside the film, in the first line under the video, what it is ('in-engine film, not live play') and put a rough minute of real play beside it. Never write 'gameplay' on a rendered shot.",
+   "FAKE SIGN 4, 'AI SLOP'. Six fingers got a RuneScape trailer pulled in 2026, and other trailers were accused on style alone (https://www.yahoo.com/entertainment/articles/jagex-apologises-ai-generated-six-161426009.html). Your creatures HAVE extra arms, so viewers will shout it at once. Cure: in the first 20 seconds show your own two hands from both sides, five fingers each, with one scar and one broken nail that never change. Show every extra limb twice, slowly, from two angles, with the same count and a correct shadow. All lettering on signs and buzzers must be spelled right and stay the same.",
+   "FAKE SIGN 5, THE STORE-BOUGHT ROOM, and SIGN 6, THE STORE-BOUGHT SOUND. Steam reviewers recognise a marketplace first-person horror kit and write 'seen this monster in a few asset flips now'. The usual giveaways are the tiled hospital corridor, the wheelchair, the bloody handprint, the stock door creak, the stock whisper and the metal scrape. Bought parts are fine for a radiator. The doors, the stairs, the hands, the bodies and the 40 loudest sounds must be your own.",
+   "FAKE SIGN 7, FLOATING HANDS. The camera glides at a constant height, objects jump into the palm, a door opens without weight, and a stick plus a stone becomes a finished axe with a pop. Show shins and wet shoes when you look down, a hand that misses the rail once, and a door that pushes back. The tool must be the SAME stick and stone the viewer saw you pick up, chip for chip.",
+   "FAKE SIGN 8, THINGS THAT CANNOT WORK AFTER FIFTY YEARS. Alkaline cells keep about 5 to 10 years and lithium 10 to 15 (https://www.rei.com/learn/expert-advice/batteries.html). People still mock The Last of Us for cars running after 20 years. The lamp needs a source: a hand crank, where a seller's figure is under 90 seconds of light at 50 lumens per minute of winding. Then the beating is for a corroded contact, not a flat battery. Also, nobody shoulders in a sound steel flat door: rot the frame.",
+   "FAKE SIGN 9, LOUDNESS OVER AN ORDINARY PLACE. The most talked-about new horror trailer, ILL, got its praise for gore and a shrug for its setting: PC Gamer called the underground lab about as standard as the genre gets (https://pcgamer.com/games/horror/new-ill-trailer-sets-a-new-bar-for-videogame-ultraviolence-with-at-least-three-skull-crushings). Blood, screaming and a face rushing the lens at the end say 'cheap'. The building has to be the star. One thing may leap, never in the last 30 seconds.",
+   "FAKE SIGN 10, A WORLD THAT WAITS FOR THE CAMERA. Lamps that flicker for no reason, moss on a dry floor, a creature that appears where you just looked, a beautiful street where no door opens, only slow walking in one straight line. Counter it on camera: turn round fully once, open one drawer that holds nothing of use, try one door that stays shut, take a wrong turn and come back. And no nagging voice: a hero who says 'I'm so cold' is the thing Zomboid players complain about most in their newest build's voice lines."
+  ]
+ },
+ {
+  "facts": [
+   {
+    "fact": "LIGHT, the one honest answer: a shake torch. A loose magnet slides through a copper coil in a clear tube; the charge goes into a small capacitor and one white LED. It has no battery to die and nothing to replace, which is why somebody once bought it for the emergency hook by the door. When it was new, 30 seconds of shaking bought roughly 10 to 20 minutes of light.",
+    "use": "Shaking and beating it is how it works, so \"come on, come on\" is not superstition. The viewer learns the rule with no words: silence means dark, clack-clack means light. Every second of light is paid for in noise.",
+    "source": "https://patents.justia.com/patent/5975714",
+    "sure": "sourced"
+   },
+   {
+    "fact": "Why it fails now: the makers rate these capacitors for about 1,000 hours at 70 C, with life roughly doubling for every 10 C cooler. That is about 4 to 7 years at room or cellar temperature, so fifty years is 7 to 14 lifetimes. What is left stores a few percent.",
+    "use": "Set one rule and keep it: 30 seconds of shaking now buys about 30 to 40 seconds of fading light, no longer 20 minutes. That is the clock for the lobby and for the crafting scene, and every blackout is a legal place to hide a cut.",
+    "source": "https://industrial.panasonic.com/content/data/CP/PDF/Electric_Double/EDLC_TechnicalGuide_e.pdf",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "Exactly what hitting it does. (1) Damp has blistered the magnet's plating and the rust has jammed it in the tube, so it shakes dead, with no clack. The heel of the hand jolts it free. (2) Each slap throws the magnet through the coil once, and with the capacitor flat that is worth about 0.15 to 0.5 s of light (my estimate for a 54 g magnet at 2 to 3 m/s). (3) The jolt also closes a cracked solder joint for a moment, so the light catches and stays.",
+    "use": "Beat sheet: shake, nothing, and no sound from inside. Slap, slap, then one CLACK and one blink of light. Slap, clack, blink. Then the magnet runs, clack-clack-clack, and the light holds. The ear knows it is fixed half a second before the eye.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "An LED does not die like a bulb. When a contact opens it cuts to black instantly, with no orange fade. When the capacitor drains it fades white for tens of seconds, and then the chip stays visible as a dull dot long after it lights nothing.",
+    "use": "Two different darks. A hard cut means a bad contact (fright). A slow drain means empty (dread). In the last phase the lens is still a visible dot: you see nothing, and anything with eyes sees you.",
+    "sure": "well known"
+   },
+   {
+    "fact": "The magnetic field outside a shake torch is strong. One reviewer's steel tape measure was pulled onto the light almost at once. Another user notes that the beam has no side spill.",
+    "use": "It clicks onto a steel stair riser, mailbox or door frame and hangs there, which gives you both hands free. But the magnet is now stuck to the steel and cannot slide, so it cannot recharge: you get the 30 to 40 seconds that are in it. Beam look: one small hard-edged spot and black right beside it.",
+    "source": "https://www.webbikeworld.com/nightstar-magnetic-shake-flashlight/",
+    "sure": "sourced"
+   },
+   {
+    "fact": "Why the light does not reach the lobby walls. Beam distance is quoted at 0.25 lux, about full moonlight. A weak lensed LED of about 13 lumens in a 20-degree beam gets there at about 23 m when new, and nearer 16 m when tired. Dark stone returns perhaps a tenth of that, below what eyes used to the torch can see.",
+    "use": "In a lobby 25 m deep and 12 m high the spot shrinks, greys and goes out in the air. Let it land on a floor seam, follow the seam, and lose it. A pale thing at 15 m would show, and dark stone at 15 m would not.",
+    "source": "https://www.streamlight.com/docs/default-source/ansi-documents/ansi-pres.pdf",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "Backup light if the torch must be older: the pocket dynamo type Philips made in the occupied Netherlands. Squeezing a lever spins a flywheel and generator. It stores nothing, so it lights only while pumped, with a whirr at every squeeze.",
+    "use": "Good as a second object in a dead person's drawer. It fits the beating scene less well, because the cure for it is squeezing and not hitting.",
+    "source": "https://www.awm.gov.au/collection/C1071521",
+    "sure": "sourced"
+   },
+   {
+    "fact": "Large Manhattan office towers had to carry glow-in-the-dark stripes in their exit stairs from 2006: a stripe of up to 2 in on every step edge, 1 in on handrails, 1 to 2 in along floor edges and round exit door frames, the door release hardware outlined, and slanted glow-and-black bands on obstacles such as standpipes. They need no power. They recharge from any light.",
+    "use": "Sweep the torch down the stair, then let it die, and the flight stays behind as floating pale-green lines that fade over minutes. This is honest light in the darkest set of the film. Residential stairs do not have it.",
+    "source": "https://www.everglow.us/pdf/rs-6-1-nyc-31-may-2005.pdf",
+    "sure": "sourced"
+   },
+   {
+    "fact": "The glow pigment (strontium aluminate) is destroyed by water if its coating is broken; moisture greatly reduces or kills the glow.",
+    "use": "On dry floors the lines are whole. Where water runs down the stair they are dead in the shape of the leak. A missing line has two possible causes: wet, or somebody standing in front of it.",
+    "source": "https://www.wikipedia.org/wiki/Strontium_aluminate",
+    "sure": "sourced"
+   },
+   {
+    "fact": "STONE, by place. Old apartment house: white marble treads worn into a dish, and bluestone at stoop, sills and kerb. Office tower stair: steel pans filled with concrete, no stone at all. The good stone in a tower is the lobby wall: cladding slabs about 1 to 2 in thick (25 to 50 mm) whose steel anchors rust until a slab falls and breaks.",
+    "use": "She must pick up the stone in the lobby BEFORE the crafting scene: a wedge of fallen wall, about 1.5 kg, flat on two sides, one side still polished. The room that swallowed her light gives her the tool.",
+    "source": "https://icri.org/wp-content/uploads/2024/04/CRBMarApr14_Getz.pdf",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "How the stones behave. Bluestone is a hard quartz-feldspar sandstone that splits along its bedding into flat slabs, so it sits well in a split stick. Weathered marble is soft and lets go as loose grains. Brick rounds off and leaves red dust. Schist flakes and leaves mica on the skin.",
+    "use": "She tries marble first because it is pretty and near: two taps, the edge is gone and there is white sugar in her palm. She drops it. She keeps the ugly grey one that did not change.",
+    "source": "https://dec.ny.gov/sites/default/files/2026-08/bluestone.pdf",
+    "sure": "sourced"
+   },
+   {
+    "fact": "LASHING. City code called for 1 1/2 in unlined linen (flax) hose on stair racks. As a flat strap about 2.5 in wide it is far too stiff to knot and cannot be torn by hand. Sawn across on a broken stone edge it frays, and then single flax cords pull out, an arm long and very strong. Later hose is polyester with a rubber lining, and that rubber has perished to black crumbs.",
+    "use": "Real order of action: tries to tie the whole hose (springs open), tries to rip it (nothing), saws at it on the stone (2 minutes, sound like a zip), picks out one thread, tests it, and keeps pulling threads. It is the first clever thing she does, and it comes by accident.",
+    "source": "https://codelibrary.amlegal.com/codes/newyorkcity/latest/NYCadmin/0-0-0-53175",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "Copper house wire is the best lashing for numb hands: it needs no knot. Wrap it, cross the ends, put a nail or key through and turn it like a tap. Overdo it by half a turn and the copper whitens, gets hot at the twist and snaps. A cloth knot in the same hands slips.",
+    "use": "First attempt cloth and knot (fails), second attempt wire and a key (holds). The hands learn it in front of us, with no line of dialogue. Where the wire comes from: cable hanging out of a fallen ceiling tile.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "FIRST TOOL, first failure, 3 to 4 minutes. A beginner lays the stone across the stick like a hammer, winds a rag strip in an X, ties a granny knot and pulls it tight with her teeth. On the first tap it holds. On the second the head rolls a quarter turn inside the cloth. On the third it slides off, hits the steel tread and goes down the flight.",
+    "use": "The whole tragedy is the clatter: 1.5 kg of stone falling 8 to 10 steps, one hit per step, slower and slower, a pause on the landing, one more. Then she holds her breath and listens for 15 to 20 seconds.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "SECOND TRY, 8 to 12 minutes with cold hands. Stand the stick on end, set the stone's edge on the end grain and knock it in with another stone. The split runs much too far (30 cm when 8 was wanted) because nothing is tied below it to stop it. Bind under the split, seat the stone in the fork, bind above and across, and drive in a splinter as a wedge. In hafting trials with stone axes, handles split in use and were repaired with bindings, and weak bindings failed fast.",
+    "use": "Shoot the moment she looks at the over-long split, says nothing, and winds the cord down the whole length of it. The tool is ugly because of that mistake and stays recognisable for the rest of the film.",
+    "source": "https://exarc.net/issue-2026-1/rev/getting-handle-technological-complexity-acheulean",
+    "sure": "sourced"
+   },
+   {
+    "fact": "How it feels: 1.5 kg at the end of a 60 cm stick is top-heavy and wants to turn in the fist. Each hit stings up to the elbow. A good one answers with a short knock; when the lashing goes slack there is a small second click after the blow. Expect 5 to 20 real blows before it nods.",
+    "use": "Plant that second click quietly when she tests it. Use it later in the hit that matters: knock-click, knock-click, and we know what is coming.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "Choosing the stick: wood from a wet floor weighs too little and breaks without a sound, like cake, brown and cubed inside. Dry wood of the same age is as strong as ever and rings when knocked on a step. A mop or broom handle is about 24 mm thick, one good length across the knee.",
+    "use": "She knocks three sticks on the step and keeps the one that rings. Nobody explains it, and the viewer picks the right one before she does.",
+    "sure": "well known"
+   },
+   {
+    "fact": "BETTER THAN ANY STONE, in the old apartment house: behind the side trim of every double-hung window hang cast-iron weights on cotton cord. A salvaged 8 lb one measures 14 in long by 1 3/4 in thick, with an eye at the top.",
+    "use": "In the dead apartment the window box has rotted open and a rusty iron finger hangs inside the wall on its cord. She pulls, and the second one falls inside the wall: a long scrape and a boom. Eight pounds is more than she can swing twice, and she knows it at once.",
+    "source": "https://www.rbxhub.com/products/8-lb-cast-iron-window-sash-weights-14-x-1-o",
+    "sure": "sourced"
+   },
+   {
+    "fact": "DOOR, force. Shoulder charges measured on a tackle bag average about 1,660 to 2,000 N. A trained front kick in boots peaks at about 3,180 N in under 40 ms, and lands beside the lock instead of a foot above it. A shoulder also hurts: after two or three hits the arm goes weak.",
+    "use": "She uses the shoulder first because everybody does. Three hits, the door does not even rattle, and she can no longer lift that hand well. Then she sits on the floor, back against the opposite wall, both feet beside the lock. An old hallway is just narrow enough for that, and it is the strongest thing a small person has.",
+    "source": "https://karolinum.cz/data/clanek/6184/AUC_Kinanthr_2_2018_Vagner.pdf",
+    "sure": "sourced"
+   },
+   {
+    "fact": "DOOR, why this one gives way. The US test gives the weakest grade of door two blows of 80 J and the best grade two of 200 J. A 70 kg person falling against it is about 80 J; a two-step run is about 200 J. In kick tests the jamb split at the strike plate, not the door or the lock. After fifty years the difference is water: steel frames rust through at the floor and screws sit in rot, while a dry floor's door is as good as new.",
+    "use": "She tries a dry-floor door and learns it is hopeless. She breaks the one with a brown tide mark up its frame, where flakes fall when she touches the foot of it. That is a reason, not luck.",
+    "source": "https://archive.org/stream/gov.law.astm.f476.1984/astm.f476.1984_djvu.txt",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "DOOR, sound in order. (1) Dead thud, dust from the top edge. (2) Fifty years of paint tears along the jamb, like canvas. (3) The pitch rises, because the frame now moves. (4) A crack like a plank, screws ringing on tile, and the chain catches it at a hand's width. The stairwell of tile, marble and iron holds each blow for seconds.",
+    "use": "She hits, waits for the hall to go quiet, hits again. By the third blow the hall takes too long to go quiet: something is adding to it. Never show the door flying open; it stops on the chain and she has to put her arm through.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "Old New York apartments often had the police lock: a steel bar from the lock down at about 45 degrees to a notch in the floor inside. Force on the door goes into the floor. It is harder to beat than a deadbolt.",
+    "use": "A door that does not move at all, not even a tick, and rings low like a pipe. Later, inside the apartment, we see the bar standing in its hole with the floor worn bright around it: how careful this person was.",
+    "source": "https://en.wikipedia.org/wiki/Police_lock",
+    "sure": "sourced"
+   },
+   {
+    "fact": "WATER. Water that has stood for years in fire pipes comes out black and stinks: bacteria make hydrogen sulphide, which turns to black iron sulphide mud. In a full 50 m riser it would stand at about 5 bar at the bottom. Most roof tanks last only 25 to 35 years, so the usual water is rain through the roof. Toilets and taps are dry.",
+    "use": "She opens the red valve on the landing: a long suck of air, a cough, a fist of black sludge, rotten egg. She drinks instead where rain drips off a clean stone sill, one drop every 2 seconds, with her mouth under it, counting. The drip hides other small sounds.",
+    "source": "https://blog.qrfs.com/273-discolored-water-in-fire-sprinkler-pipes-mic-corrosion-other-causes/",
+    "sure": "sourced"
+   },
+   {
+    "fact": "FOOD. Cans from a steamboat that sank in 1865 were tested in 1974: no microbes, still safe, but smell, colour and vitamins gone. That is meat, beans and corn in a dry cupboard. Acid cans (tomato, fruit) eat their own metal, swell and burst within years. Opening one without a tool: rub it upside down on concrete until the rim is thin and a wet line shows, a minute or two, then prise.",
+    "use": "One cupboard: tomato cans burst long ago with black tongues down the shelf, and one beside them flat and sound. Rubbing the can on the step is a two-minute grinding noise that she must decide to make.",
+    "source": "https://food-hacks.wonderhowto.com/how-to/break-open-can-food-without-can-opener-0149526",
+    "sure": "sourced"
+   },
+   {
+    "fact": "WARMTH. What survives dry: polyester, nylon, newspaper, plastic sheet, wax candles, often even matches (people report 50-year-old ones lighting). What is gone: foam (crumbles to sticky yellow sand), elastic (crackles and stays long), tape and plasters (the glue has left), wool (moth-eaten).",
+    "use": "She pulls a good-looking parka from the wardrobe and it is fine; the cushion she grabs pours out like sand. She stuffs newspaper inside the coat, and from then on every breath rustles, so she must hold her breath to listen. She sits on folded cardboard, because stone drains heat faster than air.",
+    "source": "https://www.science.org/content/article/museums-are-race-against-time-keep-plastic-art-falling-apart",
+    "sure": "sourced"
+   },
+   {
+    "fact": "WOUND. Below about 8 C finger skin, the sense of touch falls apart. She will not feel a cut; she will see red on the cloth and look for where it comes from. Wired glass in old stair doors is the realistic danger: the wire holds the shards like teeth, and the bad cut happens when the arm is pulled back. Clean water, pressure for ten minutes, a strip of clean sheet, tied with teeth.",
+    "use": "The blood appears on the lashing first, and she thinks it comes from the stone. Then she turns her hand over. Very little blood, very long silence. Pushing the arm slowly forward again to free it is a scene in itself.",
+    "source": "https://journals.physiology.org/doi/abs/10.1152/jappl.1960.15.1.155",
+    "sure": "sourced"
+   },
+   {
+    "fact": "SHAKING has a rhythm: a fast tremble of about 8 to 10 per second that swells and sinks 6 to 8 times a minute, over all muscles together. Fine finger work gets clearly worse below about 15 C finger skin; some workers lose it nearer 23 C.",
+    "use": "She learns to work in the gaps: hands pressed between the thighs while the wave passes, then 3 to 4 seconds of quick work, then the next wave. Animate waves, never constant jitter. In her hand the torch writes the tremble large: 1 degree is 17 cm on a wall 10 m away. Clicked onto steel, the light is suddenly perfectly still and only the hands shake.",
+    "source": "https://www.sciencedirect.com/science/article/abs/pii/S0196064487807564",
+    "sure": "sourced"
+   },
+   {
+    "fact": "CALMING. In a trial with 159 people under stress, 20 seconds of self-touch lowered the stress hormone about as well as a hug, and nearly everyone chose the same gesture: one hand on the heart, one on the belly. A double breath in and one long breath out, repeated, slows breathing. Untrained people also line things up, wipe their palms, count, and give their own hands orders in a whisper.",
+    "use": "Before making anything she sets out what she has on one step in a neat row, and moves one piece straight again. Then hand on heart, hand on belly. In this world it is the only embrace that is still safe, and nobody has to say so.",
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9216399",
+    "sure": "sourced"
+   }
+  ],
+  "gifts": [
+   "THE MISSING STEP. The torch dies on the tower stair and leaves the step edges glowing, one pale line per step. You can count them. Then one line is not there. A moment later it is back, and the one above it is gone. Something is walking down, and you see only what it covers. No creature, no sound, no jump, and the cause is entirely physical.",
+   "THE TORCH THAT WILL NOT LET GO. Its magnet pulls towards steel in the dark: as you pass the elevator doors the torch swings in your hand by itself and clicks onto the metal. You have to peel it off. A dead object that wants to touch, shown before we know what the world is.",
+   "RINGS IN THE BATHTUB. Before the end people filled their baths. In a sealed room that water took a year or so to dry, leaving lime lines one inside the other like a tree trunk. In the driest room of the film you see that somebody was ready to stay a long time, and did not use much of it.",
+   "THE DRAIN SPEAKS. Traps under sinks dry out in months, so in a dead house every basin on a line opens into the same iron pipe from cellar to roof (my reasoning: dry traps let gas through, and I found no measurement of voices). You lean over the basin and hear the wind on the roof, a drip nine floors down, and breathing that is not yours. That is why noises come from everywhere.",
+   "THE NEW SHOES. In the wardrobe there is a perfect pair in its box, never worn. She puts them on, happy for the first time. After about ten steps the soles come off in lumps like wet cake: this kind of foam sole rots in the box. She goes on in her own ruined shoes, and there is a trail of black crumbs behind her that shows exactly where she went.",
+   "TWO HANDS, ONE LIGHT. You can shake the torch or tie the cord, never both. So the crafting scene is built from the light's own dying: shake, click it to the steel, work until you cannot see, feel the last turn blind, shake again. Each time the light returns the work is further on, and something else on the landing may be too.",
+   "THE ORDER TO HER HAND. Her thumb no longer obeys, so she watches it, as if it belonged to someone else, and whispers \"close. Close.\" It closes a second late. In a world where hands belong to several people, this is the first time we see a hand that is not quite yours, and it is only the cold.",
+   "PAPER SHELL. With newspaper stuffed under the coat her own body rustles at each breath. To listen she has to stop breathing. When she stops, the rustling goes on for one more breath."
+  ],
+  "traps": [
+   "Finding working batteries, or a battery torch that comes back when hit. After fifty years the cells are empty and have eaten their own contacts. If it has batteries, it is dead, however hard you beat it.",
+   "Green or mossy glow stripes, or glow stripes in the old apartment house. They belong to big office towers only, they are dry and pale green, and they fade within minutes to an hour or two. The rule for them came after 2001: show the stripes as ordinary stair paint and never refer to why.",
+   "Marble stairs inside a modern tower's fire stair, or steel-and-concrete ones in an old walk-up. Tower: steel pans, concrete, block walls, pipe rail. Old house: dished marble or slate in an iron frame, tile, thick paint. Pick the stone accordingly.",
+   "Knocking out the hinge pins from the hall. New York apartment doors open inward and the hinges are inside. No hinges visible from the corridor is correct.",
+   "One heroic shoulder and the door flies open. It takes several blows, it hurts, it fails at the frame and not in the middle, and it stops on a chain, a bar or furniture.",
+   "A neat stone axe with crossed leather straps in ninety seconds. The first one must fail by turning in its lashing. Duct tape cannot save it: the glue has dried off the backing. Neither can glue from a drawer, which is solid in the tube.",
+   "A light beam like a solid white bar in clean air, or an LED dying in warm orange. The beam shows only in dust, drizzle or breath, and she fogs it herself each time she breathes out into it.",
+   "Treating every number here as proven. I could open no web page from this machine (the network blocks them), so \"sourced\" means read in search extracts. My own estimates are the light left per shake, blink length, minutes and blow counts for the tools, seconds of echo and the drain carrying voices. Test the torch and the lashing with real objects for one afternoon before animating them."
+  ]
+ },
+ {
+  "facts": [
+   {
+    "fact": "Two buildings, never mix them. (a) Prewar elevator house: most on these two avenues are 12 to 15 stories, so 17 is a tall one, about 1925-31, brick with a limestone base, canopy, side service gate, enclosed stairs, NO fire escape on the front. (b) Walk-up tenement: 5 or 6 stories, stoop or one step, vestibule 4 x 5 ft, one stair, iron fire escape on the street face.",
+    "use": "Pick (a) for the climb to 16 and 17. One glance up from the street: flat brick face, 17 rows of black windows, green at the bottom, bare in the middle, green again at the top. The whole climb is explained before it starts.",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/assets/lpc/downloads/pdf/press/archive/2015/riverside_corbin62315.pdf"
+   },
+   {
+    "fact": "Floor numbers skip 13. About 9 in 10 New York buildings tall enough to have a 13th floor give it no such label. The car buttons, the stair stencils and the apartment numbers all go 12, 14. The floor marked 17 is really the 16th.",
+    "use": "He counts landings under his breath. The wall says 12, he climbs one flight, the wall says 14. He stops, thinks he lost count, listens. Nobody explains it. New Yorkers will grin and everybody else gets a chill.",
+    "sure": "sourced",
+    "source": "https://streeteasy.com/blog/why-no-13th-floor-in-many-buildings"
+   },
+   {
+    "fact": "Sidewalk furniture. The canopy is canvas laced over a pipe frame, on two brass or steel posts at the curb; after 50 years only the pipe ribs are left. The siamese is a brass or painted hose inlet with two mouths at knee height on the front wall. NYC colors: red = standpipe, green = sprinkler, yellow = both.",
+    "use": "He walks in under the ribs of the canopy as if through a rib cage; water drips off each rib. The two round mouths of the siamese are packed with nest or leaves. Verdigris runs down the limestone below them.",
+    "sure": "sourced",
+    "source": "https://codelibrary.amlegal.com/codes/newyorkcity/latest/NYCadmin/0-0-0-53327"
+   },
+   {
+    "fact": "Sidewalk cellar hatch: two diamond-plate steel leaves set flush in the pavement, steep iron steps below. Under city rules a leaf that sinks more than 1 inch underfoot is already defective. Locals step around them by habit even when they are new.",
+    "use": "First sound cue of the city: his heel lands on a leaf, it sinks and gives a two-note clank, CLUNK-tunk, and the note carries on under the building because the cellar is hollow and half full of water. He freezes. Something under there moves water.",
+    "sure": "sourced",
+    "source": "https://www.nycourts.gov/reporter/pdfs/2023/2023_35100.pdf"
+   },
+   {
+    "fact": "Why the low floors are wet: on a dry day the subway alone has to pump out roughly 10 to 14 million gallons of groundwater. With pumps dead, tunnels and cellars fill within days and stay full.",
+    "use": "Boiler room, laundry and super's flat are black water up to the third stair. Brick and plaster drink from it: a brown tide line at chest height in the lobby, damp to about the third floor. Green only where window light reaches that damp.",
+    "sure": "sourced",
+    "source": "https://weather.com/storms/hurricane/news/devastating-effects-water-how-superstorm-sandy-shut-down-subway-swamped-city"
+   },
+   {
+    "fact": "Why the top is wet and the middle is dry: roof drains choke with leaves and the parapet (about waist to chest high) turns the roof into a tub. Water weighs 5.2 lb per sq ft per inch of depth. Drainage collapses nearly always happen on flat roofs with parapets. After the top two slabs the water finds pipe chases and the elevator shaft and runs down inside those, past the middle floors.",
+    "use": "Floor 17: ceiling plaster on the floor, moss on it under every window and skylight hole. Floor 15: dust, dry parquet, wallpaper still up. In the hall of 15 he can HEAR the water falling inside the elevator shaft, behind the door, and the hall is dry.",
+    "sure": "sourced",
+    "source": "https://iibec.org/elements-of-a-collapse/"
+   },
+   {
+    "fact": "Entry sequence: outer door, vestibule, inner door released by an electric strike. The common strike stays locked from the street side when the power dies and always opens from inside by the knob. Both doors are glass behind a wrought-iron grille. Panel in the vestibule: two columns of buttons, a paper or label-tape strip beside each, bottom button marked SUPT.",
+    "use": "He presses a button out of habit. Nothing, not even a click. He runs his thumb down the names; half the strips are blank paper now. He puts a sleeve-wrapped hand through the grille where the glass is gone and turns the knob from inside. The closer is dead, so the door does not shut behind him. He notices.",
+    "sure": "well known",
+    "source": "https://en.wikipedia.org/wiki/Electric_strike"
+   },
+   {
+    "fact": "Lobby of the prewar house: terrazzo or marble checker floor, plaster beams painted to look like wood, a doorman's stand (waist-high desk, house phone with rows of small keys, package closet behind), mail in brass or aluminum boxes opened in banks, elevator doors at the back, a plain painted door to the service hall. Law-required frames on the wall: city registration sign, elevator certificate, name of whoever holds the boiler-room key, and the super's name, apartment number and phone.",
+    "use": "The super's sign gives a sane plan: the super keeps the duplicate keys. The apartment number leads to a cellar stair with black water on it. He sees the key cabinet under his light, two hundred hooks, every bunch rusted into one brown lump. That is why he has to use his shoulder.",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/site/hpd/services-and-information/required-signage.page"
+   },
+   {
+    "fact": "The city already printed the film's theme on every apartment. A Fire Safety Notice must be on the INSIDE of each apartment door. Heading: YOU ARE IN A NON-COMBUSTIBLE (FIREPROOF) BUILDING. The advice for a fire elsewhere: stay in your apartment, keep your door closed, seal it with duct tape or wet sheets or towels. (I read this wording in search extracts; the sandbox blocked the city PDF itself, so check the layout before you copy it.)",
+    "use": "When he shuts the broken door behind him, the notice is at eye level in front of his face. Behind it, around the frame, the brown ghost of tape, and at the sill a towel gone hard as board. They did what the sign said.",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/assets/fdny/downloads/pdf/codes/non-combustible-fireproof-building.pdf"
+   },
+   {
+    "fact": "On the hall side of every stair door there is a second city sign: \"In a Fire, Close All Doors Behind You!\" with \"Keep Apartment and Stairwell Doors Closed at All Other Times. Protect Your Neighbors and Your Home!\"",
+    "use": "Repeat it on every landing, 16 times, each decayed in its own way: on 2 only the four screw holes, on 9 almost perfect, on 17 the paper has become moss with a rectangle's edge. Somewhere around 11 someone has scratched out \"In a Fire\".",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/assets/fdny/downloads/pdf/codes/close-the-door.pdf"
+   },
+   {
+    "fact": "What an apartment door is: before about 1950, kalamein, a wood core wrapped in thin sheet metal, usually hung in a steel frame set in masonry. About 7 ft x 3 ft, one recessed panel, roughly 100 lb. It swings IN, into the apartment. Replacements after the 1960s are hollow steel with a flush face.",
+    "use": "Two different sounds down one corridor: knuckles on kalamein give a dull wooden thud with a tin skin; hollow steel gives a car-door boom. He knocks along the hall and picks the one that sounds like wet cardboard.",
+    "sure": "sourced",
+    "source": "https://www.fireengineering.com/fire-apparatus/forcing-doors/"
+   },
+   {
+    "fact": "What 50 wet years do to it: water sits on the marble saddle, wicks up the core, and the wood behind the skin turns to brown crumble for the first foot or two. The metal rusts through from the bottom edge up and swells, so the skin blisters like pastry. The top half can still look perfect. On a dry floor the same door is as good as the day it was hung.",
+    "use": "He tests before he spends himself: presses his toe at the bottom corner on the lock side. On 15 nothing. On 16 the skin dents, and rusty water runs out of the seam over his shoe. That is the door. A viewer would choose the same one.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "What really gives, in order, to a person with no tools on a rotted door: (1) the skin and bottom panel on the lock side, (2) the screws that hold the surface lock to the wood, (3) the chain screws. The steel frame does not split the way a house's wood jamb does. A kick with the heel beside the lock, or your backside with the feet against the opposite wall of the hall, beats a shoulder. A dry one injures you.",
+    "use": "Seven or eight hits, each with a new sound: flat bang and dust from the top of the frame; the same; a low wet crunch; paint cracking like eggshell; a screw squealing; then it gives six inches and stops on the chain. He breathes. The hall takes about three seconds to go quiet. Then something else is not quiet.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "The wall can be weaker than the door. Many partitions beside the doors are gypsum block or clay tile under plaster. Gypsum loses about 60 percent of its strength when wet. Clay tile only breaks.",
+    "use": "Alternative way in on 17: beside the frame the plaster is already bellied. He puts a heel through, white mush, then his whole arm, and feels for the thumb-turn from inside, cheek against the wall, unable to see what his hand is near. Hold that for 20 seconds.",
+    "sure": "sourced",
+    "source": "https://wikipedia.com/wiki/Gypsum_block"
+   },
+   {
+    "fact": "The floor bar: a steel bar about 4 ft long, one end in a socket in the floor, leaning at 45 degrees against a plate on the inside of the door. The door has to be destroyed or taken out of its frame before it opens. From the hall you can read it: a cylinder or bolt in the CENTER of the door instead of at the edge. Two pairs of round bolt heads mean a bar lying across.",
+    "use": "His light finds a keyhole in the dead middle of a door. He gives it one push: zero movement, like pushing the building. He moves on without a word. Later, in an apartment he did get into, he takes such a bar out of its floor socket: it becomes the best pry tool in the film.",
+    "sure": "sourced",
+    "source": "https://www.fireengineering.com/firefighter-training/traditions-training-drill-forcing-drop-bars/"
+   },
+   {
+    "fact": "Hardware on one real door, top to bottom: brass number and line letter (11C), peephole at about 5 ft (required by state law, with a chain guard required by the city), two or three lock cylinders of different ages, filled holes of older locks under paint, mail-slot plate or bell push, metal kick plate. Interiors in the city have been found with over 30 coats of paint; often a small slanted bump on the right-hand jamb is a painted-over mezuzah.",
+    "use": "A slow light-crawl down one door tells three or four generations of tenants. No two doors on a floor match. Give each a different count of locks: the frightened years show as metal.",
+    "sure": "sourced",
+    "source": "https://nysenate.gov/legislation/laws/MDW/51-A"
+   },
+   {
+    "fact": "A big prewar apartment has two entrances: the front door on the elevator landing and a plain service door from the kitchen to the back hall, beside the service car, the garbage and the back stair. The back door has fewer locks and nobody looked at it.",
+    "use": "The front of 16B is barred. The back hall is a yard wide, painted battleship gray to shoulder height, with a door that has one lock. While he is breaking in at the back, he hears, through the whole length of the apartment, the FRONT door being opened from inside.",
+    "sure": "sourced",
+    "source": "https://robertkhederian.substack.com/p/prewar-apartment-floor-plan-history"
+   },
+   {
+    "fact": "Stairs. Elevator house: steel stringers and risers, marble or slate treads dished in the middle, square iron balusters, 10 ft per floor, 16 or so risers in two flights with a half landing, a small wired-glass window. Old tenement: narrower, wood treads under layers of linoleum, pressed-tin ceiling, a skylight over the well required to be at least 20 sq ft of glass. New Law tenements had to have fireproof stairs, self-closing fireproof doors and wired-glass hall windows.",
+    "use": "Marble edge = clean click, slate = duller, a loose tread rocks with one low knock. When a wired-glass pane breaks it stays hanging in its mesh and ticks in the wind. For the sitting-down scene: the half landing under the wired window, back in the corner, view of both flights.",
+    "sure": "sourced",
+    "source": "https://codes.findlaw.com/ny/multiple-dwelling-law/mdw-sect-238/"
+   },
+   {
+    "fact": "White growths under wet concrete stairs are real and quick: lime straws, thin as a pencil lead, up to 2 mm a day at the record and about 1 cm a year in ordinary cases. Below them the drip builds a smooth white button on the tread.",
+    "use": "On the wet floors his hair brushes the ceiling of the flight and forty straws break with tiny ticks and rain into his collar. Next flight up they are ALREADY broken at the same height, and the bits on the treads are still clean and wet.",
+    "sure": "sourced",
+    "source": "https://en.wikipedia.org/wiki/Soda_straw"
+   },
+   {
+    "fact": "Red standpipe riser in the stair, 4 to 6 inches thick, with a valve and wheel on each landing. The old code wanted these outlets inside the stair enclosure or fire tower. Older houses had a rack with linen hose folded like ribbon and a brass nozzle a foot long.",
+    "use": "Craft shopping list a scared person would really see: brass nozzle, iron hand-wheel, linen hose that tears into strips for lashing, a wedge of broken slate tread. Slate splits into a flat plate with a real edge; marble crumbles like sugar. He tries marble first and it falls apart in his hand.",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/assets/buildings/building_code/1938BC_ARTICLE17.pdf"
+   },
+   {
+    "fact": "Water in life and in the last days: street pressure reaches about the 6th floor. Above it everything came from an electric pump and the roof tank. After blackouts people on high floors were stranded within days and others carried hydrant water up in jars and bottles.",
+    "use": "Above 6 every landing has containers: spaghetti pots, a diaper pail, a fish tank, all with a dried white ring. In the apartment the bathtub was filled on purpose; now it holds a brown skin and seven tide lines, a pencil mark beside each one.",
+    "sure": "sourced",
+    "source": "https://wnyc.org/story/247646-blog-power-outage-strands-some-stories-above"
+   },
+   {
+    "fact": "Garbage shaft: an old incinerator flue (city law of 1989 ended them, deadline 1993) turned into a compactor chute. On each floor, in a closet or on the back landing, a steel hopper door 15 inches wide that must close by itself. The sign beside it must begin THROWING LIGHTED... From 16 floors up the free fall is about 160 ft, a bit over 3 seconds.",
+    "use": "Best distraction in the building, with perfect logic: he eases an iron pot into the hopper and lets go. Rattle, rattle, faster, three seconds, a boom in the flooded cellar. Every creature in the stairwell turns and goes DOWN past his closet door. We hear them pass. It takes a long time.",
+    "sure": "sourced",
+    "source": "https://codelibrary.amlegal.com/codes/newyorkcity/latest/NYCadmin/0-0-0-52394"
+   },
+   {
+    "fact": "Dumbwaiter: a shaft about 2 ft square from cellar to roof beside each kitchen, for garbage, ice and groceries. The little door is at waist height, wood or metal-clad, usually painted shut. The hemp rope rots and the iron pulleys rust.",
+    "use": "In the kitchen the paint seam around the small square door is CUT, freshly. Or: he puts his ear to it and hears a flooded cellar 16 floors down as if it were in the next room, then hears it stop.",
+    "sure": "sourced",
+    "source": "https://www.brickunderground.com/blog/five_apartment_remnants_from_an_earlier_architectural_era"
+   },
+   {
+    "fact": "Dead elevator: prewar shaft doors often have wired-glass panels, and the car stops wherever it was. The shaft is the building's drain and its throat: always wet at the bottom, always with a draft. The indicator is an arrow on a half dial or a row of numbers over the door.",
+    "use": "The arrow in the lobby stands on 9. When he reaches 9 the shaft glass is dark because the car is right there, one inch away. His light goes in through the wire: folding seat, control handle, and the whole car full of people's shoes, neatly in pairs. No explanation.",
+    "sure": "reasoned",
+    "source": "https://buzzsprout.com/2025936/episodes/15500241-how-a-1910-co-op-conquered-elevator-retrofit-challenges?t=0"
+   },
+   {
+    "fact": "Floors of the 1920s to 1940s are often thin cinder concrete hung on draped wire mesh between steel beams. It is porous, water rusts the mesh, and the mesh is what carries the load. So wet floors fail between beams, bathrooms and under windows first; along walls and beam lines they hold.",
+    "use": "On 17 he walks with one hand on the wall, heel to toe. One step toward the window: a crunch like stale bread, his leg goes to the shin, black clinker rains into the apartment below for three seconds. Smell: wet coal ash and rust. He lies flat to spread his weight.",
+    "sure": "sourced",
+    "source": "https://www.structuremag.org/article/cinder-concrete-slab-construction/"
+   },
+   {
+    "fact": "Radiators: cast iron, one-pipe steam, silver paint, under each window, with a bullet-shaped air vent. Water left in cast iron freezes the first unheated winter and most crack at or near the bottom. After 1918 New York sized heating to run with windows open against disease.",
+    "use": "Under each radiator a rust fan has eaten through the parquet, always the same shape, floor after floor. A split section is a 30 lb iron wedge with a raw edge. He uses one to block a door that opens toward him.",
+    "sure": "sourced",
+    "source": "https://www.snopes.com/fact-check/apartment-radiator-pandemic-spread/"
+   },
+   {
+    "fact": "What writing survives. Ballpoint, felt pens and permanent markers fade or wash off; graphite is stable; laser toner is stable. Tape glue turns into a hard brown stain and the sheet falls off. Enamel, brass, stencil paint and scratches last.",
+    "use": "So the official orders are still black and sharp, and the human answers are gone: rows of doors with two brown tape bars and a blank sheet on the floor below. Only those who used pencil, lipstick or a key point can still be read.",
+    "sure": "sourced",
+    "source": "https://www.nps.gov/museum/publications/conserveogram/19-14.pdf"
+   },
+   {
+    "fact": "What New Yorkers put on doors when locked down in 2020: offers of help by strangers, notes slid under doors, two-sided cards OK / HELP. The tone is short, irritated, practical, then suddenly naked. Lines that ring true here: \"WE ARE FINE. DO NOT KNOCK.\" / \"Leave it on the mat. Wait till I hear the elevator.\" / \"NO WATER ABOVE 6. FILL YOUR TUBS TONIGHT - SUPER\" / \"The Board reminds shareholders that hall doors stay CLOSED.\" / \"9 FL: turn your card by 8 AM or I call somebody\" / \"There is nobody to call\" (other hand) / \"Go home Dad. I love you. GO HOME.\" / \"I heard you all night. I'm sorry. 4C\"",
+    "use": "One floor where all eight doors have the two-sided card on a string. Seven show OK, printed, turned that way 50 years ago. One shows HELP, and that door is the only one with nothing piled against it. Never more than one note per floor that the viewer can read in full.",
+    "sure": "sourced",
+    "source": "https://www.cbsnews.com/newyork/news/neighbors-leave-notes-to-lend-a-hand"
+   }
+  ],
+  "gifts": [
+   "THE LOCK STAYS, THE DOOR LEAVES. The New York jimmy-proof lock is a brass box screwed to the inside face of the door; its bolt drops through rings on the frame, so lock and frame are pinned together. When the wood is rotten the screws pull out. The door swings in and the lock, still locked, keeps hanging on the frame at chest height with six orange screws and a crust of paint. Hold on it for a second. It did its job for fifty years.",
+   "THE PIPE ANSWERS. One steam riser runs through every apartment of the same letter, 2C to 17C, and New Yorkers used to bang on it to complain. He leans on a radiator on 11 and his iron tool taps it: tink, tink. There has been no steam for fifty years. From some floors below, on the same pipe: tink, tink. He lifts his hand off the iron as if it were hot. He now knows it is in the C line; it knows the same about him.",
+   "IRON INSIDE THE WALL. Behind the side trim of every old double-hung window hangs a cast-iron sash weight, a rough rod 1 to 2 ft long, about 5 lb, on a cotton cord. There is a little wooden access door in the jamb, painted shut. He breaks the trim because he hears something knock in the wall when the wind moves the window, reaches in, and pulls a weapon out of the building. It is the head or the handle of his tool, and the rest of the cord is the lashing. (A sash weight was the weapon in a famous Queens murder of 1927.)",
+   "PAINT RINGS. Doors here can wear thirty coats. Where something has leaned for years the coats wear through in contour rings like a map: cream, hospital green, brown, gray primer, bright steel in the center. On one hall-side door there are four such maps: palm, palm, cheek, hip. The steel in the middle is polished and has no rust. Rust would need only a week without touching.",
+   "READING A BLANK PAGE. A sheet on the floor by a door looks empty; the ballpoint faded decades ago but the pressed grooves are still there. His flashlight, failing and lying on its side on the floor, rakes across the paper and the words stand up in shadow: two lines, pressed harder at the end. Then the light dies and the page is blank again. Only the viewer who was looking has read it.",
+   "THE BALCONY IN THE STAIRCASE. Tall houses could have a fire tower: a stair you may enter only by stepping OUT of the building, across an open-air balcony or vestibule in a shaft, and in again through a second door. Smoke cannot follow you. Neither can smell. On each floor he has four feet of night, wind, and a drop, with ivy that climbed from the court; in that gap he can hear the whole city, and through the next door nothing at all.",
+   "THE SEALS STOP AT NINE. When someone died alone the police sealed the apartment with a printed sticker across door and frame; breaking it was a crime. Going up: a seal on 2, on 3, two on 5, dated days apart, then four on 7 with the same date, one on 9 not filled in. Above 9 no seals, and the doors look exactly the same. He does not comment.",
+   "THE LIT PEEPHOLE. In a black hall, a peephole with a window somewhere behind it is a grain of gray light. Eight doors, eight grains, like low stars. He passes, looks back, and counts seven. Then the eighth comes back, and the next one along goes out: something inside is walking from apartment to apartment, where the walls between them are gone."
+  ],
+  "traps": [
+   "A front fire escape on the 17-story house, or a doorman's canopy on a tenement. Fire escapes with drop ladders and cast plates (\"Any one placing any encumbrance on this balcony shall be fined ten dollars\") belong to the 5 or 6 story walk-up. Tenements do not have 17 floors.",
+   "One heroic shoulder and the door flies open in splinters. The door is metal over wood in a steel frame. Dry, it wins and you break a collarbone. Rotten, it tears and crumples like a wet can full of soil: no planks, no clean hole. It opens away from the hall, into the apartment. It must never open toward him.",
+   "Green moss in a corridor without a window. No light, no green. In the dark parts of wet floors show black mold, rust, white lime crust, gray slime and pale roots or stems creeping toward the crack under a door. Green starts at the windows, the stair landings and under the hole in the roof.",
+   "A padlocked or keyed roof door. By law the roof door never has a key lock: hooks or sliding bolts on the inside only, so tenants can always escape upward. That is why a New Yorker runs up. The drama is a rusted hook, not a missing key.",
+   "Anything that needs current or steam: a humming intercom, a red exit sign, an elevator bell, hissing radiators, water from a tap above 6. If one of these works, that is the event of the scene and needs a cause.",
+   "Roaches and swarms of rats after fifty years. The city roach is tropical and froze in the first unheated winters; rats lived on our garbage. The walls should be silent. Then every scratch means something else: pigeons, raccoons, or not.",
+   "The roof tank as a neat wooden barrel. A tank lasts 20 to 35 years with care and stays tight only while full. After fifty it is a rusted steel stand, with loose hoops lying in a heap on the roof and staves fanned out like a dropped hand of cards. It held about 10,000 gallons, 40 tons; it may have gone through the roof.",
+   "Wrong words and numbers. It is apartment 16C, not 1603; the super, not the caretaker; the cellar, the stoop, the hall, the line, the buzzer; the street floor is 1, not 0. A 13 on the button panel, clean white tape, a crisp handwritten marker note or a real lock maker's name on a cylinder will all be caught within a minute."
+  ]
+ },
+ {
+  "facts": [
+   {
+    "fact": "PICK ONE NIGHT AND HOLD IT: first half of November, 3 to 6 C outside, rain ended the day before, light wind, half moon. Oaks still hold brown leaves, some maples are yellow, most other trees are bare. Insects are nearly silent and the frogs are down in the mud. The person shivers for a real reason.",
+    "use": "Every sound left is wind, water, building, bird or something else. It gives you visible breath, wet leaves on asphalt and leaf litter that has blown through broken windows as high as the 3rd or 4th floor. It also rules out katydids and frogs, so the quiet needs no explanation.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "The building can be read from the street. Climbing vines (Virginia creeper, Boston ivy) stop at about 50 to 60 ft, which is the 5th or 6th floor. Above that is bare brick. Green starts again at the 16th, hanging down.",
+    "use": "First look up with the moon on the front: a dark shaggy skirt to the 5th floor, ten storeys of naked brick with black windows, then a thick overhang at the top like hair over a forehead. The viewer has seen the rule of the floors before anyone goes in.",
+    "sure": "sourced",
+    "source": "https://trees.umn.edu/boston-ivy-parthenocissus-tricuspidata"
+   },
+   {
+    "fact": "WHY THE 16TH: under the 1916 zoning law, walls on a 100 ft wide avenue in many residential districts could rise about 150 ft (roughly 15 floors), then had to step back. So the 16th and 17th are penthouse floors standing on the old main roof: tar membrane, cinder fill, quarry tile, parapet, planters. Terrace drains clog with leaves and pipe rust; New York court cases describe exactly that. Fifty years of leaves in a walled tray makes 10 to 25 cm of black soil.",
+    "use": "The 15th is dry because a real roof lies between it and the 16th. The 16th is green because that roof became a pond and then a garden, which walked in through the rotted terrace doors. Show a floor drain with a young birch growing out of the grate.",
+    "sure": "well known",
+    "source": "https://www.nycourts.gov/reporter/pdfs/2012/2012_32361.pdf"
+   },
+   {
+    "fact": "STREET. On North Brother Island in the East River (empty since 1963) maples grow directly on the pavement with soil only inches thick, roots spreading like tentacles to fill every crack. Lamps, hydrants and kerbs survive under the growth.",
+    "use": "The avenue is a forest in straight lines: trunks follow the kerb joint, the crown of the road and the utility cuts. Underfoot: 10 cm of leaf soil, then the hard slap of asphalt where water has scoured it bare. Roots lie flat on the road like poured wax. Cars sit axle-deep in leaf soil on rotted tyres, laminated windscreens gone milk-white at the edges.",
+    "sure": "sourced",
+    "source": "https://designobserver.com/the-last-unknown-place-in-new-york"
+   },
+   {
+    "fact": "Tree-of-heaven is the main street weed. It reaches about 15 m in 25 years, is weak-wooded, grows from cracks and window wells, and rarely lives past 50. Broken stems smell of rancid peanut butter. So at year fifty the first generation is dying of old age and falling.",
+    "use": "Half the big trunks are grey snags leaning on the fronts of buildings, with a second generation of thin poles between them. A limb comes down at night: one crack, a two-second slide through branches, a thud, then dust ticking down. Snapping a branch for a tool gives off a sour, nutty smell.",
+    "sure": "sourced",
+    "source": "https://wikiwand.com/EN/Ailanthus_altissima"
+   },
+   {
+    "fact": "WATER BELOW. Pumps lift about 13 million gallons a day out of the subway even in dry weather, and estimates for flooding after they stop run from a few hours to about 36 hours. Many lines run just under the road on steel and concrete roofs. Fifty years in water rusts those columns and the street sags into them.",
+    "use": "A subway stair is a black pool with leaves on it, five steps down. Further on, a block-long dip in the avenue has become a pond with a car roof showing. A grating in the pavement breathes, and a dropped pebble falls half a second and splashes. Never run on the sunken strip: it sounds hollow.",
+    "sure": "sourced",
+    "source": "https://www.atlasobscura.com/articles/the-anatomy-of-a-subway-tunnel-2"
+   },
+   {
+    "fact": "Ground water under the city is about 13 to 19 C all year. On a 4 C night, air over flooded tunnels is warmer and wetter than the street.",
+    "use": "New York still steams, but not from the old steam pipes: a low white breath stands in subway mouths and gratings and slides along the gutter at knee height. It smells of iron, mud and a little rotten egg. It is warm on the hands, so a freezing person would hold their fingers over it.",
+    "sure": "reasoned",
+    "source": "https://www.phcppros.com/articles/24354-the-subterranean-thermal-battery-decarbonizing-nyc-transit-via-geothermal-and-passive-groundwater-energy-networks"
+   },
+   {
+    "fact": "WHAT FALLS. Steel and concrete frames of 15 to 60 floors are mostly still standing after fifty years. The skin fails: steel lintels and shelf angles rust, swell and push the brick off ('rust jacking'). The city made facades over six storeys be inspected every five years for that reason. Parapets, terracotta cornices, balconies and window units go first.",
+    "use": "A bank of brick, glazed terracotta and glass 1 to 3 m high lies along the foot of every building. The middle of the avenue is safest, so a sane person walks there and crosses to a door quickly, looking up. Sound: every few minutes a chip lets go, two or three seconds of nothing, then a clack.",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/assets/buildings/pdf/FacadePresentation.pdf"
+   },
+   {
+    "fact": "HASHIMA, Japan, is a real fifty-year test: concrete apartment blocks abandoned in 1974. Nine-storey blocks still stand, but some steel is so corroded that they are close to collapse. The 1916 block had partial collapses in March and June 2020, when its concrete soaked up water and came down under the weight.",
+    "use": "Rule for the set: anything wet for fifty years may drop a slab, anything dry holds. Collapse follows rain, not footsteps. One stair flight in the wet zone has lost its lower treads and shows bent rust-red bars. In the dry zone the stairs are perfect.",
+    "sure": "sourced",
+    "source": "https://www.staradvertiser.com/2020/09/17/news/historic-structure-near-collapse/"
+   },
+   {
+    "fact": "WHY LOW FLOORS ARE WET AND THE 5TH IS DRY. City water comes 97 percent by gravity from a reservoir at 295 ft, enough to climb to about the 6th floor with no power. In the first winter the water pipes froze and burst, and water ran on floors 1 to 6 until the service pipe or the main failed. After that the water stood only as high as the flooded basement. Floors 1 to 3 stay wet from below, from vines shading the walls, and from windows broken by limbs and brick. The 5th had one flood, then 49 dry years.",
+    "use": "On the 5th show the one flood: a brown tide line 8 cm up the wallpaper, parquet blocks lifted into a frozen wave, a magazine glued flat to the floor, all bone dry. On the 2nd show the never-ending wet. Same event, two fates.",
+    "sure": "sourced",
+    "source": "https://www.nyc.gov/site/dep/water/history-of-new-york-citys-drinking-water.page"
+   },
+   {
+    "fact": "ENTRANCE OF THE APARTMENT HOUSE. The lobby floor lies over a flooded cellar, and the elevator shaft drains the whole building into it. Marble and terrazzo last. Plaster is off to waist height. Steel door frames have swollen and grip the doors. A brass intercom plate goes green-black with verdigris around the buttons, and paper name slips behind plastic windows survive where the plastic held.",
+    "use": "Under the shoes: a skin of silt over marble, slick as soap. The inner vestibule door stands open a hand's width and is rusted there, so you go through sideways with your coat dragging. Sound: slow water falling into deep water behind the elevator door. Smell: wet cellar, iron, drains.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "2ND FLOOR. Green needs light as well as water. In cave mouths mosses are common around 10 lux and some ferns persist at 10 to 18 lux, so green lives within 2 to 4 m of a window and fades inward.",
+    "use": "The front room is moss-carpeted, ferns on the sill, a maple sapling bent toward the glass, wallpaper hanging in wet tongues. Three steps inward the green stops. In the corridor there are only black mould spots, white threads of wood rot, pale roots hanging through the ceiling and snails. The green edge on the floor marks how far daylight ever came.",
+    "sure": "sourced",
+    "source": "https://bcra.org.uk/cavelife/peak/life_in_the_entrance.html"
+   },
+   {
+    "fact": "DOORS TELL THE FLOOR. Prewar New York apartment doors are often 'kalamein': a wood core wrapped in sheet steel for fire. On wet floors the wood rots to brown cubes and the steel skin rusts to lace, while the swollen frame grips the edge. On dry floors the core shrinks, the door rattles in its frame and the lock still holds.",
+    "use": "Wet floor: the door does not swing, it caves. A shoulder goes in with a wet crunch like stepping on a cereal box, then you tear a hole. Dry floor: it booms like an oil drum, holds three or four hits, then the old wood jamb splits at the strike plate with a gunshot crack. The dry door is the one the whole stairwell hears.",
+    "sure": "reasoned",
+    "source": "https://patents.google.com/patent/US1771304A/en"
+   },
+   {
+    "fact": "MOULD NEEDS AIR WETTER THAN ABOUT 70 TO 90 PERCENT RELATIVE HUMIDITY. Wood rot needs wood above about 28 percent moisture. Closed, sunlit rooms in the middle of the building rarely reach either.",
+    "use": "5TH FLOOR look: no green, no black spots. Paint curled off the radiators in dry chips, a grey even film, moth cases like rice grains in the wool rug, mouse droppings, curtains hanging in vertical ribbons where the sun cut them. The canopy is level with the glass, so twigs tap and drag on the panes with no rhythm, like someone who has forgotten how to knock.",
+    "sure": "sourced",
+    "source": "https://webarchive.library.unt.edu/web/20130216125552/http://www.fpl.fs.fed.us/faqs/index.shtml"
+   },
+   {
+    "fact": "PIGEONS OWN THE HIGH DRY FLOORS WITH A BROKEN WINDOW. Sixty tons of pigeon manure were removed from the twelfth floor of one prison administration building. The dust carries disease fungi and is dangerous to breathe.",
+    "use": "Floors 10 to 14: one open door and a grey-white slope up to the knee, crusted and cracked like dry mud, soft underneath, feathers, eggshell, small skeletons pressed flat in it. Sharp ammonia that makes the eyes run. You pull a sleeve over your mouth. At night the birds sleep: a shifting, one low throat note, then your light touches them and forty of them go off in the dark at face height. This can be one of the two allowed leaps.",
+    "sure": "sourced",
+    "source": "https://stacks.cdc.gov/view/cdc/195581"
+   },
+   {
+    "fact": "15TH FLOOR: NOTHING, AND WHY. A roof lies above it, the glass is whole, the sun warms it all day, the doors are shut, and it is too high for limbs, vines or splash. The water from the 16th found the elevator shaft and the pipe chase and goes down inside the wall.",
+    "use": "The scariest floor is a normal corridor: carpet with vacuum lines pressed flat, a row of closed doors, an umbrella in a stand. Dry throat, your own cloth suddenly loud, no smell but warm dust. Put a palm on one wall: it is dry, cold and trembling slightly, because rain is falling on the other side of the plaster. The only stain is one brown ring in the ceiling beside the shaft.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "16TH AND 17TH. Rain, light and soil arrive together. Seeds come by wind (birch, tree-of-heaven, poplar) and in bird droppings (cherry, mulberry, Virginia creeper, poison ivy). In Pripyat birches took root on upper floors in damp boards behind broken full-length windows, after far less than fifty years.",
+    "use": "16th: the first wet leaf on the stair, then a root as thick as a wrist coming down three steps, a door standing in leaf soil. 17th: thin birches grow through a living room toward the gap in the ceiling, white trunks close in the light like people standing still, a sofa frame inside a bramble, drip on leaves from everywhere. Air is cold, moving and sweet, like woods after rain. It is the first place that smells alive.",
+    "sure": "sourced",
+    "source": "https://www.chernobylgallery.com/galleries/palace-of-culture/"
+   },
+   {
+    "fact": "ROOF. Wooden tanks hold about 10,000 gallons and last 20 to 25 years with care. The staves stay tight only while wet; dry wood shrinks and opens. With no pump the tank emptied in the first weeks. By year fifty the steel legs stand, the staves have fallen in a fan and the hoops lie on the roof like giant rings.",
+    "use": "Moonlit silhouette: an iron stand holding nothing. Tar roof with moss cushions, grey lichen, knee-high birch and sumac, a parapet missing on one side. Peregrines use such ledges (25 pairs in the city in 2019): pairs of plucked pigeon wings still joined by the breastbone, lying in one spot. Water stands on the roof all year, so a thirsty person has a reason to go up.",
+    "sure": "sourced",
+    "source": "https://cooperatornews.com/article/rooftop-water-tanks"
+   },
+   {
+    "fact": "THE BUILDING BREATHES. With no heating, its thick masonry is warmer than a cold night and cooler than a warm day. At night air climbs the stairs and shafts and goes out at the top, so the street door sucks inward. On a warm day it reverses. For 17 floors and a 7 to 10 C difference that is about 8 to 12 pascals: a 2 kg pull on a door and a 3 to 4 m/s jet through a keyhole.",
+    "use": "Open the street door at night and it pulls out of your hand, leaves run in past your feet and up the stairs. Every keyhole whistles faintly inward on low floors and outward on high ones. Horror logic: your smell goes UP. Whatever is above knows you are coming, and what is below does not. Coming down, you smell the whole building below you.",
+    "sure": "reasoned",
+    "source": "https://en.wikipedia.org/wiki/Stack_effect"
+   },
+   {
+    "fact": "TEMPERATURE AND BREATH BY FLOOR on a 4 C night. Lobby and 2nd about 9 to 11 C and near 100 percent humidity: breath comes thick and hangs. 5th and 15th about 11 to 14 C and 35 to 45 percent: breath almost vanishes. 16th and 17th near outside air: breath is back and torn away by the draught.",
+    "use": "Do not tell the viewer which floor is wet, let the breath do it. On the dry floors you cannot use fog to see whether something is breathing in the room. On the 2nd you can: a second plume, low, behind a door left ajar.",
+    "sure": "reasoned"
+   },
+   {
+    "fact": "STAIRS AND ELEVATORS AT NIGHT. A rope hangs the full height of the shaft. For about 50 m of elevator rope one slow swing takes about 1.3 seconds; with the car near the top it is a quarter second. In real towers wind sway slaps cables against the shaft and residents report creaks, bangs and clicks. When a car's ropes part, safeties normally wedge it on the rails.",
+    "use": "Behind the elevator doors: slap, scrape, slap, about every 1.3 seconds, speeding up or stopping when something loads the rope. A car stuck between floors shows a hand's width of its cab at ankle height. Through the shaft you hear every floor at once: drip from the pit, wind from the top, one door moving somewhere.",
+    "sure": "sourced",
+    "source": "https://www.brickunderground.com/buy/what-to-know-buying-supertall-luxury-condo-noise-movement-problems-432-park-nyc.md"
+   },
+   {
+    "fact": "WIND HAS PITCH. A bar or wire sings at about 0.2 x wind speed / thickness: a 19 mm balcony rail at 5 m/s gives about 50 Hz, at 10 m/s about 105 Hz; a 4 mm edge at 6 m/s about 300 Hz. One Manhattan tower's roof louvres whistled for over a year around 1990 until every other one was taken out.",
+    "use": "Towers have voices, each its own note, rising with a gust and dropping out below a certain speed. Downtown: a low hum felt in the teeth, a thin flute note above it, loose metal cladding knocking twice. When the wind dies all notes stop within a second or two, and that silence is the cue.",
+    "sure": "sourced",
+    "source": "https://gizmodo.com/when-buildings-howl-a-primer-on-architecture-that-whis-1475982071"
+   },
+   {
+    "fact": "EXPANSION AND GLASS. After sunset aluminium frames, ducts and pipes shrink and slip in steps: ticks, then single bangs, mostly in the first two to four hours of dark. Tempered panes can also shatter with nobody near, years after installation, from nickel sulfide specks in the glass.",
+    "use": "Early night: the building ticks like a cooling car engine, floor by floor, with one bang that is nothing. By 3 a.m. ticking has stopped, so a tick then means weight. A pane bursting six floors up falls as a hiss of small cubes, not shards. The ground round every glass tower is a beach of them, loud as gravel, so nobody approaches quietly.",
+    "sure": "sourced",
+    "source": "https://iibec.org/publication-post/curtainwall-failures-design-or-products/"
+   },
+   {
+    "fact": "TOWER LOBBY DOWNTOWN. A stone hall of about 60 x 40 x 12 m with half its glass gone rings for 6 to 7 seconds; with the glass whole, up to about 14. Sea level is projected 0.64 to 0.99 m higher by the 2080s (mid range), and fifty years of storm surges leave harbour silt in the low blocks near the water.",
+    "use": "A dropped stick comes back for six seconds, and speech smears into something that seems to answer. Floor: grey silt cracked into plates over polished granite, tide lines on the columns like bath rings, reeds at the broken wall, prints of raccoon and heron kept crisp. Escalators go down into black still water. The light dies on the damp air before it finds a wall.",
+    "sure": "sourced",
+    "source": "https://academiccommons.columbia.edu/doi/10.7916/642w-kp49"
+   },
+   {
+    "fact": "ANIMALS THAT WOULD REALLY BE THERE. Coyotes live in New York now, and raccoon was the mammal found most often in their diet. Raccoons, deer, mice, big brown bats in buildings, pigeons, owls. Black-crowned night herons nest on harbour islands and hunt at night with a call like a small dog's bark.",
+    "use": "Street: a hoarse single 'quok' passing overhead in the dark, never seen. Two coyotes sounding like eight, three avenues away. Inside: raccoon hands on a door, which sounds exactly like fingers. Let animals set the normal; when they all go quiet or leave a floor untouched (no droppings, no webs) the viewer knows before you do.",
+    "sure": "sourced",
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9508883"
+   },
+   {
+    "fact": "PAPER AND CLOTH. DRY: newsprint tan to brown, corners snap off like a biscuit; books of 1880 to 1946 are already brittle; photos and pencil fine. A 1952 newspaper came out of a landfill readable in 1989. Cotton holds but splits on the fold, sun side in ribbons; wool eaten to the backing by moths. WET: books swell, burst the shelf and become one brown brick; coated magazines fuse into a solid tile. Cotton, wool, linen and leather are gone, while polyester, nylon, zips and elastic stay almost new.",
+    "use": "Dry flat: turn a page and it breaks along your thumb, so you get to read one thing once. Wet flat: a bookshelf that is a single swollen loaf with mushrooms at the seams. A child's fleece blanket still bright pink on a bed that has rotted to springs.",
+    "sure": "sourced",
+    "source": "https://encyclopedia.com/environment/encyclopedias-almanacs-transcripts-and-maps/garbage-project"
+   },
+   {
+    "fact": "PLASTIC, FOOD, METAL, WOOD, GLASS. Polyurethane foam crumbles and soft PVC sweats sticky plasticiser. Unworn sneakers lose their soles in years, not decades. Canned food from an 1865 shipwreck showed no microbial growth when tested in 1974, though smell and look were gone; acid cans (tomato) corrode, swell and leak black. Dry steel is only brown, wet steel lifts off in leaves. Brass and copper go dark or green. Window glass is unchanged under the dirt.",
+    "use": "Sit on a good-looking sofa: it sighs and drops 20 cm in a puff of orange powder. Put on perfect shoes from a closet: the soles fall apart on the stairs within ten steps. Kitchen: honey set solid but good, salt and sugar in one stone, rice turned to dust by weevils, one row of dull cans, two domed. The fridge gasket has glued itself shut and tears open like tape: black dry crust and a drift of fly shells.",
+    "sure": "sourced",
+    "source": "https://www.museumsassociation.org/museums-journal/in-practice/2019/04/15042019-plastics-collections-plastics-care/"
+   },
+   {
+    "fact": "WHAT STILL WORKS FOR MAKING A TOOL. Useless after fifty years: duct tape, glue, rubber, most zip ties, dead branches (punky inside), tree-of-heaven wood (snaps). Good: copper wire pulled from walls or lamps (soft, twists tight, never rots), polyester curtain cord, a green maple or locust limb, a broken marble door saddle, and the cast-iron weights hidden in old window frames: heavy bars with an eye at the top.",
+    "use": "Failure teaches: tape comes off the roll as a dry ring with no stick, the first stick breaks on a test swing. Then the hand finds the open pocket in the window frame and a cold iron bar inside. Wire through the eye, eight turns round a split stick, wet cloth jammed as a wedge. It wobbles, and it is a pickaxe. (Method note for the team: sources in this list were checked through search extracts, not full pages, which were blocked here. Items marked reasoned are my own physics or trade judgement.)",
+    "sure": "reasoned",
+    "source": "https://www.gsa.gov/real-estate/historic-preservation/historic-preservation-policy-tools/preservation-tools-resources/technical-procedures/repairing-doublehung-window-sash-weights-and-cordschains"
+   }
+  ],
+  "gifts": [
+   "STRAWS THAT KEEP TIME. Water through concrete grows white hollow straws from stairwell ceilings, thin as drinking straws, brittle as eggshell, up to 2 mm a day (one grew 104 mm in 237 days). On the wet landing they hang in hundreds, 20 to 40 cm long, except for one lane snapped clean at the width of three people, with new finger-long stubs growing back in it. Something wide walks here and last came by weeks ago. Later you brush one yourself: a tiny glass tinkle. On the way back a second lane is fresh, and its snapped ends still drip. (https://en.wikipedia.org/wiki/Calthemite)",
+   "THE SHIRT THAT IS ONLY ITS SEAMS. In a wet closet the cotton has rotted away and the polyester thread has not. On the hanger hangs a drawing of a shirt in white stitching: collar, cuffs, button line, the buttons still on, nothing between. It moves when you breathe. Beside it hangs a coat that is only lining and zip. (My reasoning from how cotton and polyester rot; true in principle, not seen documented indoors.)",
+   "THE WINDOWSILL. Flies hatch in a room where someone has died, then all fly to the light and die at the glass. Their casings can last for a very long time in dry air. In a locked, untouched dry apartment one sill, only one, has a drift of husks two fingers deep that whispers when the draught moves it, and brown rice-like shells crunch under a chair turned to face the door. No body needs to be shown. A viewer who knows, knows.",
+   "THE WINDOW THAT OPENED ITSELF. Old New York sash windows hang on cotton cord with an iron weight inside the wall. When the cord rots the top pane slides down by itself. So on a high floor, with no glass broken, every top sash has dropped and the rooms have been open at the top for decades: rain-streaked floors, a stripe of moss exactly under each gap. In the night another cord gives: a rattle inside the wall, a heavy iron thump at floor level, and the window drops open by itself behind you.",
+   "THE CANOPY TUNNEL. A good apartment house has a fabric awning on metal poles from the door to the kerb. The cloth went in a few winters. The frame stayed, and the vines took it. So the only way to the door is a black, six-metre tunnel of leaves just above head height, dripping, the address still on a brass plate at the far end. Vines and leaves have grown across it everywhere, except that the middle is worn smooth at chest height.",
+   "IT RAINS INSIDE THE WALL TWO DAYS LATE. The garden on the 16th soaks up rain like a sponge and lets it go slowly. The sky is clear, the street is dry, and on the bare 15th you hear steady rain. It is in the elevator shaft. Put your ear to the dry wall and the building is full of weather that has already passed. Then something interrupts the fall: the sound shadows for a second, as when a body passes through a shower.",
+   "THE STAIR CARRIES MESSAGES UPWARD. At night a thread, a spider line or a strip of loose wallpaper on every landing leans the same way, up. Between two floors one of them leans the wrong way: a door has just been opened somewhere. A fine shootable threat with no sound and no figure, and the person can learn it and use it later to choose a stair.",
+   "THE SUNKEN ESCALATOR. In the tower lobby an escalator runs down into black water that rises and falls slowly with the harbour through the drowned tunnels. Wet steps show a hand's height of recent tide, clean metal below, weed above. On a rising tide the air trapped underneath comes out through the comb plate in long slow bubbles, like someone breathing out under a blanket. That is all it is. The third time, it is not on the rhythm."
+  ],
+  "traps": [
+   "VINES FROM THE STREET TO THE 17TH FLOOR. Creepers give out at about the 5th or 6th floor. Anything green higher up has grown down from a terrace or roof, or sprouted there from seed.",
+   "GREEN IN THE DARK. No moss or fern grows in a windowless corridor or stair core. There you get mould, white rot threads, roots, rust, lime crust and snails. Green always points at a window or a hole in the roof.",
+   "THE ROOF TANK FEEDING THE GARDEN. With no pump the tank was empty within weeks and fell apart as it dried. Rain waters the top floors, held by clogged drains. A tank still standing full after fifty years is a howler. So is burst-pipe water still running on the 15th.",
+   "TOWERS LEANING ON EACH OTHER, ELEVATORS PLUNGING. At fifty years most frames stand and the skin comes off. An elevator car normally jams on its safety wedges if the ropes go. Show falling brick, dropped windows and sagging streets, not toppled skyscrapers.",
+   "SNOWDRIFT DUST IN THE SEALED FLAT. House dust comes mainly from people and the street. A flat shut for fifty years has a thin, even, unbroken grey film, plus plaster crumbs and insect husks. The horror is that there is not one mark in it, or that there is one.",
+   "THINGS THAT WOULD NOT WORK: disposable batteries, petrol, duct tape, rubber bands, foam-soled shoes, car tyres. If a flashlight works after fifty years show why, for example a squeeze or crank dynamo torch. Hitting it then makes sense, because a corroded contact really does come back when struck.",
+   "NEWSPAPERS BLOWING DOWN THE AVENUE, FLAGS AND CURTAINS WAVING IN BROKEN WINDOWS. Loose paper outdoors is gone in a season or two, cloth in the weather in a few years. What blows in the street is leaves, seed wings and scraps of plastic sheet. Paper survives only shut in and dry.",
+   "THE WRONG LIFE AND THE WRONG NOISES: swarms of rats and roaches (both lived on our garbage and heating, so expect few), pigeons cooing and flying about at night (they sleep, and only burst up when lit or touched), crickets and frogs on a night cold enough to see breath, and manhole steam from a boiler plant that has been cold for fifty years (it can only be damp air rising off flooded tunnels, low and slow)."
+  ]
+ }
+]

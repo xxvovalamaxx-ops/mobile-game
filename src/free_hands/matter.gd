@@ -64,9 +64,20 @@ static func pile(l: FreeLoose, seen: Array = []) -> Array[FreeLoose]:
 	if l.small or seen.size() > 12:
 		return out
 	for o in _against(l, Vector3.UP * 0.025, seen):
-		if o.global_position.y > l.global_position.y and not seen.has(o):
+		if o.global_position.y > l.global_position.y and _foot(o) > _foot(l) + _tall(l) * 0.25 and not seen.has(o):
 			out.append_array(pile(o, seen))
 	return out
+
+
+## How high it stands as it is turned now, and where the lowest of it is. Two chests side by side touch as well, and
+## one of them is always a hair higher: that one still stands on the floor, and not on the other.
+static func _tall(l: FreeLoose) -> float:
+	var b := l.global_basis
+	return absf(b.x.y) * l.size.x + absf(b.y.y) * l.size.y + absf(b.z.y) * l.size.z
+
+
+static func _foot(l: FreeLoose) -> float:
+	return l.global_position.y - _tall(l) * 0.5
 
 
 ## Kilograms standing on the floor where `l` stands: its own, and whatever is
@@ -127,8 +138,9 @@ static func heft(mass: float) -> float:
 
 ## Newtons at the handle that hold a hinged leaf back from swinging to `target`.
 ## Weight far from the hinge counts for more. Glass that is caught between the
-## leaf and something solid gives way, loudly.
-static func load_on(d: FreeDoor, target: float, push: float) -> float:
+## leaf and something solid gives way, loudly. `parts`, if you hand one in, gets
+## [the thing, its newtons, how far from the hinge] for each.
+static func load_on(d: FreeDoor, target: float, push: float, parts: Array = []) -> float:
 	var turn := signf(target - d.value)
 	if turn == 0.0 or not d.is_inside_tree():
 		return 0.0
@@ -154,14 +166,16 @@ static func load_on(d: FreeDoor, target: float, push: float) -> float:
 				l.blame_player(4.0)
 			l.crush()
 			continue
-		total += resist(l, way, 0, seen) * _lever(d, at)
+		parts.append([l, resist(l, way, 0, seen) * _lever(d, at), at.x])
+		total += float(parts[-1][1])
 	# What was set against it on purpose holds until it has been dragged clear,
 	# even while a shove has knocked it a finger's breadth away.
 	for l in d.wedges:
 		if is_instance_valid(l) and not l.carried:
 			var at := inv * l.global_position
 			if at.z * turn < 0.0:
-				total += l.jam_hold * _lever(d, at)
+				parts.append([l, l.jam_hold * _lever(d, at), at.x])
+				total += float(parts[-1][1])
 	return total
 
 
@@ -194,8 +208,9 @@ static func _leaf_at(d: FreeDoor, v: float) -> Transform3D:
 ## How a thing stands when it is set against a door on purpose. Tall enough, it
 ## is leaned in until its back is under the handle. Flat enough, it is pushed in
 ## under the leaf. Anything else just stands there and weighs what it weighs.
-## Returns { xf, hold, leans }: where its middle goes, and what the setting adds.
-static func set_against(l: FreeLoose, d: FreeDoor, from: Vector3, x: float) -> Dictionary:
+## Returns { xf, hold, leans }: where its middle goes, and what the setting adds; and for what
+## leans, how high it is touched (`up`), how far out its foot stands (`run`), and where (`foot`).
+static func set_against(l: FreeLoose, d: FreeDoor, from: Vector3, x: float, lean: float = LEAN) -> Dictionary:
 	var side := signf((d.global_transform.affine_inverse() * from).z)
 	if side == 0.0:
 		side = 1.0
@@ -208,7 +223,7 @@ static func set_against(l: FreeLoose, d: FreeDoor, from: Vector3, x: float) -> D
 	var b := Basis.looking_at(out, Vector3.UP)             # its front (-Z) faces you, its back the door
 	b = b * Basis(Vector3.UP, l.back_turn())
 	if tall:
-		b = Basis(out.cross(Vector3.UP).normalized(), maxf(LEAN, acos(minf(1.0, UNDER_HANDLE / l.size.y)))) * b
+		b = Basis(out.cross(Vector3.UP).normalized(), maxf(lean, acos(minf(1.0, UNDER_HANDLE / l.size.y)))) * b
 	elif flat and l.size.y > 0.16:
 		b = b * Basis(Vector3.BACK, PI * 0.5)              # laid down, so that it fits under
 	# Where its outline ends, below and towards the door.
@@ -232,7 +247,7 @@ static func set_against(l: FreeLoose, d: FreeDoor, from: Vector3, x: float) -> D
 		hold = strut(l, touch - under, foot_out - back, footing(at + out * foot_out))
 	elif flat:
 		hold = float(of(l.material).jam) * clampf(l.size.length() / 0.4, 0.0, 1.0)
-	return {"xf": Transform3D(b, at), "hold": hold, "leans": tall}
+	return {"xf": Transform3D(b, at), "hold": hold, "leans": tall, "up": touch - under, "run": foot_out - back, "foot": at + Vector3.UP * under + out * foot_out}
 
 
 ## Newtons that a thing leaning under a handle holds. The door presses it down as well as away: `up` is how

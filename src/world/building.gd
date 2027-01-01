@@ -136,6 +136,8 @@ func assemble() -> void:
 	_build_store()
 	_build_upstairs()
 	_build_flat()
+	if Extras.on(&"lives") and seeds.get("lives", 0) != 0:
+		(load("res://src/world/lives.gd") as GDScript).call(&"move_in", self)
 	_build_outside()
 	CornerDrift.build(self)
 	if not for_baking:
@@ -163,6 +165,8 @@ func assemble() -> void:
 		ShadeBody.gather(self)
 		if Extras.on(&"water"):
 			load("res://src/world/standing_water.gd").build(self)
+		if Extras.on(&"tracks"):
+			load("res://src/world/tracks.gd").build(self)
 	_bake_nav()
 
 
@@ -1439,6 +1443,7 @@ func _build_lamps() -> void:
 		_day_lights.append([crack, crack.light_energy])
 
 
+## Every probe needs a place of its own on the graphics card, or the game crashes there: one more means a higher reflection_count in project.godot.
 func _probe(center: Vector3, size: Vector3) -> void:
 	var p := ReflectionProbe.new()
 	p.position = center
@@ -1984,7 +1989,10 @@ func to_save() -> Dictionary:
 	for id: StringName in graph.rooms:
 		if (graph.rooms[id] as RoomGraph.Room).wanderable:
 			open.append(id)
-	return {"clock": _clock, "gust": gust, "gust_due": _gust_due, "next_sound": _ambient_cd, "dice": _rng.state, "open": open}
+	var d := {"clock": _clock, "gust": gust, "gust_due": _gust_due, "next_sound": _ambient_cd, "dice": _rng.state, "open": open}
+	if water != null and water.tracks != null:
+		d["tracks"] = water.tracks.to_save()
+	return d
 
 
 func from_save(d: Dictionary) -> void:
@@ -1996,3 +2004,5 @@ func from_save(d: Dictionary) -> void:
 	for id: Variant in SaveFile.field(d, "open", []):
 		if graph.rooms.has(id):
 			(graph.rooms[id] as RoomGraph.Room).wanderable = true
+	if water != null and water.tracks != null:
+		water.tracks.from_save(SaveFile.field(d, "tracks", {}))

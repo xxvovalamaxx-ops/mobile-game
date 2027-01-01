@@ -44,7 +44,7 @@ func run(tests: Node) -> void:
 func start() -> void:
 	var on: PackedStringArray = ["hands"]
 	for extra: Dictionary in Extras.LIST:
-		if extra.id != &"hands" and Extras.on(extra.id):
+		if extra.id != &"hands" and extra.id != &"strain" and Extras.on(extra.id):      # what a chair is worth with that one: test_strain.gd
 			on.append(String(extra.id))
 	Extras.forced = ",".join(on)
 	await saves._start()
@@ -372,6 +372,21 @@ func _piles() -> void:
 	await settle(over)
 	t.check(ok and over.global_position.y > 0.5 and over.sleeping and over.global_basis.y.y > 0.99, "one box is stood on another", "%.2f m up" % over.global_position.y)
 	await clear_out([under, over])
+
+	# Side by side: one of two is always a hair higher, and lies on nothing for it.
+	var left := solid(Vector3(0.6, 0.9, 0.58), &"wood", 30.0, Vector3(2.6, 0.0, 6.9))
+	var right := solid(Vector3(0.6, 0.9, 0.58), &"wood", 30.0, Vector3(3.199, 0.0, 6.9))
+	left.freeze = true
+	right.freeze = true
+	right.global_position.y += 0.004
+	await t.frames(3)
+	t.check(is_equal_approx(Matter.burden(left), 30.0), "and one pushed up to another stands on the floor", "%.0f kg" % Matter.burden(left))
+	t.check(absf(Matter.resist(left, Vector3.RIGHT) - 2.0 * Matter.drag(left)) < 1.0, "where both are pushed at once", "%.0f N, alone %.0f" % [Matter.resist(left, Vector3.RIGHT), Matter.drag(left)])
+	var behind := solid(Vector3(0.6, 0.9, 0.58), &"stone", 30.0, Vector3(3.798, 0.0, 6.9))
+	behind.freeze = true
+	await t.frames(3)
+	t.check(Matter.resist(left, Vector3.RIGHT) > 2.9 * Matter.drag(left), "and what is behind them is felt through both", "%.0f N" % Matter.resist(left, Vector3.RIGHT))
+	await clear_out([left, right, behind])
 
 
 # ------------------------------------------------------------ small things

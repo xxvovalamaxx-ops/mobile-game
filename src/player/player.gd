@@ -27,6 +27,7 @@ var wide_open: float = Night.pick(1.0, 1.3)
 var move_input := Vector2.ZERO      # x strafe, y forward, length 0..1
 var crouching := false
 var flashlight_on := false
+var torch_gone := false               # taken from you (the extra `lodger`)
 var input_locked := true
 var inventory: Array[StringName] = []
 var has_pack := true
@@ -210,12 +211,14 @@ func look(delta_px: Vector2, gain: float = 1.0) -> void:
 
 
 func toggle_flashlight() -> void:
-	if input_locked:
+	if input_locked or torch_gone:
 		return
 	_set_flashlight(not flashlight_on, false)
 
 
 func _set_flashlight(on: bool, silent: bool) -> void:
+	if torch_gone:
+		on = false
 	flashlight_on = on
 	_light.visible = on
 	_spill.visible = on
@@ -226,6 +229,21 @@ func _set_flashlight(on: bool, silent: bool) -> void:
 		_held.click()
 		Sfx.play(&"flashlight_click", -6.0, 1.0 if on else 0.9)
 		NoiseBus.emit_noise(head_position(), 6.0, &"click", self, true)
+
+
+## Somebody else has it now (the extra `lodger`).
+func lose_torch() -> void:
+	_set_flashlight(false, true)
+	torch_gone = true
+	_held.visible = false
+
+
+func get_torch() -> void:
+	torch_gone = false
+	_held.visible = true
+	_held.click()
+	Sfx.play(&"pickup", -6.0, Sfx.rpitch())
+	Game.vibrate(20, 0.4)
 
 
 ## Where the torch is and where it points, for whoever can see light. Nothing while it is off.
@@ -661,6 +679,10 @@ func capacity() -> int:
 
 
 func _collect(p: Pickup) -> void:
+	if p.has_method(&"taken_by"):      # it is somebody's, and says itself what happens (lodger.gd)
+		p.call(&"taken_by", self)
+		focus = null
+		return
 	if p.is_pack:
 		for id in p.pack_items:
 			inventory.append(id)

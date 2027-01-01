@@ -106,9 +106,10 @@ void fragment() {
 		vec2 bdx = stony ? dFdx(uv) / 0.48 : dFdx(tuv);
 		vec2 bdy = stony ? dFdy(uv) / 0.48 : dFdy(tuv);
 		vec3 bare = stony ? textureGrad(broken_albedo, buv, bdx, bdy).rgb : textureGrad(base_albedo, buv, bdx, bdy).rgb;
-		vec3 kept = texture(skin_albedo, tuv * 0.83 + 0.37).rgb;
+		// Only a plate that was painted, or concrete with islands of paint on it, reads the scan of the paint. A plate is all one or the other.
+		vec3 kept = painted || concrete ? texture(skin_albedo, tuv * 0.83 + 0.37).rgb : vec3(0.0);
 		vec2 bare_n = stony ? textureGrad(broken_normal, buv, bdx, bdy).rg : textureGrad(base_normal, buv, bdx, bdy).rg;
-		vec2 kept_n = texture(skin_normal, tuv * 0.83 + 0.37).rg;
+		vec2 kept_n = painted || concrete ? texture(skin_normal, tuv * 0.83 + 0.37).rg : vec2(0.5);
 		// Paint on a painted plate has worn through in freckles; on concrete it survives in islands.
 		float hold = painted ? smoothstep(0.17, 0.25, grey(kept) * 0.55 + 0.42 * n_fine + 0.06 - 0.12 * marks.r) : 0.0;
 		hold = concrete ? smoothstep(0.50, 0.55, n_mid * 0.75 + n_fine * 0.25 + 0.10 * (grey(kept) - 0.4)) * 0.9 : hold;

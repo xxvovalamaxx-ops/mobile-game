@@ -31,6 +31,7 @@ Slow is quiet. Fast is loud.
 - `src/shaders` - walls, floors, plants, leaves, light shafts, the lens
 - `src/player`, `src/ui` - first-person body, touch controls, HUD, menus
 - `src/hunter` - the hunter and the director that paces it
+- `src/life` - everybody else on the block: records that go on living while nobody plays
 - `assets` - CC0 textures and models from Poly Haven ([credits](assets/CREDITS.md)); nothing generated
 - `tools/fetch_assets.py` - downloads that exact asset set again; `tools/gen_audio.py` and
   `tools/gen_cookie.py` regenerate the placeholder sounds and the torch beam (Python + numpy)

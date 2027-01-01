@@ -17,12 +17,15 @@ const PRINTS := 36
 const BOOT := 0                # kinds of footprint
 const BARE := 1
 const PRINT_SIZE := [Vector2(0.115, 0.3), Vector2(0.17, 0.36)]
+const DRIES := [0.87, 0.91]        # what is left of the wet on a sole after one step
+const WASHED := 0.25               # soles wetter than this print wet, and smell of nothing (tracks.gd)
 const PRINT_LIFE := [9.0, 15.0]     # its feet are bigger and hold more
 const HUNTER_STRIDE := 0.72
 const DEEP := 0.35             # from here on a foot goes in and comes out wet
 
 var b: Building
 var prints := 0                # footprints left so far (tests read this)
+var tracks: Node3D             # the extra `tracks`: what the floors remember of dry feet as well
 var splashes := 0
 
 var _puddles: Dictionary = {}  # room -> PackedVector4Array
@@ -366,14 +369,16 @@ func _build_marks() -> void:
 
 ## A foot came down. In water it gets wet; out of it, it says so for a while.
 func step(pos: Vector3, forward: Vector3, kind: int, speed: float) -> void:
+	if tracks != null:
+		tracks.step(pos, forward, kind, speed)
 	if depth_at(pos) > DEEP:
 		_wet_feet[kind] = 1.0
 		disturb(pos, clampf(speed / 2.0, 0.5, 1.4))
 		return
 	var wet: float = _wet_feet[kind]
-	if wet < 0.25:
+	if wet < WASHED:
 		return
-	_wet_feet[kind] = wet * (0.87 if kind == BOOT else 0.91)
+	_wet_feet[kind] = wet * float(DRIES[kind])
 	var level := Building.UP if pos.y > Building.UP - 0.6 else 0.0
 	var flat := Vector3(forward.x, 0.0, forward.z)
 	if absf(pos.y - level) > 0.15 or flat.length() < 0.01:

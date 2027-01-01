@@ -27,8 +27,9 @@ decay has a cause, sizes and construction are real. In short: it must look like 
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
-- No AI-made models or textures in the game: free scans, artists' work and our own Blender work only (the owner's master plan, 23 December, evening;
-  a permission given earlier that day is withdrawn, and nothing AI-made was ever in). AI pictures may serve as references.
+- Places and things: free scans, artists' work and our own Blender work only, nothing AI-made (the owner's master plan, 23 December). AI pictures may serve as references.
+- **Creatures may begin as AI-made shapes** (the owner, 31 December: how it is made does not matter, how it looks does). So far one does, the
+  lodger: shape and first colour out of an image-to-3D model fed with the owner's own picture; skin, bones, movement and behaviour are ours. `assets/CREDITS.md` says so.
 - HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
 - Solo first, then async friend layer, then optional live co-op.
 - No forced ads, timers, energy or pay-to-win.
@@ -166,10 +167,11 @@ A run ends when you walk away carrying something worth having.
   place each thing was built at. So a new version of the building can read an old run.
 - `to_save()` / `from_save()` sit side by side at the end of each class. Add a field to both; read it with `SaveFile.field`,
   which says what to do when it is missing. Raise `SaveFile.VERSION` only when an old field changes its meaning.
-- Not kept, because it is over in seconds: water rings and footprints, dust, sounds, a door in your hand.
+- Not kept, because it is over in seconds: water rings and wet footprints, dust in the air, sounds, a door in your hand.
 
 ## Extras that bring rules of their own
-Off unless the player turns them on (pause screen, Extras). With the switch off none of this is loaded.
+Each has its switch (pause screen, Extras: a list that moves under the finger) and begins with the next start. Off at first, unless it says so below.
+With the switch off none of it is loaded.
 
 ### Free hands (`src/free_hands`, extra `hands`)
 No rule knows the name of a thing. Each reads what it is made of, what it weighs, how big it is and how it lies.
@@ -199,9 +201,99 @@ What you take, carry or throw is seen in the free hand, and leaves from it. Ther
 - For anyone placing things: `_loose(...)` with an honest material and weight is all it takes. Fixed but soft: `Matter.pad(body, 0.7)`.
 - Each class in the folder extends one of the game's own and stands in for it (`Extras.stand_in`).
 
+### Doors that give (`src/free_hands/door_strain.gd`, extra `strain`, on by default; needs `hands`)
+How long a blocked door will hold is never shown. It is heard, at the place of the part that is really giving.
+- **A blow** (621 N hunting) goes through whatever stands behind the leaf. What that can bear is one share, the rest is the frame's:
+  1. the leaf knocks where it was hit: dead with weight behind it, loose without;
+  2. the feet scrape as far as they slide, by the floor they stand on, and the leaf comes after them: a gap of some centimetres;
+  3. the frame creaks at the hinge that took it, deeper the less there is of it;
+  4. at 66, 40, 20 and 8 % of the frame a screw drops and is heard landing. At 0 the hinges let go: a block is worth a third, 500 N at most.
+- **A wooden chair under a handle** goes from under it on tiles within one attack (about 8 blows, 11 s). One of plastic bears two
+  blows of a wandering one and then two of a curious one. On boards, all rooms upstairs, its feet bite: it holds two attacks and goes in the third. A load of 135 kg that hardly
+  slides, or a row of chests caught against a wall, holds one. Nothing holds for ever.
+- **You** are 380 N standing against the leaf, 510 walking into it, less by the hinge; 260 with the thumb on it, 390 shoving. Between two
+  blows it has 322, so a body or a shove closes a gap with no chair in it, and a hand that only holds does not. Each blow is felt in the thumb as hard as it came through.
+- What a frame has lost stays lost (`frame`, kept in a saved run). Wandering, it does a door no harm.
+- To tune: `--only=strain --tell --tune` writes down every sound of every blow, where it came from and how loud.
+
 ### Later visits (`src/visits`, extra `visits`)
 The first time inside is always the same. Every later run has its own seed (`building.seeds.visit`), apart from the decoration's: the
 keys lie in one of three places, four in ten things have changed places, and one inner door has rusted into its frame. Walls never move.
+
+### Who lived here (`src/world/lives.gd`, `src/world/lived_in.gd`, extra `lives`, on by default)
+Twenty short lives written by hand, and the family. A new run throws a number (`building.seeds.lives`, kept with the run): whose flat 2A was,
+and whose three other names are on the board at the street. Four of the twenty touch somebody else in the house: a coat with that name pinned to it, a key on a tag.
+- **From the life follow** the name at the bell, what stands and lies where, what hangs on the hooks and what is gone from the wardrobe, what is in the
+  drawers, the list on the fridge, and what was left half done. What a life does not mention is filled up by `_usual`: china for as many as ate there, books for as much as they read.
+- **Nothing explains it.** The only words are names, labels and the list they wrote for themselves.
+- Walls, windows, big furniture and the light bake stay. Everything is made of models the house already has. Lights and draw cost stay about the family's.
+- Tests and pictures get the family unless they ask: `-- --life=pryce`. To write another life: a dictionary in `LIVES`, places in `PLACES`; `--only=lives` says what does not lie still.
+
+### Tracks and smell (`src/world/tracks.gd`, `src/hunter/nose.gd`, extra `tracks`, on by default)
+Every floor remembers feet: whose, how well the dust took them, when, and whether the sole was washed. You see the prints; the
+child smells the same ones, from the same list. A print fades for both at the same rate (a third is left after 110 s), so it never
+knows more than there is to see. It has no other way to find you by this: not where you are, not how far.
+- **What takes a print:** dust well, plaster powder better, broken glass a little less, thin dust half as well (so an old line has holes in it), dead leaves not at all. Creep, and you tread lighter.
+- **Water** washes the sole. The next ten steps or so are wet, plain to see, and smell of nothing.
+- **The draught.** Where a window is gone (`Tracks.OPENINGS`; one that breaks later: `broken_window(at)`), a gust goes out by every open door in line
+  with it. Stand in between, and your smell is in the next room before you. A shut door keeps it in.
+- **When it notices.** On its way somewhere it has to cross your line; standing about, it finds one a step to the side.
+- **What you see it do:** the humming stops, the head goes down and swings, short pulls of breath. It takes the line, now and then the
+  wrong way first. Where the line ends the head comes up, it goes on a little, casts left and right, wider each time, and goes back to where it was
+  sure. Eight tries, then it has lost it, and does not take up what it has already been along.
+- Sounds come first, and so does the director. The nurse goes by light and has no nose (`HunterGenes.smell`).
+
+### In its hand (`src/hunter/caught.gd`, `src/hunter/wants.gd`, extra `caught`, on by default)
+Being caught has no black in it. It closes its hand on your wrist, puts you against the nearest wall (or the floor, in the open) and goes
+through what you carry. That lasts about ten seconds; pulling against it makes it shorter.
+- **Your other hand is free.** Throw button or a swipe up: hold something out, again for the next thing. Crouch button: let the pack
+  slide. A tap on something near: pull it over. The torch button is the torch button. The right thumb looks round, as far as a neck turns.
+- **What it wants is what it is short of** (`Wants`): hungry by the hour, hurt after a bang, bored with what it has had, and what its genes
+  make it like. What is worth enough it takes, and lets go. What is worth nothing to it is knocked out of your hand. It remembers what it
+  got, so the same thing buys less the next time. It carries its things home, where they can be fetched.
+- **Noise** takes its mind off you; enough of it and it lets go. What goes on rattling, and what it knocks over itself, is no news to it. Glass bursting beside the child stuns it, as anywhere. She who comes for light loses you in the dark.
+- **Nothing given:** it takes the pack and walks you out, by the same paths and through the same doors it always uses, and round those that stand open. What you lose is what was always lost.
+- **Your heels** leave two lines in the dust from where it got you to the front door. They are still there when you come back in.
+- **Who it is** decides the numbers: how much it can use a tin, what it asks before it opens its hand, how a bang startles it. They come from its
+  record (next part). However it ends, `Caught.over` says so once, and the record hears it. What it has just let go it does not track down again.
+- **Comfort:** the view is never turned faster than 66 degrees a second and the horizon stays level. "See yourself dragged out" off (pause screen) leaves out the way.
+- Closing the game while it has you counts as thrown out. `tests/stand_caught.tscn` makes pictures of every step.
+
+### Life that goes on (`src/life`, extra `alive`, on by default)
+Some sixty creatures, more or fewer as it goes, live on this block as small records: where each sleeps, what it lives on, what it fears, what hurt it, how it is built, and how
+much of a person is left. They go on living while nobody plays, a few nights between two visits. What a body does it becomes: whoever breaks doors gets thicker arms.
+One of them has a body in the house: the one that hunts you. The others are heard, over the ceiling and under the floor, and seen by what they have done.
+- **One life, both ways.** `Neighbours.numbers()` turns its record into what the hunter is (`HunterGenes`), and what happens in the house goes back into the record:
+
+| In the house | In its record | Next time |
+|---|---|---|
+| it puts its shoulder to a door | thicker arms | doors and what you put behind them hold a shorter time |
+| you give it something, and it lets go | a little more of a person, keener on what was left behind | it asks for less, and a tin is worth more to it |
+| it drags you out | bolder, less of a person | it asks for more |
+| a bang makes it let go, or stuns it | afraid of noise | a bang takes its mind off you sooner |
+
+- **Doors** are the same doors: what the others have forced while you were away has less frame left (`DoorStrain.wear`), and what it tears out while you are in there is out for them too.
+- **Food** they have eaten is food that was standing there, the flat's own (`lives`) as well.
+- It remembers over the nights what it has had from you, a little less each night.
+- Kept in `user://block.save`, apart from the run: the block outlives your runs. `user://life_diary.txt` says in plain words what happened to whom. `-- --only=alive`
+  runs whole blocks with nobody there, `--only=joined` follows one creature through all of this.
+
+### Somebody else lives here (`src/hunter/lodger.gd`, `lodger_body.gd`, extra `lodger`, on by default)
+The owner, 1 January 2027: "its real life, as raw as it gets". So this one is nobody's opponent, has no place where it waits and no moment that starts it. It lives in the house whether you come or not.
+- **Its day.** It sleeps until it has slept enough or is thirsty, drinks where the rain stands (the nearest puddle), goes and looks into rooms, feels over the floor for what may lie there,
+  gets tired and lies down. `--only=lodger --extras=lodger --alone=10` leaves it alone for ten minutes and writes down what it did.
+- **Its place** is found, not written: every floor in the house that is free, dry, off the ways through and has a wall to it. It likes walls round it, peace, a short way, and what it is used to.
+  A room where it was disturbed it avoids for some minutes, so it moves.
+- **Every game it is another one:** how long it sleeps and walks, how much light it puts up with (75 to 150 s), how long it holds out its hand (4.5 to 9 s), how soon it forgets.
+- **Light that burns for nothing** is what it cannot bear, as far as light reaches it: walls, shut doors and the way swallow it as they swallow sound. At half and four fifths of what it puts up with it stirs,
+  and can be heard. The beam on it as it sleeps, or a lamp lit within 1.5 m of it, counts nine times. Each time it had to take a light it has a third less patience.
+- **Then it comes to where it burns**, over the stairs and through locked doors. 1.75 m before you it stops, holds out its open hand and waits. Tap the hand and it takes the torch quietly. Otherwise it tears
+  it away, and you with it. Running off with the light makes it run too (2.7 m/s).
+- **Put the light out** and it has nothing left to go by. It feels over the floor on three limbs, an arm's length from you, and goes on with its day. If you stand in its way it leans on you, smells what that is, and squeezes past.
+- **The torch lies burning where it sleeps**, before its face, until you fetch it: over its hands, or while it is out for water.
+- It never catches, hurts or follows you for your own sake. Noise, the music box and glass do nothing to it. The child and the nurse give it 4.6 m of room.
+- Its weight is real to the house: each foot and hand that comes down is heard, felt and shakes dust from the ceiling, and the child hears it too. Hands go to the door post it pulls itself through by.
+- Nothing in the game explains this. 64,000 triangles, 21 bones, no stored animation: every step is worked out from where its weight is. Pictures: `tests/stand_lodger.tscn`. Checks: `--only=lodger --extras=lodger`, `--rooms` for every room with all doors shut.
 
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt

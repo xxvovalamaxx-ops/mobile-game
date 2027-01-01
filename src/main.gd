@@ -12,6 +12,7 @@ const WAKE_SPOT := Vector3(4.5, 0.05, 16.3)
 var building: Building
 var player: Player
 var hunter: Hunter
+var lodger: CharacterBody3D               # the extra `lodger`: somebody else who lives here (src/hunter/lodger.gd)
 var director: Director
 var hud: Hud
 var overlays: Overlays
@@ -58,6 +59,9 @@ func _ready() -> void:
 	building = Extras.kind(Building).new()
 	building.name = "Building"
 	building.seeds = saver.seeds(building.seeds)
+	Items.own.clear()      # whoever lived there in the last game took their papers along
+	if Extras.on(&"lives"):
+		building.seeds["lives"] = (load("res://src/world/lives.gd") as GDScript).call(&"begin", saver.kept, save_path != "")
 	add_child(building)
 	building.assemble()
 	if Extras.on(&"visits"):
@@ -81,6 +85,11 @@ func _ready() -> void:
 	hunter.global_position = building.nest_pos
 	hunter.rotation.y = 2.2
 	Game.hunter = hunter
+	if Extras.on(&"lodger"):
+		lodger = (load("res://src/hunter/lodger.gd") as GDScript).new()
+		lodger.name = "Lodger"
+		add_child(lodger)
+		lodger.call(&"at_home")
 
 	director = Director.new()
 	director.name = "Director"
@@ -123,6 +132,11 @@ func _ready() -> void:
 	ui.add_child(overlays)
 	ui.add_child(Readout.new(hud))
 
+	if Extras.on(&"caught"):
+		add_child(Caught.new(self))
+	if Extras.on(&"alive"):
+		(load("res://src/life/neighbours.gd") as GDScript).call(&"begin", self)
+
 	_outside_amb = _ambience(&"outside_loop", &"Outside", -4.0)
 	_room_tone = _ambience(&"room_tone_loop", &"Body", -60.0)
 
@@ -134,6 +148,7 @@ func _ready() -> void:
 	overlays.continue_requested.connect(_on_continue)
 	overlays.resume_requested.connect(func() -> void: saver.restore(saver.kept))
 	_apply_settings()
+	Smooth.begin(self)
 	_update_mix(1.0)
 
 	if not saver.kept.is_empty():
@@ -146,7 +161,8 @@ func _ready() -> void:
 
 
 func _apply_settings() -> void:
-	get_viewport().scaling_3d_scale = clampf(Game.render_scale, 0.5, 1.0)
+	if not Smooth.steers:      # on a phone the game finds the sharpness itself (src/core/smooth.gd)
+		get_viewport().scaling_3d_scale = clampf(Game.render_scale, 0.5, 1.0)
 	_env.tonemap_exposure = clampf(Game.brightness, 0.6, 2.0) * 1.35
 
 
@@ -371,6 +387,8 @@ func _on_caught(count: int) -> void:
 	saver.save()      # closing the game is no way out of this
 	player.input_locked = true
 	player.release_grab()
+	if Caught.now != null and Caught.now.take(count):
+		return      # from here on it is caught.gd's, which ends it with _put_out or lets you go
 	player.shake(1.0)
 	Sfx.play(&"caught", 0.0)
 	Game.vibrate(450, 1.0)
@@ -419,6 +437,10 @@ func to_save() -> Dictionary:
 		d["caught_at"] = _caught_at
 	if Heavens.on:
 		d["hour"] = Heavens.hour + 24.0 * Heavens.day
+	if Caught.now != null:
+		d["caught"] = Caught.now.to_save()
+	if lodger != null:
+		d["lodger"] = lodger.call(&"to_save")
 	return d
 
 
@@ -436,6 +458,10 @@ func from_save(d: Dictionary) -> void:
 		var at: float = SaveFile.field(d, "hour", 15.5)
 		Heavens.day = int(at / 24.0)
 		real_light.set_hour(fposmod(at, 24.0))
+	if Caught.now != null:
+		Caught.now.from_save(SaveFile.field(d, "caught", {}))
+	if lodger != null:
+		lodger.call(&"from_save", SaveFile.field(d, "lodger", {}))
 	Game.state = Game.State.PLAYING
 	player.input_locked = false
 	if _caught_at.is_finite():

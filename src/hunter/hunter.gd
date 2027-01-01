@@ -33,6 +33,7 @@ var drowsy := 0.0                  # seconds until it is wide awake: it stirred 
 var tune_until := -1.0             # the music box: until then it comes to it, and listens, and does nothing else
 var _tune_pos := Vector3.ZERO
 var grace := 0.0                   # seconds it stands still and hears nothing: you have only just come back
+var nose: RefCounted               # the extra `tracks`: how it follows your prints (nose.gd)
 
 var _path := PackedVector3Array()
 var _path_i := 0
@@ -75,6 +76,7 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(50.0)
 	floor_snap_length = 0.4
 	var col := CollisionShape3D.new()
+	wall_min_slide_angle = 0.0
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.3
 	capsule.height = 1.8
@@ -82,6 +84,8 @@ func _ready() -> void:
 	col.position.y = 0.9
 	add_child(col)
 	_build_body()
+	if Extras.on(&"tracks") and genes.smell > 0.0:
+		nose = load("res://src/hunter/nose.gd").new(self)
 	# It does not step round a chair. Whatever is loose in its way gets
 	# knocked aside, and you hear that from two rooms off.
 	_legs = Area3D.new()
@@ -323,6 +327,8 @@ func after_catch() -> void:
 	velocity = Vector3.ZERO
 	_recent.clear()
 	tune_until = -1.0
+	if nose != null:
+		nose.let_be(0.0)
 	_set_state(State.WANDER)
 	_idle_time = 2.5
 	_path = PackedVector3Array()
@@ -347,6 +353,8 @@ func _physics_process(delta: float) -> void:
 	_moving = false
 	if tune_until > 0.0 and state != State.STUNNED and state != State.CATCHING:
 		_follow_tune(delta)
+	elif Caught.held():      # it has you: caught.gd moves it
+		Caught.now.drive(delta)
 	elif Game.playing() or state == State.DORMANT:
 		match state:
 			State.WANDER:
@@ -398,6 +406,8 @@ func _fall_and_slide(delta: float) -> void:
 
 
 func _tick_wander(delta: float) -> void:
+	if nose != null and nose.leads(delta):
+		return
 	if _idle_time > 0.0:
 		_idle_time -= delta
 		_stand(delta)
@@ -421,6 +431,8 @@ func _pick_wander() -> void:
 
 
 func _tick_search(delta: float) -> void:
+	if nose != null and nose.leads(delta):
+		return
 	_search_left -= delta
 	if _search_left <= 0.0:
 		var room := Game.graph.room_at(_search_center)
@@ -481,8 +493,10 @@ func _move(delta: float, speed: float) -> bool:
 		Sfx.play_at(&"rattle", blocking.handle_world(), -5.0, Sfx.rpitch(0.9))
 		_stand(delta)
 		return false
-	velocity.x = move_toward(velocity.x, dir.x * speed, 9.0 * delta)
-	velocity.z = move_toward(velocity.z, dir.z * speed, 9.0 * delta)
+	# Both ways at once: one after the other, its first push from standing still went across its way, and the corner of a wall could hold it for ever.
+	var pace := Vector2(velocity.x, velocity.z).move_toward(Vector2(dir.x, dir.z) * speed, 9.0 * delta)
+	velocity.x = pace.x
+	velocity.z = pace.y
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), clampf(delta * 6.0, 0.0, 1.0))
 	var before := global_position
 	_fall_and_slide(delta)
@@ -496,13 +510,17 @@ func _move(delta: float, speed: float) -> bool:
 	# Stuck on furniture: repath, then give up on this waypoint.
 	if step < speed * delta * 0.25:
 		_stuck_time += delta
-		if _stuck_time > 2.4:
+		if _stuck_time > 0.3 and _stuck_time - delta <= 0.3 and _round_a_leaf():
+			_stuck_time = 0.0
+		elif _stuck_time > 2.4:
 			_path_i += 1
 			_stuck_time = 0.0
 		elif _stuck_time > 1.0 and _stuck_time - delta <= 1.0:
 			var keep := _dest
 			_go(keep)
 			_stuck_time = 1.01
+		elif _stuck_time > 0.5 and fmod(_stuck_time, 0.5) < delta:
+			_lean_on(dir)
 	else:
 		_stuck_time = 0.0
 	return false
@@ -524,6 +542,14 @@ func _shove_loose() -> void:
 		l.shove(push, false)
 
 
+## Something light is jammed in front of it. It puts its weight behind it.
+func _lean_on(dir: Vector3) -> void:
+	for body in _legs.get_overlapping_bodies():
+		var l := body as Loose
+		if l != null and (l.global_position - global_position).dot(dir) > 0.0:
+			l.shove(dir * 2.2, false)
+
+
 func _blocking_door(dir: Vector3) -> Draggable:
 	for d: Draggable in Game.building.doors.values():
 		if not d.is_blocking() or d.ai_busy or d.portal == null:
@@ -535,6 +561,32 @@ func _blocking_door(dir: Vector3) -> Draggable:
 		if to.length() < 1.3 and to.normalized().dot(dir) > 0.35 and _path_goes_through(d.portal.pos):
 			return d
 	return null
+
+
+## It has walked against a door that stands open. The floor map knows nothing of open doors: round the free edge, as anybody would.
+func _round_a_leaf() -> bool:
+	var me := Vector2(global_position.x, global_position.z)
+	var goal := Vector2(_path[_path_i].x, _path[_path_i].z)
+	for d: Draggable in Game.building.doors.values():
+		if d.mode != Draggable.Mode.HINGE or not d.solid or absf(d.global_position.y - global_position.y) > 1.6:
+			continue
+		var pin := Vector2(d.global_position.x, d.global_position.z)
+		var out := (Vector2(d.handle_world().x, d.handle_world().z) - pin).normalized()
+		var edge := pin + out * d.leaf_size.x
+		if Geometry2D.get_closest_point_to_segment(me, pin, edge).distance_to(me) > 0.75 or Geometry2D.segment_intersects_segment(me, goal, pin, edge + out * 0.3) == null:
+			continue
+		var mine := out.orthogonal() * signf(out.orthogonal().dot(me - pin))
+		var round := PackedVector3Array()
+		for side: float in [0.35, -0.35]:
+			var at := edge + out * 0.5 + mine * side
+			var spot := Vector3(at.x, global_position.y, at.y)
+			if Game.building.snap_to_nav(spot).distance_to(spot) > 0.35:
+				return false
+			round.append(spot)
+		_path = PackedVector3Array([global_position]) + round + _path.slice(_path_i)
+		_path_i = 1
+		return true
+	return false
 
 
 ## Only doors on its way: walking past a locked one must not open it.
@@ -578,7 +630,7 @@ func _footsteps(step: float, speed: float) -> void:
 
 func _check_touch() -> void:
 	var p := Game.player
-	if p == null or state == State.STUNNED or state == State.CATCHING or p.input_locked:
+	if p == null or state == State.STUNNED or state == State.CATCHING or p.input_locked or Caught.spares():
 		return
 	var delta_pos := p.global_position - global_position
 	if absf(delta_pos.y) > 1.4:
@@ -627,6 +679,12 @@ func _update_audio(delta: float) -> void:
 		State.STUNNED:
 			breath = -8.0
 			breath_pitch = 1.9
+		State.CATCHING:
+			if Caught.held():
+				var voice := Caught.now.voice()
+				breath = voice.x
+				breath_pitch = voice.y
+				hum = voice.z
 	# The hum cuts off fast and returns slowly: silence is the warning.
 	_hum_db = move_toward(_hum_db, hum, delta * (500.0 if hum < _hum_db else 30.0))
 	_nails_db = move_toward(_nails_db, nails, delta * 160.0)
@@ -639,6 +697,8 @@ func _update_audio(delta: float) -> void:
 	_nails.volume_db = _nails_db + _occl.db
 	_breath.volume_db = _breath_db + _occl.db
 	_breath.pitch_scale = breath_pitch
+	if nose != null:
+		nose.voice(delta)
 	for p: AudioStreamPlayer3D in [_hum, _nails, _breath]:
 		p.attenuation_filter_cutoff_hz = _occl.cutoff
 

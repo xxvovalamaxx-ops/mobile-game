@@ -54,6 +54,7 @@ func _start() -> void:
 	t.add_child(m)
 	saver = m.saver
 	t.main = m
+	t.leave_asleep()
 	t.b = Game.building
 	t.g = Game.graph
 	t.player = Game.player
