@@ -169,7 +169,8 @@ A run ends when you walk away carrying something worth having.
 - Not kept, because it is over in seconds: water rings and wet footprints, dust in the air, sounds, a door in your hand.
 
 ## Extras that bring rules of their own
-Off unless the player turns them on (pause screen, Extras). With the switch off none of this is loaded.
+Each has its switch (pause screen, Extras: a list that moves under the finger) and begins with the next start. Off at first, unless it says so below.
+With the switch off none of it is loaded.
 
 ### Free hands (`src/free_hands`, extra `hands`)
 No rule knows the name of a thing. Each reads what it is made of, what it weighs, how big it is and how it lies.

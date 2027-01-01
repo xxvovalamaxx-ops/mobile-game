@@ -331,7 +331,7 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
-	for only: String in ["save", "hands", "strain", "visits", "cull", "smooth", "tracks", "caught", "alive", "lives"]:
+	for only: String in ["save", "hands", "strain", "visits", "cull", "smooth", "tracks", "caught", "alive", "lives", "joined", "extras"]:
 		if OS.get_cmdline_user_args().has("--only=" + only):
 			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
 			return
@@ -1045,7 +1045,7 @@ func _run() -> void:
 	check(not get_tree().paused, "and resumes")
 
 	await preload("res://tests/test_feel.gd").new().run(self)
-	preload("res://tests/test_extras.gd").new().run(self)
+	await preload("res://tests/test_extras.gd").new().run(self)
 	await preload("res://tests/test_standing_water.gd").new().run(self)
 	preload("res://tests/test_real_light.gd").new().run(self)
 	preload("res://tests/test_yard.gd").new().run(self)
@@ -1075,6 +1075,7 @@ func _run() -> void:
 	await (load("res://tests/test_tracks.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_caught.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_alive.gd") as GDScript).new().run(self)
+	await (load("res://tests/test_joined.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_travels.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_cull.gd") as GDScript).new().run(self)
 

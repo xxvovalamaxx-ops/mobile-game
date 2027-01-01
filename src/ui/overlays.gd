@@ -310,20 +310,38 @@ func _build_pause() -> void:
 func _build_extras() -> void:
 	_extras = _panel(Color(0, 0, 0, 0.86))
 	_extras.mouse_filter = Control.MOUSE_FILTER_STOP
-	var box := _column(_extras, 560)
+	# There are more of them than fit on a phone: the list moves under the finger, its title and the way back stay.
+	var page := VBoxContainer.new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
+	page.anchor_left = 0.5
+	page.anchor_right = 0.5
+	page.offset_left = -290.0
+	page.offset_right = 290.0
+	page.add_theme_constant_override(&"separation", 8)
+	_extras.add_child(page)
+	_label(page, "EXTRAS", 30)
+	_label(page, "They begin with your next start. All off is the plain game.", 16, 0.6)
+	var list := ScrollContainer.new()
+	list.name = "List"
+	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list.scroll_deadzone = 14
+	page.add_child(list)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override(&"separation", 6)
-	_label(box, "EXTRAS", 30)
-	_label(box, "They begin with your next start. All off is the plain game.", 16, 0.6)
+	list.add_child(box)
 	for extra: Dictionary in Extras.LIST:
 		var id: StringName = extra.id
 		var pick := CheckButton.new()
 		pick.text = extra.name
 		pick.button_pressed = Extras.wanted(id)
 		pick.custom_minimum_size.y = 48
+		pick.mouse_filter = Control.MOUSE_FILTER_PASS      # a finger that moves on it moves the list
 		pick.toggled.connect(func(yes: bool) -> void: Extras.want(id, yes))
 		box.add_child(pick)
 		_label(box, extra.tells, 14, 0.55)
-	_button(box, "Back", _close_extras)
+	_button(page, "Back", _close_extras)
 
 
 func _close_extras() -> void:
