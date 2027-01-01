@@ -136,6 +136,8 @@ func assemble() -> void:
 	_build_store()
 	_build_upstairs()
 	_build_flat()
+	if Extras.on(&"lives") and seeds.get("lives", 0) != 0:
+		(load("res://src/world/lives.gd") as GDScript).call(&"move_in", self)
 	_build_outside()
 	CornerDrift.build(self)
 	if not for_baking:

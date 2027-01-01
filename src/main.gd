@@ -58,6 +58,8 @@ func _ready() -> void:
 	building = Extras.kind(Building).new()
 	building.name = "Building"
 	building.seeds = saver.seeds(building.seeds)
+	if Extras.on(&"lives"):
+		building.seeds["lives"] = (load("res://src/world/lives.gd") as GDScript).call(&"begin", saver.kept, save_path != "")
 	add_child(building)
 	building.assemble()
 	if Extras.on(&"visits"):

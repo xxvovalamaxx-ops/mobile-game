@@ -331,7 +331,7 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
-	for only: String in ["save", "hands", "visits", "cull", "smooth"]:
+	for only: String in ["save", "hands", "visits", "cull", "smooth", "lives"]:
 		if OS.get_cmdline_user_args().has("--only=" + only):
 			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
 			return
@@ -1066,6 +1066,7 @@ func _run() -> void:
 	# And the extras that bring classes of their own: loaded only here, in games started with their switch on.
 	await (load("res://tests/test_hands.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_visits.gd") as GDScript).new().run(self)
+	await (load("res://tests/test_lives.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_travels.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_cull.gd") as GDScript).new().run(self)
 

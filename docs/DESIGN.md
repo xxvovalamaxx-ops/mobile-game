@@ -203,6 +203,15 @@ What you take, carry or throw is seen in the free hand, and leaves from it. Ther
 The first time inside is always the same. Every later run has its own seed (`building.seeds.visit`), apart from the decoration's: the
 keys lie in one of three places, four in ten things have changed places, and one inner door has rusted into its frame. Walls never move.
 
+### Who lived here (`src/world/lives.gd`, `src/world/lived_in.gd`, extra `lives`, on by default)
+Twenty short lives written by hand, and the family. A new run throws a number (`building.seeds.lives`, kept with the run): whose flat 2A was,
+and whose three other names are on the board at the street. Four of the twenty touch somebody else in the house: a coat with that name pinned to it, a key on a tag.
+- **From the life follow** the name at the bell, what stands and lies where, what hangs on the hooks and what is gone from the wardrobe, what is in the
+  drawers, the list on the fridge, and what was left half done. What a life does not mention is filled up by `_usual`: china for as many as ate there, books for as much as they read.
+- **Nothing explains it.** The only words are names, labels and the list they wrote for themselves.
+- Walls, windows, big furniture and the light bake stay. Everything is made of models the house already has. Lights and draw cost stay about the family's.
+- Tests and pictures get the family unless they ask: `-- --life=pryce`. To write another life: a dictionary in `LIVES`, places in `PLACES`; `--only=lives` says what does not lie still.
+
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt
   and rig. So do the player's hand and the items you pick up.

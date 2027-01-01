@@ -182,8 +182,11 @@ const IMPACT_LOUDNESS := {
 }
 
 
+static var own: Dictionary = {}      # what this run's people wrote themselves (src/world/lived_in.gd)
+
+
 static func def(id: StringName) -> Dictionary:
-	return DB.get(id, {})
+	return own.get(id, DB.get(id, {}))
 
 
 static func display_name(id: StringName) -> String:
