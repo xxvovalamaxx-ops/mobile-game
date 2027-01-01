@@ -13,6 +13,7 @@ var strain := 0.0                 # seconds of pushing with nothing to show for 
 var strain_on: Object             # what it was pushing against
 var heave := 0.0                  # clock of one shove after another
 var reel := 0.0                   # seconds it is off balance after being hit
+var blows := 0                    # shoulders it has put into doors: what makes arms (neighbours.gd)
 
 var _h: Hunter
 var _door_best := 0.0             # the furthest it has forced this door
@@ -28,7 +29,7 @@ static func of(hunter: Hunter) -> Brawn:
 	return (hunter as FreeNurse).brawn if hunter is FreeNurse else null
 
 
-## How hard it can push: as hard as it wants you.
+## How hard it can push: as hard as it wants you, with the arms it has.
 func strength() -> float:
 	var push := Matter.DRIFT
 	match _h.state:
@@ -36,7 +37,7 @@ func strength() -> float:
 			push = Matter.LOOK
 		Hunter.State.HUNT:
 			push = Matter.HUNT
-	return push * (Matter.RAGE if _h.enraged > 0.0 else 1.0)
+	return push * _h.genes.strength * (Matter.RAGE if _h.enraged > 0.0 else 1.0)
 
 
 ## Something hit it. It needs no ears to know where that came from, and enough
@@ -225,6 +226,7 @@ func _shoulder(d: FreeDoor, delta: float) -> void:
 	heave += delta
 	if heave >= 1.1:
 		heave = 0.0
+		blows += 1
 		d.shoulder(strength() * Matter.HEAVE)
 	d.ai_push = strength() * (Matter.HEAVE if heave < 0.4 else 0.7)
 	if not d.ai_busy:

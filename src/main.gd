@@ -127,6 +127,9 @@ func _ready() -> void:
 
 	if Extras.on(&"caught"):
 		add_child(Caught.new(self))
+	if Extras.on(&"alive"):
+		(load("res://src/life/neighbours.gd") as GDScript).call(&"begin", self)
+
 	_outside_amb = _ambience(&"outside_loop", &"Outside", -4.0)
 	_room_tone = _ambience(&"room_tone_loop", &"Body", -60.0)
 

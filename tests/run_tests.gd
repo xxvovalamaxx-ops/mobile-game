@@ -331,7 +331,7 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
-	for only: String in ["save", "hands", "strain", "visits", "cull", "smooth", "tracks", "caught", "lives"]:
+	for only: String in ["save", "hands", "strain", "visits", "cull", "smooth", "tracks", "caught", "alive", "lives"]:
 		if OS.get_cmdline_user_args().has("--only=" + only):
 			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
 			return
@@ -1074,6 +1074,7 @@ func _run() -> void:
 	await (load("res://tests/test_lives.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_tracks.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_caught.gd") as GDScript).new().run(self)
+	await (load("res://tests/test_alive.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_travels.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_cull.gd") as GDScript).new().run(self)
 

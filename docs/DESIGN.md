@@ -257,6 +257,25 @@ through what you carry. That lasts about ten seconds; pulling against it makes i
 - **Comfort:** the view is never turned faster than 66 degrees a second and the horizon stays level. "See yourself dragged out" off (pause screen) leaves out the way.
 - Closing the game while it has you counts as thrown out. `tests/stand_caught.tscn` makes pictures of every step.
 
+### Life that goes on (`src/life`, extra `alive`, on by default)
+Some thirty creatures live on this block as small records: where each sleeps, what it lives on, what it fears, what hurt it, how it is built, and how
+much of a person is left. They go on living while nobody plays, a few nights between two visits. What a body does it becomes: whoever breaks doors gets thicker arms.
+One of them has a body in the house: the one that hunts you. The others are heard, over the ceiling and under the floor, and seen by what they have done.
+- **One life, both ways.** `Neighbours.numbers()` turns its record into what the hunter is (`HunterGenes`), and what happens in the house goes back into the record:
+
+| In the house | In its record | Next time |
+|---|---|---|
+| it puts its shoulder to a door | thicker arms | doors and what you put behind them hold a shorter time |
+| you give it something, and it lets go | a little more of a person, keener on what was left behind | it asks for less, and a tin is worth more to it |
+| it drags you out | bolder, less of a person | it asks for more |
+| a bang makes it let go, or stuns it | afraid of noise | a bang takes its mind off you sooner |
+
+- **Doors** are the same doors: what the others have forced while you were away has less frame left (`DoorStrain.wear`), and what it tears out while you are in there is out for them too.
+- **Food** they have eaten is food that was standing there, the flat's own (`lives`) as well.
+- It remembers over the nights what it has had from you, a little less each night.
+- Kept in `user://block.save`, apart from the run: the block outlives your runs. `user://life_diary.txt` says in plain words what happened to whom. `-- --only=alive`
+  runs whole blocks with nobody there, `--only=joined` follows one creature through all of this.
+
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt
   and rig. So do the player's hand and the items you pick up.

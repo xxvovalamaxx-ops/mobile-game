@@ -28,6 +28,7 @@ const LIST: Array[Dictionary] = [
 	{"id": &"smooth", "name": "Smooth by itself", "tells": "On a phone: the picture gets as fine as this phone can keep up, and changes only where you cannot see it", "at_first": true},
 	{"id": &"caught", "name": "In its hand", "tells": "When it gets you the picture stays: it goes through what you carry, and one hand is still yours", "at_first": true},
 	{"id": &"lives", "name": "Who lived here", "tells": "Every new run somebody else had the flat upstairs: their name at the bell, their things as they left them", "at_first": true},
+	{"id": &"alive", "name": "Life that goes on", "tells": "Whatever lives on this block goes on living while you are away, and changes. What hunts you is one of them", "at_first": true},
 ]
 
 static var forced := ""                 # tests: as if this had been asked for with --extras=
