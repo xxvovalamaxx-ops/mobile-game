@@ -121,14 +121,16 @@ void fragment() {
 		float loose = 0.4 * edge * (0.4 + noise.y) + 0.38 * smoothstep(0.62, 0.82, noise.y * 0.75 + noise.z * 0.25) + 0.1 * wet;
 		float soft = 0.015 + (abs(cx.x) + abs(cy.y) + abs(cx.y) + abs(cy.x)) * 6.0;
 		float gone = smoothstep(-soft, soft, loose - cz.g);
-		float gx = smoothstep(-soft, soft, loose - textureGrad(craze_tex, cq + vec2(0.0016, 0.0), cx, cy).g);
-		float gy = smoothstep(-soft, soft, loose - textureGrad(craze_tex, cq + vec2(0.0, 0.0016), cx, cy).g);
 		vec3 older = mix(vec3(0.255, 0.218, 0.142), vec3(0.37, 0.35, 0.275), smoothstep(0.4, 0.6, noise.x + (cz.b - 0.5) * 0.3));
 		col *= 0.9 + 0.2 * cz.b;
 		col = mix(col, older * mix(vec3(1.0), scan, 0.5), gone * 0.65);
 		col *= 1.0 - 0.6 * cz.r * close * (1.0 - gone);
 		m.xy += (textureGrad(craze_normal, cq, cx, cy).rg * 2.0 - 1.0) * 1.5 * (1.0 - 0.6 * gone);
-		m.xy += vec2(gx - gone, gone - gy) * 0.9 * close;
+		if (close > 0.0) {      // further off these slopes are flattened anyway: two reads less
+			float gx = smoothstep(-soft, soft, loose - textureGrad(craze_tex, cq + vec2(0.0016, 0.0), cx, cy).g);
+			float gy = smoothstep(-soft, soft, loose - textureGrad(craze_tex, cq + vec2(0.0, 0.0016), cx, cy).g);
+			m.xy += vec2(gx - gone, gone - gy) * 0.9 * close;
+		}
 		// The rim of the sheet: grey dirt over chalk, no two hands of it alike.
 		col = mix(col, mix(vec3(0.13, 0.12, 0.095), older, cz.b * 0.6 + noise.z * 0.5), 0.75 * vcol.g);
 		rough = 0.6 + 0.3 * (noise.z - 0.5) + 0.25 * gone + 0.1 * vcol.a;
@@ -266,7 +268,9 @@ void fragment() {
 		col = base * mix(vec3(1.0), scan, kind == 3 ? 0.8 : 0.5);
 		rough = 0.95;
 	}
-	m.xy += (texture(relief_tex, at).rg * 2.0 - 1.0) * vec2(sign(dot(t, cross(vec3(0.0, 1.0, 0.0), n))), 1.0) * (bar || (kind >= 7 && kind != 10) || kind == 4 ? 0.0 : 1.15 * (kind == 0 ? 1.0 : smoothstep(0.35, 0.8, side == 1 ? abs(n.x) : abs(n.z))));
+	if (!(bar || (kind >= 7 && kind != 10) || kind == 4)) {      // one kind to a triangle: all of it reads, or none, and the picture is the same
+		m.xy += (texture(relief_tex, at).rg * 2.0 - 1.0) * vec2(sign(dot(t, cross(vec3(0.0, 1.0, 0.0), n))), 1.0) * (1.15 * (kind == 0 ? 1.0 : smoothstep(0.35, 0.8, side == 1 ? abs(n.x) : abs(n.z))));
+	}
 
 	// Water carried dirt, lime and rust down the wall and left them at its edges.
 	float tide = smoothstep(0.08, 0.3, wet) * smoothstep(0.7, 0.35, wet);

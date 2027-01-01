@@ -134,6 +134,7 @@ func _ready() -> void:
 	overlays.continue_requested.connect(_on_continue)
 	overlays.resume_requested.connect(func() -> void: saver.restore(saver.kept))
 	_apply_settings()
+	Smooth.begin(self)
 	_update_mix(1.0)
 
 	if not saver.kept.is_empty():
@@ -146,7 +147,8 @@ func _ready() -> void:
 
 
 func _apply_settings() -> void:
-	get_viewport().scaling_3d_scale = clampf(Game.render_scale, 0.5, 1.0)
+	if not Smooth.steers:      # on a phone the game finds the sharpness itself (src/core/smooth.gd)
+		get_viewport().scaling_3d_scale = clampf(Game.render_scale, 0.5, 1.0)
 	_env.tonemap_exposure = clampf(Game.brightness, 0.6, 2.0) * 1.35
 
 

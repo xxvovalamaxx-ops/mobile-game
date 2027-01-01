@@ -17,6 +17,7 @@ phone/render_lines=720
 config/name="Afterward"
 config/description="An overgrown world, one building at a time. First playable: Building #1."
 config/version="0.1.0"
+config/project_settings_override="user://smooth_start.cfg"
 run/main_scene="res://scenes/main.tscn"
 run/max_fps.mobile=30
 config/features=PackedStringArray("4.6", "Mobile")
