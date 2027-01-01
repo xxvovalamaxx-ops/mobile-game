@@ -26,6 +26,7 @@ const LIST: Array[Dictionary] = [
 	{"id": &"tracks", "name": "Tracks and smell", "tells": "Every floor remembers feet, yours and its. You read them with your eyes, it reads the same ones with its nose, and water washes them off", "at_first": true},
 	{"id": &"sign", "name": "Sign on the canopy", "tells": "The clinic's name in iron letters over the door, one of them loose", "at_first": false},
 	{"id": &"smooth", "name": "Smooth by itself", "tells": "On a phone: the picture gets as fine as this phone can keep up, and changes only where you cannot see it", "at_first": true},
+	{"id": &"caught", "name": "In its hand", "tells": "When it gets you the picture stays: it goes through what you carry, and one hand is still yours", "at_first": true},
 	{"id": &"lives", "name": "Who lived here", "tells": "Every new run somebody else had the flat upstairs: their name at the bell, their things as they left them", "at_first": true},
 ]
 

@@ -331,7 +331,7 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
-	for only: String in ["save", "hands", "strain", "visits", "cull", "smooth", "tracks", "lives"]:
+	for only: String in ["save", "hands", "strain", "visits", "cull", "smooth", "tracks", "caught", "lives"]:
 		if OS.get_cmdline_user_args().has("--only=" + only):
 			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
 			return
@@ -647,6 +647,10 @@ func _run() -> void:
 	await frames(4)
 	check(Game.state == Game.State.CAUGHT, "touching it gets you caught", "state %s, it at %s, player put at %s" % [Game.state, hunter.global_position, at])
 	await sim(4.5)
+	guard = 0
+	while Caught.held() and guard < 60 * 90:      # in its hand it takes as long as the way to the door
+		await frames(1)
+		guard += 1
 	check(Game.state == Game.State.PLAYING and Game.catches == 1, "no game over: play continues")
 	check(not g.is_inside(player.global_position), "you wake up outside", str(player.global_position))
 	check(not player.has_pack and not player.inventory.has(&"can_beans"), "it kept the pack")
@@ -1069,6 +1073,7 @@ func _run() -> void:
 	await (load("res://tests/test_visits.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_lives.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_tracks.gd") as GDScript).new().run(self)
+	await (load("res://tests/test_caught.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_travels.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_cull.gd") as GDScript).new().run(self)
 

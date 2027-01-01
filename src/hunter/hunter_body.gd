@@ -389,6 +389,8 @@ func _pose_for(h: Hunter, delta: float) -> Pose:
 		h.nose.pose(p)
 	if h._door != null:
 		_work_handle(h, p)
+	if Caught.held():
+		Caught.now.pose(h, p, delta)
 	return p
 
 

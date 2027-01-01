@@ -241,6 +241,22 @@ knows more than there is to see. It has no other way to find you by this: not wh
   sure. Eight tries, then it has lost it, and does not take up what it has already been along.
 - Sounds come first, and so does the director. The nurse goes by light and has no nose (`HunterGenes.smell`).
 
+### In its hand (`src/hunter/caught.gd`, `src/hunter/wants.gd`, extra `caught`, on by default)
+Being caught has no black in it. It closes its hand on your wrist, puts you against the nearest wall (or the floor, in the open) and goes
+through what you carry. That lasts about ten seconds; pulling against it makes it shorter.
+- **Your other hand is free.** Throw button or a swipe up: hold something out, again for the next thing. Crouch button: let the pack
+  slide. A tap on something near: pull it over. The torch button is the torch button. The right thumb looks round, as far as a neck turns.
+- **What it wants is what it is short of** (`Wants`): hungry by the hour, hurt after a bang, bored with what it has had, and what its genes
+  make it like. What is worth enough it takes, and lets go. What is worth nothing to it is knocked out of your hand. It remembers what it
+  got, so the same thing buys less the next time. It carries its things home, where they can be fetched.
+- **Noise** takes its mind off you; enough of it and it lets go. Glass bursting beside the child stuns it, as anywhere. She who comes for light loses you in the dark.
+- **Nothing given:** it takes the pack and walks you out, by the same paths and through the same doors it always uses. What you lose is what was always lost.
+- **Your heels** leave two lines in the dust from where it got you to the front door. They are still there when you come back in.
+- **Who it is** decides the numbers: how much it can use a tin, what it asks before it opens its hand, how a bang startles it. They come from its
+  record (next part). However it ends, `Caught.over` says so once, and the record hears it. What it has just let go it does not track down again.
+- **Comfort:** the view is never turned faster than 66 degrees a second and the horizon stays level. "See yourself dragged out" off (pause screen) leaves out the way.
+- Closing the game while it has you counts as thrown out. `tests/stand_caught.tscn` makes pictures of every step.
+
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt
   and rig. So do the player's hand and the items you pick up.

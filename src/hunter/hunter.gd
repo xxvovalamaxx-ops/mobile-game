@@ -352,6 +352,8 @@ func _physics_process(delta: float) -> void:
 	_moving = false
 	if tune_until > 0.0 and state != State.STUNNED and state != State.CATCHING:
 		_follow_tune(delta)
+	elif Caught.held():      # it has you: caught.gd moves it
+		Caught.now.drive(delta)
 	elif Game.playing() or state == State.DORMANT:
 		match state:
 			State.WANDER:
@@ -587,7 +589,7 @@ func _footsteps(step: float, speed: float) -> void:
 
 func _check_touch() -> void:
 	var p := Game.player
-	if p == null or state == State.STUNNED or state == State.CATCHING or p.input_locked:
+	if p == null or state == State.STUNNED or state == State.CATCHING or p.input_locked or Caught.spares():
 		return
 	var delta_pos := p.global_position - global_position
 	if absf(delta_pos.y) > 1.4:
@@ -636,6 +638,12 @@ func _update_audio(delta: float) -> void:
 		State.STUNNED:
 			breath = -8.0
 			breath_pitch = 1.9
+		State.CATCHING:
+			if Caught.held():
+				var voice := Caught.now.voice()
+				breath = voice.x
+				breath_pitch = voice.y
+				hum = voice.z
 	# The hum cuts off fast and returns slowly: silence is the warning.
 	_hum_db = move_toward(_hum_db, hum, delta * (500.0 if hum < _hum_db else 30.0))
 	_nails_db = move_toward(_nails_db, nails, delta * 160.0)

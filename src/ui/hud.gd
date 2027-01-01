@@ -169,7 +169,7 @@ func _layout() -> void:
 
 func _button_visible(id: StringName) -> bool:
 	if id == &"throw":
-		return player != null and player.can_throw()
+		return player != null and (Caught.can_offer() if Caught.held() else player.can_throw())
 	return true
 
 

@@ -11,6 +11,11 @@ extends Resource
 @export var light_reaction := 0.0   ## -1 flees light, 0 blind, +1 drawn to light
 @export var ambusher := 0.0         ## chance to go still and wait instead of searching
 @export var door_patience := 2.0    ## seconds it takes to work a closed door open
+# What only its arms, its stomach and its nerves know. 1 is ordinary; the record it has (neighbours.gd) moves them.
+@export var strength := 1.0         ## how hard it pushes, against a door and whatever holds it
+@export var appetite := 1.0         ## what something to eat is worth to it
+@export var startle := 1.0          ## how easily a noise takes its mind off what it has in its hand
+@export var greed := 1.0            ## what it asks for letting somebody go
 
 
 ## Hunter #1: blind, hunts by sound alone, keeps to its building.

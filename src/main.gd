@@ -125,6 +125,8 @@ func _ready() -> void:
 	ui.add_child(overlays)
 	ui.add_child(Readout.new(hud))
 
+	if Extras.on(&"caught"):
+		add_child(Caught.new(self))
 	_outside_amb = _ambience(&"outside_loop", &"Outside", -4.0)
 	_room_tone = _ambience(&"room_tone_loop", &"Body", -60.0)
 
@@ -375,6 +377,8 @@ func _on_caught(count: int) -> void:
 	saver.save()      # closing the game is no way out of this
 	player.input_locked = true
 	player.release_grab()
+	if Caught.now != null and Caught.now.take(count):
+		return      # from here on it is caught.gd's, which ends it with _put_out or lets you go
 	player.shake(1.0)
 	Sfx.play(&"caught", 0.0)
 	Game.vibrate(450, 1.0)
@@ -423,6 +427,8 @@ func to_save() -> Dictionary:
 		d["caught_at"] = _caught_at
 	if Heavens.on:
 		d["hour"] = Heavens.hour + 24.0 * Heavens.day
+	if Caught.now != null:
+		d["caught"] = Caught.now.to_save()
 	return d
 
 
@@ -440,6 +446,8 @@ func from_save(d: Dictionary) -> void:
 		var at: float = SaveFile.field(d, "hour", 15.5)
 		Heavens.day = int(at / 24.0)
 		real_light.set_hour(fposmod(at, 24.0))
+	if Caught.now != null:
+		Caught.now.from_save(SaveFile.field(d, "caught", {}))
 	Game.state = Game.State.PLAYING
 	player.input_locked = false
 	if _caught_at.is_finite():

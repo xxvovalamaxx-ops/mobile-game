@@ -282,6 +282,19 @@ func _build_pause() -> void:
 		Game.show_numbers = on
 		Game.save_settings())
 	_pause.add_child(numbers)
+	if Extras.on(&"caught"):      # for whoever gets ill from being moved: what happens stays the same, only the way there is cut
+		var dragged := CheckButton.new()
+		dragged.text = "See yourself dragged out"
+		dragged.button_pressed = Game.drag_shown
+		dragged.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 28)
+		dragged.offset_bottom -= 58.0
+		dragged.offset_top -= 58.0
+		dragged.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		dragged.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		dragged.toggled.connect(func(on: bool) -> void:
+			Game.drag_shown = on
+			Game.save_settings())
+		_pause.add_child(dragged)
 	# The licence of these recordings asks for it (assets/CREDITS.md has every source).
 	var thanks := _label(_pause, "Sounds: \"Scratching metal door\", \"Drag chair\", \"Drag chair 5\", \"Drag chair 6\", \"Can hits 2\" and \"Can hits 3\" by Gravity Sound, CC BY 4.0 (creativecommons.org/licenses/by/4.0), cut. Models and materials: Poly Haven, CC0.", 12, 0.45)
 	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -333,7 +346,7 @@ func _slider(parent: Control, text: String, lo: float, hi: float, value: float, 
 func open_pause() -> void:
 	if _extras.visible:
 		_close_extras()
-	if not Game.playing() or _pause.visible:
+	if not (Game.playing() or Caught.held()) or _pause.visible:
 		return
 	_pause.visible = true
 	_set_modal(true)
@@ -367,7 +380,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	# Android back button and losing focus both pause.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		if is_inside_tree() and Game.is_mobile() and Game.playing() and not _pause.visible:
+		if is_inside_tree() and Game.is_mobile() and (Game.playing() or Caught.held()) and not _pause.visible:
 			open_pause()
 
 
