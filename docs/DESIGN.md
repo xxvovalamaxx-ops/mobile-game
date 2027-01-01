@@ -27,8 +27,9 @@ decay has a cause, sizes and construction are real. In short: it must look like 
 ## Locked (do not re-litigate)
 - Mobile first (Android, then iOS via cloud CI). Godot 4.6, Forward Mobile, Jolt.
 - Grounded, dark, mid-poly PBR. One dynamic shadow-casting light: the torch.
-- No AI-made models or textures in the game: free scans, artists' work and our own Blender work only (the owner's master plan, 23 December, evening;
-  a permission given earlier that day is withdrawn, and nothing AI-made was ever in). AI pictures may serve as references.
+- Places and things: free scans, artists' work and our own Blender work only, nothing AI-made (the owner's master plan, 23 December). AI pictures may serve as references.
+- **Creatures may begin as AI-made shapes** (the owner, 31 December: how it is made does not matter, how it looks does). So far one does, the
+  lodger: shape and first colour out of an image-to-3D model fed with the owner's own picture; skin, bones, movement and behaviour are ours. `assets/CREDITS.md` says so.
 - HUD: translucent stick, torch, crouch, contextual hand, slim heartbeat/noise line. Nothing else.
 - Solo first, then async friend layer, then optional live co-op.
 - No forced ads, timers, energy or pay-to-win.
@@ -276,6 +277,23 @@ One of them has a body in the house: the one that hunts you. The others are hear
 - It remembers over the nights what it has had from you, a little less each night.
 - Kept in `user://block.save`, apart from the run: the block outlives your runs. `user://life_diary.txt` says in plain words what happened to whom. `-- --only=alive`
   runs whole blocks with nobody there, `--only=joined` follows one creature through all of this.
+
+### Somebody else lives here (`src/hunter/lodger.gd`, `lodger_body.gd`, extra `lodger`, on by default)
+The owner, 1 January 2027: "its real life, as raw as it gets". So this one is nobody's opponent, has no place where it waits and no moment that starts it. It lives in the house whether you come or not.
+- **Its day.** It sleeps until it has slept enough or is thirsty, drinks where the rain stands (the nearest puddle), goes and looks into rooms, feels over the floor for what may lie there,
+  gets tired and lies down. `--only=lodger --extras=lodger --alone=10` leaves it alone for ten minutes and writes down what it did.
+- **Its place** is found, not written: every floor in the house that is free, dry, off the ways through and has a wall to it. It likes walls round it, peace, a short way, and what it is used to.
+  A room where it was disturbed it avoids for some minutes, so it moves.
+- **Every game it is another one:** how long it sleeps and walks, how much light it puts up with (75 to 150 s), how long it holds out its hand (4.5 to 9 s), how soon it forgets.
+- **Light that burns for nothing** is what it cannot bear, as far as light reaches it: walls, shut doors and the way swallow it as they swallow sound. At half and four fifths of what it puts up with it stirs,
+  and can be heard. The beam on it as it sleeps, or a lamp lit within 1.5 m of it, counts nine times. Each time it had to take a light it has a third less patience.
+- **Then it comes to where it burns**, over the stairs and through locked doors. 1.75 m before you it stops, holds out its open hand and waits. Tap the hand and it takes the torch quietly. Otherwise it tears
+  it away, and you with it. Running off with the light makes it run too (2.7 m/s).
+- **Put the light out** and it has nothing left to go by. It feels over the floor on three limbs, an arm's length from you, and goes on with its day. If you stand in its way it leans on you, smells what that is, and squeezes past.
+- **The torch lies burning where it sleeps**, before its face, until you fetch it: over its hands, or while it is out for water.
+- It never catches, hurts or follows you for your own sake. Noise, the music box and glass do nothing to it. The child and the nurse give it 4.6 m of room.
+- Its weight is real to the house: each foot and hand that comes down is heard, felt and shakes dust from the ceiling, and the child hears it too. Hands go to the door post it pulls itself through by.
+- Nothing in the game explains this. 64,000 triangles, 21 bones, no stored animation: every step is worked out from where its weight is. Pictures: `tests/stand_lodger.tscn`. Checks: `--only=lodger --extras=lodger`, `--rooms` for every room with all doors shut.
 
 ## Not real yet
 - **The hunter is a stand-in** built from primitives and hidden under ivy. It needs a real sculpt

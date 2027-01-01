@@ -52,6 +52,8 @@ func start(_on: bool = true) -> void:
 	Extras.forced = ALL
 	await saves._start()
 	_know()
+	if t.main.lodger != null:
+		t.main.lodger.set_physics_process(true)      # everybody is up
 	n = Neighbours.now
 	tr = b.water.tracks as Tracks
 	while not b.nav_ready():

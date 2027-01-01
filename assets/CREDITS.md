@@ -96,6 +96,7 @@ Modelled, painted and baked by scripts in this repository, with nothing scanned 
 
 | Asset | Kind | Made from |
 | --- | --- | --- |
+| `models/own/lodger` | model, skeleton, maps | The lodger. Shape and first colour came out of [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (Microsoft, MIT licence), an image-to-3D model, fed with the owner's own concept picture. Teeth, second skin of folds, veins and slime, skeleton, weights and all maps were made after that in Blender and with our own scripts. The only thing in the game that began in a generator. |
 | `models/own/hunter` | models, skeletons, maps | Sculpted, rigged and baked by `tools/models/build_hunter.py`, `hunter_head.py`, `hunter_frills.py` and `hunter_face.py` in Blender. The starting body is `GEO-body_male_realistic` from the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by the Blender Studio (blender.org demo files, CC0); growth, jeans, wounds and all maps are our own. |
 Modelled, posed and baked in Blender by the scripts in `tools/models`.
 
@@ -124,6 +125,9 @@ Real recordings since 23 December 2026, cut and levelled by us. Only `heartbeat`
 | glass_smash | [usc_bottles_break](https://archive.org/details/Red_Library_Crashes) [usc_glass_many_takes](https://archive.org/details/SSE_Library_GLASS) | CC0 1.0 |  |
 | gust | [wind_door_slit](https://archive.org/details/aporee_44314_50392) [wind_house](https://archive.org/details/aporee_58635_67282) | Public Domain Mark 1.0 |  |
 | hum_loop | [hum_woman_ps](https://commons.wikimedia.org/wiki/File:Woman_humming_a_nondescript_tune.wav) | CC0 |  |
+| lodger_step, lodger_hand | [12 wet towel hits](https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds) by qubodup | CC0 | More weight below 130 Hz, own speed |
+| lodger_voice, lodger_snarl | [Gorilla sounds](https://opengameart.org/content/gorilla-sounds) by AntumDeluge | CC0 |  |
+| lodger_breath_loop | R15-47 Heavy Breathing, [Red Library: Voices Mixed](https://archive.org/details/Red_Library_Voices_Mixed), USC Hugh M. Hefner Moving Image Archive | CC0 | Six seconds, joined in a pause |
 | hunter_step | [pd_softcover_books_dropped](https://commons.wikimedia.org/wiki/File:Softcover_books_dropped.ogg), [usc_fist_face](https://archive.org/details/SSE_Library_FIGHT), [usc_drag_body](https://archive.org/details/Red_Library_Foley_Props_2), [usc_walking_in_water](https://archive.org/details/Red_Library_Footsteps_2), pd_slime_wet_saliva | CC0; public domain |  |
 | knock | [usc_wooden_thuds](https://archive.org/details/Red_Library_Doors) | CC0 1.0 |  |
 | latch | [usc_short_latch](https://archive.org/details/SSE_Library_DOORS) [usc_door_hardware](https://archive.org/details/Red_Library_Doors) | CC0 1.0 |  |

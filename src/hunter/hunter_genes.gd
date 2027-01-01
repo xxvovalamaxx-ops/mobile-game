@@ -28,6 +28,17 @@ static func sound_hunter() -> HunterGenes:
 	return g
 
 
+## The lodger (lodger.gd): it hears next to nothing, smells nothing, and light is all it goes by.
+static func keeper() -> HunterGenes:
+	var g := HunterGenes.new()
+	g.hearing = 0.1
+	g.smell = 0.0
+	g.territorial = 1.0
+	g.light_reaction = 1.0
+	g.door_patience = 0.9
+	return g
+
+
 ## Hunter #2, the night nurse: sees light, hardly hears, goes anywhere, and is patient.
 static func light_hunter() -> HunterGenes:
 	var g := HunterGenes.new()

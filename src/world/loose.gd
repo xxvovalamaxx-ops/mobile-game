@@ -29,6 +29,7 @@ const ROUND: Array[StringName] = [&"bottle", &"jar", &"can", &"vial", &"battery"
 const SMASH_JOLT := 3.8       # m/s knocked out of glass at once: about a drop from a counter
 const ROLL_FROM := 0.14       # m/s at the rim: slower than this a tin makes no sound
 const ROLL_DAMP := 0.55       # what slows a rolling thing while it still has way on
+const LEGS_DAMP := 7.0        # a stool or a bucket on its side: a drum to the engine, but it has legs or a handle and turns over them once at most
 const CRAWL_DAMP := 5.0       # and what ends it: without this a tin creeps for ten seconds
 
 static var _hulls: Dictionary = {}    # model and size -> ConvexPolygonShape3D
@@ -38,6 +39,7 @@ var display_name := ""
 var item_id: StringName = &""     # set: tapping it picks it up as that item
 var small := false
 var rolls := false                # round, so it can roll about its own up axis
+var drum := false                 # big and round: a cylinder to the engine, and no wheel
 var size := Vector3.ONE
 var loud_scale := 1.0
 var hits := 0                     # impacts heard so far (tests read this)
@@ -61,6 +63,7 @@ static func create(visual: Node3D, body_size: Vector3, mat: StringName, body_mas
 	l.material = mat
 	l.small = is_small
 	l.rolls = round and is_small
+	l.drum = round and not is_small
 	l.size = body_size
 	l.mass = body_mass
 	l.collision_layer = SMALL if is_small else BIG
@@ -256,7 +259,9 @@ func _physics_process(delta: float) -> void:
 	var touching := get_contact_count() > 0
 	if rolls:
 		_update_roll(delta, touching)
-	elif not small and flat > 0.3 and absf(linear_velocity.y) < 0.4 and touching and Game.now() >= maxf(_next_scrape, _quiet_until):
+	elif drum and not freeze:
+		angular_damp = LEGS_DAMP if touching and absf(global_basis.y.y) < 0.6 else 0.9
+	if not small and flat > 0.3 and absf(linear_velocity.y) < 0.4 and touching and Game.now() >= maxf(_next_scrape, _quiet_until):
 		# Legs dragging across the floor.
 		_next_scrape = Game.now() + 0.3
 		var k := clampf(flat / 2.5, 0.15, 1.0)

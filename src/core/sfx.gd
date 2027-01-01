@@ -20,6 +20,7 @@ const CLIPS: Array[StringName] = [
 	&"drip", &"room_tone_loop", &"outside_loop", &"glass_smash", &"clunk", &"paper",
 	&"tin", &"clink", &"knock", &"scrape", &"settle", &"gust", &"rustle",
 	&"dread_loop", &"dread_near_loop",
+	&"lodger_step", &"lodger_hand", &"lodger_breath_loop", &"lodger_voice", &"lodger_snarl",
 	&"music_box_loop", &"music_box_wind", &"music_box_stop",
 ]
 

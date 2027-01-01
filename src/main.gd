@@ -12,6 +12,7 @@ const WAKE_SPOT := Vector3(4.5, 0.05, 16.3)
 var building: Building
 var player: Player
 var hunter: Hunter
+var lodger: CharacterBody3D               # the extra `lodger`: somebody else who lives here (src/hunter/lodger.gd)
 var director: Director
 var hud: Hud
 var overlays: Overlays
@@ -84,6 +85,11 @@ func _ready() -> void:
 	hunter.global_position = building.nest_pos
 	hunter.rotation.y = 2.2
 	Game.hunter = hunter
+	if Extras.on(&"lodger"):
+		lodger = (load("res://src/hunter/lodger.gd") as GDScript).new()
+		lodger.name = "Lodger"
+		add_child(lodger)
+		lodger.call(&"at_home")
 
 	director = Director.new()
 	director.name = "Director"
@@ -433,6 +439,8 @@ func to_save() -> Dictionary:
 		d["hour"] = Heavens.hour + 24.0 * Heavens.day
 	if Caught.now != null:
 		d["caught"] = Caught.now.to_save()
+	if lodger != null:
+		d["lodger"] = lodger.call(&"to_save")
 	return d
 
 
@@ -452,6 +460,8 @@ func from_save(d: Dictionary) -> void:
 		real_light.set_hour(fposmod(at, 24.0))
 	if Caught.now != null:
 		Caught.now.from_save(SaveFile.field(d, "caught", {}))
+	if lodger != null:
+		lodger.call(&"from_save", SaveFile.field(d, "lodger", {}))
 	Game.state = Game.State.PLAYING
 	player.input_locked = false
 	if _caught_at.is_finite():

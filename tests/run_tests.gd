@@ -252,6 +252,17 @@ func _physical() -> void:
 	check(tin.rolled > 0.5 and count_heard(&"roll", tin) > 0, "a tin on its side rolls and is heard", "%.1f m, %d times" % [tin.rolled, count_heard(&"roll", tin)])
 	check(tin.sleeping, "and comes to rest", "%.1f s" % rolling)
 
+	# A stool on its side is no wheel: kicked, it turns over its legs and lies there.
+	var stool: Loose = b._loose("metal_stool_02", Vector3(4.0, 0.0, 6.9), 0.0, &"metal", 3.0, false, true, "", 0.0, true)
+	await frames(2)
+	var lay := stool.global_position
+	stool.shove(Vector3(0.0, 0.0, -0.8).rotated(Vector3.UP, 0.0) + Vector3(0.5, 0.0, 0.0), false)
+	await sim(2.5)
+	check(stool.sleeping or stool.linear_velocity.length() < 0.01, "a stool kicked over comes to rest", "%.3f m/s after %.2f m" % [stool.linear_velocity.length(), stool.global_position.distance_to(lay)])
+	check(stool.global_position.distance_to(lay) > 0.02 and stool.global_position.distance_to(lay) < 0.7, "and has not rolled away", "%.2f m" % stool.global_position.distance_to(lay))
+	b.loose.erase(stool)
+	stool.queue_free()
+
 	# Glass dropped from a counter breaks; set down, it does not.
 	var dropped := Loose.from_item(&"bottle")
 	b.add_child(dropped)
@@ -331,7 +342,7 @@ func _run() -> void:
 	g = Game.graph
 	player = Game.player
 	hunter = Game.hunter
-	for only: String in ["save", "hands", "strain", "visits", "cull", "smooth", "tracks", "caught", "alive", "lives", "joined", "extras"]:
+	for only: String in ["lodger", "save", "hands", "strain", "visits", "cull", "smooth", "tracks", "caught", "alive", "lives", "joined", "extras"]:
 		if OS.get_cmdline_user_args().has("--only=" + only):
 			await (load("res://tests/test_%s.gd" % only) as GDScript).new().run(self)
 			return
@@ -342,6 +353,7 @@ func _run() -> void:
 		await preload("res://tests/test_living.gd").new().run(self)
 		return
 
+	leave_asleep()
 	print("\n== boot")
 	check(Game.state == Game.State.PLAYING, "run starts after the intro")
 	check(g.rooms.size() == 12 and g.portals.size() == 14, "12 rooms, 14 openings", "%d / %d" % [g.rooms.size(), g.portals.size()])
@@ -1078,6 +1090,24 @@ func _run() -> void:
 	await (load("res://tests/test_joined.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_travels.gd") as GDScript).new().run(self)
 	await (load("res://tests/test_cull.gd") as GDScript).new().run(self)
+	if Extras.on(&"lodger"):
+		main.free()
+		main = load("res://scenes/main.tscn").instantiate()
+		main.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(main)
+		await frames(40)
+		b = Game.building
+		g = Game.graph
+		player = Game.player
+		hunter = Game.hunter
+		await (load("res://tests/test_lodger.gd") as GDScript).new().run(self)
+
+
+## Every other section looks at one thing alone, and whoever walks past makes the hunter drop what it is at and knocks
+## over what stands in the way. So the lodger lies where it sleeps, except in its own section and in the joined one.
+func leave_asleep() -> void:
+	if main.lodger != null:
+		main.lodger.set_physics_process(false)
 
 
 ## The body: feet that do not skate, a head that fits under a door, and a
